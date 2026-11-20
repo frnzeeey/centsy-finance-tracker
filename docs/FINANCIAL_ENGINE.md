@@ -1,0 +1,193 @@
+# Centsy — Financial Engine
+
+The financial engine is the most important part of Centsy. It is a **pure Dart package** (`packages/centsy_engine`, see ADR-003) with no Flutter, database, or network dependencies. It is built and tested before any production UI.
+
+## 1. Money representation
+
+- `Money(int minorUnits, CurrencyCode currency)` is an immutable value type.
+- **Never `double`.** Parsing user input goes string → integer minor units directly (`"150.75"` → `15075`). Floating-point is never used as an intermediate.
+- Currency exponent comes from a currency table: PHP 2, USD 2, JPY 0, KWD 3. Formatting and parsing use the exponent. Nothing is hard-coded to 2 decimals.
+- Arithmetic between different currencies throws, so mixing is impossible by construction.
+- Range: Dart native `int` is 64-bit (±9.2 × 10¹⁸ minor units). Overflow is checked in `add`/`multiply`. Web is unsupported partly because its `int` is 53-bit.
+
+### Rounding rules
+| Operation | Rule |
+|---|---|
+| Parsing input with too many decimals | Rejected (validation error), not rounded |
+| Currency conversion | Exact rational arithmetic (`BigInt`), then round **half away from zero** to the target exponent |
+| Allocation (splitting ₱100.00 three ways, interest proration) | **Largest-remainder** allocation, so parts always sum exactly to the whole (33.34 + 33.33 + 33.33) |
+| Percentages for display (budget 87.3%) | Computed from integers, rounded for display only. Never stored |
+
+Exchange rates are stored as decimal strings (≤ 12 significant digits) and parsed to `BigInt` rationals.
+
+## 2. Ledger model: double-entry
+
+Every financial event is a **transaction** (journal header) with ≥ 2 **ledger entries** (postings).
+
+**Invariant L1:** for each transaction and each currency, `Σ entry.amount_minor = 0`.
+
+Each entry posts to exactly one of:
+- an **account** (balance-sheet: asset or liability), or
+- a **category** (nominal: `income`, `expense`, or system `equity`).
+
+Sign convention (debit-positive):
+- Asset account: `+` = money in.
+- Liability account: `−` = more owed. Displayed "amount owed" = `−balance`.
+- Expense category: `+` = spending.
+- Income category: `−` = earning. Displayed income = `−sum`.
+- Equity (system): opening balances, adjustments, FX clearing. **Never in income/expense reports.**
+
+Why double-entry (ADR-004): transfers, card repayments, refunds, and opening balances become impossible to double-count. Reports are derived **only** from category postings, so anything without a category posting (transfers, repayments) is automatically excluded from income and expense.
+
+## 3. Transaction types → postings
+
+`type` is a UX/reporting label. **Balances and totals are computed from postings alone.** The amounts below are in PHP.
+
+| Scenario | Type | Postings |
+|---|---|---|
+| Spend ₱500 on food from GCash | expense | GCash −500 · Food +500 |
+| Salary ₱30,000 into BPI | income | BPI +30,000 · Salary −30,000 |
+| Move ₱1,000 BPI → GCash | transfer | BPI −1,000 · GCash +1,000 |
+| Card purchase ₱2,000 | expense | Card −2,000 · Shopping +2,000 |
+| Pay card ₱2,000 from BPI | transfer (card_payment) | BPI −2,000 · Card +2,000 |
+| Refund ₱300 to card | refund (`refund_of_id` → original) | Card +300 · Shopping −300 |
+| Opening balance BPI ₱10,000 | opening_balance | BPI +10,000 · ⟨Equity: Opening Balances⟩ −10,000 |
+| Opening card debt ₱4,000 | opening_balance | Card −4,000 · ⟨Equity: Opening Balances⟩ +4,000 |
+| Balance correction +₱25 | adjustment | Cash +25 · ⟨Equity: Adjustments⟩ −25 |
+| Grocery split ₱1,200 | expense | Cash −1,200 · Groceries +1,000 · Household +200 |
+| Lend ₱5,000 to Juan | transfer (debt_lend) | Cash −5,000 · Receivable:Juan +5,000 |
+| Juan repays ₱2,000 | transfer (debt_collect) | Cash +2,000 · Receivable:Juan −2,000 |
+| Borrow ₱20,000 | transfer (debt_borrow) | BPI +20,000 · Loan −20,000 |
+| Loan payment ₱2,500 (₱500 interest) | expense (debt_repay) | BPI −2,500 · Loan +2,000 · Interest +500 |
+| Card annual fee | expense | Card −X · Bank Fees +X |
+| Card cashback | income | Card +X · Rewards −X |
+| Convert $100 → ₱5,800 | transfer (fx) | USD acct −100 USD · ⟨FX⟩ +100 USD · ⟨FX⟩ −5,800 PHP · PHP acct +5,800 PHP |
+
+Consequences:
+- **Credit card double-counting is impossible.** The purchase is the expense. The repayment is a transfer between two balance-sheet accounts.
+- **Refunds** reduce the category's net spending in the period the refund occurs (cash-basis, the convention users expect from statements). The `refund_of_id` link is informational (UI: "Refunded ₱300 of ₱2,000").
+- **Split transactions** are a transaction with multiple category postings. They reconcile with their parent by L1. There is no separate splits table (ADR-005).
+- **Unbalanced input is unrepresentable:** the use-case API takes `(account, amount, categories[])` and builds the counter-postings. Raw entry construction is internal to the engine.
+
+## 4. Dates and status
+
+- `occurred_on` is a **calendar date** (`YYYY-MM-DD`, user's local date) plus an optional local time. Periods (months, budgets) bucket by this date, so travel and timezone changes don't move transactions between months.
+- `created_at` / `updated_at` are UTC epoch milliseconds (auditing and sync only).
+- Future-dated transactions are "scheduled". **Current balance** includes entries with `occurred_on ≤ today`. **Projected balance** includes all.
+- Entry `clear_status`: `uncleared | cleared | reconciled` (per account posting).
+
+## 5. Editing and deletion
+
+- Editing a transaction **atomically replaces its entries** in one SQLite transaction and bumps `version`. Personal finance users expect to fix typos, so we do not use accounting-style reversal entries. Edit history is preserved via the sync change log. A user-visible history view is optional and post-1.0.
+- Deletion is soft (`deleted_at`) for transaction and entries together. Deleted rows are excluded from all calculations. Hard purge happens only after sync tombstone retention (CLOUD_SYNC_ARCHITECTURE.md §6).
+- Editing a **reconciled** entry requires explicit confirmation and un-reconciles the related reconciliation.
+
+## 6. Calculation services (pure functions over entries)
+
+| Service | Definition |
+|---|---|
+| `accountBalance(a, asOf)` | Σ entries on `a` with `occurred_on ≤ asOf`, not deleted |
+| `totalTrackedAssets` | Σ balances of asset accounts with `include_in_net_worth`, converted to base currency |
+| `outstandingLiabilities` | −Σ balances of liability accounts with `include_in_net_worth` (positive figure) |
+| `netWorth` | `totalTrackedAssets − outstandingLiabilities` |
+| `availableToSpend` | Σ balances of asset accounts with `is_spendable` (default: cash, bank, e-wallet). Shown separately from net worth |
+| `income(period)` | −Σ income-category entries in period |
+| `expenses(period)` | Σ expense-category entries in period (net of refunds) |
+| `netCashFlow(period)` | `income − expenses`. Transfers and equity excluded by construction |
+| `budgetUtilization(line, period)` | Σ expense entries in the line's category subtree in period ÷ limit |
+| `savingsProgress(goal)` | linked account balance, or Σ goal contributions (see §8) |
+| `creditCardStatus(card)` | owed = −balance. Available credit = limit − owed. Statement balance = owed as of last statement date. Due date from `due_day` |
+| `debtBalance(debt)` | Balance of the debt's backing account (receivable or loan) |
+
+Multi-currency: totals convert at the most recent user-stored rate on or before the as-of date. **If no rate exists, the total is shown per currency, never silently omitted or assumed 1:1.**
+
+Performance: balances are computed with indexed SQL aggregates (`SUM` grouped by account/category). The engine also defines the same computations in pure Dart for tests, and a parity test asserts that SQL and Dart agree. A cached balance table is added only if profiling shows a need (ADR-006).
+
+## 7. Integrity checker
+
+`LedgerIntegrityService` runs on startup (sampled), before backup, after restore, before and after migrations, and before guest→cloud upload. It verifies:
+
+1. L1: every non-deleted transaction balances per currency.
+2. Every entry references exactly one live account or category.
+3. Entry currency equals the account's currency.
+4. No orphan entries or orphan transactions (a transaction needs ≥ 2 entries).
+5. Recurring occurrence keys are unique.
+
+On failure the app **does not auto-repair**. It reports the issue, blocks sync/upload, and offers export. This makes integrity a tested, observable property.
+
+## 8. Feature-specific semantics
+
+- **Savings goals**: a goal either (a) tracks a linked account's balance, or (b) tracks manual *allocations* (earmarks) that do not move money and do not touch the ledger. Mode (a) is recommended for accuracy. Mode (b) exists because many users save inside one bank account.
+- **Recurring**: templates hold entry lines. Each occurrence has a deterministic ID `uuidv5(template_id, occurrence_date)` and a unique `recurring_occurrence_key`. Generating twice, or on two devices, produces the same row, so duplicates are impossible. Occurrences are either auto-posted or created as "pending confirmation".
+- **Reconciliation**: user enters statement date + statement balance. Centsy shows uncleared entries ≤ date. Completing marks the entries `reconciled` only when cleared total = statement balance, with any difference posted as an explicit adjustment the user approves.
+- **Budgets**: monthly by default. Limits are per category, and a parent category limit includes its children. Rollover (Pro) carries unused/overspent amounts into the next period as a computed figure. It is not a ledger entry.
+
+## 9. Test requirements (engine)
+
+See TESTING_STRATEGY.md §2. Highlights: a table-driven test for every row of §3, property-based tests that random valid operations keep L1 and keep reports equal to the sum of postings, rounding/allocation edge cases, and multi-currency totals with missing rates.
+
+## 10. Implementation (M2.3, 2026-11-21)
+
+The write path described above is implemented and tested.
+
+```
+UI / caller ──TransactionDraft──► LedgerService (app, one DB transaction)
+                                     │ loadRefs (live accounts/categories + system categories)
+                                     ▼
+                       JournalBuilder.build (engine) ──► JournalEntry (balanced by construction)
+                                     │
+                                     ▼
+                       LedgerRepository.insert/replace ──► rows + SQL re-check of L1 ──► commit
+```
+
+| Piece | Location | Role |
+|---|---|---|
+| `TransactionDraft` (sealed) | `centsy_engine/lib/src/ledger/transaction_drafts.dart` | What the user asked for: Expense, Income, Refund, Transfer, OpeningBalance, Adjustment, DebtRepayment, FxTransfer |
+| `JournalBuilder` | `.../journal_builder.dart` | The only place posting signs are decided. Implements every row of §3 |
+| `JournalEntry` | `.../journal_entry.dart` | Its constructor rejects unbalanced, zero, < 2 postings and over-long text. **No unbalanced instance can exist** |
+| `LedgerRepository` | `lib/features/ledger/data/` | The only writer of `transactions`/`ledger_entries`. Accepts `JournalEntry` only. Re-checks L1 in SQL before commit |
+| `LedgerService` | `lib/features/ledger/application/` | Public API: `record`, `edit`, `delete`, `restore`, `adjustBalanceTo` |
+
+Rules as implemented:
+- **Drafts use display amounts.** Spending, earning and moving money are positive numbers. For liabilities, opening balances and adjustments mean "amount owed" (`AccountRef.toLedger` negates). Users never see ledger signs.
+- **Transfer labels are inferred**, never chosen: to a receivable → `debt_lend`; from a receivable → `debt_collect`; from a loan → `debt_borrow`; to a loan → `debt_repay`; asset → credit card → `card_payment`; everything else (including card → card) → `transfer`.
+- **Validation** (`LedgerViolation`): wrong category kind, system category chosen by a user, duplicate category in a split, currency mismatch, same-account transfer, cross-currency transfer (use FX), interest without a category, repayment to an asset, other-profile or deleted references, refund pointing anywhere but a live expense (or to itself), text limits.
+- **Edits** replace all postings atomically and bump `version`. Postings come back `uncleared`. **Transactions with reconciled postings cannot be edited or deleted** (`reconciledLocked`) until the reconciliation unlock flow exists (M4.3).
+- **Delete** is soft and undoable (`restore`). Deleting an already-deleted transaction is an error; restoring a live one is a no-op.
+- **Clock safety:** `updated_at` is `max(now, previous)`, so a device clock going backwards cannot violate the CHECK or reorder edits.
+- **`adjustBalanceTo`** computes the current display balance as of a date and posts only the difference (no transaction when already equal).
+
+## 11. Calculation services (M2.4, 2026-11-21)
+
+| Piece | Location | Role |
+|---|---|---|
+| `LedgerAggregator` | `centsy_engine/lib/src/calc/ledger_calculations.dart` | Reference aggregation over raw postings (balances as of a date, category sums for a period) |
+| `FinancialCalculator` | same | **Shared** combination rules → `BalanceSheet` (assets, liabilities, net worth, available to spend, display balances) and `CashFlow` (income, expenses, net, by category, optional roll-up to parent) |
+| `CurrencyTotals` / `ConvertedTotal` / `RateProvider` | `.../calc/currency_totals.dart` | Multi-currency amounts. Conversion only when every rate exists; otherwise `total == null` plus per-currency parts (never 1:1) |
+| `LedgerQueryRepository` | `lib/features/ledger/data/` | Indexed SQL aggregates (ADR-020) |
+| `FinancialSummaryService` | `lib/features/ledger/application/` | `balanceSheet(asOf)`, `cashFlow(period, rollUpToParent)` |
+
+Definitions as implemented: assets and liabilities count only accounts with `include_in_net_worth`, and soft-deleted accounts are excluded. Overdrafts and overpaid cards keep their real sign. Available to spend = asset accounts flagged `is_spendable` (default cash, bank, e-wallet). Equity categories never appear in cash flow. Refunds can make a period's expenses negative, and this is shown rather than hidden. A posting to an unknown category is an error, not silently dropped.
+
+Verification: a hand-computed realistic month (incl. the identity net worth = opening equity + net income); SQL ≡ engine parity on 10,000 random transactions (9,000 live, 500 edited) across 5 balance dates and 14 periods, with and without roll-up; benchmark at 50k transactions / 100k postings (host 19 + 3 ms, Android emulator ≤ 78 + 20 ms).
+
+## 12. Integrity checker and categories (M2.5, 2026-11-21)
+
+`LedgerIntegrityService` (`lib/features/ledger/application/`) implements §7. It is read-only and never repairs anything. Reports carry `(kind, table, row id)` only (no amounts or text) and are capped at 100 issues per kind.
+
+| Kind | Detects |
+|---|---|
+| `unbalancedTransaction` | L1 broken (deleted transactions included: they can be restored) |
+| `tooFewPostings` | < 2 postings |
+| `orphanPosting` | posting to a missing transaction / account / category |
+| `postingToDeletedAccount` / `…Category` | live postings to soft-deleted records |
+| `currencyMismatch` | account posting not in the account's currency |
+| `copyMismatch` | posting date/live copy ≠ transaction (ADR-020) |
+| `crossProfilePosting` | account or category of another profile |
+| `missingSystemCategory` | a profile lacks opening/adjustment/FX categories |
+| `invalidCategoryNesting` | depth > 2, kind/profile mismatch, system parent |
+| `foreignKeyViolation`, `storageCorruption` | SQLite `foreign_key_check` / `quick_check` (full depth). A damaged file is reported, not thrown |
+
+**Depths:** `ledgerOnly` (app start, in the background, never blocking the UI) and `full` (before backups, after restore/migration, before guest→cloud upload; `requireHealthy()` throws `LedgerIntegrityException`). Measured at 100k postings: full 0.7 s (Windows) / 0.8–1.4 s (Android emulator); ledger-only 0.25 s / 0.23–0.52 s. Each check kind has a corrupted-database test, built by disabling the trigger or foreign key that normally prevents it.
+
+**Categories** (`CategoryRepository`, `DefaultCategories`): 16 expense (9 sub-categories) and 8 income starter categories tuned for the Philippines; seeding is idempotent and supports an onboarding selection. Rules: users create income/expense only (equity is system-only); names are unique case-insensitively among live siblings; parents must be live, top-level, user, same kind; a category with children cannot become a child; archiving cascades to children (archived categories still accept postings so old transactions stay editable); delete only when unused by any posting (live or deleted) and childless, otherwise archive. System categories cannot be renamed, archived or deleted.

@@ -1,0 +1,288 @@
+// Drift column checks reference their own getter by design.
+// ignore_for_file: recursive_getters
+
+// Centsy schema v1 tables. See docs/DATABASE_SCHEMA.md.
+//
+// Rules:
+// * Enum columns store CodedEnum codes and carry a literal CHECK listing the
+//   allowed codes. A test asserts each CHECK matches its enum.
+// * Constraints that need other rows (currency immutability, category
+//   nesting, entry/account currency match) are triggers in
+//   ../schema_triggers.drift.
+// * Timestamps are UTC epoch milliseconds set by the repository's Clock.
+import 'package:centsy_engine/centsy_engine.dart';
+import 'package:drift/drift.dart';
+
+import '../coded_enum_converter.dart';
+
+/// Columns shared by every synced table (CLOUD_SYNC_ARCHITECTURE).
+mixin SyncRowColumns on Table {
+  /// UUIDv7, lowercase canonical form.
+  TextColumn get id => text().check(id.length.equals(36))();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt =>
+      integer().check(updatedAt.isBiggerOrEqual(createdAt))();
+  IntColumn get deletedAt => integer().nullable()();
+
+  /// Local edit counter, bumped on every change.
+  IntColumn get version => integer()
+      .withDefault(const Constant(1))
+      .check(version.isBiggerOrEqualValue(1))();
+
+  /// Last version acknowledged by the server; null until synced.
+  IntColumn get serverVersion => integer().nullable()();
+}
+
+/// Reference data seeded from the engine's `Currencies` registry.
+@DataClassName('CurrencyRow')
+class CurrencyTable extends Table {
+  @override
+  String get tableName => 'currencies';
+
+  TextColumn get code => text().check(code.length.equals(3))();
+  IntColumn get exponent => integer().check(exponent.isBetweenValues(0, 4))();
+  TextColumn get symbol => text()();
+  TextColumn get name => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {code};
+}
+
+@DataClassName('ProfileRow')
+class ProfileTable extends Table with SyncRowColumns {
+  @override
+  String get tableName => 'profiles';
+
+  TextColumn get displayName => text().nullable()();
+  TextColumn get baseCurrency => text().references(CurrencyTable, #code)();
+  TextColumn get remoteUserId => text().nullable().unique()();
+  BoolColumn get cloudEnabled => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DataClassName('AccountRow')
+@TableIndex(
+  name: 'accounts_profile_order',
+  columns: {#profileId, #isArchived, #sortOrder},
+)
+class AccountTable extends Table with SyncRowColumns {
+  @override
+  String get tableName => 'accounts';
+
+  TextColumn get profileId => text().references(ProfileTable, #id)();
+  TextColumn get name =>
+      text().check(name.trim().length.isBetweenValues(1, 100))();
+  TextColumn get kind =>
+      text().map(const CodedEnumConverter(AccountKind.values))();
+  TextColumn get accountClass =>
+      text().map(const CodedEnumConverter(AccountClass.values))();
+
+  /// Immutable once the account has entries (trigger).
+  TextColumn get currencyCode => text().references(CurrencyTable, #code)();
+  TextColumn get institution => text().nullable()();
+  TextColumn get icon => text().nullable()();
+
+  /// ARGB32.
+  IntColumn get color => integer().nullable()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  TextColumn get notes => text().nullable()();
+  BoolColumn get includeInNetWorth =>
+      boolean().withDefault(const Constant(true))();
+  BoolColumn get isSpendable => boolean().withDefault(const Constant(false))();
+  BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
+
+  // Credit cards only.
+  IntColumn get creditLimitMinor => integer().nullable()();
+  IntColumn get statementDay => integer().nullable()();
+  IntColumn get dueDay => integer().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (kind IN ('cash','bank','ewallet','savings','investment',"
+        "'receivable','other_asset','credit_card','loan','other_liability'))",
+    "CHECK ((account_class = 'asset' AND kind IN ('cash','bank','ewallet','savings',"
+        "'investment','receivable','other_asset')) OR (account_class = 'liability' "
+        "AND kind IN ('credit_card','loan','other_liability')))",
+    "CHECK (kind = 'credit_card' OR (credit_limit_minor IS NULL AND "
+        'statement_day IS NULL AND due_day IS NULL))',
+    'CHECK (credit_limit_minor IS NULL OR credit_limit_minor >= 0)',
+    'CHECK (statement_day IS NULL OR statement_day BETWEEN 1 AND 31)',
+    'CHECK (due_day IS NULL OR due_day BETWEEN 1 AND 31)',
+    'CHECK (color IS NULL OR color BETWEEN 0 AND 4294967295)',
+    'CHECK (notes IS NULL OR length(notes) <= 1000)',
+    'CHECK (institution IS NULL OR length(institution) <= 100)',
+  ];
+}
+
+@DataClassName('CategoryRow')
+@TableIndex(
+  name: 'categories_profile_kind',
+  columns: {#profileId, #kind, #isArchived},
+)
+class CategoryTable extends Table with SyncRowColumns {
+  @override
+  String get tableName => 'categories';
+
+  TextColumn get profileId => text().references(ProfileTable, #id)();
+
+  /// One level of nesting max, same kind and profile (trigger).
+  TextColumn get parentId => text().nullable().references(CategoryTable, #id)();
+  TextColumn get name =>
+      text().check(name.trim().length.isBetweenValues(1, 100))();
+  TextColumn get kind =>
+      text().map(const CodedEnumConverter(CategoryKind.values))();
+  TextColumn get systemKey => text().nullable().map(
+    const NullAwareTypeConverter.wrap(
+      CodedEnumConverter(SystemCategoryKey.values),
+    ),
+  )();
+  TextColumn get icon => text().nullable()();
+  IntColumn get color => integer().nullable()();
+  BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (kind IN ('income','expense','equity'))",
+    "CHECK (system_key IS NULL OR system_key IN ('opening_balance',"
+        "'adjustment','fx_clearing'))",
+    // Equity categories exist only as system categories, and vice versa.
+    "CHECK ((kind = 'equity') = (system_key IS NOT NULL))",
+    'CHECK (system_key IS NULL OR parent_id IS NULL)',
+    'CHECK (parent_id IS NULL OR parent_id <> id)',
+    'CHECK (color IS NULL OR color BETWEEN 0 AND 4294967295)',
+    'UNIQUE (profile_id, system_key)',
+  ];
+}
+
+@DataClassName('TransactionRow')
+@TableIndex(
+  name: 'transactions_profile_date',
+  columns: {#profileId, #occurredOn},
+)
+@TableIndex(name: 'transactions_refund_of', columns: {#refundOfId})
+class TransactionTable extends Table with SyncRowColumns {
+  @override
+  String get tableName => 'transactions';
+
+  TextColumn get profileId => text().references(ProfileTable, #id)();
+  TextColumn get type =>
+      text().map(const CodedEnumConverter(TransactionType.values))();
+
+  /// Financial calendar date `YYYY-MM-DD` (user's local date).
+  TextColumn get occurredOn => text()();
+
+  /// Optional local time `HH:MM`.
+  TextColumn get occurredTime => text().nullable()();
+  TextColumn get payee => text().nullable()();
+  TextColumn get memo => text().nullable()();
+  TextColumn get status => text()
+      .map(const CodedEnumConverter(TransactionStatus.values))
+      .withDefault(const Constant('posted'))();
+  TextColumn get refundOfId =>
+      text().nullable().references(TransactionTable, #id)();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (type IN ('income','expense','transfer','refund','adjustment',"
+        "'opening_balance','card_payment','debt_lend','debt_collect',"
+        "'debt_borrow','debt_repay','fx'))",
+    "CHECK (status IN ('posted','pending'))",
+    // date() normalizes invalid dates (2026-02-30 -> 2026-03-02), so
+    // equality rejects them.
+    // IS (not =): date() returns NULL for garbage, and a NULL CHECK passes.
+    'CHECK (length(occurred_on) = 10 AND date(occurred_on) IS occurred_on)',
+    // SQLite's time() accepts 24:00, hence the explicit upper bound.
+    'CHECK (occurred_time IS NULL OR (length(occurred_time) = 5 AND '
+        "time(occurred_time || ':00') IS occurred_time || ':00' AND "
+        "occurred_time < '24:00'))",
+    'CHECK (payee IS NULL OR length(payee) <= 200)',
+    'CHECK (memo IS NULL OR length(memo) <= 1000)',
+    "CHECK (refund_of_id IS NULL OR type = 'refund')",
+    'CHECK (refund_of_id IS NULL OR refund_of_id <> id)',
+  ];
+}
+
+/// Postings. Synced only as part of their transaction aggregate; they have
+/// no sync columns of their own, and their deleted state is the parent's.
+/// Editing a transaction replaces its entries atomically.
+///
+/// [occurredOn] and [isLive] are copies of the parent transaction's date and
+/// "not deleted" state so balances are a range read of a partial covering
+/// index, without a join (ADR-020). Triggers reject any mismatch and
+/// propagate changes from `transactions`; they cannot drift.
+@DataClassName('LedgerEntryRow')
+@TableIndex(name: 'ledger_entries_account', columns: {#accountId})
+@TableIndex(name: 'ledger_entries_category', columns: {#categoryId})
+class LedgerEntryTable extends Table {
+  @override
+  String get tableName => 'ledger_entries';
+
+  TextColumn get id => text().check(id.length.equals(36))();
+  TextColumn get transactionId =>
+      text().references(TransactionTable, #id, onDelete: KeyAction.cascade)();
+  IntColumn get lineNo => integer().check(lineNo.isBiggerOrEqualValue(0))();
+  TextColumn get accountId => text().nullable().references(AccountTable, #id)();
+  TextColumn get categoryId =>
+      text().nullable().references(CategoryTable, #id)();
+
+  /// Signed, debit-positive minor units (FINANCIAL_ENGINE §2).
+  IntColumn get amountMinor => integer()();
+  TextColumn get currencyCode => text().references(CurrencyTable, #code)();
+  TextColumn get memo => text().nullable()();
+  TextColumn get clearStatus => text()
+      .map(const CodedEnumConverter(ClearStatus.values))
+      .withDefault(const Constant('uncleared'))();
+
+  /// Copy of `transactions.occurred_on` (trigger-enforced).
+  TextColumn get occurredOn => text()();
+
+  /// Copy of `transactions.deleted_at IS NULL` (trigger-enforced).
+  BoolColumn get isLive => boolean()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK ((account_id IS NULL) <> (category_id IS NULL))',
+    'CHECK (amount_minor <> 0)',
+    "CHECK (clear_status IN ('uncleared','cleared','reconciled'))",
+    // Only balance-sheet postings can be cleared/reconciled.
+    "CHECK (account_id IS NOT NULL OR clear_status = 'uncleared')",
+    'CHECK (memo IS NULL OR length(memo) <= 500)',
+    'UNIQUE (transaction_id, line_no)',
+  ];
+}
+
+@DataClassName('AppSettingRow')
+class AppSettingTable extends Table {
+  @override
+  String get tableName => 'app_settings';
+
+  TextColumn get key => text().check(key.length.isBetweenValues(1, 100))();
+
+  /// `device` (never synced) or `profile` (synced).
+  TextColumn get scope => text()();
+  TextColumn get value => text()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (scope IN ('device','profile'))",
+  ];
+}

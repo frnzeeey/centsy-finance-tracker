@@ -1,0 +1,13 @@
+name: centsy_engine
+description: Centsy financial engine. Pure Dart, no Flutter, database, or network dependencies.
+publish_to: 'none'
+version: 0.1.0
+resolution: workspace
+
+environment:
+  sdk: ^3.12.2
+
+dev_dependencies:
+  coverage: ^1.15.1
+  lints: ^6.0.0
+  test: ^1.31.0

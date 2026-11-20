@@ -1,0 +1,139 @@
+# Centsy — Implementation Status
+
+**Last updated:** 2026-11-21
+**Current phase:** **Phase 2 (Financial Foundation) complete** (M2.0–M2.5). Next: the rest of Phase 1 (M1.1 app shell, M1.2 design system, M1.3 logo, M1.4 prototypes), then Phase 3.
+
+## Completed
+
+### Phase 0 — Discovery & Planning ✅ (approved 2026-11-21)
+Documentation set in `docs/`. Recommendations for D-1…D-8 approved, except D-5 (see below).
+
+### M1.0 — Repo hygiene ✅
+Verified 2026-11-21:
+- Git repository initialized (nothing committed yet).
+- Removed `ios/`, `linux/`, `macos/`, `web/` (D-4).
+- Android `namespace`/`applicationId` → `app.centsy` (**placeholder**, D-5 still open). `MainActivity` moved to `app.centsy`. Label "Centsy".
+- Windows: binary `centsy.exe`, window title and version resources "Centsy".
+- Strict analyzer settings (strict casts/inference/raw types + extra lints) for the app and the engine.
+- Pub workspace with `packages/centsy_engine`. The app depends on it by path.
+- `tool/check.ps1` quality gate: pub get, format check, analyze (`--fatal-infos`) for app + engine, engine tests, app tests, no-floating-point scan of the engine.
+- `flutter build windows --debug` ✅ → `build/windows/x64/runner/Debug/centsy.exe`
+- `flutter build apk --debug` ✅ → `build/app/outputs/flutter-apk/app-debug.apk`
+
+### M2.0 — Engine money core ✅
+`packages/centsy_engine/lib/src/money/`:
+- `Currency` + `Currencies` registry (23 currencies, exponents 0/2/3, PHP default base).
+- `Money`: int64 minor units. Checked add/subtract/negate/times (throws `MoneyOverflowException`, never wraps). Mixing currencies throws `CurrencyMismatchException`. Exact parsing that **rejects** excess precision rather than rounding. `toDecimalString` for export.
+- `allocate` / `split`: largest-remainder, deterministic, always sums exactly, sign-preserving.
+- `MoneyFormatter`: symbol, grouping, sign modes, typographic minus, configurable separators.
+- `roundDivide`: BigInt rational rounding (half-away-from-zero, half-even, down).
+- `ExchangeRate`: decimal-text rates, exact BigInt conversion across differing exponents.
+- **Tests: 99 passing** (table-driven + seeded property tests over 3 seeds × 2,000 iterations: allocation sums, split spread ≤ 1, format↔parse round-trip for every currency, additive identities, FX vs independent BigInt reference).
+
+### M2.1 — Encrypted database spike ✅ (D-2 resolved: encrypt, using sqlite3mc)
+Verified 2026-11-21 on **Windows 11 (desktop)** and **Android 17 emulator (Pixel 10 Pro, x86_64)**:
+- `lib/core/database/`: `configureEncryptedConnection`, `resolveDatabaseKey` (no-data-loss key rules), `openEncryptedDatabase`, `SecureStorageDatabaseKeyStore`, typed `DatabaseOpenException`s. Details in DATABASE_SCHEMA §5.
+- Host tests (15, Windows): cipher present, no plaintext in DB or WAL bytes, wrong key rejected with file untouched, keyless open can't read, malformed key rejected, FKs + WAL on, missing-key-with-existing-file refuses without writing, dropped-write keystore refuses before creating a DB, Drift write/close/reopen, transaction rollback on FK failure, 64-bit integer round-trip.
+- Device tests (`integration_test/database_spike_test.dart`), two separate launches on each platform: run 2 read run 1's data with the key from real secure storage; on-disk header not plaintext.
+- Release builds: `app-release.apk` contains `libsqlite3mc.so` for arm64-v8a, armeabi-v7a, x86_64. Windows Release bundles `sqlite3mc.dll`.
+- Perf sample (10k inserts / SUM): Windows ~105 ms / ~6 ms. Android emulator ~160 ms / ~7–14 ms.
+- Android Auto Backup and device transfer disabled (non-transferable Keystore key).
+- Spike-only Drift schema lives in `test/support/spike_database.dart` (not production).
+
+### M2.2 — Schema v1 + migration framework ✅
+Verified 2026-11-21:
+- `CentsyDatabase` (schema v1): currencies, profiles, accounts, categories, transactions, ledger_entries, app_settings. about 40 CHECK constraints, 8 triggers, FKs (entries cascade with their transaction; accounts/categories with entries cannot be hard-deleted). See DATABASE_SCHEMA.md.
+- Engine domain enums with frozen persisted codes (`ledger_enums.dart`, 4 tests).
+- Currencies table kept equal to the engine registry on every open.
+- Migration framework: `drift_schemas/centsy/drift_schema_v1.json` snapshot + generated verifier helpers. Preflight guard (refuse newer schema, integrity check + encrypted pre-migration backup for older, keep 3). Post-migration integrity + FK check. Typed errors thrown from `CentsyDatabase.open`.
+- **Bugs caught by the new tests before shipping:** (1) date/time CHECKs let garbage through because `date()` returns NULL and a NULL CHECK passes; fixed with `IS`. (2) SQLite `time()` accepts `24:00`; added an upper bound. (3) Drift's schema validator ignores CHECKs and triggers; added a stricter SQL comparison, mutation-tested. (4) drift_dev cannot generate tests for a column named `class`; renamed to `account_class`.
+- Tests: 39 new host tests (schema_v1 32, schema_guard 7). Gate: engine 103 + app 55, all passing.
+- Device: `integration_test/database_test.dart` on the real schema, two launches each on Windows and the Android 17 emulator: persistence ✅, encrypted file ✅, wrong-currency trigger fires ✅. Insert 5k txns / 10k entries: 194–208 ms (Windows), 201–311 ms (emulator). Balance query with join over 10k entries: 7–12 ms.
+
+### M2.3 — Write path (posting builders + use cases) ✅
+Verified 2026-11-21:
+- Engine: `CalendarDate`, `ClockTime`, `Clock`, `UuidV7Generator`, `TransactionDraft` (8 kinds), `JournalBuilder`, `JournalEntry` (balanced by construction), `LedgerRefs`, `LedgerViolation`. Details in FINANCIAL_ENGINE §10.
+- App: `LedgerService` (record / edit / delete / restore / adjustBalanceTo), `LedgerRepository` (sole writer, SQL re-check of L1), `ProfileRepository` (profile + system categories), minimal `AccountRepository.create`.
+- Every FINANCIAL_ENGINE §3 row has a test asserting exact postings (21 cases), plus 32 validation cases.
+- Property tests: engine (3 seeds × 3,000 random drafts vs an independent model) and **database** (3 seeds × 250 random record/edit/delete/restore steps with a clock that also goes backwards; stored balances must equal the model and every live transaction must balance after every step). A planted bug (balance query not excluding deleted rows) was caught at step 1–22.
+- Rollback: an FK failure or currency trigger mid-write leaves no rows. A failed edit leaves the old postings and version intact.
+- Coverage tooling added. **Engine 99.3% line coverage** (journal_builder 100%), enforced ≥ 95% by the gate.
+- Gate: engine 190 + app 78 tests passing.
+
+### M2.4 — Calculation services ✅
+Verified 2026-11-21:
+- Engine: `LedgerAggregator` (reference), `FinancialCalculator` (shared rules), `BalanceSheet`, `CashFlow`, `CurrencyTotals` with safe conversion, `DatePeriod`. 16 tests, including a hand-computed month and the net-worth identity.
+- App: `LedgerQueryRepository` (SQL aggregates), `FinancialSummaryService`.
+- **Parity:** SQL ≡ engine on 10,000 random transactions through the real service (deletes, edits, future dates, FX, nested categories, flags). A planted off-by-one-day bug was caught.
+- **Benchmark failed first, then fixed (ADR-020):** balance sheet ~1.1 s at 100k postings → 19 ms (host) after trigger-maintained date/live copies on postings, partial covering indexes, a covering-friendly query, and an 8 MB page cache. A plan test guards index use without ANALYZE stats.
+- Device (two launches each): Windows 19–20 ms + 2–3 ms; Android 17 emulator 40–78 ms + 17–20 ms (budget 150 ms combined).
+- Gate: engine 206 tests (99.6% coverage) + app 83 tests.
+
+### M2.5 — Integrity checker + category management ✅
+Verified 2026-11-21:
+- `LedgerIntegrityService`: 12 issue kinds and two depths (`ledgerOnly` for background start-up; `full` before backup, restore, migration and upload). Reports contain ids only, are capped per kind, and never trigger a repair. Each kind is tested against a deliberately corrupted database, including a physically damaged file (reported, not thrown).
+- Integrity is also asserted after the 10k-transaction parity run, after every randomized property run, and on the 100k benchmark.
+- Tuned by measurement: full check 3.7 s → 1.3 s on the host at 100k postings. Device: Windows full 0.67 s / ledger-only 0.25 s; Android emulator 0.8–1.4 s / 0.23–0.52 s.
+- `CategoryRepository` + `DefaultCategories` (16 expense with 9 sub-categories, 8 income): seed (idempotent, selectable), create, update/move, archive (cascades to children), delete (unused only). 14 tests.
+- **App coverage measured and enforced: 95.6%** (gate ≥ 85%). Engine 99.6% (gate ≥ 95%).
+- Gate: engine 206 + app 114 tests passing.
+
+## In progress
+- None.
+
+## Pending (next up)
+- M1.1 Riverpod/go_router + adaptive shell (replaces the counter template in `lib/main.dart`).
+- M1.2 design system, M1.3 logo assets, M1.4 prototypes, then Phase 3 (core application).
+
+## Code reality check
+| Item | State |
+|---|---|
+| `lib/main.dart` | Still the Flutter counter template (replaced in M1.1) |
+| App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path` |
+| Engine | Money, dates, ids, drafts, posting builder, calculation services |
+| Database | Schema v1 + migration guard + ledger write path (L1 enforced) |
+| UI / sync / billing | Not started |
+
+## Decisions
+| ID | Decision | Status |
+|---|---|---|
+| D-1 | Free limit: 5 asset accounts; cards/loans/receivables don't count | Approved |
+| D-2 | Encrypt local DB | **Done.** sqlite3mc (ChaCha20-Poly1305) instead of SQLCipher, see ADR-014 |
+| D-3 | Lifetime ₱1,299–1,499 (intro ₱999), local-Pro only | Approved (final number before Phase 6) |
+| D-4 | Remove unused platforms | Approved, **done** |
+| D-5 | Final application ID | **Open.** Placeholder `app.centsy`. Must be confirmed against an owned domain before first store upload |
+| D-6 | Logo direction B "Balanced C" | Approved (assets in M1.3) |
+| D-7 | Initialize git | Approved, **done** (no commits yet) |
+| D-8 | Windows Pro via account first, MS Store IAP later | Approved |
+
+## Known issues
+- **Nothing is committed to git yet.** The roadmap's "v1 snapshot committed" criterion is met on disk only until the first commit.
+- `test/support/spike_database.dart` (M2.1 spike schema) is still used by `encrypted_database_test.dart`. Remove when those tests move to `CentsyDatabase`.
+- First build needs network: the sqlite3 hook downloads the sqlite3mc binary from GitHub releases (sha256-verified, cached in `.dart_tool/`).
+- Key-missing / key-mismatch errors currently surface as exceptions only. The recovery UI (restore from backup) is planned for M3.1/M3.8.
+- Release build still signed with the debug key (by design until Phase 7; release blocker).
+- App/Windows icons are still Flutter defaults (M1.3).
+- `flutter pub get` reports 14 packages with newer major versions held back by Flutter SDK pins. This is informational.
+
+## Outstanding tests
+- Performance is measured on an emulator on a fast PC only. **Re-measure on a physical mid-range Android phone** before release (PRD §7).
+- Summary services are request/response. Reactive streams for the UI (Drift `watch`) come with the dashboard (M3.3).
+- No real upgrade migration has run yet (only v1 exists). The first v2 migration must add data-preserving tests with fixtures, per DATABASE_SCHEMA §3.
+- Automatic restore from a pre-migration backup is not implemented (backup is created; recovery UI is M3.8).
+- Device integration tests are run manually (`flutter test integration_test/... -d windows` and `-d <emulator> --no-uninstall`). There is no CI device runner yet.
+- Encrypted DB not yet exercised on a **physical** Android device or a real ARM build at runtime (APK packaging verified only).
+- The app test is still the template counter test (replaced in M1.1).
+
+## Architectural concerns / technical debt
+- Editing a transaction resets its postings to `uncleared`. Preserving cleared flags across edits belongs with reconciliation (M4.3). Reconciled transactions are locked meanwhile.
+- **Accounts can still be soft-deleted while they have live postings** at the SQL level (no trigger). The account-management API (M3.1) must allow deleting only unused accounts (archive otherwise). The integrity checker flags violations (`postingToDeletedAccount`).
+- **Cross-profile postings are blocked by the engine and detected by the checker, but not by a trigger.** Acceptable with one local profile; revisit before household sharing.
+- Category merge (reassign postings, then delete) is not built. Used categories can only be archived. Planned with the category UI.
+- The integrity checker is not yet wired into start-up, backup, restore or upload. Those call sites arrive with M3.1 (start-up), M3.8 (backup/restore) and Phase 5 (upload).
+- `Currencies` is a hard-coded list. Fine for now. Revisit if users need currencies outside it.
+
+## Deferred decisions
+- CRDT/sync-engine library vs custom protocol (Phase 5).
+- End-to-end encryption of cloud data (post-1.0).
+- Household sharing (post-1.0).
+- Riverpod code generation on/off (M1.1).

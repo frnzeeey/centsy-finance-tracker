@@ -1,0 +1,251 @@
+import 'dart:math';
+
+import 'package:centsy_engine/centsy_engine.dart';
+import 'package:drift/drift.dart';
+
+import '../../../core/database/centsy_database.dart';
+
+/// The only code that writes transactions and ledger entries.
+///
+/// Accepts [JournalEntry] only, which cannot be unbalanced. After every write
+/// it re-checks the balance in SQL inside the same database transaction (a
+/// second line of defence: a failure rolls everything back).
+///
+/// Callers should wrap read-validate-write sequences in [transaction] so
+/// references cannot change between validation and write.
+class LedgerRepository {
+  LedgerRepository(this._db, {required this._clock, required this._ids});
+
+  final CentsyDatabase _db;
+  final Clock _clock;
+  final IdGenerator _ids;
+
+  Future<T> transaction<T>(Future<T> Function() action) =>
+      _db.transaction(action);
+
+  /// References for building a draft: the requested live accounts and
+  /// categories, plus the profile's system categories.
+  Future<LedgerRefs> loadRefs(
+    String profileId, {
+    required Set<String> accountIds,
+    required Set<String> categoryIds,
+  }) async {
+    final accounts = accountIds.isEmpty
+        ? const <AccountRow>[]
+        : await (_db.select(
+            _db.accountTable,
+          )..where((a) => a.id.isIn(accountIds) & a.deletedAt.isNull())).get();
+    final categories =
+        await (_db.select(_db.categoryTable)..where(
+              (c) =>
+                  c.deletedAt.isNull() &
+                  (c.id.isIn(categoryIds) |
+                      (c.profileId.equals(profileId) &
+                          c.systemKey.isNotNull())),
+            ))
+            .get();
+    return MapLedgerRefs(
+      accounts: [
+        for (final a in accounts)
+          AccountRef(
+            id: a.id,
+            profileId: a.profileId,
+            kind: a.kind,
+            currency: Currencies.byCode(a.currencyCode),
+          ),
+      ],
+      categories: [
+        for (final c in categories)
+          CategoryRef(
+            id: c.id,
+            profileId: c.profileId,
+            kind: c.kind,
+            systemKey: c.systemKey,
+          ),
+      ],
+    );
+  }
+
+  Future<TransactionRow?> findTransaction(
+    String profileId,
+    String id, {
+    bool includeDeleted = false,
+  }) =>
+      (_db.select(_db.transactionTable)..where(
+            (t) =>
+                t.id.equals(id) &
+                t.profileId.equals(profileId) &
+                (includeDeleted ? const Constant(true) : t.deletedAt.isNull()),
+          ))
+          .getSingleOrNull();
+
+  Future<bool> hasReconciledEntries(String transactionId) async {
+    final row =
+        await (_db.selectOnly(_db.ledgerEntryTable)
+              ..addColumns([_db.ledgerEntryTable.id])
+              ..where(
+                _db.ledgerEntryTable.transactionId.equals(transactionId) &
+                    _db.ledgerEntryTable.clearStatus.equals(
+                      ClearStatus.reconciled.code,
+                    ),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
+  /// Inserts a new transaction and its postings. Returns the new id.
+  Future<String> insert(String profileId, JournalEntry entry) =>
+      _db.transaction(() async {
+        final id = _ids.newId();
+        final now = _clock.nowMillis();
+        await _db
+            .into(_db.transactionTable)
+            .insert(
+              TransactionTableCompanion.insert(
+                id: id,
+                createdAt: now,
+                updatedAt: now,
+                profileId: profileId,
+                type: entry.type,
+                occurredOn: entry.occurredOn.toIso(),
+                occurredTime: Value(entry.occurredTime?.toHm()),
+                payee: Value(entry.payee),
+                memo: Value(entry.memo),
+                status: Value(entry.status),
+                refundOfId: Value(entry.refundOfId),
+              ),
+            );
+        await _insertPostings(id, entry);
+        await _verifyBalanced(id);
+        return id;
+      });
+
+  /// Replaces a live transaction's fields and postings atomically and bumps
+  /// its version. Postings come back `uncleared`.
+  Future<void> replace(String profileId, String id, JournalEntry entry) =>
+      _db.transaction(() async {
+        final existing = await findTransaction(profileId, id);
+        if (existing == null) {
+          throw const LedgerValidationException(
+            LedgerViolation.missingReference,
+            'transaction',
+          );
+        }
+        await (_db.delete(
+          _db.ledgerEntryTable,
+        )..where((e) => e.transactionId.equals(id))).go();
+        await (_db.update(
+          _db.transactionTable,
+        )..where((t) => t.id.equals(id))).write(
+          TransactionTableCompanion(
+            type: Value(entry.type),
+            occurredOn: Value(entry.occurredOn.toIso()),
+            occurredTime: Value(entry.occurredTime?.toHm()),
+            payee: Value(entry.payee),
+            memo: Value(entry.memo),
+            status: Value(entry.status),
+            refundOfId: Value(entry.refundOfId),
+            updatedAt: Value(_monotonicNow(existing.updatedAt)),
+            version: Value(existing.version + 1),
+          ),
+        );
+        await _insertPostings(id, entry);
+        await _verifyBalanced(id);
+      });
+
+  /// Soft-deletes (or restores, with [deleted] false) a transaction.
+  /// Returns false if it was already in that state.
+  Future<bool> setDeleted(
+    String profileId,
+    String id, {
+    required bool deleted,
+  }) => _db.transaction(() async {
+    final existing = await findTransaction(profileId, id, includeDeleted: true);
+    if (existing == null) {
+      throw const LedgerValidationException(
+        LedgerViolation.missingReference,
+        'transaction',
+      );
+    }
+    if ((existing.deletedAt != null) == deleted) return false;
+    final now = _monotonicNow(existing.updatedAt);
+    await (_db.update(
+      _db.transactionTable,
+    )..where((t) => t.id.equals(id))).write(
+      TransactionTableCompanion(
+        deletedAt: Value(deleted ? now : null),
+        updatedAt: Value(now),
+        version: Value(existing.version + 1),
+      ),
+    );
+    return true;
+  });
+
+  /// Ledger balance of an account from live transactions dated on or
+  /// before [asOf] (all dates if null). Full calculation services are M2.4.
+  Future<Money> ledgerBalance(
+    String accountId,
+    Currency currency, {
+    CalendarDate? asOf,
+  }) async {
+    final row = await _db
+        .customSelect(
+          'SELECT COALESCE(SUM(e.amount_minor), 0) AS s FROM ledger_entries e '
+          'JOIN transactions t ON t.id = e.transaction_id '
+          'WHERE e.account_id = ? AND t.deleted_at IS NULL '
+          'AND (? IS NULL OR t.occurred_on <= ?)',
+          variables: [
+            Variable.withString(accountId),
+            Variable<String>(asOf?.toIso()),
+            Variable<String>(asOf?.toIso()),
+          ],
+          readsFrom: {_db.ledgerEntryTable, _db.transactionTable},
+        )
+        .getSingle();
+    return Money(row.read<int>('s'), currency);
+  }
+
+  Future<void> _insertPostings(String transactionId, JournalEntry entry) =>
+      _db.batch((b) {
+        b.insertAll(_db.ledgerEntryTable, [
+          for (final (i, p) in entry.postings.indexed)
+            LedgerEntryTableCompanion.insert(
+              id: _ids.newId(),
+              transactionId: transactionId,
+              lineNo: i,
+              accountId: Value(p.accountId),
+              categoryId: Value(p.categoryId),
+              amountMinor: p.amount.minorUnits,
+              currencyCode: p.amount.currency.code,
+              memo: Value(p.memo),
+              // Copies of the (live) parent, checked by trigger (ADR-020).
+              occurredOn: entry.occurredOn.toIso(),
+              isLive: true,
+            ),
+        ]);
+      });
+
+  /// Second line of defence for invariant L1, inside the write transaction.
+  Future<void> _verifyBalanced(String transactionId) async {
+    final bad = await _db
+        .customSelect(
+          'SELECT currency_code FROM ledger_entries WHERE transaction_id = ? '
+          'GROUP BY currency_code HAVING SUM(amount_minor) <> 0',
+          variables: [Variable.withString(transactionId)],
+        )
+        .get();
+    final count = await _db
+        .customSelect(
+          'SELECT count(*) AS c FROM ledger_entries WHERE transaction_id = ?',
+          variables: [Variable.withString(transactionId)],
+        )
+        .getSingle();
+    if (bad.isNotEmpty || count.read<int>('c') < 2) {
+      throw StateError('Ledger invariant violated for $transactionId');
+    }
+  }
+
+  /// Device clocks can go backwards; `updated_at` must not (CHECK).
+  int _monotonicNow(int previous) => max(_clock.nowMillis(), previous);
+}

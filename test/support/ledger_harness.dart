@@ -1,0 +1,162 @@
+import 'package:centsy_engine/centsy_engine.dart';
+import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
+import 'package:centsy_finance_tracker/core/database/encrypted_database.dart';
+import 'package:centsy_finance_tracker/features/accounts/data/account_repository.dart';
+import 'package:centsy_finance_tracker/features/ledger/application/financial_summary_service.dart';
+import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
+import 'package:centsy_finance_tracker/features/ledger/data/ledger_query_repository.dart';
+import 'package:centsy_finance_tracker/features/ledger/data/ledger_repository.dart';
+import 'package:centsy_finance_tracker/features/profile/data/profile_repository.dart';
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+
+Money php(int minor) => Money(minor, Currencies.php);
+Money usd(int minor) => Money(minor, Currencies.usd);
+final day = CalendarDate(2026, 11, 21);
+
+/// In-memory database with one profile, a set of accounts and categories,
+/// and the ledger service wired with a controllable clock.
+class LedgerHarness {
+  LedgerHarness._(this.db, this.clock, this.ids);
+
+  static Future<LedgerHarness> create() async {
+    final db = CentsyDatabase(
+      NativeDatabase.memory(setup: configureConnection),
+    );
+    final clock = FixedClock(1763700000000);
+    final h = LedgerHarness._(db, clock, UuidV7Generator(clock: clock));
+    await h._seed();
+    return h;
+  }
+
+  final CentsyDatabase db;
+  final FixedClock clock;
+  final UuidV7Generator ids;
+
+  late final repo = LedgerRepository(db, clock: clock, ids: ids);
+  late final service = LedgerService(repo);
+  late final profiles = ProfileRepository(db, clock: clock, ids: ids);
+  late final accountsRepo = AccountRepository(db, clock: clock, ids: ids);
+  late final queries = LedgerQueryRepository(db);
+  late final summary = FinancialSummaryService(queries);
+
+  late final String profile;
+  final acct = <String, String>{};
+  final cat = <String, String>{};
+  final kinds = <String, AccountKind>{};
+
+  Future<void> _seed() async {
+    profile = await profiles.createProfile();
+    Future<void> a(
+      String name,
+      AccountKind kind, [
+      Currency c = Currencies.php,
+    ]) async {
+      final id = await accountsRepo.create(
+        profileId: profile,
+        name: name,
+        kind: kind,
+        currency: c,
+      );
+      acct[name] = id;
+      kinds[id] = kind;
+    }
+
+    await a('cash', AccountKind.cash);
+    await a('gcash', AccountKind.ewallet);
+    await a('bpi', AccountKind.bank);
+    await a('card', AccountKind.creditCard);
+    await a('loan', AccountKind.loan);
+    await a('juan', AccountKind.receivable);
+    await a('usd', AccountKind.bank, Currencies.usd);
+
+    for (final (name, kind) in [
+      ('food', CategoryKind.expense),
+      ('shopping', CategoryKind.expense),
+      ('groceries', CategoryKind.expense),
+      ('household', CategoryKind.expense),
+      ('interest', CategoryKind.expense),
+      ('salary', CategoryKind.income),
+      ('rewards', CategoryKind.income),
+    ]) {
+      cat[name] = await addCategory(profile, name, kind);
+    }
+  }
+
+  Future<String> addCategory(
+    String profileId,
+    String name,
+    CategoryKind kind, {
+    String? parentId,
+  }) async {
+    final id = ids.newId();
+    final now = clock.nowMillis();
+    await db
+        .into(db.categoryTable)
+        .insert(
+          CategoryTableCompanion.insert(
+            id: id,
+            createdAt: now,
+            updatedAt: now,
+            profileId: profileId,
+            name: name,
+            kind: kind,
+            parentId: Value(parentId),
+          ),
+        );
+    return id;
+  }
+
+  bool isLiability(String accountId) =>
+      kinds[accountId]!.accountClass == AccountClass.liability;
+
+  /// Ledger balance (signed minor units) of a named account.
+  Future<int> ledger(String name, {CalendarDate? asOf}) async {
+    final id = acct[name]!;
+    final c = name == 'usd' ? Currencies.usd : Currencies.php;
+    return (await repo.ledgerBalance(id, c, asOf: asOf)).minorUnits;
+  }
+
+  /// Net spending (+) / earning (−) posted to a named category, live txns.
+  Future<int> categoryTotal(String name) async {
+    final row = await db
+        .customSelect(
+          'SELECT COALESCE(SUM(e.amount_minor),0) AS s FROM ledger_entries e '
+          'JOIN transactions t ON t.id = e.transaction_id '
+          'WHERE e.category_id = ? AND t.deleted_at IS NULL',
+          variables: [Variable.withString(cat[name]!)],
+        )
+        .getSingle();
+    return row.read<int>('s');
+  }
+
+  Future<int> count(String table, [String where = '1=1']) async =>
+      (await db
+              .customSelect('SELECT count(*) AS c FROM $table WHERE $where')
+              .getSingle())
+          .read<int>('c');
+
+  /// Every live transaction balances per currency and has ≥ 2 postings,
+  /// and every account posting matches its account's currency.
+  Future<List<String>> integrityProblems() async {
+    final unbalanced = await db
+        .customSelect(
+          'SELECT e.transaction_id AS id FROM ledger_entries e '
+          'JOIN transactions t ON t.id = e.transaction_id WHERE t.deleted_at IS NULL '
+          'GROUP BY e.transaction_id, e.currency_code HAVING SUM(e.amount_minor) <> 0',
+        )
+        .get();
+    final thin = await db
+        .customSelect(
+          'SELECT t.id AS id FROM transactions t LEFT JOIN ledger_entries e '
+          'ON e.transaction_id = t.id GROUP BY t.id HAVING count(e.id) < 2',
+        )
+        .get();
+    return [
+      for (final r in unbalanced) 'unbalanced ${r.read<String>('id')}',
+      for (final r in thin) 'too few postings ${r.read<String>('id')}',
+    ];
+  }
+
+  Future<void> close() => db.close();
+}

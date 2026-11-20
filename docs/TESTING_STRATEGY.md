@@ -1,0 +1,54 @@
+# Centsy — Testing Strategy
+
+## 1. Layers
+
+| Layer | Tooling | Runs |
+|---|---|---|
+| Engine unit + property tests | `package:test` in `packages/centsy_engine` | Every change (seconds) |
+| Repository/DB tests | Drift in-memory `NativeDatabase.memory()` | Every change |
+| Migration tests | `drift_dev` schema snapshots + generated verifier, fixture DBs per version | Every schema change |
+| Widget + golden tests | `flutter_test`, goldens per theme × width (compact/expanded) | Every change |
+| Integration | `integration_test` on Android emulator **and** Windows desktop, separately | Per milestone + before release |
+| Sync server tests | Local Supabase (Docker) + Deno tests for edge functions; Dart client against it | Phase 5+ |
+| Manual exploratory | Checklists per milestone | Per milestone |
+
+> On Android, `flutter test integration_test` **uninstalls the app after the run by default**, which wipes its data. Persistence tests across launches must pass `--no-uninstall` (found in M2.1).
+
+Gate for every change: `dart format --set-exit-if-changed`, `flutter analyze` (zero warnings), all tests green. **A failing financial or migration test blocks progress** (no skipping).
+
+## 2. Financial tests (engine)
+
+- Table-driven: every scenario in FINANCIAL_ENGINE §3 asserts postings, account balances, income, expense, cash flow, net worth.
+- **Property-based** (random op sequences, seeded and reproducible): after any sequence of create/edit/delete/transfer/refund/split, (1) L1 holds, (2) Σ category postings = −Σ account postings for non-equity flows, (3) reports equal recomputation from scratch, (4) transfers never change income/expense.
+- Money: parse/format round-trip for exponents 0/2/3, rejection of excess decimals, overflow detection, negative zero, large values.
+- Allocation: largest remainder sums exactly. Deterministic remainder distribution.
+- FX: conversion rounding, missing rate → per-currency totals.
+- Credit card: purchase + repayment = one expense. Refund after repayment. Statement balance/due date across month ends (28/29/30/31).
+- Debts: interest split, partial repayments, overpayment flips sign (warning).
+- Budgets: parent/child rollup, refunds reduce utilization, month boundaries, leap year.
+- Recurring: monthly on 31st (clamps to month end), deterministic IDs, double generation produces no duplicates, DST-independence (date-only).
+- SQL-vs-Dart parity: the same dataset computed by SQL aggregates and by pure engine yields identical figures.
+
+## 3. Database tests
+
+Foreign keys enforced. Rollback on mid-write exception leaves no partial transaction. Unique constraints (occurrence key). Soft-delete exclusion. Each migration path vN→latest on fixtures, with integrity check afterwards. Backup→restore round-trip equality (row-by-row). Corrupted/newer-version backup rejected with the current DB intact.
+
+## 4. Guest-mode tests
+
+Integration test with **networking disabled**: onboarding → accounts → transactions → budget → backup → wipe → restore → restart preserves everything. Assert zero network sockets opened (test HTTP override throws on any call).
+
+## 5. Cloud tests (Phase 5)
+
+Full matrix in CLOUD_SYNC_ARCHITECTURE §10, plus migration idempotency (kill at every step, rerun, compare digests).
+
+## 6. Monetization tests (Phase 6)
+
+Fake billing adapter + fake verifier: free limits at boundary (5th vs 6th account), downgrade keeps data editable, expiry + grace, offline token validity, tampered token rejected, restore purchases, lifetime vs cloud scope, refund revocation.
+
+## 7. Platform
+
+Android and Windows each run the integration suite. Windows-specific: window resize across breakpoints, keyboard shortcuts, file dialogs, high-DPI (150%/200%), secure storage. Android-specific: back gesture, notification permission (13+), process death restoration, small screen (360 dp) at 200% font.
+
+## 8. Coverage targets
+
+Engine ≥ 95% lines (100% of posting builders), **enforced by `tool/check.ps1`** since M2.3 (currently 99.3%; `journal_builder.dart` 100%). Data layer ≥ 85%, **enforced by the gate** since M2.5 (lib/ excluding generated code, the Drift table DSL and main.dart; currently 95.6%). UI: goldens for every core component + key screens.

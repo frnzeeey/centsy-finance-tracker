@@ -1,0 +1,166 @@
+# Centsy — Database Schema (v1 proposal)
+
+**Engine:** SQLite via Drift. `PRAGMA foreign_keys = ON`, `journal_mode = WAL`.
+**Status:** Schema **v1 implemented** (M2.2, 2026-11-21) for: currencies, profiles, accounts, categories, transactions, ledger_entries, app_settings. Code: `lib/core/database/tables/tables.dart`, triggers in `lib/core/database/schema_triggers.drift`, snapshot `drift_schemas/centsy/drift_schema_v1.json`. The other tables below are still **design** and arrive by migration in their milestones (marked _later_).
+
+## 1. Conventions
+
+| Convention | Rule |
+|---|---|
+| Primary keys | `id TEXT` UUIDv7 (time-ordered, globally unique, sync-safe, index-friendly) |
+| Money | `amount_minor INTEGER NOT NULL` + `currency_code TEXT NOT NULL` |
+| Calendar dates | `TEXT` `YYYY-MM-DD` (financial date) |
+| Timestamps | `INTEGER` UTC epoch ms (`created_at`, `updated_at`, `deleted_at`) |
+| Soft delete | `deleted_at INTEGER NULL` on every synced table |
+| Sync metadata | `version INTEGER NOT NULL DEFAULT 1` (local edit counter) and `server_version INTEGER NULL` (last server-acknowledged version) on every synced table |
+| Ownership | `profile_id TEXT NOT NULL` on every synced top-level table |
+| Enums | `TEXT` with `CHECK (col IN (...))`. Readable in exports, migration-safe |
+| Booleans | `INTEGER CHECK (col IN (0,1))` |
+
+"Synced" tables are marked **[S]**. Local-only tables are marked **[L]**.
+
+## 2. Tables
+
+### profiles [S]
+`id`, `display_name`, `base_currency`, `remote_user_id NULL`, `cloud_enabled`, timestamps.
+One local profile exists from first launch (guest). Its UUID becomes the cloud profile ID on migration (CLOUD_SYNC §4).
+
+### currencies [L, seeded]
+`code PK` (ISO 4217), `exponent`, `symbol`, `name`. Reference data shipped with the app.
+
+### accounts [S]
+| Column | Notes |
+|---|---|
+| `id`, `profile_id` | |
+| `name` | |
+| `kind` | `cash, bank, ewallet, savings, credit_card, loan, receivable, investment, other_asset, other_liability` |
+| `account_class` | `asset, liability`, derived from kind, CHECK-enforced consistent (stored so SQL can aggregate by class). Named `account_class`, not `class`: drift_dev's schema-test generator emits invalid Dart for a column called `class` |
+| `currency_code` | FK currencies. **Immutable after first entry** |
+| `institution`, `icon`, `color`, `sort_order`, `notes` | display |
+| `include_in_net_worth`, `is_spendable`, `is_archived` | flags |
+| `credit_limit_minor NULL`, `statement_day NULL`, `due_day NULL` | credit cards |
+Index: `(profile_id, is_archived, sort_order)`.
+
+### categories [S]
+`id`, `profile_id`, `parent_id NULL` (FK self, max depth 2), `name`, `kind` (`income, expense, equity`), `system_key NULL` (`opening_balance, adjustment, fx_clearing`; UNIQUE per profile), `icon`, `color`, `is_archived`, `sort_order`.
+System equity categories are seeded per profile, hidden from pickers, and undeletable.
+
+### transactions [S]
+| Column | Notes |
+|---|---|
+| `id`, `profile_id` | |
+| `type` | `income, expense, transfer, refund, adjustment, opening_balance, card_payment, debt_lend, debt_collect, debt_borrow, debt_repay, fx` |
+| `occurred_on`, `occurred_time NULL` | financial date / optional local time |
+| `payee NULL`, `memo NULL` | |
+| `status` | `posted, pending` (pending = recurring awaiting confirmation) |
+| `refund_of_id NULL` | FK transactions |
+| `recurring_template_id NULL` | FK recurring_templates (_later_, with recurring_templates) |
+| `recurring_occurrence_key NULL` | UNIQUE. `template_id:YYYY-MM-DD` (_later_) |
+| `import_hash NULL` | duplicate detection for future imports (_later_) |
+v1 indexes: `(profile_id, occurred_on)`, `(refund_of_id)`. v1 CHECKs: real calendar date (`date(x) IS x`), `HH:MM` time below `24:00`, payee ≤ 200, memo ≤ 1000, `refund_of_id` only on refunds and never to itself.
+
+### ledger_entries [child of transactions; synced only inside the transaction aggregate]
+Entries have **no sync columns** (no `created_at`, `deleted_at` or `version`). Their deleted state is the parent transaction's, and editing a transaction replaces its entries atomically. Balance queries join `transactions` to filter `deleted_at IS NULL` and `occurred_on`.
+
+**Copies for read performance (M2.4, ADR-020):** `occurred_on` and `is_live` (= parent `deleted_at IS NULL`) are copied from the transaction. Triggers `ledger_entries_copy_check_insert`/`_update` reject mismatches, and `transactions_propagate_to_entries` updates them when the transaction's date or deletion changes. Partial covering indexes: `ledger_entries_live_account_balance (account_id, occurred_on, amount_minor) WHERE is_live = 1 AND account_id IS NOT NULL` and `ledger_entries_live_category_period (occurred_on, category_id, currency_code, amount_minor) WHERE is_live = 1 AND category_id IS NOT NULL`. A schema test asserts the queries use them.
+| Column | Notes |
+|---|---|
+| `id`, `transaction_id` | FK transactions `ON DELETE CASCADE` (hard delete only at purge) |
+| `line_no` | ordering within transaction |
+| `account_id NULL` | FK accounts |
+| `category_id NULL` | FK categories |
+| `amount_minor`, `currency_code` | signed, debit-positive |
+| `memo NULL` | per-split note |
+| `clear_status` | `uncleared, cleared, reconciled` |
+| `reconciliation_id NULL` | FK reconciliations (_later_) |
+`CHECK ((account_id IS NULL) <> (category_id IS NULL))`
+v1 indexes: `(account_id)`, `(category_id)`, and `UNIQUE (transaction_id, line_no)` (also serves transaction lookups). v1 CHECKs: exactly one target, `amount_minor <> 0`, category postings must stay `uncleared`, memo ≤ 500. Trigger: account postings must use the account's currency.
+**Invariant L1 (Σ = 0 per currency per transaction)** cannot be expressed as a SQLite constraint. It is enforced by the single write path in the engine repository and verified by `LedgerIntegrityService`. Entries sync **as part of their transaction aggregate**, never independently.
+
+> The master spec's `transaction_splits` table is intentionally replaced by multi-line category postings (ADR-005). `debt_payments` is replaced by ledger transactions against the debt's backing account (ADR-007).
+
+### Triggers and partial indexes (v1, `schema_triggers.drift`; 11 triggers)
+| Trigger | Rule |
+|---|---|
+| `accounts_currency_class_immutable` | Account currency and class cannot change once it has entries |
+| `ledger_entries_currency_insert` / `_update` | Account postings must use the account's currency |
+| `categories_parent_insert` / `_update` | Parent must be top-level, non-system, same kind and profile. A category with children cannot become a child |
+| `categories_kind_immutable` | Kind cannot change once the category has children or entries |
+| `categories_system_no_delete` / `_no_soft_delete` | System categories cannot be deleted, soft-deleted or re-keyed |
+| `ledger_entries_copy_check_insert` / `_update` | Entry `occurred_on`/`is_live` must equal the parent transaction |
+| `transactions_propagate_to_entries` | Date or deletion changes on a transaction update its entries' copies |
+
+Enum columns store stable codes (`CodedEnum.code` in the engine, e.g. `credit_card`), never Dart names. A CHECK on each column lists the allowed codes, and tests assert they match the enums.
+
+### debts [S]
+`id`, `profile_id`, `account_id` (UNIQUE FK; the receivable or loan account), `direction` (`owed_to_me, i_owe`), `counterparty`, `original_principal_minor`, `interest_rate_bps NULL`, `due_on NULL`, `notes`.
+Repayment history = ledger transactions on `account_id`.
+
+### budgets [S] / budget_lines [S]
+- `budgets`: `id`, `profile_id`, `name`, `period_type` (`monthly`; `weekly`/`custom` Pro), `starts_on`, `currency_code`, `rollover` (Pro), `is_archived`.
+- `budget_lines`: `id`, `budget_id`, `category_id`, `limit_minor`. UNIQUE `(budget_id, category_id)`.
+
+### savings_goals [S] / goal_allocations [S]
+- `savings_goals`: `id`, `profile_id`, `name`, `target_minor`, `currency_code`, `target_on NULL`, `mode` (`linked_account, allocations`), `linked_account_id NULL`, `status` (`active, achieved, archived`), `icon`, `color`.
+- `goal_allocations`: `id`, `goal_id`, `amount_minor` (signed), `occurred_on`, `note`. **Earmarks only. They never affect the ledger.**
+
+### recurring_templates [S] / recurring_template_lines [S]
+- `recurring_templates`: `id`, `profile_id`, `name`, `type`, `rule` (RRULE subset text: `FREQ`, `INTERVAL`, `BYMONTHDAY`, `BYDAY`), `starts_on`, `ends_on NULL`, `next_due_on`, `auto_post`, `remind_days_before`, `is_paused`.
+- `recurring_template_lines`: same shape as ledger_entries minus clearing fields.
+
+### reconciliations [S]
+`id`, `account_id`, `statement_on`, `statement_balance_minor`, `status` (`in_progress, completed`), `completed_at`.
+
+### exchange_rates [S]
+`id`, `profile_id`, `base_code`, `quote_code`, `rate TEXT` (decimal string), `as_of`, `source` (`manual`, later `provider`). UNIQUE `(profile_id, base_code, quote_code, as_of)`.
+
+### attachments [S metadata; blob synced separately, Pro]
+`id`, `transaction_id`, `file_name`, `mime_type`, `size_bytes`, `sha256`, `local_path`, `remote_key NULL`, `upload_state`.
+
+### app_settings
+`key PK`, `value TEXT`, `scope` (`device` [L] or `profile` [S]).
+
+### devices [S]
+`id`, `profile_id`, `name`, `platform`, `created_at`, `last_seen_at`.
+
+### Sync infrastructure [L]
+- `sync_outbox`: `seq INTEGER PK AUTOINCREMENT`, `change_id TEXT UNIQUE` (UUIDv7, idempotency key), `entity`, `entity_id`, `op` (`upsert, delete`), `base_server_version`, `payload JSON`, `hlc`, `attempts`, `last_error`.
+- `sync_state`: key/value (`device_id`, `pull_cursor`, `last_success_at`).
+- `sync_conflicts`: `id`, `entity`, `entity_id`, `local_payload`, `remote_payload`, `detected_at`, `resolved_at NULL`, `resolution NULL`.
+
+### subscription_entitlements [L cache]
+`id`, `entitlement` (e.g. `pro`), `source` (`play, msstore, server`), `product_id`, `status`, `expires_at NULL`, `grace_until NULL`, `signed_token`, `verified_at`. **This is a cache of a server-signed token, never a source of truth** (FREEMIUM §6).
+
+## 3. Migrations
+
+- **Workflow:** bump `CentsyDatabase.latestSchemaVersion` → `dart run build_runner build` → `dart run drift_dev make-migrations` (writes `drift_schemas/centsy/drift_schema_vN.json` and the step-by-step helpers) → implement the step → `dart run drift_dev schema generate drift_schemas/centsy test/drift/centsy/generated` → add data-preserving migration tests. **Never edit a released snapshot.**
+- **Snapshot check:** Drift's `migrateAndValidate` compares columns but **not CHECK constraints or triggers** (found in M2.2). `schema_v1_test.dart` therefore also compares the canonicalised `sqlite_master` SQL of a fresh DB with one built from the snapshot. A mutation test confirmed it catches a stale snapshot.
+- **Before every migration (implemented):** a preflight on a short-lived isolate opens the file, verifies the key, and runs `guardSchemaVersion`: a file **newer** than the app → `DatabaseNewerThanAppException` (file untouched); an **older** file → `PRAGMA integrity_check` (failure → `DatabaseCorruptException`, no migration), then an encrypted `VACUUM INTO` snapshot in `backups/` (newest 3 kept). Verified the backup is encrypted with the same key and complete.
+- **After a migration (implemented):** `integrity_check` + `foreign_key_check` in `beforeOpen`. Failure throws at startup.
+- **Not yet implemented:** automatic restore from the pre-migration backup on failure. The backup is kept and the error surfaces; the recovery UI is M3.8.
+- **Version pin:** drift 2.34.0 / drift_dev 2.34.0. Newer drift_dev needs `analyzer` ≥ 13, which conflicts with this Flutter SDK's pinned test packages. drift and drift_dev must be the same release (drift_dev 2.34.0 does not compile against drift 2.34.4).
+- Destructive migrations (dropping columns or data) require explicit approval (rule 20) and a documented data-preservation path.
+- The remote Postgres schema carries a `schema_version`. Clients refuse to sync if `client_schema < server_min_supported` (they prompt to update) and never write fields they don't understand.
+
+## 4. Data minimization
+
+No full card numbers (optional last-4 only), no bank credentials, no government IDs. Account numbers are not collected.
+
+## 5. Encryption at rest (implemented in M2.1)
+
+- **Engine:** SQLite3 Multiple Ciphers (sqlite3mc), bundled by `package:sqlite3` build hooks (`hooks.user_defines.sqlite3.source: sqlite3mc` in `pubspec.yaml`). Verified: sqlite3mc 2.5.0 / SQLite 3.53.4, default cipher **ChaCha20-Poly1305**.
+- **Key:** 32 random bytes from `Random.secure()`, hex-encoded, applied with `PRAGMA hexkey`. Stored only in platform secure storage (`flutter_secure_storage`: Android Keystore; Windows AES-GCM with the key in Credential Manager). Never logged, never in backups.
+- **Connection setup** (`lib/core/database/encrypted_database.dart`), run on every connection:
+  1. Refuse to open if the SQLite build has no cipher (`PRAGMA cipher` empty). **Never falls back to plaintext.**
+  2. Apply key, then read `sqlite_master` to fail fast on a wrong key.
+  3. `foreign_keys = ON`, `journal_mode = WAL`, `synchronous = NORMAL`.
+- **No-data-loss key rules:**
+
+| Key in storage | DB file exists | Behaviour |
+|---|---|---|
+| yes | any | Use key. Wrong key → `DatabaseKeyMismatchException`, file untouched |
+| no | no | First run: generate, write, **read back and compare**, then create DB. Read-back mismatch → `DatabaseKeyPersistenceException`, no DB created |
+| no | yes | `DatabaseKeyMissingException`. **File is never deleted or overwritten.** UI (M3.1) will offer restore-from-backup |
+
+- **Android Auto Backup and device transfer are disabled** (`allowBackup=false` + exclusion rules). A transferred DB without its non-transferable Keystore key would be unreadable. Data moves via Centsy backups (M3.8), which must export decrypted content re-encrypted with the user's passphrase.
+- Uninstalling the app deletes the DB and key on Android. Centsy backups are the only recovery path, and onboarding/settings must say so.

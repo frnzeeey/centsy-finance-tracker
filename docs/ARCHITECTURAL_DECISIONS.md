@@ -1,0 +1,116 @@
+# Centsy — Architectural Decision Records
+
+Status values: **Proposed** (awaiting approval) · **Accepted** · **Superseded**.
+
+---
+### ADR-001 Product name "Centsy"
+**Status:** Accepted (locked by product owner, trademark check pending)
+The master prompt mixes "Saldora", "Censty", and "Centsy". The locked decision is Centsy. All docs and code use it.
+
+### ADR-002 Flutter + Dart; Android and Windows only
+**Status:** Accepted
+One codebase, shared engine. iOS/macOS/Linux/web are unsupported. Web is excluded because 53-bit `int` breaks minor-unit guarantees. The unused platform folders were removed on 2026-11-21 (D-4).
+
+### ADR-003 Financial engine as a pure Dart workspace package
+**Status:** Accepted (2026-11-21)
+`packages/centsy_engine` has no Flutter/Drift imports. This makes "no financial logic in widgets" structurally enforced, and its tests run in seconds.
+*Alternative:* `lib/domain` folder only. Rejected because nothing prevents UI imports from creeping in.
+
+### ADR-004 Double-entry ledger (transactions + ledger_entries)
+**Status:** Accepted (2026-11-21)
+Every transaction's postings sum to zero per currency. Categories are nominal accounts. Reports derive from category postings only.
+*Alternatives:* single-row `amount + from/to account` model. Simpler, but transfers, card payments, splits, refunds, and FX each need special-case logic in every report, which is the main source of double-counting bugs.
+*Cost:* slightly more complex writes, hidden behind use cases.
+
+### ADR-005 Splits are multi-line postings; no `transaction_splits` table
+**Status:** Accepted (2026-11-21)
+A split is just a transaction with several category entries. A separate table would duplicate the ledger and need its own reconciliation rule.
+
+### ADR-006 Balances computed from entries, no stored running balances (initially)
+**Status:** Accepted (2026-11-21); amended by ADR-020 after the M2.4 benchmark
+SQL aggregates over indexed entries. This avoids cache-invalidation bugs. Cached balances are introduced only if the 100k benchmark fails targets, and must then be verifiable by the integrity checker.
+
+### ADR-007 Debts are accounts; no `debt_payments` table
+**Status:** Accepted (2026-11-21)
+Loans (liability) and receivables (asset) are accounts with a `debts` metadata row. Repayments are ledger transactions, so debt history and balances use the same machinery as everything else.
+
+### ADR-008 UUIDv7 primary keys; UUIDv5 for recurring occurrences
+**Status:** Accepted (2026-11-21)
+UUIDv7 keys are globally unique offline and time-ordered for index locality. Deterministic v5 IDs make recurring generation idempotent across restarts and devices.
+
+### ADR-009 Sync: aggregate-level outbox + server sequence cursor + optimistic concurrency
+**Status:** Accepted (2026-11-21)
+See CLOUD_SYNC_ARCHITECTURE. Correctness never depends on device clocks. Transactions conflict explicitly instead of last-write-wins.
+*Alternatives:* CRDT library or PowerSync/ElectricSQL. Deferred. They are powerful, but they add a dependency to the most critical data path, and their merge semantics do not match the requirement for explicit financial conflict handling. Re-evaluate in Phase 5.
+
+### ADR-010 Cloud data not end-to-end encrypted in v1.0
+**Status:** Accepted (2026-11-21)
+Server-side validation (L1, ownership) and account recovery need readable data. RLS + platform encryption at rest are used. E2EE is a possible post-1.0 Pro option.
+
+### ADR-011 Supabase as optional backend
+**Status:** Accepted (2026-11-21)
+Auth + Postgres RLS + Edge Functions + Storage, with an open-source/self-hostable exit path. The domain remains provider-independent via repository/sync interfaces.
+
+### ADR-012 Server-signed entitlement tokens
+**Status:** Accepted (2026-11-21)
+Pro is proven by an Ed25519-signed token from the verification server, cached with an offline grace period. Client flags are never trusted.
+
+### ADR-013 Bundled Inter font, no runtime font fetching
+**Status:** Accepted (2026-11-21)
+Offline-first and privacy (no Google Fonts request on launch).
+
+### ADR-014 Local DB encryption with SQLite3 Multiple Ciphers
+**Status:** Accepted (2026-11-21, after the M2.1 spike passed on Windows and Android)
+The database is encrypted at rest with sqlite3mc (ChaCha20-Poly1305), using a 256-bit random key held in platform secure storage. See DATABASE_SCHEMA §5.
+*Why sqlite3mc over SQLCipher* (both are offered by `package:sqlite3` hooks): MIT licence, tracks current SQLite (SQLCipher builds may lag), and no OpenSSL dependency on Windows/Android. SQLCipher remains a drop-in fallback by changing one hook setting. Existing encrypted files would then need a cipher migration.
+*Measured cost:* +~2 MB native library per ABI. 10k inserts ~105 ms (Windows) / ~160 ms (Android emulator). Aggregate over 10k rows < 15 ms.
+
+
+### ADR-015 Stable enum codes, enforced twice
+**Status:** Accepted (2026-11-21)
+Domain enums implement `CodedEnum` with an explicit persisted `code` (snake_case). Renaming a Dart identifier can never change stored data. Each enum column also has a literal SQL CHECK, and tests insert every enum value (and reject a bogus one) so the two cannot drift apart. A "frozen codes" test makes any code change a deliberate act.
+
+### ADR-016 Database integrity rules live in the database
+**Status:** Accepted (2026-11-21)
+Rules that protect financial meaning (currency/class immutability once used, posting currency = account currency, category nesting and kind immutability, system categories undeletable) are SQLite triggers, not only app checks. A future bug in a repository or sync merge cannot violate them. Ledger balance (L1) stays in the write path and the integrity checker because SQLite cannot check a multi-row sum at commit.
+
+### ADR-017 Pin drift / drift_dev 2.34.0
+**Status:** Accepted (2026-11-21)
+drift_dev ≥ 2.34.6 requires analyzer ≥ 13, incompatible with the test packages pinned by the Flutter 3.44.8 SDK. drift_dev 2.34.0 must be paired with drift 2.34.0 (it uses drift internals). Revisit on each Flutter SDK upgrade.
+
+
+### ADR-018 Drafts in display terms, ledger signs only inside the engine
+**Status:** Accepted (2026-11-21)
+Callers describe intent with `TransactionDraft`s using positive amounts (and "amount owed" for liabilities). `JournalBuilder` alone converts to debit-positive postings. Sign errors are confined to one tested file (100% coverage, every FINANCIAL_ENGINE §3 row, property tests against an independent model) instead of every screen.
+
+### ADR-019 Service owns the transaction; repository re-verifies
+**Status:** Accepted (2026-11-21)
+`LedgerService` runs reference loading, building and writing in one database transaction (drift savepoints for nested calls), so a reference cannot change between validation and write. `LedgerRepository` still re-checks L1 in SQL before commit as defence in depth.
+
+
+### ADR-020 Date/live copies on postings + partial covering indexes (revisits ADR-006)
+**Status:** Accepted (2026-11-21)
+The M2.4 benchmark failed ADR-006's original design: at 50k transactions / 100k postings, the balance-sheet query took ~1.1 s (budget 150 ms for the dashboard). It joined every transaction to its postings, re-decrypting most of the 42 MB file through a 2 MB cache.
+Decision: keep computing from postings (no cached running balances that go stale on back-dated edits). `ledger_entries` gets trigger-enforced copies of the parent's `occurred_on` and `deleted_at IS NULL` (`is_live`). Two partial covering indexes cover live postings only: `(account_id, occurred_on, amount_minor)` and `(occurred_on, category_id, currency_code, amount_minor)`. Insert/update triggers reject a copy that disagrees with its transaction, and an AFTER UPDATE trigger on `transactions` propagates date and deletion changes, so the copies cannot drift. The parity test also reads date/deletion from `transactions`, so it checks the copies too.
+Also: the balance query takes currency from `accounts` (selecting `e.currency_code` made the index non-covering: 1.1 s → 39 ms); a unary `+` on the category IN-list keeps the plan independent of ANALYZE statistics; page cache raised to 8 MB.
+Result: host 19 ms + 3 ms; Android emulator 40–78 ms + 17–20 ms. Re-measure on a physical mid-range phone before release.
+
+
+### ADR-021 Integrity checks: two depths, never auto-repair
+**Status:** Accepted (2026-11-21)
+A full check (SQLite structure + foreign keys + ledger rules) reads and decrypts the whole file: ~0.7–1.4 s at 100k postings. The ledger-only depth (~0.25–0.5 s) runs at app start in the background; the full depth gates backup, restore, migration and cloud upload. The checker never modifies data: repairs of financial records must be explicit and user-visible. Query shapes were tuned with measurements (sequential scan for L1 sums, index-only counts, one merged pass over postings), taking the full check from 3.7 s to 1.3 s on the host.
+
+---
+## Dependency log
+| Package | Version | Licence | Added in | Justification |
+|---|---|---|---|---|
+| `test` (dev, engine) | ^1.31.0 | BSD-3 | M2.0 | Official Dart test runner for the pure-Dart engine package |
+| `lints` (dev, engine) | ^6.0.0 | BSD-3 | M2.0 | Official Dart lint set (flutter_lints equivalent for non-Flutter packages) |
+| `drift` | 2.34.0 (pinned, ADR-017) | MIT | M2.1 | Typed SQLite access, streams, migrations tooling (ADR in SYSTEM_ARCHITECTURE §4) |
+| `drift_dev` (pinned 2.34.0), `build_runner` (dev) | 2.34.0, ^2.15.1 | MIT, BSD-3 | M2.1 | Drift code generation and schema snapshots |
+| `sqlite3` | ^3.5.2 | MIT | M2.1 | FFI bindings. Build hook bundles sqlite3mc binaries (downloaded from GitHub releases, sha256-verified, SLSA L3 attested) |
+| SQLite3 Multiple Ciphers (native, via hook) | 2.5.0 | MIT | M2.1 | Encryption at rest (ADR-014) |
+| `flutter_secure_storage` | ^11.2.0 | BSD-3 | M2.1 | DB key storage (Keystore / Credential Manager + AES-GCM) |
+| `path_provider`, `path` | ^2.1.6, ^1.9.1 | BSD-3 | M2.1 | App support directory, path handling |
+| `integration_test` (dev, SDK) | SDK | BSD-3 | M2.1 | On-device tests (Android + Windows) |
+| `coverage` (dev, engine) | ^1.15.1 | BSD-3 | M2.3 | Line coverage for the engine. The gate enforces >= 95% |

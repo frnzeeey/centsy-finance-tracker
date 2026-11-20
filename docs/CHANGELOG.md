@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to Centsy are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+- 2026-11-21 M2.5: `LedgerIntegrityService` (12 checks, ledger-only and full depths) and category management (`CategoryRepository`, Philippine starter categories). App coverage gate (>= 85%, currently 95.6%). **Phase 2 complete.**
+- 2026-11-21 M2.4: calculation services: balance sheet (assets, liabilities, net worth, available to spend) and cash flow (income, expenses, net, by category), multi-currency totals that never assume 1:1. SQL/engine parity test (10k transactions) and 100k-posting benchmark.
+- 2026-11-21 M2.3: ledger write path: engine drafts + `JournalBuilder` + balanced-by-construction `JournalEntry`. App `LedgerService`/`LedgerRepository`, profile creation with system categories, account creation. UUIDv7 ids, calendar dates, injectable clock. Engine coverage gate (≥ 95%, currently 99.3%).
+- 2026-11-21 M2.2: schema v1 (`CentsyDatabase`): 7 tables, CHECK constraints, integrity triggers, enum code converters, v1 schema snapshot, pre-migration guard with encrypted backups, post-migration checks, strict snapshot test. On-device test on the real schema.
+- 2026-11-21 M2.2: engine `ledger_enums.dart` (AccountKind, AccountClass, CategoryKind, SystemCategoryKey, TransactionType, TransactionStatus, ClearStatus) with frozen persisted codes.
+- 2026-11-21 M2.1: encrypted local database layer: sqlite3mc via `package:sqlite3` hooks, key in platform secure storage, no-data-loss key handling, Drift integration. 15 host tests + on-device persistence tests on Windows and Android.
+- 2026-11-21 M2.0: `centsy_engine` money core: `Currency` registry, `Money` (int64 minor units, overflow-checked, currency-safe), exact parsing, `MoneyFormatter`, largest-remainder allocation, BigInt rounding, `ExchangeRate` conversion. 99 tests.
+- 2026-11-21 M1.0: pub workspace with `packages/centsy_engine`, strict analyzer settings, `tool/check.ps1` quality gate, git repository.
+- 2026-11-21: Phase 0 planning documentation (`docs/`).
+
+### Changed
+- 2026-11-21 M2.4 (schema v1, unreleased): `ledger_entries` gains trigger-maintained `occurred_on`/`is_live` copies and two partial covering indexes; page cache 8 MB (ADR-020). v1 snapshot regenerated.
+- 2026-11-21 M2.2: drift/drift_dev pinned to 2.34.0 (ADR-017). `openEncryptedDatabase` now verifies the key and schema version in a preflight isolate, so open failures throw typed exceptions immediately.
+- 2026-11-21 M2.1: Android Auto Backup and device-to-device transfer disabled for app data.
+- 2026-11-21 M1.0: Android application ID/namespace `com.example.centsy_finance_tracker` → `app.centsy` (placeholder, D-5). App label, Windows binary (`centsy.exe`), window title, and version resources renamed to Centsy. App version → 0.1.0+1.
+
+### Removed
+- 2026-11-21 M1.0: unsupported platform folders `ios/`, `linux/`, `macos/`, `web/` (D-4).

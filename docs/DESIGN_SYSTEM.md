@@ -1,0 +1,71 @@
+# Centsy — Design System & UX Architecture
+
+Colours, type, and icon rules are in BRAND_IDENTITY.md. This document covers tokens, components, and screen architecture.
+
+## 1. Tokens
+
+| Group | Values |
+|---|---|
+| Spacing (4-pt) | `xs 4 · sm 8 · md 12 · lg 16 · xl 24 · 2xl 32 · 3xl 48` |
+| Radius | `sm 8` (chips, inputs) · `md 12` (cards, buttons) · `lg 20` (sheets, dialogs) · `full` (pills, FAB) |
+| Elevation | 0 (default; borders do the separating) · 1 (`0 1 2 rgba(52,58,53,.06)`) · 2 for menus/sheets only |
+| Border | 1 px `border` token |
+| Motion | 150 ms (state), 220 ms (enter), standard easing. Respect OS "reduce motion" |
+| Touch target | ≥ 48×48 dp (Android). Desktop interactive rows ≥ 36 px tall |
+
+Tokens are implemented as a `ThemeExtension<CentsyTokens>` plus a Material 3 `ColorScheme`. Components read tokens, never hex literals (lint-enforced via review).
+
+## 2. Core components
+
+`MoneyText` (formatting, sign, tabular, semantic colour, screen-reader string "minus five hundred pesos") · `AmountInput` (integer-safe keypad/field, currency aware) · `AccountTile` · `TransactionTile` / `TransactionRow` (desktop table) · `CategoryChip` · `BudgetProgressBar` (with text %, colour shift at 80% / 100%) · `GoalRing` · `SectionCard` · `StatTile` · `EmptyState` · `ProBadge` + `UpgradeSheet` · `ConfirmDestructiveDialog` · `DateRangePicker` · `FilterBar`.
+
+## 3. Information architecture
+
+```
+Dashboard ─ Transactions ─ Accounts (incl. cards, debts) ─ Budgets ─ Savings Goals
+          ─ Recurring ─ Analytics/Reports ─ Settings (Account, Sync, Backup, Pro, Privacy…)
+```
+
+## 4. Android (compact width < 600 dp)
+
+Bottom navigation, five slots:
+
+| Home | Transactions | **＋ Add** (centre, prominent) | Reports | More |
+|---|---|---|---|---|
+
+- Home: available-to-spend header, account carousel, budget summary, recent transactions, upcoming bills.
+- "More" is a list: Accounts, Budgets, Goals, Recurring, Debts, Settings. Budgets also appear as a Home card.
+- **Add flow (target ≤ 3 taps + amount):** sheet opens with the keypad focused → amount → category grid (recent first) → Save. Account defaults to last used. Expense/Income/Transfer toggle sits at the top. Optional fields (date, note, split, payee) are collapsed.
+- One-handed: primary actions in the bottom 40% of the screen. Sheets instead of full-page forms where possible.
+
+## 5. Windows desktop (expanded ≥ 1024 dp)
+
+Persistent left sidebar (collapsible to rail at 840–1024):
+
+1. Dashboard 2. Transactions 3. Accounts 4. Budgets 5. Analytics 6. Savings Goals 7. Recurring 8. Settings. Debts and cards sit within Accounts.
+
+- **Dashboard**: multi-column grid (net worth, available, cash flow chart, budgets, upcoming, recent).
+- **Transactions**: data table with sortable columns, multi-select, inline filters (date, account, category, amount range, type, text), and a **detail pane** on the right (master–detail) instead of navigating away.
+- **Accounts**: list + detail with register view (running balance) and a **Reconcile** mode.
+- Keyboard: `Ctrl+N` new, `Ctrl+F` search, `Ctrl+1…8` sections, `Del` delete (with undo), `Enter` open, `Esc` close pane. Full focus traversal.
+- Mouse: hover reveals row actions, right-click context menu.
+- Medium width (600–1024): nav rail + single pane.
+
+## 6. Breakpoints
+
+`compact < 600` · `medium 600–1023` · `expanded ≥ 1024` · `large ≥ 1440` (dashboard adds a third column). The layout follows **width**, not platform, so a resized Windows window or an Android tablet behave correctly.
+
+## 7. Key UX rules
+
+- Every destructive action has **undo** (snackbar, 6 s) or a confirm dialog when undo is impossible (restore, delete account with history).
+- The Free limit is visible before it is hit ("3 of 5 accounts"). The upgrade sheet explains; it never blocks viewing or editing existing items.
+- Empty states teach the first action ("Add your first account. Start with the cash in your wallet.").
+- Onboarding (≤ 4 screens, all skippable): currency (PHP default) → first account + opening balance → pick starter categories → done. No sign-up step.
+
+## 8. Accessibility checklist (per screen)
+
+Contrast AA · semantic labels for money (`MoneyText`) and charts (summary text + data table alternative) · 200% text scale without truncating amounts · focus order on desktop · no colour-only meaning · reduce-motion respected.
+
+## 9. Phase 1 prototypes to deliver
+
+Dashboard (compact + expanded), Add Transaction sheet, Transactions list/table, Account detail, Budget overview, in both themes, built as real Flutter screens on fake in-memory data so they double as golden tests.

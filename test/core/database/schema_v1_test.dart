@@ -1,0 +1,729 @@
+import 'package:centsy_engine/centsy_engine.dart';
+import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
+import 'package:centsy_finance_tracker/core/database/encrypted_database.dart';
+import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/native.dart';
+import 'package:drift_dev/api/migrations_native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../drift/centsy/generated/schema.dart';
+
+const t0 = 1763700000000;
+const profileId = '00000000-0000-7000-8000-000000000001';
+
+String uid(int n) => '00000000-0000-7000-8000-${n.toString().padLeft(12, '0')}';
+
+CentsyDatabase openTestDb() =>
+    CentsyDatabase(NativeDatabase.memory(setup: configureConnection));
+
+/// Fails with a SQLite constraint/trigger error, optionally containing [msg].
+Matcher rejects([String msg = '']) => throwsA(
+  isA<SqliteException>().having((e) => e.toString(), 'message', contains(msg)),
+);
+
+extension on CentsyDatabase {
+  Future<void> put(String table, Map<String, Object?> row) {
+    final cols = row.keys.join(', ');
+    final marks = List.filled(row.length, '?').join(', ');
+    return customStatement(
+      'INSERT INTO $table ($cols) VALUES ($marks)',
+      row.values.toList(),
+    );
+  }
+
+  Future<void> profile() => put('profiles', {
+    'id': profileId,
+    'created_at': t0,
+    'updated_at': t0,
+    'base_currency': 'PHP',
+  });
+
+  Future<void> account(
+    int n, {
+    String kind = 'cash',
+    String cls = 'asset',
+    String currency = 'PHP',
+    Map<String, Object?> extra = const {},
+  }) => put('accounts', {
+    'id': uid(n),
+    'profile_id': profileId,
+    'name': 'Account $n',
+    'kind': kind,
+    'account_class': cls,
+    'currency_code': currency,
+    'created_at': t0,
+    'updated_at': t0,
+    ...extra,
+  });
+
+  Future<void> category(
+    int n, {
+    String kind = 'expense',
+    String? systemKey,
+    int? parent,
+    Map<String, Object?> extra = const {},
+  }) => put('categories', {
+    'id': uid(n),
+    'profile_id': profileId,
+    'name': 'Category $n',
+    'kind': kind,
+    'system_key': systemKey,
+    'parent_id': parent == null ? null : uid(parent),
+    'created_at': t0,
+    'updated_at': t0,
+    ...extra,
+  });
+
+  Future<void> txn(
+    int n, {
+    String type = 'expense',
+    Map<String, Object?> extra = const {},
+  }) => put('transactions', {
+    'id': uid(n),
+    'profile_id': profileId,
+    'type': type,
+    'occurred_on': '2026-11-21',
+    'created_at': t0,
+    'updated_at': t0,
+    ...extra,
+  });
+
+  Future<void> entry(
+    int n, {
+    required int txn,
+    int line = 0,
+    int? account,
+    int? category,
+    int amount = 100,
+    String currency = 'PHP',
+    String? clearStatus,
+  }) => put('ledger_entries', {
+    'id': uid(n),
+    'transaction_id': uid(txn),
+    'line_no': line,
+    'account_id': account == null ? null : uid(account),
+    'category_id': category == null ? null : uid(category),
+    'amount_minor': amount,
+    'currency_code': currency,
+    'clear_status': ?clearStatus,
+    'occurred_on': '2026-11-21',
+    'is_live': 1,
+  });
+
+  Future<int> count(String table) async => (await customSelect(
+    'SELECT count(*) AS c FROM $table',
+  ).getSingle()).read<int>('c');
+}
+
+void main() {
+  late CentsyDatabase db;
+
+  setUp(() async {
+    db = openTestDb();
+    await db.profile();
+  });
+  tearDown(() => db.close());
+
+  group('schema', () {
+    test('code matches the committed v1 snapshot', () async {
+      final verifier = SchemaVerifier(GeneratedHelper());
+      final connection = await verifier.schemaAt(1);
+      connection.rawDatabase.execute('PRAGMA foreign_keys = ON');
+      final fromSnapshot = CentsyDatabase(connection.newConnection());
+      addTearDown(fromSnapshot.close);
+      await verifier.migrateAndValidate(fromSnapshot, 1);
+    });
+
+    // Drift's validator compares columns but not CHECK constraints or
+    // triggers, so also compare the exact schema SQL.
+    test(
+      'snapshot SQL (tables, CHECKs, indexes, triggers) equals code',
+      () async {
+        Future<Map<String, String>> schemaSql(CentsyDatabase d) async {
+          final rows = await d
+              .customSelect(
+                'SELECT type, name, sql FROM sqlite_master '
+                "WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'",
+              )
+              .get();
+          return {
+            for (final r in rows)
+              // Canonical form: drift's writers differ in identifier quoting
+              // and whitespace; the content itself must be identical.
+              '${r.read<String>('type')}:${r.read<String>('name')}': r
+                  .read<String>('sql')
+                  .replaceAll(RegExp(r'[\s"]'), '')
+                  .toLowerCase(),
+          };
+        }
+
+        final verifier = SchemaVerifier(GeneratedHelper());
+        final connection = await verifier.schemaAt(1);
+        connection.rawDatabase.execute('PRAGMA foreign_keys = ON');
+        final fromSnapshot = CentsyDatabase(connection.newConnection());
+        addTearDown(fromSnapshot.close);
+
+        final expected = await schemaSql(fromSnapshot);
+        final actual = await schemaSql(db);
+        expect(actual.keys.toSet(), expected.keys.toSet());
+        for (final k in expected.keys) {
+          expect(actual[k], expected[k], reason: k);
+        }
+        expect(
+          actual.keys.where((k) => k.startsWith('trigger:')),
+          hasLength(11),
+        );
+      },
+    );
+
+    test('fresh database validates against the Dart definition', () async {
+      await db.validateDatabaseSchema();
+    });
+
+    test('foreign keys are on; refuses a connection without them', () async {
+      final fk = await db.customSelect('PRAGMA foreign_keys').getSingle();
+      expect(fk.data.values.first, 1);
+
+      final noFk = CentsyDatabase(NativeDatabase.memory());
+      addTearDown(noFk.close);
+      await expectLater(noFk.customSelect('SELECT 1').get(), throwsStateError);
+    });
+
+    test('currencies are seeded from the engine registry', () async {
+      final rows = await db.select(db.currencyTable).get();
+      expect(
+        rows.map((r) => r.code).toSet(),
+        Currencies.all.map((c) => c.code).toSet(),
+      );
+      final php = rows.singleWhere((r) => r.code == 'PHP');
+      expect((php.exponent, php.symbol), (2, '₱'));
+    });
+
+    test('typed access: enums round-trip through codes', () async {
+      await db.account(1, kind: 'credit_card', cls: 'liability');
+      final row = await db.select(db.accountTable).getSingle();
+      expect(row.kind, AccountKind.creditCard);
+      expect(row.accountClass, AccountClass.liability);
+      expect(row.isArchived, isFalse);
+      expect(row.includeInNetWorth, isTrue);
+      expect(row.version, 1);
+    });
+  });
+
+  group('enum CHECKs match the engine enums exactly', () {
+    test('account kinds (with their class)', () async {
+      var n = 100;
+      for (final k in AccountKind.values) {
+        await db.account(n++, kind: k.code, cls: k.accountClass.code);
+      }
+      await expectLater(db.account(n++, kind: 'bogus'), rejects());
+      await expectLater(db.account(n++, cls: 'equity'), rejects());
+    });
+
+    test('category kinds', () async {
+      await db.category(1, kind: 'income');
+      await db.category(2, kind: 'expense');
+      var n = 10;
+      for (final key in SystemCategoryKey.values) {
+        await db.category(n++, kind: 'equity', systemKey: key.code);
+      }
+      await expectLater(db.category(3, kind: 'transfer'), rejects());
+    });
+
+    test('transaction types and statuses', () async {
+      var n = 1;
+      for (final t in TransactionType.values) {
+        if (t == TransactionType.refund) continue; // needs no refund_of_id
+        await db.txn(n++, type: t.code);
+      }
+      await db.txn(n++, type: 'refund');
+      for (final s in TransactionStatus.values) {
+        await db.txn(n++, extra: {'status': s.code});
+      }
+      await expectLater(db.txn(n++, type: 'bogus'), rejects());
+      await expectLater(db.txn(n++, extra: {'status': 'void'}), rejects());
+    });
+
+    test('clear statuses', () async {
+      await db.account(1);
+      await db.category(2);
+      await db.txn(3);
+      var n = 10;
+      for (final s in ClearStatus.values) {
+        await db.entry(n++, txn: 3, line: n, account: 1, clearStatus: s.code);
+      }
+      await expectLater(
+        db.entry(n++, txn: 3, line: n, account: 1, clearStatus: 'void'),
+        rejects(),
+      );
+    });
+  });
+
+  group('common columns', () {
+    test(
+      'id must be 36 chars; updated_at >= created_at; version >= 1',
+      () async {
+        await expectLater(
+          db.put('categories', {
+            'id': 'short',
+            'profile_id': profileId,
+            'name': 'x',
+            'kind': 'expense',
+            'created_at': t0,
+            'updated_at': t0,
+          }),
+          rejects(),
+        );
+        await expectLater(
+          db.category(1, extra: {'updated_at': t0 - 1}),
+          rejects(),
+        );
+        await expectLater(db.category(2, extra: {'version': 0}), rejects());
+      },
+    );
+
+    test('names must be non-blank and bounded', () async {
+      await expectLater(db.category(1, extra: {'name': '   '}), rejects());
+      await expectLater(db.category(2, extra: {'name': 'x' * 101}), rejects());
+    });
+  });
+
+  group('accounts', () {
+    test('kind and class must agree', () async {
+      await expectLater(
+        db.account(1, kind: 'credit_card', cls: 'asset'),
+        rejects(),
+      );
+      await expectLater(
+        db.account(2, kind: 'cash', cls: 'liability'),
+        rejects(),
+      );
+    });
+
+    test('credit fields only on credit cards, and in range', () async {
+      await db.account(
+        1,
+        kind: 'credit_card',
+        cls: 'liability',
+        extra: {
+          'credit_limit_minor': 5000000,
+          'statement_day': 15,
+          'due_day': 5,
+        },
+      );
+      await expectLater(
+        db.account(2, extra: {'credit_limit_minor': 1}),
+        rejects(),
+      );
+      await expectLater(
+        db.account(
+          3,
+          kind: 'credit_card',
+          cls: 'liability',
+          extra: {'due_day': 32},
+        ),
+        rejects(),
+      );
+      await expectLater(
+        db.account(
+          4,
+          kind: 'credit_card',
+          cls: 'liability',
+          extra: {'credit_limit_minor': -1},
+        ),
+        rejects(),
+      );
+    });
+
+    test('unknown profile or currency rejected (FK)', () async {
+      await expectLater(db.account(1, currency: 'XXX'), rejects());
+      await expectLater(
+        db.put('accounts', {
+          'id': uid(2),
+          'profile_id': uid(999),
+          'name': 'x',
+          'kind': 'cash',
+          'account_class': 'asset',
+          'currency_code': 'PHP',
+          'created_at': t0,
+          'updated_at': t0,
+        }),
+        rejects(),
+      );
+    });
+
+    test('currency and class immutable once the account has entries', () async {
+      await db.account(1);
+      await db.account(2); // unused
+      await db.customStatement(
+        "UPDATE accounts SET currency_code = 'USD' WHERE id = ?",
+        [uid(2)],
+      );
+      await db.category(3);
+      await db.txn(4);
+      await db.entry(5, txn: 4, account: 1, amount: -100);
+      await db.entry(6, txn: 4, line: 1, category: 3, amount: 100);
+      await expectLater(
+        db.customStatement(
+          "UPDATE accounts SET currency_code = 'USD' WHERE id = ?",
+          [uid(1)],
+        ),
+        rejects('immutable'),
+      );
+      await expectLater(
+        db.customStatement(
+          "UPDATE accounts SET kind = 'loan', account_class = 'liability' WHERE id = ?",
+          [uid(1)],
+        ),
+        rejects('immutable'),
+      );
+      // Other fields remain editable.
+      await db.customStatement(
+        "UPDATE accounts SET name = 'Wallet' WHERE id = ?",
+        [uid(1)],
+      );
+      // Same-class kind change is allowed.
+      await db.customStatement(
+        "UPDATE accounts SET kind = 'bank' WHERE id = ?",
+        [uid(1)],
+      );
+    });
+
+    test('an account with entries cannot be hard-deleted (FK)', () async {
+      await db.account(1);
+      await db.category(2);
+      await db.txn(3);
+      await db.entry(4, txn: 3, account: 1);
+      await expectLater(
+        db.customStatement('DELETE FROM accounts WHERE id = ?', [uid(1)]),
+        rejects(),
+      );
+    });
+  });
+
+  group('categories', () {
+    test(
+      'equity iff system category; system keys unique per profile',
+      () async {
+        await expectLater(db.category(1, kind: 'equity'), rejects());
+        await expectLater(db.category(2, systemKey: 'adjustment'), rejects());
+        await db.category(3, kind: 'equity', systemKey: 'adjustment');
+        await expectLater(
+          db.category(4, kind: 'equity', systemKey: 'adjustment'),
+          rejects(),
+        );
+      },
+    );
+
+    test('one level of nesting, same kind, non-system parent', () async {
+      await db.category(1);
+      await db.category(2, parent: 1);
+      await expectLater(db.category(3, parent: 2), rejects('invalid parent'));
+      await db.category(4, kind: 'income');
+      await expectLater(db.category(5, parent: 4), rejects('invalid parent'));
+      await db.category(6, kind: 'equity', systemKey: 'opening_balance');
+      await expectLater(
+        db.category(7, kind: 'equity', systemKey: 'fx_clearing', parent: 6),
+        rejects(),
+      );
+      await expectLater(
+        db.customStatement('UPDATE categories SET parent_id = ? WHERE id = ?', [
+          uid(1),
+          uid(1),
+        ]),
+        rejects(),
+      );
+    });
+
+    test('a parent with children cannot itself become a child', () async {
+      await db.category(1);
+      await db.category(2, parent: 1);
+      await db.category(3);
+      await expectLater(
+        db.customStatement('UPDATE categories SET parent_id = ? WHERE id = ?', [
+          uid(3),
+          uid(1),
+        ]),
+        rejects('invalid parent'),
+      );
+    });
+
+    test('kind immutable once used by entries or children', () async {
+      await db.category(1);
+      await db.customStatement(
+        "UPDATE categories SET kind = 'income' WHERE id = ?",
+        [uid(1)],
+      );
+      await db.category(2);
+      await db.category(3, parent: 2);
+      await expectLater(
+        db.customStatement(
+          "UPDATE categories SET kind = 'income' WHERE id = ?",
+          [uid(2)],
+        ),
+        rejects('immutable'),
+      );
+      await db.account(4);
+      await db.category(5);
+      await db.txn(6);
+      await db.entry(7, txn: 6, category: 5);
+      await expectLater(
+        db.customStatement(
+          "UPDATE categories SET kind = 'income' WHERE id = ?",
+          [uid(5)],
+        ),
+        rejects('immutable'),
+      );
+    });
+
+    test(
+      'system categories cannot be deleted, soft-deleted or re-keyed',
+      () async {
+        await db.category(1, kind: 'equity', systemKey: 'opening_balance');
+        await expectLater(
+          db.customStatement('DELETE FROM categories WHERE id = ?', [uid(1)]),
+          rejects('system categories'),
+        );
+        await expectLater(
+          db.customStatement(
+            'UPDATE categories SET deleted_at = ? WHERE id = ?',
+            [t0, uid(1)],
+          ),
+          rejects('system categories'),
+        );
+        await expectLater(
+          db.customStatement(
+            "UPDATE categories SET system_key = 'adjustment' WHERE id = ?",
+            [uid(1)],
+          ),
+          rejects('system categories'),
+        );
+        // Renaming is fine.
+        await db.customStatement(
+          "UPDATE categories SET name = 'Opening' WHERE id = ?",
+          [uid(1)],
+        );
+      },
+    );
+  });
+
+  group('transactions', () {
+    test('occurred_on must be a real YYYY-MM-DD date', () async {
+      var n = 1;
+      for (final ok in ['2026-11-21', '2024-02-29', '2000-01-01']) {
+        await db.txn(n++, extra: {'occurred_on': ok});
+      }
+      for (final bad in [
+        '2026-02-30',
+        '2025-02-29',
+        '2026-13-01',
+        '2026-1-01',
+        '2026-11-21T00:00',
+        '21/11/2026',
+        '',
+      ]) {
+        await expectLater(
+          db.txn(n++, extra: {'occurred_on': bad}),
+          rejects(),
+          reason: bad,
+        );
+      }
+    });
+
+    test('occurred_time must be HH:MM', () async {
+      await db.txn(1, extra: {'occurred_time': '23:59'});
+      await db.txn(2, extra: {'occurred_time': '00:00'});
+      for (final bad in ['24:00', '9:05', '12:60', '12:00:00']) {
+        await expectLater(
+          db.txn(10 + bad.length, extra: {'occurred_time': bad}),
+          rejects(),
+          reason: bad,
+        );
+      }
+    });
+
+    test('refund link only on refunds, never to itself, must exist', () async {
+      await db.txn(1);
+      await db.txn(2, type: 'refund', extra: {'refund_of_id': uid(1)});
+      await expectLater(db.txn(3, extra: {'refund_of_id': uid(1)}), rejects());
+      await expectLater(
+        db.txn(4, type: 'refund', extra: {'refund_of_id': uid(4)}),
+        rejects(),
+      );
+      await expectLater(
+        db.txn(5, type: 'refund', extra: {'refund_of_id': uid(999)}),
+        rejects(),
+      );
+    });
+
+    test('deleting a transaction cascades to its entries', () async {
+      await db.account(1);
+      await db.category(2);
+      await db.txn(3);
+      await db.entry(4, txn: 3, account: 1, amount: -100);
+      await db.entry(5, txn: 3, line: 1, category: 2, amount: 100);
+      expect(await db.count('ledger_entries'), 2);
+      await db.customStatement('DELETE FROM transactions WHERE id = ?', [
+        uid(3),
+      ]);
+      expect(await db.count('ledger_entries'), 0);
+    });
+  });
+
+  group('ledger entries', () {
+    setUp(() async {
+      await db.account(1);
+      await db.account(2, currency: 'USD');
+      await db.category(3);
+      await db.txn(4);
+    });
+
+    test('exactly one of account or category', () async {
+      await expectLater(db.entry(10, txn: 4), rejects());
+      await expectLater(
+        db.entry(11, txn: 4, account: 1, category: 3),
+        rejects(),
+      );
+    });
+
+    test('zero amounts rejected', () async {
+      await expectLater(db.entry(10, txn: 4, account: 1, amount: 0), rejects());
+    });
+
+    test('account postings must match the account currency', () async {
+      await db.entry(10, txn: 4, account: 2, currency: 'USD');
+      await expectLater(
+        db.entry(11, txn: 4, line: 1, account: 2, currency: 'PHP'),
+        rejects('currency'),
+      );
+      await expectLater(
+        db.customStatement(
+          "UPDATE ledger_entries SET currency_code = 'PHP' WHERE id = ?",
+          [uid(10)],
+        ),
+        rejects('currency'),
+      );
+      await expectLater(
+        db.customStatement(
+          'UPDATE ledger_entries SET account_id = ? WHERE id = ?',
+          [uid(1), uid(10)],
+        ),
+        rejects('currency'),
+      );
+    });
+
+    test('category postings cannot be cleared', () async {
+      await expectLater(
+        db.entry(10, txn: 4, category: 3, clearStatus: 'cleared'),
+        rejects(),
+      );
+    });
+
+    test('line numbers unique per transaction', () async {
+      await db.entry(10, txn: 4, account: 1);
+      await expectLater(db.entry(11, txn: 4, account: 1), rejects());
+    });
+
+    test('date / live copies must match the transaction', () async {
+      Future<void> raw(String on, int live) => db.put('ledger_entries', {
+        'id': uid(20),
+        'transaction_id': uid(4),
+        'line_no': 0,
+        'account_id': uid(1),
+        'amount_minor': 1,
+        'currency_code': 'PHP',
+        'occurred_on': on,
+        'is_live': live,
+      });
+      await expectLater(raw('2026-11-20', 1), rejects('must match'));
+      await expectLater(raw('2026-11-21', 0), rejects('must match'));
+      await raw('2026-11-21', 1);
+      await expectLater(
+        db.customStatement(
+          "UPDATE ledger_entries SET occurred_on = '2026-01-01' WHERE id = ?",
+          [uid(20)],
+        ),
+        rejects('must match'),
+      );
+      await expectLater(
+        db.customStatement(
+          'UPDATE ledger_entries SET is_live = 0 WHERE id = ?',
+          [uid(20)],
+        ),
+        rejects('must match'),
+      );
+    });
+
+    test('transaction date and deletion propagate to its entries', () async {
+      await db.entry(10, txn: 4, account: 1, amount: -100);
+      await db.entry(11, txn: 4, line: 1, category: 3, amount: 100);
+      Future<Set<String>> copies() async => {
+        for (final r
+            in await db
+                .customSelect(
+                  "SELECT occurred_on || ':' || is_live AS v FROM ledger_entries",
+                )
+                .get())
+          r.read<String>('v'),
+      };
+      expect(await copies(), {'2026-11-21:1'});
+      await db.customStatement(
+        "UPDATE transactions SET occurred_on = '2026-12-01' WHERE id = ?",
+        [uid(4)],
+      );
+      expect(await copies(), {'2026-12-01:1'});
+      await db.customStatement(
+        'UPDATE transactions SET deleted_at = ? WHERE id = ?',
+        [t0, uid(4)],
+      );
+      expect(await copies(), {'2026-12-01:0'});
+      await db.customStatement(
+        'UPDATE transactions SET deleted_at = NULL WHERE id = ?',
+        [uid(4)],
+      );
+      expect(await copies(), {'2026-12-01:1'});
+    });
+
+    test(
+      'balance and category queries use the partial covering indexes',
+      () async {
+        Future<String> plan(String sql) async =>
+            (await db.customSelect('EXPLAIN QUERY PLAN $sql').get())
+                .map((r) => r.read<String>('detail'))
+                .join(' | ');
+        expect(
+          await plan(
+            'SELECT e.account_id, a.currency_code, SUM(e.amount_minor) '
+            'FROM accounts a JOIN ledger_entries e ON e.account_id = a.id '
+            "WHERE a.profile_id = 'p' AND e.is_live = 1 "
+            "AND e.account_id IS NOT NULL AND e.occurred_on <= '2026-11-21' "
+            'GROUP BY e.account_id',
+          ),
+          contains('COVERING INDEX ledger_entries_live_account_balance'),
+        );
+        expect(
+          await plan(
+            'SELECT e.category_id, e.currency_code, SUM(e.amount_minor) '
+            'FROM ledger_entries e WHERE e.is_live = 1 '
+            'AND e.category_id IS NOT NULL '
+            "AND e.occurred_on BETWEEN '2026-11-01' AND '2026-11-30' "
+            "AND +e.category_id IN (SELECT id FROM categories WHERE profile_id = 'p') "
+            'GROUP BY e.category_id, e.currency_code',
+          ),
+          contains('ledger_entries_live_category_period'),
+        );
+      },
+    );
+
+    test('64-bit amounts round-trip', () async {
+      const max = 9223372036854775807;
+      const min = -9223372036854775807 - 1;
+      await db.entry(10, txn: 4, account: 1, amount: max);
+      await db.entry(11, txn: 4, line: 1, category: 3, amount: min);
+      final rows = await (db.select(
+        db.ledgerEntryTable,
+      )..orderBy([(e) => OrderingTerm(expression: e.lineNo)])).get();
+      expect(rows.map((r) => r.amountMinor), [max, min]);
+    });
+  });
+}

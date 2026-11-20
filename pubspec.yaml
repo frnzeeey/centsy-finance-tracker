@@ -1,0 +1,41 @@
+name: centsy_finance_tracker
+description: "Centsy: privacy-first, local-first personal finance for Android and Windows."
+publish_to: 'none'
+
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.12.2
+
+workspace:
+  - packages/centsy_engine
+
+dependencies:
+  flutter:
+    sdk: flutter
+  centsy_engine:
+    path: packages/centsy_engine
+  drift: 2.34.0
+  path_provider: ^2.1.6
+  path: ^1.9.1
+  flutter_secure_storage: ^11.2.0
+  sqlite3: ^3.5.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  drift_dev: 2.34.0
+  build_runner: ^2.15.1
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+
+# Bundle SQLite3MultipleCiphers instead of plain SQLite so the local database
+# is encrypted at rest (ADR-014). See docs/DATABASE_SCHEMA.md §5.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc

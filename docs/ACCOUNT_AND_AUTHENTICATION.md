@@ -1,0 +1,65 @@
+# Centsy — Optional Accounts & Authentication
+
+## 1. Modes
+
+| Mode | How entered | Capabilities |
+|---|---|---|
+| **Guest** (default) | First launch. No prompts | Everything in Free + any locally-unlocked Pro (store purchase). No network calls at all |
+| **Registered** | User chooses "Sign in to back up & sync" | Cloud backup, multi-device sync, recovery, cross-platform Pro |
+
+Registration is never a modal gate. Entry points are Settings → Account, the sync/cloud-backup screens, and one dismissible dashboard tip after ~2 weeks of use.
+
+## 2. Authentication provider
+
+Candidate: **Supabase Auth** (open-source, Postgres RLS integration, Windows-capable Flutter SDK).
+
+Methods, in priority order:
+1. **Email one-time code (OTP)**. Works identically on Android and Windows and needs no redirect/deep-link handling on desktop.
+2. **Google sign-in**. Native on Android. On Windows it uses the system browser + loopback redirect (validate in M5.1).
+3. Passwords are not offered at launch (lower support burden and phishing risk).
+
+Tokens: refresh token in platform secure storage (Android Keystore / Windows DPAPI via `flutter_secure_storage`). Access tokens in memory only.
+
+## 3. Guest → registered migration
+
+Implemented by `GuestMigrationService` (sync module). Steps, each idempotent:
+
+| # | Step | Failure behaviour |
+|---|---|---|
+| 1 | Authenticate | Abort. Nothing changes |
+| 2 | Detect local profile (`profiles.remote_user_id IS NULL`) | — |
+| 3 | Run `LedgerIntegrityService` + create a local backup | Integrity failure blocks migration and shows the report |
+| 4 | Check remote: does this user already have a cloud profile? | If yes, go to §4 (merge decision) |
+| 5 | Create remote profile **with the local profile's UUID** | Upsert. Retry-safe |
+| 6 | Upload all records in dependency order (currencies → accounts/categories → transactions+entries aggregate → rest) in batches, each with a `change_id` | Server dedupes by `change_id` and primary key, so resume continues from the last acknowledged batch |
+| 7 | Verify: server returns record counts per table, a hash of IDs, and balances per account. The client compares | Mismatch → do not mark complete. Retry uploads the missing items |
+| 8 | Commit sync metadata (cursor, `server_version`s) | — |
+| 9 | Set `cloud_enabled = 1`, `remote_user_id` | — |
+
+Local data is **never deleted** after migration. The device simply continues as a synced replica.
+
+## 4. Signing in on a device that already has guest data, when the cloud already has data
+
+User must choose. Nothing is silent:
+- **Merge both.** Upload local records alongside cloud records. Accounts with identical name + currency are *offered* for merging (user confirms each). Transactions are never auto-deduplicated.
+- **Use cloud data on this device.** Local guest DB is saved as a backup file first, then replaced by a cloud pull.
+- **Keep this device local only.** Sign-in is cancelled.
+
+## 5. Sign-out
+
+Sign-out keeps the local database (the user is asked: "Keep data on this device?" Yes by default). Choosing "Remove" exports a backup first unless explicitly skipped.
+
+## 6. Account deletion
+
+Settings → Account → Delete cloud account. The screen states plainly:
+
+| Data | What happens |
+|---|---|
+| Cloud data (Postgres rows, attachments, cloud backups) | Deleted server-side within 30 days. Backups are purged on the same schedule |
+| Local data on this device | **Kept** unless the user also chooses "Erase this device" |
+| Other signed-in devices | Stop syncing. Their local copies remain on those devices |
+| Local backup files the user saved | Untouched (we cannot reach them) |
+| Shared household records (post-1.0) | User's membership removed. Shared data stays with the remaining owner |
+| Store subscriptions | **Must be cancelled in Google Play / Microsoft Store.** We link to it. Deletion does not cancel billing |
+
+Deletion is performed by a server function using the service role. It is never callable from the client with elevated keys. Data protection: aligns with the Philippine Data Privacy Act (RA 10173) and GDPR-style rights (access via export, erasure via deletion).
