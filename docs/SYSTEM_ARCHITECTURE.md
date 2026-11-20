@@ -94,4 +94,4 @@ Every dependency addition gets a line in ARCHITECTURAL_DECISIONS.md (version, li
 ## 5. Platform adaptation
 
 Shared: everything below Presentation, plus most widgets.
-Adaptive: shell (nav), list ↔ table views, dialogs ↔ bottom sheets, keyboard shortcuts (Windows: `Ctrl+N` new transaction, `Ctrl+F` search, `Ctrl+1..8` sections), hover states, context menus, minimum window size 960×640.
+Adaptive: shell (nav), list ↔ table views, dialogs ↔ bottom sheets, keyboard shortcuts (Windows: `Ctrl+N` new transaction, `Ctrl+F` search, `Ctrl+1..8` sections), hover states, context menus, minimum window size 400×560 (narrow enough to reach the compact layout; set in `windows/runner/flutter_window.cpp`, DPI-scaled), default 1280×800.

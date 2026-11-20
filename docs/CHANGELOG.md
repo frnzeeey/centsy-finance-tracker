@@ -5,6 +5,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-21 M1.1: app shell: Riverpod + go_router, adaptive navigation (bottom bar / rail / sidebar by window width), More sheet, add-transaction route, Android back handling, Ctrl+N and Ctrl+1..8 shortcuts, Windows minimum window size. Uses `material_ui` (ADR-022).
 - 2026-11-21 M2.5: `LedgerIntegrityService` (12 checks, ledger-only and full depths) and category management (`CategoryRepository`, Philippine starter categories). App coverage gate (>= 85%, currently 95.6%). **Phase 2 complete.**
 - 2026-11-21 M2.4: calculation services: balance sheet (assets, liabilities, net worth, available to spend) and cash flow (income, expenses, net, by category), multi-currency totals that never assume 1:1. SQL/engine parity test (10k transactions) and 100k-posting benchmark.
 - 2026-11-21 M2.3: ledger write path: engine drafts + `JournalBuilder` + balanced-by-construction `JournalEntry`. App `LedgerService`/`LedgerRepository`, profile creation with system categories, account creation. UUIDv7 ids, calendar dates, injectable clock. Engine coverage gate (≥ 95%, currently 99.3%).
@@ -22,4 +23,5 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 - 2026-11-21 M1.0: Android application ID/namespace `com.example.centsy_finance_tracker` → `app.centsy` (placeholder, D-5). App label, Windows binary (`centsy.exe`), window title, and version resources renamed to Centsy. App version → 0.1.0+1.
 
 ### Removed
+- 2026-11-21 M1.1: Flutter counter template (`lib/main.dart`, `test/widget_test.dart`).
 - 2026-11-21 M1.0: unsupported platform folders `ios/`, `linux/`, `macos/`, `web/` (D-4).

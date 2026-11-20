@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** **Phase 2 (Financial Foundation) complete** (M2.0–M2.5). Next: the rest of Phase 1 (M1.1 app shell, M1.2 design system, M1.3 logo, M1.4 prototypes), then Phase 3.
+**Current phase:** Phase 2 complete; Phase 1 in progress (**M1.0, M1.1 done**). Next: M1.2 design system, then M1.3 logo assets and M1.4 prototypes.
 
 ## Completed
 
@@ -78,21 +78,33 @@ Verified 2026-11-21:
 - **App coverage measured and enforced: 95.6%** (gate ≥ 85%). Engine 99.6% (gate ≥ 95%).
 - Gate: engine 206 + app 114 tests passing.
 
+### M1.1 — App shell ✅
+Verified 2026-11-21:
+- `lib/main.dart` → `ProviderScope` + `CentsyApp` (`MaterialApp.router`, temporary seed theme until M1.2). Counter template removed.
+- go_router `StatefulShellRoute` with one branch per section (state kept per branch); `/add` opens above the shell as a full-screen dialog (placeholder until M3.2).
+- `AdaptiveShell` picks the layout by width: < 600 bottom bar Home · Transactions · ＋ · Reports · More (More = sheet with the other five sections, and the slot shows the current one); 600–1023 navigation rail + add button; ≥ 1024 extended sidebar + "New transaction".
+- Android back: from any section returns to Dashboard, then exits; closes the add screen first.
+- Keyboard: `Ctrl+N` (no duplicate add screens), `Ctrl+1…8` sections, installed above the router (ADR-024).
+- Windows: minimum window 400×560 logical (DPI-scaled, so the phone layout is reachable), default 1280×800.
+- Decisions: `material_ui` instead of SDK Material (ADR-022), Riverpod without codegen (ADR-023). `intl` from the roadmap line is not added yet: nothing needs it until dates are formatted (M3).
+- Tests: 11 widget tests (each width, More sheet, add, back incl. exit, shortcuts, live resize desktop → tablet → phone → desktop keeping the section). Device smoke test: Windows window 1264×761 → sidebar; Android emulator 427×952 → bottom bar; navigation works on both. Release builds OK.
+- Gate: engine 206 + app 123 tests; app coverage 96.4%.
+
 ## In progress
 - None.
 
 ## Pending (next up)
-- M1.1 Riverpod/go_router + adaptive shell (replaces the counter template in `lib/main.dart`).
-- M1.2 design system, M1.3 logo assets, M1.4 prototypes, then Phase 3 (core application).
+- M1.2 design system (tokens, light/dark themes, Inter, `MoneyText`, `AmountInput`, core components, contrast test).
+- M1.3 logo assets, M1.4 prototypes, then Phase 3 (core application).
 
 ## Code reality check
 | Item | State |
 |---|---|
-| `lib/main.dart` | Still the Flutter counter template (replaced in M1.1) |
-| App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path` |
+| `lib/main.dart` | App shell with placeholder sections (M1.1) |
+| App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui` |
 | Engine | Money, dates, ids, drafts, posting builder, calculation services |
 | Database | Schema v1 + migration guard + ledger write path (L1 enforced) |
-| UI / sync / billing | Not started |
+| UI | Adaptive shell + placeholders only. Sync / billing not started |
 
 ## Decisions
 | ID | Decision | Status |
@@ -122,7 +134,6 @@ Verified 2026-11-21:
 - Automatic restore from a pre-migration backup is not implemented (backup is created; recovery UI is M3.8).
 - Device integration tests are run manually (`flutter test integration_test/... -d windows` and `-d <emulator> --no-uninstall`). There is no CI device runner yet.
 - Encrypted DB not yet exercised on a **physical** Android device or a real ARM build at runtime (APK packaging verified only).
-- The app test is still the template counter test (replaced in M1.1).
 
 ## Architectural concerns / technical debt
 - Editing a transaction resets its postings to `uncleared`. Preserving cleared flags across edits belongs with reconciliation (M4.3). Reconciled transactions are locked meanwhile.
@@ -136,4 +147,4 @@ Verified 2026-11-21:
 - CRDT/sync-engine library vs custom protocol (Phase 5).
 - End-to-end encryption of cloud data (post-1.0).
 - Household sharing (post-1.0).
-- Riverpod code generation on/off (M1.1).
+

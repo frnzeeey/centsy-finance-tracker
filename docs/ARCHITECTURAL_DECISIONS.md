@@ -100,6 +100,20 @@ Result: host 19 ms + 3 ms; Android emulator 40–78 ms + 17–20 ms. Re-measure 
 **Status:** Accepted (2026-11-21)
 A full check (SQLite structure + foreign keys + ledger rules) reads and decrypts the whole file: ~0.7–1.4 s at 100k postings. The ledger-only depth (~0.25–0.5 s) runs at app start in the background; the full depth gates backup, restore, migration and cloud upload. The checker never modifies data: repairs of financial records must be explicit and user-visible. Query shapes were tuned with measurements (sequential scan for L1 sums, index-only counts, one merged pass over postings), taking the full check from 3.7 s to 1.3 s on the host.
 
+
+### ADR-022 Use `material_ui` instead of `package:flutter/material.dart`
+**Status:** Accepted (2026-11-21)
+With Flutter 3.44 the Material library was decoupled into the `material_ui` package, and go_router 18 imports it. The SDK's `flutter/material.dart` is a separate legacy copy: mixing them gives two `Theme`/`Tooltip` types, so themes and page transitions could read different settings. All Centsy code imports `package:material_ui/material_ui.dart`.
+*Gotcha:* `flutter_test` finders such as `find.byTooltip` look for the SDK's `Tooltip` type and find nothing. Tests locate controls by text, icon or widget type instead.
+
+### ADR-023 Riverpod without code generation
+**Status:** Accepted (2026-11-21; closes the M1.1 deferred decision)
+`flutter_riverpod` 3 with hand-written providers. `riverpod_generator` would add another builder and analyzer constraint on top of the drift_dev pin (ADR-017), which already limits upgrades. Revisit if provider boilerplate grows.
+
+### ADR-024 Keyboard shortcuts live above the router
+**Status:** Accepted (2026-11-21)
+Shortcuts (`Ctrl+N`, `Ctrl+1…8`) are installed through `MaterialApp.builder` (`AppShortcuts`), not inside the shell. A test showed that focus sits on the route's focus scope, above the shell, so shell-level shortcuts were missed depending on focus timing.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
@@ -114,3 +128,6 @@ A full check (SQLite structure + foreign keys + ledger rules) reads and decrypts
 | `path_provider`, `path` | ^2.1.6, ^1.9.1 | BSD-3 | M2.1 | App support directory, path handling |
 | `integration_test` (dev, SDK) | SDK | BSD-3 | M2.1 | On-device tests (Android + Windows) |
 | `coverage` (dev, engine) | ^1.15.1 | BSD-3 | M2.3 | Line coverage for the engine. The gate enforces >= 95% |
+| `flutter_riverpod` | ^3.5.0 | MIT | M1.1 | State management / composition root (ADR-023) |
+| `go_router` | ^18.1.4 | BSD-3 | M1.1 | Declarative routing, `StatefulShellRoute` keeps per-section state |
+| `material_ui` | ^1.2.0 | BSD-3 | M1.1 | Material library, decoupled from the SDK (ADR-022) |

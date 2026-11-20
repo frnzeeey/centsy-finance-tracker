@@ -65,6 +65,18 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
+    case WM_GETMINMAXINFO: {
+      // Minimum window size in logical pixels, scaled to the window's DPI.
+      // Narrow enough to reach the compact (phone) layout: Centsy picks its
+      // layout by width, not by platform (docs/DESIGN_SYSTEM.md section 6).
+      constexpr int kMinWidth = 400;
+      constexpr int kMinHeight = 560;
+      const UINT dpi = GetDpiForWindow(hwnd);
+      auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
+      info->ptMinTrackSize.x = MulDiv(kMinWidth, dpi, 96);
+      info->ptMinTrackSize.y = MulDiv(kMinHeight, dpi, 96);
+      return 0;
+    }
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
