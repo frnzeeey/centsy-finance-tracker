@@ -5,6 +5,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-21 Redesign R2: Liquid Glass components (`GlassSurface` with reduce-transparency/high-contrast fallback, floating glass navigation bar, glass sheets, `GlassDialog`, `GlassToolbar`, glass toasts), `CategoryIcon`, skeleton loaders, `ErrorState`; glass goldens.
 - 2026-11-21 Redesign Phase 1 audit (`docs/REDESIGN_AUDIT.md`); tabular-figure and glass-contrast tests; 360 px goldens.
 - 2026-11-21 M1.4: prototype screens on sample data (Dashboard, Transactions with details, Accounts + detail, Budgets, Add transaction), `TransactionTile`, `CategoryBreakdownBar`, `StatGroup`, category icon map, 8 golden images.
 - 2026-11-21 M1.3: Centsy logo (concept B "Two-tone C + cent" on Sage), generated Android adaptive/monochrome/legacy icons, Windows icon, SVG/PNG brand files, `CentsyMark` and `CentsyLogo` widgets, asset drift tests.

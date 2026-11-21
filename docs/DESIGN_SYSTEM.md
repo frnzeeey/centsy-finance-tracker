@@ -114,3 +114,22 @@ Following the redesign audit (`docs/REDESIGN_AUDIT.md`) and the 70 / 20 / 10 bal
 | Shadows | `Shadows.floating` (one soft shadow); everything else flat |
 
 **Contrast on glass:** text on glass is tested against the glass tint composited over a solid black *and* a solid white pixel (the extremes of anything that can scroll underneath), and glass must stay ≥ 80 % opaque. Expenses remain neutral; red stays reserved for problems (product-owner decision).
+
+## 13. Glass and feedback components (redesign R2, 2026-11-21)
+
+**Where glass is allowed:** the phone navigation bar, sheets that hold navigation or choices, dialogs, toolbars and toasts. Never behind balances, lists or charts: sheets that show amounts use `showCentsySheet` without `glass` (opaque).
+
+| Component | Use | Notes |
+|---|---|---|
+| `GlassSurface` | Base of every glass element | Blur σ 18, `glassFill` (86 %), `glassBorder` hairline, floating shadow drawn outside the shape only. Sets `onGlass` as default text/icon colour and `onGlassSecondary` for list icons. Contains a transparent `Material` so ripples and row highlights show |
+| `GlassScope` | Reduce transparency | `reduceTransparency: true` (future Settings switch) or platform high contrast renders glass as opaque `surface` with `border` |
+| `FloatingGlassBar` | Phone navigation | Wraps the Material `NavigationBar`; 64 px high, 12 px from the edges, above the gesture inset. Use with `Scaffold(extendBody: true)`; scrolling pages add `MediaQuery.paddingOf(context).bottom` |
+| `showCentsySheet` | Bottom sheets | `glass: true` draws its own drag handle in `onGlassSecondary` |
+| `GlassDialog` / `showGlassDialog` | Confirmations | Names its route for screen readers; rightmost action is primary |
+| `GlassToolbar` | Floating actions (e.g. Add screen save bar, R4) | Prefer filled and icon buttons on glass |
+| `showToast` / `ToastCard` | Short feedback | Tones info, success, problem (icon + colour, never colour alone); optional action such as Undo; replaces the current toast |
+| `CategoryIcon` | Category glyph in lists and pickers | Tint at 14 % over `surface` (`tintContainer`); default tint `primary` |
+| `Skeleton`, `SkeletonBox`, `SkeletonRows` | Loading | One "Loading" label for screen readers; pulse `Motion.pulse` (1.2 s loop, exempt from the 300 ms transition limit), still under reduced motion |
+| `ErrorState` | Load/save failures | Live region; optional "Try again". Say that data is safe when it is |
+
+All pairings are in `contrast_test.dart`: text on glass ≥ 4.5:1 and status icons ≥ 3:1 over solid black and white behind the glass; tinted icons ≥ 3:1 on their containers.

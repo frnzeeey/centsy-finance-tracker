@@ -114,58 +114,6 @@ class StatTile extends StatelessWidget {
   }
 }
 
-/// Teaches the first action when a list is empty (DESIGN_SYSTEM §7).
-class EmptyState extends StatelessWidget {
-  const EmptyState({
-    required this.icon,
-    required this.title,
-    required this.message,
-    this.action,
-    super.key,
-  });
-
-  final IconData icon;
-  final String title;
-  final String message;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = context.centsy;
-    return Padding(
-      padding: const EdgeInsets.all(Space.xl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: c.primaryContainer,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 32, color: c.onPrimaryContainer),
-          ),
-          const SizedBox(height: Space.lg),
-          Text(
-            title,
-            style: theme.textTheme.titleMedium,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: Space.sm),
-          Text(
-            message,
-            style: theme.textTheme.bodyMedium?.copyWith(color: c.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-          if (action != null) ...[const SizedBox(height: Space.lg), action!],
-        ],
-      ),
-    );
-  }
-}
-
 /// Marks Pro features. Never blocks viewing existing data (FREEMIUM §3).
 class ProBadge extends StatelessWidget {
   const ProBadge({super.key});

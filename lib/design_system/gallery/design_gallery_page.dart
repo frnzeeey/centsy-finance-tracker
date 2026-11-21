@@ -22,6 +22,8 @@ class DesignGalleryPage extends StatelessWidget {
       const _ColorSection(),
       const _TypeSection(),
       const _ControlsSection(),
+      const _GlassSection(),
+      const _FeedbackSection(),
       const SectionCard(
         child: EmptyState(
           icon: Symbols.account_balance_wallet_rounded,
@@ -201,75 +203,154 @@ class _ColorSection extends StatelessWidget {
                 Expanded(child: Container(height: 24, color: color)),
             ],
           ),
-          const SizedBox(height: Space.md),
-          Text(
-            'Glass (over content)',
-            style: Theme.of(context).textTheme.labelMedium,
-          ),
-          const SizedBox(height: Space.xs),
-          const _GlassSample(),
         ],
       ),
     );
   }
 }
 
-/// Static preview of the glass tokens over busy content (the real blurred
-/// GlassSurface component arrives in redesign R2).
-class _GlassSample extends StatelessWidget {
-  const _GlassSample();
+/// Busy, high-contrast stripes for judging glass over content.
+class _Stripes extends StatelessWidget {
+  const _Stripes({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final color in [...c.chart, c.textPrimary, c.surface])
+                Expanded(child: ColoredBox(color: color)),
+            ],
+          ),
+        ),
+        Padding(padding: const EdgeInsets.all(Space.md), child: child),
+      ],
+    );
+  }
+}
+
+class _GlassSection extends StatelessWidget {
+  const _GlassSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    Widget bar() => NavigationBar(
+      selectedIndex: 0,
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Symbols.dashboard_rounded),
+          label: 'Home',
+        ),
+        NavigationDestination(
+          icon: Icon(Symbols.receipt_long_rounded),
+          label: 'Activity',
+        ),
+        NavigationDestination(
+          icon: Icon(Symbols.insights_rounded),
+          label: 'Reports',
+        ),
+      ],
+    );
+    Widget sample() => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FloatingGlassBar(inset: false, child: bar()),
+        const SizedBox(height: Space.md),
+        Center(
+          child: GlassToolbar(
+            children: [
+              IconButton(
+                onPressed: () {},
+                tooltip: 'Attach receipt',
+                icon: const Icon(Symbols.attach_file_rounded),
+              ),
+              FilledButton(onPressed: () {}, child: const Text('Save')),
+            ],
+          ),
+        ),
+        const SizedBox(height: Space.md),
+        const ToastCard(
+          message: 'Transaction saved',
+          tone: ToastTone.success,
+          actionLabel: 'Undo',
+          onAction: _noop,
+        ),
+      ],
+    );
+    return SectionCard(
+      title: 'Glass',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Stripes(child: sample()),
+          const SizedBox(height: Space.md),
+          Text('Reduce transparency', style: t.labelMedium),
+          const SizedBox(height: Space.xs),
+          GlassScope(
+            reduceTransparency: true,
+            child: _Stripes(child: sample()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeedbackSection extends StatelessWidget {
+  const _FeedbackSection();
 
   @override
   Widget build(BuildContext context) {
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
-    return SizedBox(
-      height: 72,
-      child: Stack(
+    const icons = [
+      Symbols.restaurant_rounded,
+      Symbols.shopping_bag_rounded,
+      Symbols.receipt_long_rounded,
+      Symbols.directions_bus_rounded,
+      Symbols.movie_rounded,
+      Symbols.spa_rounded,
+      Symbols.home_rounded,
+      Symbols.school_rounded,
+    ];
+    return SectionCard(
+      title: 'Feedback',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Positioned.fill(
-            child: Row(
-              children: [
-                for (final color in [...c.chart, c.textPrimary, c.surface])
-                  Expanded(child: ColoredBox(color: color)),
-              ],
-            ),
+          Text('Category icons', style: t.labelMedium),
+          const SizedBox(height: Space.sm),
+          Wrap(
+            spacing: Space.sm,
+            runSpacing: Space.sm,
+            children: [
+              const CategoryIcon(Symbols.label_rounded),
+              CategoryIcon(Symbols.savings_rounded, tint: c.savings),
+              for (final (i, icon) in icons.indexed)
+                CategoryIcon(icon, tint: c.chart[i]),
+            ],
           ),
-          Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsets.all(Space.sm),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: c.glassFill,
-                  borderRadius: Radii.xlAll,
-                  border: Border.all(color: c.glassBorder),
-                  boxShadow: Shadows.floating(c),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    Text(
-                      'Home',
-                      style: t.labelMedium?.copyWith(color: c.onGlass),
-                    ),
-                    Text(
-                      'Activity',
-                      style: t.labelMedium?.copyWith(color: c.onGlassSecondary),
-                    ),
-                    Text(
-                      'Reports',
-                      style: t.labelMedium?.copyWith(color: c.onGlassSecondary),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          const SizedBox(height: Space.lg),
+          Text('Loading', style: t.labelMedium),
+          const SkeletonRows(count: 2, animate: false),
+          const ErrorState(
+            title: "Couldn't load transactions",
+            message: 'Your data is safe. Check storage space and try again.',
+            onRetry: _noop,
           ),
         ],
       ),
     );
   }
 }
+
+void _noop() {}
 
 class _Swatch extends StatelessWidget {
   const _Swatch(this.name, this.color);

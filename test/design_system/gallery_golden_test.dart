@@ -14,8 +14,8 @@ import 'package:material_ui/material_ui.dart';
 /// CI on another OS needs its own baseline.
 void main() {
   for (final (label, size) in [
-    ('phone', const Size(390, 2400)),
-    ('desktop', const Size(1280, 1400)),
+    ('phone', const Size(390, 3320)),
+    ('desktop', const Size(1280, 1980)),
   ]) {
     for (final brightness in Brightness.values) {
       testWidgets('gallery $label ${brightness.name}', (tester) async {

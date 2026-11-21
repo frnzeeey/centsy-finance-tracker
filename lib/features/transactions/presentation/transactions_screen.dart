@@ -91,7 +91,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               if (wide) {
                 setState(() => _selectedId = t.id);
               } else {
-                showModalBottomSheet<void>(
+                showCentsySheet<void>(
                   context: context,
                   isScrollControlled: true,
                   builder: (_) => SafeArea(
@@ -196,11 +196,11 @@ class _List extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         Space.lg,
         Space.sm,
         Space.lg,
-        Space.xxl,
+        Space.xxl + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
         TextField(

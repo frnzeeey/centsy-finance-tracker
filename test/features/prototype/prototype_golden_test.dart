@@ -7,9 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Golden images of the M1.4 prototype screens (the review set).
+/// Golden images of the prototype screens (the review set), plus glass
+/// overlays over real content.
 /// Regenerate after intentional visual changes:
 ///   flutter test --update-goldens test/features/prototype/prototype_golden_test.dart
+Future<void> tapAndSettle(WidgetTester tester, String text) async {
+  await tester.tap(find.text(text));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   final cases =
       <
@@ -86,9 +92,31 @@ void main() {
           Brightness.dark,
           null,
         ),
+        // Glass over real content (R2).
+        (
+          'more_sheet_phone_light',
+          '/',
+          const Size(390, 844),
+          Brightness.light,
+          (t) => tapAndSettle(t, 'More'),
+        ),
+        (
+          'more_sheet_phone_dark',
+          '/',
+          const Size(390, 844),
+          Brightness.dark,
+          (t) => tapAndSettle(t, 'More'),
+        ),
+        (
+          'toast_phone_light',
+          '/accounts/bdo-card',
+          const Size(390, 844),
+          Brightness.light,
+          (t) => tapAndSettle(t, 'Reconcile'),
+        ),
       ];
 
-  for (final (name, location, size, brightness, _) in cases) {
+  for (final (name, location, size, brightness, action) in cases) {
     testWidgets(name, (tester) async {
       tester.view
         ..physicalSize = size
@@ -109,6 +137,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      if (action != null) await action(tester);
       await expectLater(
         find.byType(CentsyApp),
         matchesGoldenFile('goldens/$name.png'),

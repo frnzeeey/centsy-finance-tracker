@@ -266,6 +266,10 @@ abstract final class Motion {
   /// Page and sheet transitions.
   static const page = Duration(milliseconds: 260);
 
+  /// Ambient loading pulse (skeletons). A slow loop, not a transition, so
+  /// the 300 ms limit does not apply; stopped under reduced motion.
+  static const pulse = Duration(milliseconds: 1200);
+
   static const curve = Curves.easeOutCubic;
   static const exitCurve = Curves.easeInCubic;
 
@@ -293,7 +297,9 @@ abstract final class Heights {
   static const button = 48.0;
   static const input = 56.0;
   static const listRow = 56.0;
-  static const navBar = 72.0;
+
+  /// Phone navigation bar (floating glass pill).
+  static const navBar = 64.0;
 }
 
 /// Shadows: flat by default; floating elements get one soft shadow.

@@ -1,5 +1,6 @@
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/app/layout/window_size.dart';
+import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:centsy_finance_tracker/features/dashboard/presentation/dashboard_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -80,6 +81,36 @@ void main() {
       await tester.tap(find.text('Reports'));
       await tester.pumpAndSettle();
       expect(page('Analytics'), findsOneWidget);
+    });
+
+    testWidgets('the bar floats on glass and pages scroll clear of it', (
+      tester,
+    ) async {
+      await pumpApp(tester, phone);
+      final glass = find.descendant(
+        of: find.byType(FloatingGlassBar),
+        matching: find.byType(GlassSurface),
+      );
+      expect(
+        find.descendant(of: glass, matching: find.byType(NavigationBar)),
+        findsOneWidget,
+      );
+      final barTop = tester.getRect(glass).top;
+      expect(barTop, lessThan(phone.height - Heights.navBar + 1));
+
+      // Scroll the dashboard to its end: the last card ends above the bar.
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -10000),
+      );
+      await tester.pumpAndSettle();
+      final lastCard = tester.getRect(
+        find.ancestor(
+          of: find.text('Recent'),
+          matching: find.byType(SectionCard),
+        ),
+      );
+      expect(lastCard.bottom, lessThanOrEqualTo(barTop));
     });
 
     testWidgets('Add opens the new-transaction screen above the shell', (

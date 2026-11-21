@@ -60,13 +60,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
   void _save() {
     if (!_validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).maybePop();
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text('Prototype: transaction checked but not saved yet.'),
-      ),
+    // The toast belongs to the screen underneath, so show it before
+    // this route (and its context) goes away.
+    showToast(
+      context,
+      'Prototype: transaction checked but not saved yet.',
+      tone: ToastTone.success,
     );
+    Navigator.of(context).maybePop();
   }
 
   Future<void> _pickDate() async {

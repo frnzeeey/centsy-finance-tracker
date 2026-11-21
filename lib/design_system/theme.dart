@@ -134,7 +134,7 @@ ThemeData buildCentsyTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       indicatorColor: c.primaryContainer,
-      height: 72,
+      height: Heights.navBar,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => text.labelMedium?.copyWith(
           color: s.contains(WidgetState.selected)

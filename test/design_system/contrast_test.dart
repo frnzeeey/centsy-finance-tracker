@@ -1,3 +1,4 @@
+import 'package:centsy_finance_tracker/design_system/components/category_icon.dart';
 import 'package:centsy_finance_tracker/design_system/contrast.dart';
 import 'package:centsy_finance_tracker/design_system/tokens.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,7 +99,40 @@ void main() {
             );
           });
         }
+        // Status icons on glass (toasts) are graphics: 3:1. (The sheet's
+        // drag handle uses onGlassSecondary, tested above.)
+        for (final (fg, fgName) in [
+          (t.success, 'success'),
+          (t.error, 'error'),
+        ]) {
+          test('$fgName icon on glass over $underName ≥ 3', () {
+            final r = contrastRatio(fg, glass);
+            expect(
+              r,
+              greaterThanOrEqualTo(WcagAA.largeTextAndUi),
+              reason: '${r.toStringAsFixed(2)}:1',
+            );
+          });
+        }
       }
+
+      test('tinted icons ≥ 3 on their tint container (CategoryIcon)', () {
+        for (final (i, tint) in [
+          t.primary,
+          t.savings,
+          t.success,
+          t.warning,
+          t.error,
+          ...t.chart,
+        ].indexed) {
+          final r = contrastRatio(tint, tintContainer(t, tint));
+          expect(
+            r,
+            greaterThanOrEqualTo(WcagAA.largeTextAndUi),
+            reason: 'tint #$i ${r.toStringAsFixed(2)}:1',
+          );
+        }
+      });
 
       test('glass is mostly opaque (≥ 80 %)', () {
         expect(t.glassFill.a, greaterThanOrEqualTo(0.8));

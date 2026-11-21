@@ -125,12 +125,14 @@ class PageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = WindowSizeClassX.isCompactWidth(context);
+    // Clears the floating glass bar (and system insets) at the end.
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         compact ? Space.lg : Space.xl,
         Space.sm,
         compact ? Space.lg : Space.xl,
-        Space.xxl,
+        Space.xxl + bottomInset,
       ),
       child: Center(
         child: ConstrainedBox(
@@ -148,10 +150,5 @@ abstract final class WindowSizeClassX {
 }
 
 /// Prototype action feedback: nothing is saved yet.
-void showPrototypeNotice(BuildContext context, String what) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(content: Text('$what is not available in the prototype yet.')),
-    );
-}
+void showPrototypeNotice(BuildContext context, String what) =>
+    showToast(context, '$what is not available in the prototype yet.');

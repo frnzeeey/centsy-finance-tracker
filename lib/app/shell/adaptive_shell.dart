@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../design_system/design_system.dart';
 import '../destinations.dart';
 import '../layout/window_size.dart';
 
@@ -90,43 +91,48 @@ class _CompactLayout extends StatelessWidget {
 
     return Scaffold(
       body: shell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedSlot,
-        onDestinationSelected: (slot) => switch (slot) {
-          0 => onSelect(AppDestination.dashboard),
-          1 => onSelect(AppDestination.transactions),
-          _addSlot => onAdd(),
-          3 => onSelect(AppDestination.analytics),
-          _ => _showMore(context),
-        },
-        destinations: [
-          dest(AppDestination.dashboard),
-          dest(AppDestination.transactions),
-          NavigationDestination(
-            icon: _AddButtonIcon(
-              color: scheme.primary,
-              onColor: scheme.onPrimary,
+      // Content scrolls under the floating glass bar; the Scaffold passes
+      // the bar's height to pages as bottom padding (PageBody adds it).
+      extendBody: true,
+      bottomNavigationBar: FloatingGlassBar(
+        child: NavigationBar(
+          selectedIndex: _selectedSlot,
+          onDestinationSelected: (slot) => switch (slot) {
+            0 => onSelect(AppDestination.dashboard),
+            1 => onSelect(AppDestination.transactions),
+            _addSlot => onAdd(),
+            3 => onSelect(AppDestination.analytics),
+            _ => _showMore(context),
+          },
+          destinations: [
+            dest(AppDestination.dashboard),
+            dest(AppDestination.transactions),
+            NavigationDestination(
+              icon: _AddButtonIcon(
+                color: scheme.primary,
+                onColor: scheme.onPrimary,
+              ),
+              label: 'Add',
+              tooltip: 'New transaction',
             ),
-            label: 'Add',
-            tooltip: 'New transaction',
-          ),
-          dest(AppDestination.analytics),
-          NavigationDestination(
-            icon: const Icon(Symbols.menu_rounded),
-            selectedIcon: Icon(
-              moreSelected ? current.icon : Symbols.menu_rounded,
-              fill: 1,
+            dest(AppDestination.analytics),
+            NavigationDestination(
+              icon: const Icon(Symbols.menu_rounded),
+              selectedIcon: Icon(
+                moreSelected ? current.icon : Symbols.menu_rounded,
+                fill: 1,
+              ),
+              label: moreSelected ? current.compactLabel : 'More',
             ),
-            label: moreSelected ? current.compactLabel : 'More',
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Future<void> _showMore(BuildContext context) => showModalBottomSheet<void>(
+  Future<void> _showMore(BuildContext context) => showCentsySheet<void>(
     context: context,
-    showDragHandle: true,
+    glass: true,
     builder: (sheetContext) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,

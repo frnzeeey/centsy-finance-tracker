@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** UI/UX redesign in progress (docs/REDESIGN_AUDIT.md). **R1 done** (tokens v2, Montserrat, Material Symbols Rounded). Next: R2 glass components. Phase 3 follows the redesign.
+**Current phase:** UI/UX redesign in progress (docs/REDESIGN_AUDIT.md). **R1–R2 done** (tokens v2, Montserrat, Material Symbols; glass and feedback components). Next: R3 dashboard redesign. Phase 3 follows the redesign.
 
 ## Completed
 
@@ -129,6 +129,18 @@ Verified 2026-11-21:
 - Montserrat is wider: `StatGroup` threshold 170 px, so paired figures stack on phones; goldens now include 360 px (dashboard, add). Hero and credit card summaries use `StatGroup`.
 - Brand lockups regenerated with the Montserrat wordmark.
 - Gate: engine 206 + app 270 tests; app coverage 94.5%.
+
+### Redesign R2 — Glass and feedback components ✅
+Verified 2026-11-21:
+- `GlassSurface` (blur σ 18, 86 % tint, edge highlight, shadow painted only outside the shape so the glass never looks grey). Opaque fallback under `GlassScope(reduceTransparency: true)` or platform high contrast; the in-app switch arrives with Settings (M3.9).
+- Phone navigation is now a **floating glass bar** (`FloatingGlassBar` around the unchanged Material `NavigationBar`, 64 px, inset 12 px, above the gesture area). The shell uses `extendBody`; `PageBody` and the transactions list add the bar's height to their bottom padding (shell test proves the last card ends above the bar).
+- `showCentsySheet` (glass for navigation/choices, opaque for content with amounts), `GlassDialog` + `showGlassDialog`, `GlassToolbar`, glass toasts (`showToast`, tones info/success/problem, optional action) replacing snack bars; More sheet is glass, transaction details stay opaque.
+- `CategoryIcon` (tinted rounded container), `Skeleton`/`SkeletonBox`/`SkeletonRows` (one "Loading" for screen readers, still under reduced motion), `ErrorState` (live region, optional retry). `EmptyState` moved to `feedback.dart` (same API).
+- Contrast: success/error icons on glass ≥ 3:1 over black and white; every tint colour ≥ 3:1 on its container. Drag handle changed from `borderStrong` (2.3:1 on glass) to `onGlassSecondary` after the test caught it.
+- Gallery shows the real glass components over stripes, blurred and reduced, plus a Feedback section. Fixed a gallery bug (stripes rendered at zero height since R1). New goldens: More sheet light/dark, toast over content.
+- On device (Android emulator, release build): bar floats with content blurring underneath; More sheet frosted and readable.
+- Not measured yet: frame times of the blur while scrolling on a mid-range device (moved to R6/R7 profiling).
+- Gate: engine 206 + app 299 tests; app coverage 94.7%.
 
 ## In progress
 - None.
