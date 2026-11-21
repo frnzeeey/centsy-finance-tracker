@@ -1,0 +1,105 @@
+import 'dart:math' as math;
+
+import 'package:centsy_engine/centsy_engine.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../tokens.dart';
+import 'budget_progress_bar.dart';
+
+/// The whole month's budget at a glance: a ring filled to the share spent,
+/// coloured by the same bands as the category bars (80 % and 100 %), with
+/// the percentage written inside (never colour alone).
+class BudgetRing extends StatelessWidget {
+  const BudgetRing({
+    required this.spent,
+    required this.limit,
+    this.size = 128,
+    super.key,
+  });
+
+  final Money spent;
+  final Money limit;
+  final double size;
+
+  static const stroke = 12.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    final percent = budgetPercent(spent, limit);
+    final status = budgetStatus(percent);
+    final color = budgetStatusColor(c, status);
+    return Semantics(
+      label: percent == null
+          ? 'No budget limit'
+          : 'Spent $percent percent of budget'
+                '${status == BudgetStatus.over ? ', over budget' : ''}',
+      excludeSemantics: true,
+      child: SizedBox.square(
+        dimension: size,
+        child: CustomPaint(
+          painter: _RingPainter(
+            // Drawing only; the figure itself comes from exact integers.
+            fraction: (percent ?? 0).clamp(0, 100) / 100,
+            color: color,
+            track: c.surfaceMuted,
+          ),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  percent == null ? '–' : '$percent%',
+                  style: t.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: status == BudgetStatus.onTrack
+                        ? c.textPrimary
+                        : color,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                Text('used', style: t.bodySmall),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({
+    required this.fraction,
+    required this.color,
+    required this.track,
+  });
+
+  final double fraction;
+  final Color color;
+  final Color track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(BudgetRing.stroke / 2);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = BudgetRing.stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, 0, math.pi * 2, false, paint..color = track);
+    if (fraction > 0) {
+      canvas.drawArc(
+        rect,
+        -math.pi / 2,
+        math.pi * 2 * fraction,
+        false,
+        paint..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.fraction != fraction || old.color != color || old.track != track;
+}

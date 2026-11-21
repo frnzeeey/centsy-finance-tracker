@@ -29,6 +29,13 @@ BudgetStatus budgetStatus(int? percent) {
   return percent >= 80 ? BudgetStatus.nearLimit : BudgetStatus.onTrack;
 }
 
+/// The colour of a budget band.
+Color budgetStatusColor(CentsyColors c, BudgetStatus s) => switch (s) {
+  BudgetStatus.onTrack => c.primary,
+  BudgetStatus.nearLimit => c.warning,
+  BudgetStatus.over => c.error,
+};
+
 class BudgetProgressBar extends StatelessWidget {
   const BudgetProgressBar({
     required this.label,
@@ -47,11 +54,7 @@ class BudgetProgressBar extends StatelessWidget {
     final theme = Theme.of(context);
     final percent = budgetPercent(spent, limit);
     final status = budgetStatus(percent);
-    final color = switch (status) {
-      BudgetStatus.onTrack => c.primary,
-      BudgetStatus.nearLimit => c.warning,
-      BudgetStatus.over => c.error,
-    };
+    final color = budgetStatusColor(c, status);
     final remaining = limit - spent;
     final fraction = percent == null ? 0.0 : (percent.clamp(0, 100) / 100);
 

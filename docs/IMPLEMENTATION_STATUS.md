@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** UI/UX redesign in progress (docs/REDESIGN_AUDIT.md). **R1–R4 done** (tokens v2, Montserrat, Material Symbols; glass and feedback components; dashboard; transactions and Add). Next: R5 accounts and budgets. Phase 3 follows the redesign.
+**Current phase:** UI/UX redesign in progress (docs/REDESIGN_AUDIT.md). **R1–R5 done** (tokens v2, Montserrat, Material Symbols; glass and feedback components; dashboard; transactions and Add; accounts and budgets). Next: R6 motion and accessibility. Phase 3 follows the redesign.
 
 ## Completed
 
@@ -163,6 +163,17 @@ Verified 2026-11-21:
 - Tests: usage ordering, sheet pick-and-save, daily totals against a hand computation, tile label and selection semantics, transfer tint contrast. New golden: All categories sheet.
 - On device: Add screen with keyboard open shows the save bar above it.
 - Gate: engine 206 + app 309 tests; app coverage 95.0%.
+
+### Redesign R5 — Accounts and budgets ✅
+Verified 2026-11-21:
+- `WalletCard`: each account is a softly tinted card (tint per account type, `accountKindTint`; the type is always written too) with name, balance, type, and a credit-used bar for cards. Used on the Accounts screen (two per row on phones) and the dashboard strip; the desktop dashboard list uses tinted `CategoryIcon`s. Account helpers moved to `features/shared/presentation/account_style.dart`.
+- Accounts: groups "What you have" / "What you owe" with totals; side by side from 900 px.
+- Account detail: tinted header (type · institution, balance, credit summary); actions below it on the plain background; history beside the summary from 900 px.
+- Budgets: `BudgetRing` (share of the month's budget spent, same 80 % / 100 % bands as the bars, percentage written inside and spoken), budgeted/spent/left, and status counts ("1 over · 1 close to limit · 3 on track"); categories use `CategoryIcon`; summary beside categories from 900 px. `budgetStatusColor` shared by bars, ring, wallet cards and pills.
+- Contrast: text (primary and secondary) on every tint container ≥ 4.5:1 in both themes.
+- Tests: wallet grid columns and desktop groups, detail and budgets two-column layouts, ring labels and colours per band, status counts against sample data. New goldens: accounts phone and desktop, card detail desktop, budgets desktop.
+- On device: Accounts screen matches the goldens.
+- Gate: engine 206 + app 320 tests; app coverage 95.3%.
 
 ## In progress
 - None.

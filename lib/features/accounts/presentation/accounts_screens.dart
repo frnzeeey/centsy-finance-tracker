@@ -5,13 +5,13 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
-import '../../dashboard/presentation/dashboard_screen.dart'
-    show accountKindIcon, accountKindLabel;
+import '../../shared/presentation/account_style.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/view_models.dart';
 import '../../shared/presentation/widgets.dart';
 
-/// Accounts grouped into what you have and what you owe.
+/// Accounts grouped into what you have and what you owe, each account a
+/// wallet card. Groups sit side by side on wide windows.
 class AccountsScreen extends ConsumerWidget {
   const AccountsScreen({super.key});
 
@@ -26,36 +26,11 @@ class AccountsScreen extends ConsumerWidget {
       for (final a in accounts)
         if (a.isLiability) a,
     ];
-    Money total(List<AccountSummary> xs) =>
-        Money.sum(xs.map((a) => a.balance), Currencies.php);
-
-    Widget group(String title, String caption, List<AccountSummary> xs) =>
-        SectionCard(
-          title: title,
-          trailing: MoneyText(total(xs), size: MoneySize.title),
-          padding: const EdgeInsets.fromLTRB(
-            Space.lg,
-            Space.lg,
-            Space.lg,
-            Space.sm,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(caption, style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: Space.xs),
-              for (final a in xs)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(accountKindIcon(a.kind)),
-                  title: Text(a.name),
-                  subtitle: Text(accountKindLabel(a.kind)),
-                  trailing: MoneyText(a.balance),
-                  onTap: () => context.go('/accounts/${a.id}'),
-                ),
-            ],
-          ),
-        );
+    final addButton = OutlinedButton.icon(
+      onPressed: () => showPrototypeNotice(context, 'Adding accounts'),
+      icon: const Icon(Symbols.add_rounded),
+      label: const Text('Add account'),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -63,27 +38,113 @@ class AccountsScreen extends ConsumerWidget {
         actions: const [SampleDataTag()],
       ),
       body: PageBody(
-        maxWidth: 760,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            group('What you have', 'Cash, e-wallets and bank accounts', assets),
-            const SizedBox(height: Space.lg),
-            group('What you owe', 'Credit cards and loans', liabilities),
-            const SizedBox(height: Space.lg),
-            OutlinedButton.icon(
-              onPressed: () => showPrototypeNotice(context, 'Adding accounts'),
-              icon: const Icon(Symbols.add_rounded),
-              label: const Text('Add account'),
-            ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final have = _AccountGroup(
+              title: 'What you have',
+              caption: 'Cash, e-wallets and bank accounts',
+              accounts: assets,
+            );
+            final owe = _AccountGroup(
+              title: 'What you owe',
+              caption: 'Credit cards and loans',
+              accounts: liabilities,
+            );
+            if (box.maxWidth < 900) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  have,
+                  const SizedBox(height: Space.xl),
+                  owe,
+                  const SizedBox(height: Space.xl),
+                  addButton,
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: have),
+                    const SizedBox(width: Space.xl),
+                    Expanded(child: owe),
+                  ],
+                ),
+                const SizedBox(height: Space.xl),
+                Align(alignment: Alignment.centerLeft, child: addButton),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
+/// A titled group of wallet cards with its total.
+class _AccountGroup extends StatelessWidget {
+  const _AccountGroup({
+    required this.title,
+    required this.caption,
+    required this.accounts,
+  });
+
+  final String title;
+  final String caption;
+  final List<AccountSummary> accounts;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final total = Money.sum(accounts.map((a) => a.balance), Currencies.php);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(title, style: t.titleMedium),
+              ),
+            ),
+            MoneyText(total, size: MoneySize.title),
+          ],
+        ),
+        Text(caption, style: t.bodySmall),
+        const SizedBox(height: Space.md),
+        LayoutBuilder(
+          builder: (context, box) {
+            // Cards of at least 160 px: two per row on phones.
+            final cols = (box.maxWidth / 160).floor().clamp(1, 4);
+            final width = (box.maxWidth - Space.md * (cols - 1)) / cols;
+            return Wrap(
+              spacing: Space.md,
+              runSpacing: Space.md,
+              children: [
+                for (final a in accounts)
+                  SizedBox(
+                    width: width,
+                    child: walletCardFor(
+                      context,
+                      a,
+                      onTap: () => context.go('/accounts/${a.id}'),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
 /// One account: balance, card details, register with running balance.
+/// The summary sits beside the history on wide windows.
 class AccountDetailScreen extends ConsumerWidget {
   const AccountDetailScreen({required this.accountId, super.key});
 
@@ -106,100 +167,142 @@ class AccountDetailScreen extends ConsumerWidget {
     }
     final a = vm.account;
     final theme = Theme.of(context);
+    final c = context.centsy;
     final today = ref.watch(dashboardProvider).today;
+    final tint = accountKindTint(c, a.kind);
+
+    // Tinted like the account's wallet card; actions stay outside it on
+    // the plain background.
+    final header = Container(
+      padding: const EdgeInsets.all(Space.xl),
+      decoration: BoxDecoration(
+        color: tintContainer(c, tint),
+        borderRadius: Radii.lgAll,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(accountKindIcon(a.kind), size: IconSizes.md, color: tint),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: Text(
+                  [accountKindLabel(a.kind), ?a.institution].join(' · '),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: c.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.lg),
+          Text(
+            a.isLiability ? 'Amount owed' : 'Balance',
+            style: theme.textTheme.labelLarge,
+          ),
+          MoneyText(a.balance, size: MoneySize.display),
+          if (a.creditLimit != null) ...[
+            const SizedBox(height: Space.lg),
+            _CreditCardSummary(account: a, today: today),
+          ],
+        ],
+      ),
+    );
+
+    final actions = Wrap(
+      spacing: Space.sm,
+      runSpacing: Space.sm,
+      children: [
+        FilledButton.icon(
+          onPressed: () => context.push('/add'),
+          icon: const Icon(Symbols.add_rounded),
+          label: const Text('Add'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => showPrototypeNotice(context, 'Transfers'),
+          icon: const Icon(Symbols.swap_horiz_rounded),
+          label: Text(a.isLiability ? 'Pay' : 'Transfer'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => showPrototypeNotice(context, 'Reconciliation'),
+          icon: const Icon(Symbols.fact_check_rounded),
+          label: const Text('Reconcile'),
+        ),
+      ],
+    );
+
+    final history = SectionCard(
+      title: 'History',
+      padding: const EdgeInsets.fromLTRB(
+        Space.lg,
+        Space.lg,
+        Space.sm,
+        Space.sm,
+      ),
+      child: vm.register.isEmpty
+          ? const EmptyState(
+              icon: Symbols.receipt_long_rounded,
+              title: 'No transactions yet',
+              message: 'Transactions in this account will appear here.',
+            )
+          : Column(
+              children: [
+                for (final r in vm.register)
+                  TransactionRow(
+                    item: r.transaction,
+                    showAccount: false,
+                    trailingCaption: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          a.isLiability ? 'owed ' : 'bal. ',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        MoneyText(
+                          r.balanceAfter,
+                          size: MoneySize.small,
+                          role: MoneyRole.muted,
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text(a.name), actions: const [SampleDataTag()]),
       body: PageBody(
-        maxWidth: 760,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SectionCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final summary = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                const SizedBox(height: Space.md),
+                actions,
+              ],
+            );
+            if (box.maxWidth < 900) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  StatTile(
-                    label: a.isLiability ? 'Amount owed' : 'Balance',
-                    value: a.balance,
-                    icon: accountKindIcon(a.kind),
-                    large: true,
-                    caption: [
-                      accountKindLabel(a.kind),
-                      ?a.institution,
-                    ].join(' · '),
-                  ),
-                  if (a.creditLimit != null) ...[
-                    const SizedBox(height: Space.lg),
-                    _CreditCardSummary(account: a, today: today),
-                  ],
-                  const SizedBox(height: Space.lg),
-                  Wrap(
-                    spacing: Space.sm,
-                    runSpacing: Space.sm,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: () => context.push('/add'),
-                        icon: const Icon(Symbols.add_rounded),
-                        label: const Text('Add'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () =>
-                            showPrototypeNotice(context, 'Transfers'),
-                        icon: const Icon(Symbols.swap_horiz_rounded),
-                        label: Text(a.isLiability ? 'Pay' : 'Transfer'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () =>
-                            showPrototypeNotice(context, 'Reconciliation'),
-                        icon: const Icon(Symbols.fact_check_rounded),
-                        label: const Text('Reconcile'),
-                      ),
-                    ],
-                  ),
+                  summary,
+                  const SizedBox(height: Space.xl),
+                  history,
                 ],
-              ),
-            ),
-            const SizedBox(height: Space.lg),
-            SectionCard(
-              title: 'History',
-              padding: const EdgeInsets.fromLTRB(
-                Space.lg,
-                Space.lg,
-                Space.sm,
-                Space.sm,
-              ),
-              child: vm.register.isEmpty
-                  ? const EmptyState(
-                      icon: Symbols.receipt_long_rounded,
-                      title: 'No transactions yet',
-                      message: 'Transactions in this account will appear here.',
-                    )
-                  : Column(
-                      children: [
-                        for (final r in vm.register)
-                          TransactionRow(
-                            item: r.transaction,
-                            showAccount: false,
-                            trailingCaption: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  a.isLiability ? 'owed ' : 'bal. ',
-                                  style: theme.textTheme.bodySmall,
-                                ),
-                                MoneyText(
-                                  r.balanceAfter,
-                                  size: MoneySize.small,
-                                  role: MoneyRole.muted,
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-            ),
-          ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 2, child: summary),
+                const SizedBox(width: Space.xl),
+                Expanded(flex: 3, child: history),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -230,7 +333,7 @@ class _CreditCardSummary extends StatelessWidget {
               value: (used.clamp(0, 100)) / 100,
               minHeight: 8,
               color: used >= 80 ? c.warning : c.primary,
-              backgroundColor: c.surfaceMuted,
+              backgroundColor: c.surface,
             ),
           ),
         ),

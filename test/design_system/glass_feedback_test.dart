@@ -1,3 +1,4 @@
+import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -426,6 +427,32 @@ void main() {
       expect(CategoryTile.columnsFor(200), 3);
       expect(CategoryTile.columnsFor(358), 4);
       expect(CategoryTile.columnsFor(2000), 6);
+    });
+  });
+
+  group('BudgetRing', () {
+    Future<void> pumpRing(WidgetTester tester, int spent) => tester.pumpWidget(
+      app(
+        Scaffold(
+          body: BudgetRing(
+            spent: Money(spent, Currencies.php),
+            limit: Money(10000, Currencies.php),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('percent in words and text; colour by band', (tester) async {
+      for (final (spent, label, color) in [
+        (4500, 'Spent 45 percent of budget', c.textPrimary),
+        (8600, 'Spent 86 percent of budget', c.warning),
+        (11200, 'Spent 112 percent of budget, over budget', c.error),
+      ]) {
+        await pumpRing(tester, spent);
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+        final percent = '${spent ~/ 100}%';
+        expect(textColor(tester, percent), color, reason: percent);
+      }
     });
   });
 

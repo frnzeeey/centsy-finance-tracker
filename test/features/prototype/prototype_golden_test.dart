@@ -100,6 +100,35 @@ void main() {
           Brightness.dark,
           null,
         ),
+        // Wallets and budgets (R5).
+        (
+          'accounts_phone_light',
+          '/accounts',
+          const Size(390, 1000),
+          Brightness.light,
+          null,
+        ),
+        (
+          'accounts_desktop_light',
+          '/accounts',
+          const Size(1280, 800),
+          Brightness.light,
+          null,
+        ),
+        (
+          'card_detail_desktop_light',
+          '/accounts/bdo-card',
+          const Size(1280, 900),
+          Brightness.light,
+          null,
+        ),
+        (
+          'budgets_desktop_light',
+          '/budgets',
+          const Size(1280, 800),
+          Brightness.light,
+          null,
+        ),
         // Glass over real content (R2).
         (
           'more_sheet_phone_light',

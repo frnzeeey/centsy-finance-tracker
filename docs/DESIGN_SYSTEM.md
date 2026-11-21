@@ -149,3 +149,11 @@ All pairings are in `contrast_test.dart`: text on glass ≥ 4.5:1 and status ico
 - **`FilterPills<T>`:** single choice, pill-shaped; active = `primary` fill, `onPrimary` w600 label.
 - **`CategoryTile` / `CategoryGrid`:** about 84 px columns (3–6). Selected = `primaryContainer` fill plus a 1.5 px `primary` outline. Names wrap at spaces only; long single words shrink (min 10 px).
 - **Add screen:** two rows of most-used categories with "All categories" last (opens a glass sheet). The save button lives in a full-width `GlassToolbar` floating above the keyboard; the form adds the bar's height to its bottom padding.
+
+## 16. Wallets and budgets (redesign R5, 2026-11-21)
+
+- **`WalletCard`:** `tintContainer` of the account type's tint (cash leaf, bank primary, savings teal, e-wallet slate blue, credit card clay, loan rose, …), radius lg, no border. Name top, balance (`title`) and type bottom; credit cards add a 4 px used bar in the budget band colour. Two per row on phones (min 160 px).
+- **Account detail:** the same tint behind the balance header; buttons sit outside the tint.
+- **`BudgetRing`:** 128 px, 12 px stroke, `surfaceMuted` track, band colour (`budgetStatusColor`). The percentage is written inside (band colour once near or over) and spoken ("Spent 76 percent of budget").
+- **Status pills:** icon + count + words on the band's tint container.
+- **Desktop:** Accounts, account detail and Budgets switch to two columns at 900 px.

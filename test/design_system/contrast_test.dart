@@ -135,6 +135,28 @@ void main() {
         }
       });
 
+      test('text on tint containers (wallet cards, status pills) ≥ 4.5', () {
+        for (final (i, tint) in [
+          t.primary,
+          t.textSecondary,
+          t.savings,
+          t.success,
+          t.warning,
+          t.error,
+          ...t.chart,
+        ].indexed) {
+          final bg = tintContainer(t, tint);
+          for (final fg in [t.textPrimary, t.textSecondary]) {
+            final r = contrastRatio(fg, bg);
+            expect(
+              r,
+              greaterThanOrEqualTo(WcagAA.text),
+              reason: 'tint #$i ${r.toStringAsFixed(2)}:1',
+            );
+          }
+        }
+      });
+
       test('glass is mostly opaque (≥ 80 %)', () {
         expect(t.glassFill.a, greaterThanOrEqualTo(0.8));
       });

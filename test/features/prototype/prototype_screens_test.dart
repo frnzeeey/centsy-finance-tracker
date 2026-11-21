@@ -298,6 +298,37 @@ void main() {
   });
 
   group('accounts', () {
+    testWidgets('wallet cards: two per row on phones, groups side by side '
+        'on desktop', (tester) async {
+      await pumpAt(tester, '/accounts', phone);
+      expect(
+        find.byType(WalletCard),
+        findsNWidgets(SampleData.accounts.length),
+      );
+      final cash = tester.getRect(
+        find.widgetWithText(WalletCard, 'Cash').first,
+      );
+      final gcash = tester.getRect(find.widgetWithText(WalletCard, 'GCash'));
+      expect(gcash.top, cash.top, reason: 'same row');
+      expect(gcash.left, greaterThan(cash.right));
+
+      await pumpAt(tester, '/accounts', desktop);
+      final have = tester.getRect(find.text('What you have'));
+      final owe = tester.getRect(find.text('What you owe'));
+      expect(owe.top, have.top);
+      expect(owe.left, greaterThan(have.right));
+    });
+
+    testWidgets('desktop account detail: history beside the summary', (
+      tester,
+    ) async {
+      await pumpAt(tester, '/accounts/bdo-card', desktop);
+      final owed = tester.getRect(find.text('Amount owed'));
+      final history = tester.getRect(find.text('History'));
+      expect(history.left, greaterThan(owed.right));
+      expect(history.top, lessThan(owed.bottom));
+    });
+
     testWidgets('groups with totals; credit card detail', (tester) async {
       await pumpAt(tester, '/accounts', phone);
       expect(find.text('What you have'), findsOneWidget);
@@ -321,6 +352,28 @@ void main() {
   });
 
   group('budgets', () {
+    testWidgets('overall ring and status counts', (tester) async {
+      await pumpAt(tester, '/budgets', phone);
+      // Sample: 18,420 of 24,000 spent = 76 %; Shopping 112 % is over,
+      // Transportation 86 % is close, three are on track.
+      expect(
+        find.bySemanticsLabel('Spent 76 percent of budget'),
+        findsOneWidget,
+      );
+      expect(find.text('76%'), findsOneWidget);
+      expect(find.text('1 over'), findsOneWidget);
+      expect(find.text('1 close to limit'), findsOneWidget);
+      expect(find.text('3 on track'), findsOneWidget);
+    });
+
+    testWidgets('desktop: summary beside the categories', (tester) async {
+      await pumpAt(tester, '/budgets', desktop);
+      final ring = tester.getRect(find.byType(BudgetRing));
+      final categories = tester.getRect(find.text('Categories'));
+      expect(categories.left, greaterThan(ring.right));
+      expect(categories.top, lessThan(ring.bottom));
+    });
+
     testWidgets('totals and month navigation', (tester) async {
       await pumpAt(tester, '/budgets', phone);
       expect(find.text('November 2026'), findsOneWidget);

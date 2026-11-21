@@ -1,38 +1,15 @@
-import 'package:centsy_engine/centsy_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
+import '../../shared/presentation/account_style.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/view_models.dart';
 import '../../shared/presentation/widgets.dart';
 import '../../transactions/presentation/add_transaction_screen.dart'
     show addTransactionLocation;
-
-String accountKindLabel(AccountKind k) => switch (k) {
-  AccountKind.cash => 'Cash',
-  AccountKind.bank => 'Bank',
-  AccountKind.ewallet => 'E-wallet',
-  AccountKind.savings => 'Savings',
-  AccountKind.investment => 'Investment',
-  AccountKind.receivable => 'Owed to you',
-  AccountKind.otherAsset => 'Other asset',
-  AccountKind.creditCard => 'Credit card',
-  AccountKind.loan => 'Loan',
-  AccountKind.otherLiability => 'Other liability',
-};
-
-IconData accountKindIcon(AccountKind k) => switch (k) {
-  AccountKind.cash => Symbols.payments_rounded,
-  AccountKind.bank || AccountKind.savings => Symbols.account_balance_rounded,
-  AccountKind.ewallet => Symbols.phone_android_rounded,
-  AccountKind.creditCard => Symbols.credit_card_rounded,
-  AccountKind.loan => Symbols.request_quote_rounded,
-  AccountKind.receivable => Symbols.handshake_rounded,
-  _ => Symbols.account_balance_wallet_rounded,
-};
 
 /// Dashboard (DESIGN_SYSTEM §4–5, §14). Hierarchy: one dominant balance,
 /// quick actions, this month, then lists. Figures are labelled distinctly
@@ -346,53 +323,8 @@ class _AccountCard extends StatelessWidget {
   final AccountSummary a;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = context.centsy;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.go('/accounts/${a.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(Space.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    accountKindIcon(a.kind),
-                    size: 18,
-                    color: c.textSecondary,
-                  ),
-                  const SizedBox(width: Space.xs),
-                  Expanded(
-                    child: Text(
-                      a.name,
-                      style: theme.textTheme.labelLarge,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  MoneyText(a.balance, size: MoneySize.title),
-                  Text(
-                    a.isLiability ? 'owed' : accountKindLabel(a.kind),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      walletCardFor(context, a, onTap: () => context.go('/accounts/${a.id}'));
 }
 
 class _AccountsStrip extends StatelessWidget {
@@ -421,13 +353,13 @@ class _AccountsStrip extends StatelessWidget {
         ],
       ),
       SizedBox(
-        height: 112,
+        height: 136,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: accounts.length,
           separatorBuilder: (_, _) => const SizedBox(width: Space.md),
           itemBuilder: (context, i) =>
-              SizedBox(width: 148, child: _AccountCard(accounts[i])),
+              SizedBox(width: 168, child: _AccountCard(accounts[i])),
         ),
       ),
     ],
@@ -451,7 +383,10 @@ class _AccountsList extends StatelessWidget {
         for (final a in accounts)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(accountKindIcon(a.kind)),
+            leading: CategoryIcon(
+              accountKindIcon(a.kind),
+              tint: accountKindTint(context.centsy, a.kind),
+            ),
             title: Text(a.name),
             subtitle: Text(
               a.isLiability
