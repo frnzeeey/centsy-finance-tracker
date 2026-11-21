@@ -1,0 +1,47 @@
+import 'dart:math';
+
+import 'package:centsy_engine/centsy_engine.dart';
+
+import '../../../core/database/centsy_database.dart';
+
+/// Where a setting lives: on this device only, or with the profile (synced
+/// once cloud sync exists).
+enum SettingScope { device, profile }
+
+/// Keys of stored settings.
+abstract final class SettingKeys {
+  /// "true" once onboarding was finished or skipped on this device.
+  static const onboardingComplete = 'onboarding.complete';
+}
+
+/// Key/value settings in `app_settings`.
+class SettingsRepository {
+  SettingsRepository(this._db, {required this._clock});
+
+  final CentsyDatabase _db;
+  final Clock _clock;
+
+  Future<String?> read(String key) async => (await (_db.select(
+    _db.appSettingTable,
+  )..where((s) => s.key.equals(key))).getSingleOrNull())?.value;
+
+  Future<void> write(
+    String key,
+    String value, {
+    SettingScope scope = SettingScope.device,
+  }) async {
+    final existing = await (_db.select(
+      _db.appSettingTable,
+    )..where((s) => s.key.equals(key))).getSingleOrNull();
+    await _db
+        .into(_db.appSettingTable)
+        .insertOnConflictUpdate(
+          AppSettingTableCompanion.insert(
+            key: key,
+            scope: scope.name,
+            value: value,
+            updatedAt: max(_clock.nowMillis(), existing?.updatedAt ?? 0),
+          ),
+        );
+  }
+}

@@ -1,12 +1,15 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
 import 'package:centsy_finance_tracker/core/database/encrypted_database.dart';
+import 'package:centsy_finance_tracker/features/accounts/application/account_service.dart';
 import 'package:centsy_finance_tracker/features/accounts/data/account_repository.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/financial_summary_service.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
+import 'package:centsy_finance_tracker/features/ledger/data/activity_query_repository.dart';
 import 'package:centsy_finance_tracker/features/ledger/data/ledger_query_repository.dart';
 import 'package:centsy_finance_tracker/features/ledger/data/ledger_repository.dart';
 import 'package:centsy_finance_tracker/features/profile/data/profile_repository.dart';
+import 'package:centsy_finance_tracker/features/settings/data/settings_repository.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 
@@ -39,6 +42,9 @@ class LedgerHarness {
   late final accountsRepo = AccountRepository(db, clock: clock, ids: ids);
   late final queries = LedgerQueryRepository(db);
   late final summary = FinancialSummaryService(queries);
+  late final accountService = AccountService(accountsRepo, service, repo);
+  late final activity = ActivityQueryRepository(db);
+  late final settings = SettingsRepository(db, clock: clock);
 
   late final String profile;
   final acct = <String, String>{};

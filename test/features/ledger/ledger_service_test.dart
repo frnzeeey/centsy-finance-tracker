@@ -1,4 +1,5 @@
 import 'package:centsy_engine/centsy_engine.dart';
+import 'package:centsy_finance_tracker/features/accounts/data/account_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/ledger_harness.dart';
@@ -59,7 +60,13 @@ void main() {
             currency: Currencies.php,
             dueDay: 5,
           ),
-          throwsArgumentError,
+          throwsA(
+            isA<AccountValidationException>().having(
+              (e) => e.violation,
+              'violation',
+              AccountViolation.invalidCardDetails,
+            ),
+          ),
         );
         expect(
           () => h.accountsRepo.create(
@@ -68,7 +75,13 @@ void main() {
             kind: AccountKind.cash,
             currency: Currencies.php,
           ),
-          throwsArgumentError,
+          throwsA(
+            isA<AccountValidationException>().having(
+              (e) => e.violation,
+              'violation',
+              AccountViolation.invalidName,
+            ),
+          ),
         );
         final rows = await h.db.select(h.db.accountTable).get();
         final cash = rows.singleWhere((r) => r.id == h.acct['cash']);

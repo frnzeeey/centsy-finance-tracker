@@ -41,6 +41,17 @@ class ProfileRepository {
   });
 
   /// Idempotently creates any missing system categories for [profileId].
+  /// The profile this device works with: the oldest live one, or null
+  /// before onboarding created it. (One profile per device until cloud
+  /// accounts arrive.)
+  Future<String?> primaryProfileId() async =>
+      (await (_db.select(_db.profileTable)
+                ..where((p) => p.deletedAt.isNull())
+                ..orderBy([(p) => OrderingTerm.asc(p.createdAt)])
+                ..limit(1))
+              .getSingleOrNull())
+          ?.id;
+
   Future<void> ensureSystemCategories(String profileId) =>
       _db.transaction(() async {
         final existing =

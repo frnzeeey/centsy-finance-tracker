@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** UI/UX redesign **complete** (R1–R7, 2026-11-21; docs/REDESIGN_AUDIT.md; QA report below). Next: Phase 3, M3.1 onboarding and accounts on the real database.
+**Current phase:** Phase 3, M3.1 (onboarding + accounts on the real database) in progress: M3.1a done. The UI/UX redesign is complete (R1–R7, 2026-11-21).
 
 ## Completed
 
@@ -224,8 +224,18 @@ The blur adds no measurable cost on the emulator. The emulator's GPU is itself s
 - Screens still show labelled sample data; real data arrives in Phase 3 (M3.1–M3.3), where the skeleton and error states get used.
 - Gate: engine 206 + app 370 tests; engine coverage 99.6 %, app coverage 96.7 %.
 
+### M3.1a — Account management and live queries (data layer) ✅
+Verified 2026-11-21. First step of M3.1 (onboarding + accounts on the real database). No schema change.
+- `AccountService.create`: account plus opening balance (display balance: money held, possibly negative, or amount owed) in **one database transaction**; zero opening balance records nothing; currency mismatch refused. Proven atomic: a failing ledger write leaves no account behind.
+- `AccountRepository`: `update` (name, institution, spendable, net worth, card details; kind and currency fixed), `setArchived`, `delete` (only when no posting refers to the account, live **or deleted-but-restorable**; otherwise `AccountViolation.inUse` and the UI offers archive), `isUsed`. Typed `AccountValidationException` replaces `ArgumentError` (one existing test now asserts the specific violation). New accounts go to the end of the sort order.
+- `ActivityQueryRepository` (Drift watch streams): `watchAccounts` (display balances from one query with a correlated sum on the covering index) and `watchActivity` (live transactions newest first, with account and category names, filtered by account, limited).
+- `SettingsRepository` (`app_settings`; `onboarding.complete`), `ProfileRepository.primaryProfileId`.
+- Product decision (2026-11-21): once real data is in use, features without a data source yet (budgets M3.4, upcoming bills M3.6, reports) show honest empty states; sample data stays only in tests, goldens and the design gallery.
+- Tests: 13 (opening balances for asset/overdrawn/liability and their absence from cash flow, atomicity, edit/archive/delete rules, activity order/filter/limit, streams re-emitting on change, settings, profile).
+- Gate: engine 206 + app 383 tests; app coverage 96.8%.
+
 ## In progress
-- None.
+- M3.1 onboarding + accounts on the real database: M3.1a done; next M3.1b (startup, onboarding, account forms), then M3.1c (screens on real data, Add saves, offline first-transaction test).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

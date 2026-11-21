@@ -1,12 +1,38 @@
+import 'dart:math';
+
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/database/centsy_database.dart';
 
-/// Minimal account creation (full account management is M3.1).
-///
-/// Opening balances are not set here: they are ledger transactions, recorded
-/// through `LedgerService` with an `OpeningBalanceDraft`.
+/// Why an account write was refused.
+enum AccountViolation {
+  /// Name empty or longer than 100 characters.
+  invalidName,
+
+  /// Credit limit / statement / due day on a non-card account, or invalid
+  /// values for them.
+  invalidCardDetails,
+
+  /// No live account with that id in the profile.
+  notFound,
+
+  /// Postings reference it (live or deleted-but-restorable): archive it
+  /// instead, so history always points at a live account.
+  inUse,
+}
+
+final class AccountValidationException implements Exception {
+  const AccountValidationException(this.violation);
+  final AccountViolation violation;
+
+  @override
+  String toString() => 'AccountValidationException(${violation.name})';
+}
+
+/// Accounts of a profile. Kind and currency are fixed at creation: they
+/// decide how postings are read (asset vs liability, currency of every
+/// entry), so changing them would rewrite history.
 class AccountRepository {
   AccountRepository(this._db, {required this._clock, required this._ids});
 
@@ -26,25 +52,8 @@ class AccountRepository {
     int? statementDay,
     int? dueDay,
   }) async {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty || trimmed.length > 100) {
-      throw ArgumentError.value(name, 'name', 'Must be 1..100 characters');
-    }
-    final isCard = kind == AccountKind.creditCard;
-    if (!isCard &&
-        (creditLimit != null || statementDay != null || dueDay != null)) {
-      throw ArgumentError('Credit card fields are only valid for credit cards');
-    }
-    if (creditLimit != null &&
-        (creditLimit.currency != currency || creditLimit.isNegative)) {
-      throw ArgumentError.value(creditLimit, 'creditLimit');
-    }
-    for (final d in [statementDay, dueDay]) {
-      if (d != null && (d < 1 || d > 31)) {
-        throw ArgumentError.value(d, 'day', 'Must be 1..31');
-      }
-    }
-
+    final trimmed = _validName(name);
+    _validateCard(kind, currency, creditLimit, statementDay, dueDay);
     final id = _ids.newId();
     final now = _clock.nowMillis();
     await _db
@@ -61,12 +70,150 @@ class AccountRepository {
             currencyCode: currency.code,
             isSpendable: Value(isSpendable ?? kind.spendableByDefault),
             includeInNetWorth: Value(includeInNetWorth),
-            institution: Value(institution),
+            institution: Value(_blankToNull(institution)),
             creditLimitMinor: Value(creditLimit?.minorUnits),
             statementDay: Value(statementDay),
             dueDay: Value(dueDay),
+            sortOrder: Value(await _nextSortOrder(profileId)),
           ),
         );
     return id;
+  }
+
+  /// Replaces the editable details of account [id].
+  Future<void> update({
+    required String profileId,
+    required String id,
+    required String name,
+    required bool isSpendable,
+    required bool includeInNetWorth,
+    String? institution,
+    Money? creditLimit,
+    int? statementDay,
+    int? dueDay,
+  }) => _db.transaction(() async {
+    final row = await _require(profileId, id);
+    final trimmed = _validName(name);
+    _validateCard(
+      row.kind,
+      Currencies.byCode(row.currencyCode),
+      creditLimit,
+      statementDay,
+      dueDay,
+    );
+    await _write(
+      row,
+      AccountTableCompanion(
+        name: Value(trimmed),
+        institution: Value(_blankToNull(institution)),
+        isSpendable: Value(isSpendable),
+        includeInNetWorth: Value(includeInNetWorth),
+        creditLimitMinor: Value(creditLimit?.minorUnits),
+        statementDay: Value(statementDay),
+        dueDay: Value(dueDay),
+      ),
+    );
+  });
+
+  /// Archived accounts keep their history and balance but leave pickers
+  /// and the main lists.
+  Future<void> setArchived(
+    String profileId,
+    String id, {
+    required bool archived,
+  }) => _db.transaction(() async {
+    final row = await _require(profileId, id);
+    await _write(row, AccountTableCompanion(isArchived: Value(archived)));
+  });
+
+  /// Soft-deletes an account nothing refers to. Accounts with any postings
+  /// (including deleted transactions that could be restored) must be
+  /// archived instead ([AccountViolation.inUse]).
+  Future<void> delete(String profileId, String id) => _db.transaction(() async {
+    final row = await _require(profileId, id);
+    if (await isUsed(id)) {
+      throw const AccountValidationException(AccountViolation.inUse);
+    }
+    await _write(
+      row,
+      AccountTableCompanion(deletedAt: Value(_clock.nowMillis())),
+    );
+  });
+
+  /// Whether any posting, live or deleted, refers to account [id].
+  Future<bool> isUsed(String id) async =>
+      (await _db
+              .customSelect(
+                'SELECT 1 FROM ledger_entries WHERE account_id = ? LIMIT 1',
+                variables: [Variable.withString(id)],
+                readsFrom: {_db.ledgerEntryTable},
+              )
+              .get())
+          .isNotEmpty;
+
+  String _validName(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed.length > 100) {
+      throw const AccountValidationException(AccountViolation.invalidName);
+    }
+    return trimmed;
+  }
+
+  void _validateCard(
+    AccountKind kind,
+    Currency currency,
+    Money? creditLimit,
+    int? statementDay,
+    int? dueDay,
+  ) {
+    final isCard = kind == AccountKind.creditCard;
+    final bad =
+        (!isCard &&
+            (creditLimit != null || statementDay != null || dueDay != null)) ||
+        (creditLimit != null &&
+            (creditLimit.currency != currency || creditLimit.isNegative)) ||
+        [statementDay, dueDay].any((d) => d != null && (d < 1 || d > 31));
+    if (bad) {
+      throw const AccountValidationException(
+        AccountViolation.invalidCardDetails,
+      );
+    }
+  }
+
+  static String? _blankToNull(String? s) =>
+      (s == null || s.trim().isEmpty) ? null : s.trim();
+
+  Future<AccountRow> _require(String profileId, String id) async {
+    final row =
+        await (_db.select(_db.accountTable)..where(
+              (a) =>
+                  a.id.equals(id) &
+                  a.profileId.equals(profileId) &
+                  a.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    if (row == null) {
+      throw const AccountValidationException(AccountViolation.notFound);
+    }
+    return row;
+  }
+
+  Future<void> _write(AccountRow row, AccountTableCompanion changes) async {
+    final now = max(_clock.nowMillis(), row.updatedAt);
+    await (_db.update(
+      _db.accountTable,
+    )..where((a) => a.id.equals(row.id))).write(
+      changes.copyWith(updatedAt: Value(now), version: Value(row.version + 1)),
+    );
+  }
+
+  Future<int> _nextSortOrder(String profileId) async {
+    final max = _db.accountTable.sortOrder.max();
+    final row =
+        await (_db.selectOnly(_db.accountTable)
+              ..addColumns([max])
+              ..where(_db.accountTable.profileId.equals(profileId)))
+            .getSingle();
+    return (row.read(max) ?? -1) + 1;
   }
 }
