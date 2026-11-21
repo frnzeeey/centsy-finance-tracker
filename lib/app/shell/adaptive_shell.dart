@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../destinations.dart';
@@ -82,7 +83,7 @@ class _CompactLayout extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     NavigationDestination dest(AppDestination d) => NavigationDestination(
       icon: Icon(d.icon),
-      selectedIcon: Icon(d.selectedIcon),
+      selectedIcon: Icon(d.icon, fill: 1),
       label: d.compactLabel,
     );
     final moreSelected = _selectedSlot == _moreSlot;
@@ -111,9 +112,10 @@ class _CompactLayout extends StatelessWidget {
           ),
           dest(AppDestination.analytics),
           NavigationDestination(
-            icon: const Icon(Icons.menu),
+            icon: const Icon(Symbols.menu_rounded),
             selectedIcon: Icon(
-              moreSelected ? current.selectedIcon : Icons.menu,
+              moreSelected ? current.icon : Symbols.menu_rounded,
+              fill: 1,
             ),
             label: moreSelected ? current.compactLabel : 'More',
           ),
@@ -131,7 +133,7 @@ class _CompactLayout extends StatelessWidget {
         children: [
           for (final d in AppDestination.compactMore)
             ListTile(
-              leading: Icon(d == current ? d.selectedIcon : d.icon),
+              leading: Icon(d.icon, fill: d == current ? 1 : 0),
               title: Text(d.label),
               selected: d == current,
               onTap: () {
@@ -159,7 +161,7 @@ class _AddButtonIcon extends StatelessWidget {
       color: color,
       borderRadius: BorderRadius.circular(16),
     ),
-    child: Icon(Icons.add, color: onColor),
+    child: Icon(Symbols.add_rounded, color: onColor),
   );
 }
 
@@ -183,14 +185,14 @@ class _RailLayout extends StatelessWidget {
     final add = extended
         ? FilledButton.icon(
             onPressed: onAdd,
-            icon: const Icon(Icons.add),
+            icon: const Icon(Symbols.add_rounded),
             label: const Text('New transaction'),
           )
         : FloatingActionButton(
             onPressed: onAdd,
             tooltip: 'New transaction',
             elevation: 0,
-            child: const Icon(Icons.add),
+            child: const Icon(Symbols.add_rounded),
           );
 
     return Scaffold(
@@ -212,7 +214,7 @@ class _RailLayout extends StatelessWidget {
               for (final d in AppDestination.values)
                 NavigationRailDestination(
                   icon: Icon(d.icon),
-                  selectedIcon: Icon(d.selectedIcon),
+                  selectedIcon: Icon(d.icon, fill: 1),
                   label: Text(d.label),
                 ),
             ],

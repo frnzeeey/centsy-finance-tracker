@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design_system/gallery/design_gallery_page.dart';
@@ -41,7 +42,7 @@ Widget _sectionRoot(AppDestination d, GoRouterState state) => switch (d) {
       action: d == AppDestination.settings && kDebugMode
           ? OutlinedButton.icon(
               onPressed: () => context.go(designGalleryPath),
-              icon: const Icon(Icons.palette_outlined),
+              icon: const Icon(Symbols.palette_rounded),
               label: const Text('Design system (debug)'),
             )
           : null,

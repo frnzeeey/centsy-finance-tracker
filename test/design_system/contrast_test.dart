@@ -40,6 +40,7 @@ void main() {
         'textSecondary': t.textSecondary,
         'primary (links, selected labels)': t.primary,
         'success (income)': t.success,
+        'savings': t.savings,
         'warning': t.warning,
         'error': t.error,
       };
@@ -76,6 +77,32 @@ void main() {
           );
         });
       }
+
+      // Glass is translucent: test text against the glass tint composited
+      // over the two extremes of whatever could scroll underneath.
+      for (final (under, underName) in [
+        (const Color(0xFF000000), 'black'),
+        (const Color(0xFFFFFFFF), 'white'),
+      ]) {
+        final glass = Color.alphaBlend(t.glassFill, under);
+        for (final (fg, fgName) in [
+          (t.onGlass, 'onGlass'),
+          (t.onGlassSecondary, 'onGlassSecondary'),
+        ]) {
+          test('$fgName on glass over $underName ≥ 4.5', () {
+            final r = contrastRatio(fg, glass);
+            expect(
+              r,
+              greaterThanOrEqualTo(WcagAA.text),
+              reason: '${r.toStringAsFixed(2)}:1',
+            );
+          });
+        }
+      }
+
+      test('glass is mostly opaque (≥ 80 %)', () {
+        expect(t.glassFill.a, greaterThanOrEqualTo(0.8));
+      });
 
       test('strong borders (inputs) ≥ 3 on background and surface', () {
         for (final bg in [t.background, t.surface]) {

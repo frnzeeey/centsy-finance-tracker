@@ -1,5 +1,6 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
@@ -119,7 +120,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 child: selected == null
                     ? const Center(
                         child: EmptyState(
-                          icon: Icons.receipt_long_outlined,
+                          icon: Symbols.receipt_long_rounded,
                           title: 'No transaction selected',
                           message:
                               'Choose one from the list to see its details.',
@@ -204,7 +205,7 @@ class _List extends StatelessWidget {
       children: [
         TextField(
           decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
+            prefixIcon: Icon(Symbols.search_rounded),
             hintText: 'Search payee, category or account',
           ),
           onChanged: onQuery,
@@ -223,7 +224,7 @@ class _List extends StatelessWidget {
         ),
         if (items.isEmpty)
           const EmptyState(
-            icon: Icons.search_off,
+            icon: Symbols.search_off_rounded,
             title: 'Nothing found',
             message: 'Try another word or filter.',
           )
@@ -293,7 +294,7 @@ class TransactionDetails extends StatelessWidget {
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () => showPrototypeNotice(context, 'Editing'),
-                icon: const Icon(Icons.edit_outlined),
+                icon: const Icon(Symbols.edit_rounded),
                 label: const Text('Edit'),
               ),
             ),
@@ -301,7 +302,7 @@ class TransactionDetails extends StatelessWidget {
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () => showPrototypeNotice(context, 'Deleting'),
-                icon: const Icon(Icons.delete_outline),
+                icon: const Icon(Symbols.delete_rounded),
                 label: const Text('Delete'),
               ),
             ),

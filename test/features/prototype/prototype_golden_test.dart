@@ -22,6 +22,21 @@ void main() {
           Brightness.light,
           null,
         ),
+        // 360 dp: common Android width; Montserrat is wider than Inter.
+        (
+          'dashboard_phone360_light',
+          '/',
+          const Size(360, 2150),
+          Brightness.light,
+          null,
+        ),
+        (
+          'add_phone360_light',
+          '/add',
+          const Size(360, 1250),
+          Brightness.light,
+          null,
+        ),
         (
           'dashboard_phone_dark',
           '/',

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'tokens.dart';
 
 /// Bundled brand typeface (pubspec `fonts:`).
-const centsyFontFamily = 'Inter';
+const centsyFontFamily = 'Montserrat';
 
 /// Builds the Centsy theme for [brightness] from [CentsyColors].
 ///
@@ -32,6 +32,16 @@ ThemeData buildCentsyTheme(Brightness brightness) {
     extensions: [c, _moneyText(c)],
     visualDensity: VisualDensity.standard,
     materialTapTargetSize: MaterialTapTargetSize.padded,
+    // Material Symbols Rounded defaults: outline (fill 0), weight 400,
+    // optical size matched to the 24 px default; selected states set fill 1.
+    iconTheme: IconThemeData(
+      size: IconSizes.lg,
+      color: c.textPrimary,
+      fill: 0,
+      weight: 400,
+      grade: 0,
+      opticalSize: 24,
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: c.background,
       foregroundColor: c.textPrimary,

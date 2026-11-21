@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Regression (M1.4 review): three amounts side by side were cut off at
-/// 390 px. StatGroup stacks them when each would be narrower than 156 px.
+/// 390 px. StatGroup stacks them when each would be narrower than 170 px.
 void main() {
   final items = [
     StatItem(

@@ -229,7 +229,7 @@ void main() {
             Text(
               'centsy',
               style: TextStyle(
-                fontFamily: 'Inter',
+                fontFamily: 'Montserrat',
                 fontSize: 96,
                 height: 1,
                 fontWeight: FontWeight.w600,

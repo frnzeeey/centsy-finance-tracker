@@ -131,7 +131,11 @@ void main() {
       CentsyMarkVariant.twoToneCent: 'B · Two-tone C + cent',
       CentsyMarkVariant.splitCent: 'C · Split C + cent',
     };
-    const label = TextStyle(fontFamily: 'Inter', fontSize: 15, color: charcoal);
+    const label = TextStyle(
+      fontFamily: 'Montserrat',
+      fontSize: 15,
+      color: charcoal,
+    );
 
     await tester.pumpWidget(
       Directionality(
@@ -147,7 +151,7 @@ void main() {
                 const Text(
                   'Centsy · "Balanced C" concepts',
                   style: TextStyle(
-                    fontFamily: 'Inter',
+                    fontFamily: 'Montserrat',
                     fontSize: 28,
                     fontWeight: FontWeight.w600,
                     color: charcoal,
@@ -203,7 +207,7 @@ void main() {
                               const Text(
                                 'centsy',
                                 style: TextStyle(
-                                  fontFamily: 'Inter',
+                                  fontFamily: 'Montserrat',
                                   fontSize: 44,
                                   fontWeight: FontWeight.w600,
                                   letterSpacing: -1.2,

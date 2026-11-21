@@ -204,11 +204,12 @@ class StatItem {
   final MoneyRole role;
 }
 
-/// Several figures side by side when there is room (≥ [minItemWidth] each),
+/// Several figures side by side when there is room (≥ [minItemWidth] each;
+/// 170 fits Montserrat labels like "Owed on cards & loans" on one line),
 /// otherwise as label/amount rows, so amounts are never cut off on narrow
 /// phones (found in the M1.4 review at 390 px).
 class StatGroup extends StatelessWidget {
-  const StatGroup({required this.items, this.minItemWidth = 156, super.key});
+  const StatGroup({required this.items, this.minItemWidth = 170, super.key});
 
   final List<StatItem> items;
   final double minItemWidth;

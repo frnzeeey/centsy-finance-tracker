@@ -75,7 +75,7 @@ The palette below starts from the brief's reference colours. Two adjustments wer
 
 ## 5. Typography
 
-- **Inter** (SIL OFL), bundled in the app (no runtime download).
+- **Montserrat** 7.222 (SIL OFL), bundled in the app (no runtime download). Replaced Inter in the redesign (R1, product-owner decision). Verified before adoption: tabular figures (`tnum`), lining figures, the peso sign ₱ and the true minus −. Montserrat is wider than Inter, so paired figures stack on phones (`StatGroup`, 170 px per item).
 - Money uses **tabular figures** (`FontFeature.tabularFigures()`) so amounts align in lists and tables.
 - Scale (sp): Display 32/40 · Headline 24/32 · Title 18/26 · Body 15/22 · Label 13/18 · Caption 12/16. Weights: 400, 500, 600 only.
 
@@ -109,11 +109,11 @@ Three "Balanced C" concepts were rendered and compared at launcher sizes and at 
 
 - **Geometry** (108-unit adaptive-icon grid): ring radius 21, stroke 9.5, mouth ±40° on the right, butt joint at 9 o'clock (a round-capped overlap left a visible bulge at 512 px), round ends at the mouth, cent radius 5.5 offset 3 right. All within the 66-unit safe zone (tested).
 - **Colours:** icon = ivory + Sage 300 + sand cent on Sage 700. In-app light = Sage 700 + Sage 300 + dusty-rose cent. In-app dark = ivory + Sage 300 + sand cent. Monochrome = one colour (Android 13+ themed icons, `currentColor` SVG).
-- **Wordmark:** "centsy" in lowercase Inter SemiBold, tracking −3 %, set to the right of the mark with its mouth facing the text.
+- **Wordmark:** "centsy" in lowercase Montserrat SemiBold (Inter until redesign R1), tracking −3 %, set to the right of the mark with its mouth facing the text.
 - **Minimum sizes:** app icon 16 px (verified render). Lockup at least 24 px wordmark height. Clear space around the lockup = the cent's diameter × 2.
 - **Files** (generated, never hand-edited): `docs/brand/centsy_mark.svg`, `centsy_mark_monochrome.svg`, `centsy_app_icon.svg`, `centsy_lockup_light.png` / `_dark.png`, `play_store_icon_512.png`. Android adaptive + monochrome vectors and legacy PNGs (`android/app/src/main/res`). Windows `app_icon.ico` (16–256 px). Source: `lib/design_system/brand/centsy_mark.dart`. Regenerate with `flutter test test/brand/brand_assets_test.dart --dart-define=RENDER_BRAND=true`.
 - **Pending before public launch:** trademark search for name and mark (§1).
 
 ## 7. Iconography
 
-**Decision (M1.3):** Material Icons (bundled with Flutter, zero extra download), outlined by default, filled for the selected state, `_rounded` variants where a softer form exists. Material Symbols Rounded (the original proposal) needs an extra variable font of several MB and a third-party package; it was not adopted (ADR-027). Category icons come from the same set for consistency. No emoji in the core UI.
+**Decision (redesign R1):** Material Symbols **Rounded** (`material_symbols_icons`), weight 400, optical size 24, outline by default and `fill: 1` for selected states (ADR-029, superseding the M1.3 Material Icons decision). Category icons come from the same set for consistency. No emoji in the core UI.

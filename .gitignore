@@ -46,3 +46,6 @@ app.*.map.json
 
 # Coverage output
 coverage/
+
+# Golden-test failure diffs
+**/failures/

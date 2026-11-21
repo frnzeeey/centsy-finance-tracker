@@ -8,6 +8,7 @@ import 'package:centsy_finance_tracker/features/shared/presentation/sample_data.
 import 'package:centsy_finance_tracker/features/shared/presentation/view_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 Money php(int minor) => Money(minor, Currencies.php);
@@ -118,7 +119,7 @@ void main() {
         isTrue,
         reason: '${names.difference(knownCategoryIconNames.toSet())}',
       );
-      expect(categoryIcon('unknown'), Icons.label_outline);
+      expect(categoryIcon('unknown'), Symbols.label_rounded);
     });
 
     test('shiftMonth crosses year boundaries', () {
@@ -245,7 +246,7 @@ void main() {
       expect(find.text('November 2026'), findsOneWidget);
       expect(find.text('₱24,000.00'), findsOneWidget);
       expect(find.text('₱5,580.00'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.tap(find.byIcon(Symbols.chevron_left_rounded));
       await tester.pumpAndSettle();
       expect(find.text('No budget for October 2026'), findsOneWidget);
     });

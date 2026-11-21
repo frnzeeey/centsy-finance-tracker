@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../theme.dart';
 import '../tokens.dart';
 
 /// Which ink a mark element uses. Mapped to colours per context (app icon,
@@ -286,7 +287,7 @@ class CentsyLogo extends StatelessWidget {
           Text(
             'centsy',
             style: TextStyle(
-              fontFamily: 'Inter',
+              fontFamily: centsyFontFamily,
               fontSize: height,
               height: 1,
               fontWeight: FontWeight.w600,

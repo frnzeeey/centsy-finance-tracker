@@ -1,6 +1,7 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 Money php(int minor) => Money(minor, Currencies.php);
@@ -20,7 +21,7 @@ void main() {
   group('theme', () {
     for (final b in Brightness.values) {
       test(
-        '$b: scheme built from tokens, Inter everywhere, extensions present',
+        '$b: scheme built from tokens, Montserrat everywhere, extensions present',
         () {
           final theme = buildCentsyTheme(b);
           final c = b == Brightness.light
@@ -337,7 +338,7 @@ void main() {
           children: [
             ProBadge(),
             EmptyState(
-              icon: Icons.inbox_outlined,
+              icon: Symbols.inbox_rounded,
               title: 'Nothing yet',
               message: 'Add one.',
             ),

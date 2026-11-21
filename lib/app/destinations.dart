@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Top-level sections. The order is the desktop sidebar order and the
@@ -8,67 +9,49 @@ enum AppDestination {
     path: '/',
     label: 'Dashboard',
     compactLabel: 'Home',
-    icon: Icons.space_dashboard_outlined,
-    selectedIcon: Icons.space_dashboard,
+    icon: Symbols.space_dashboard_rounded,
   ),
   transactions(
     path: '/transactions',
     label: 'Transactions',
     // "Transactions" wraps onto two lines in a 5-slot bar at 360–390 dp.
     compactLabel: 'Activity',
-    icon: Icons.receipt_long_outlined,
-    selectedIcon: Icons.receipt_long,
+    icon: Symbols.receipt_long_rounded,
   ),
   accounts(
     path: '/accounts',
     label: 'Accounts',
-    icon: Icons.account_balance_wallet_outlined,
-    selectedIcon: Icons.account_balance_wallet,
+    icon: Symbols.account_balance_wallet_rounded,
   ),
-  budgets(
-    path: '/budgets',
-    label: 'Budgets',
-    icon: Icons.pie_chart_outline,
-    selectedIcon: Icons.pie_chart,
-  ),
+  budgets(path: '/budgets', label: 'Budgets', icon: Symbols.pie_chart_rounded),
   analytics(
     path: '/analytics',
     label: 'Analytics',
     compactLabel: 'Reports',
-    icon: Icons.insights_outlined,
-    selectedIcon: Icons.insights,
+    icon: Symbols.insights_rounded,
   ),
-  goals(
-    path: '/goals',
-    label: 'Savings Goals',
-    icon: Icons.savings_outlined,
-    selectedIcon: Icons.savings,
-  ),
+  goals(path: '/goals', label: 'Savings Goals', icon: Symbols.savings_rounded),
   recurring(
     path: '/recurring',
     label: 'Recurring',
-    icon: Icons.event_repeat_outlined,
-    selectedIcon: Icons.event_repeat,
+    icon: Symbols.event_repeat_rounded,
   ),
   settings(
     path: '/settings',
     label: 'Settings',
-    icon: Icons.settings_outlined,
-    selectedIcon: Icons.settings,
+    icon: Symbols.settings_rounded,
   );
 
   const AppDestination({
     required this.path,
     required this.label,
     required this.icon,
-    required this.selectedIcon,
     this._compactLabel,
   });
 
   final String path;
   final String label;
   final IconData icon;
-  final IconData selectedIcon;
   final String? _compactLabel;
 
   /// Shorter label for the phone bottom bar.

@@ -24,6 +24,7 @@ dependencies:
   go_router: ^18.1.4
   material_ui: ^1.2.0
   intl: ^0.20.2
+  material_symbols_icons: ^4.2960.0
 
 dev_dependencies:
   flutter_test:
@@ -37,16 +38,17 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # Inter 4.1 (SIL OFL 1.1, assets/fonts/inter/OFL.txt). Bundled so text
-  # renders identically offline; never fetched at runtime (ADR-013).
+  # Montserrat 7.222 (SIL OFL 1.1, assets/fonts/montserrat/OFL.txt). Bundled so
+  # text renders identically offline; never fetched at runtime (ADR-013).
+  # Has tabular figures (tnum) and the peso sign, verified in the redesign R1.
   fonts:
-    - family: Inter
+    - family: Montserrat
       fonts:
-        - asset: assets/fonts/inter/Inter-Regular.ttf
+        - asset: assets/fonts/montserrat/Montserrat-Regular.ttf
           weight: 400
-        - asset: assets/fonts/inter/Inter-Medium.ttf
+        - asset: assets/fonts/montserrat/Montserrat-Medium.ttf
           weight: 500
-        - asset: assets/fonts/inter/Inter-SemiBold.ttf
+        - asset: assets/fonts/montserrat/Montserrat-SemiBold.ttf
           weight: 600
 
 # Bundle SQLite3MultipleCiphers instead of plain SQLite so the local database

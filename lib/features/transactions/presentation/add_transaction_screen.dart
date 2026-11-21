@@ -1,5 +1,6 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
@@ -110,7 +111,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       appBar: AppBar(
         title: const Text('New transaction'),
         leading: IconButton(
-          icon: const Icon(Icons.close),
+          icon: const Icon(Symbols.close_rounded),
           tooltip: 'Close',
           onPressed: () => Navigator.of(context).maybePop(),
         ),
@@ -211,7 +212,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                       children: [
                         ActionChip(
                           avatar: Icon(
-                            Icons.event_outlined,
+                            Symbols.event_rounded,
                             size: 18,
                             color: c.textSecondary,
                           ),
@@ -220,7 +221,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                         ),
                         ActionChip(
                           avatar: Icon(
-                            Icons.call_split,
+                            Symbols.call_split_rounded,
                             size: 18,
                             color: c.textSecondary,
                           ),

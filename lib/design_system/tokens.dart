@@ -25,6 +25,12 @@ class CentsyColors extends ThemeExtension<CentsyColors> {
     required this.warning,
     required this.error,
     required this.onError,
+    required this.savings,
+    required this.glassFill,
+    required this.glassBorder,
+    required this.glassShadow,
+    required this.onGlass,
+    required this.onGlassSecondary,
     required this.chart,
   });
 
@@ -65,6 +71,28 @@ class CentsyColors extends ThemeExtension<CentsyColors> {
   final Color error;
   final Color onError;
 
+  /// Savings goals and money set aside (muted teal).
+  final Color savings;
+
+  /// Liquid Glass surface tint (semi-transparent; drawn over a blur).
+  /// Strongly opaque on purpose: text on it is tested against a solid
+  /// black *and* a solid white pixel behind it (contrast_test.dart), so it
+  /// stays readable whatever scrolls underneath.
+  final Color glassFill;
+
+  /// Hairline edge highlight of glass surfaces.
+  final Color glassBorder;
+
+  /// Soft shadow under floating glass.
+  final Color glassShadow;
+
+  /// Text and icons on glass.
+  final Color onGlass;
+
+  /// Secondary text/icons on glass (darker/lighter than [textSecondary] to
+  /// keep ≥ 4.5:1 over the worst case behind the glass).
+  final Color onGlassSecondary;
+
   /// Categorical chart series, in order.
   final List<Color> chart;
 
@@ -87,6 +115,12 @@ class CentsyColors extends ThemeExtension<CentsyColors> {
     warning: Color(0xFF8A5F17),
     error: Color(0xFFA4483B),
     onError: Color(0xFFFFFFFF),
+    savings: Color(0xFF2F6A66),
+    glassFill: Color(0xDBF7F6F2), // ivory, 86 %
+    glassBorder: Color(0x99FFFFFF),
+    glassShadow: Color(0x1A343A35),
+    onGlass: Color(0xFF343A35),
+    onGlassSecondary: Color(0xFF4A514B),
     chart: [
       Color(0xFF657A68), // sage
       Color(0xFF9A8566), // sand (deepened for 3:1 on ivory)
@@ -118,6 +152,12 @@ class CentsyColors extends ThemeExtension<CentsyColors> {
     warning: Color(0xFFE0B867),
     error: Color(0xFFE8998C),
     onError: Color(0xFF1B1F1C),
+    savings: Color(0xFF7FC4BC),
+    glassFill: Color(0xDB232824), // surface, 86 %
+    glassBorder: Color(0x14FFFFFF),
+    glassShadow: Color(0x66000000),
+    onGlass: Color(0xFFECEBE6),
+    onGlassSecondary: Color(0xFFC4C8C1),
     chart: [
       Color(0xFF9DB19F), // sage
       Color(0xFFC9BBA7), // sand
@@ -156,6 +196,12 @@ class CentsyColors extends ThemeExtension<CentsyColors> {
       warning: c(warning, other.warning),
       error: c(error, other.error),
       onError: c(onError, other.onError),
+      savings: c(savings, other.savings),
+      glassFill: c(glassFill, other.glassFill),
+      glassBorder: c(glassBorder, other.glassBorder),
+      glassShadow: c(glassShadow, other.glassShadow),
+      onGlass: c(onGlass, other.onGlass),
+      onGlassSecondary: c(onGlassSecondary, other.onGlassSecondary),
       chart: [
         for (var i = 0; i < chart.length; i++) c(chart[i], other.chart[i]),
       ],
@@ -185,22 +231,76 @@ abstract final class Radii {
   /// Sheets, dialogs.
   static const lg = 20.0;
 
+  /// Floating glass bars and toolbars.
+  static const xl = 28.0;
+
   static BorderRadius get smAll => BorderRadius.circular(sm);
   static BorderRadius get mdAll => BorderRadius.circular(md);
   static BorderRadius get lgAll => BorderRadius.circular(lg);
+  static BorderRadius get xlAll => BorderRadius.circular(xl);
 }
 
-/// Motion. Components should also honour `MediaQuery.disableAnimations`.
+/// Liquid Glass parameters (docs/REDESIGN_AUDIT.md §7). Glass is for
+/// floating navigation, sheets, dialogs and toolbars only, never behind
+/// balances or lists.
+abstract final class Glass {
+  /// Gaussian blur radius behind glass surfaces.
+  static const blurSigma = 18.0;
+
+  /// Width of the edge highlight.
+  static const borderWidth = 1.0;
+}
+
+/// Motion. Nothing exceeds 300 ms; components honour
+/// `MediaQuery.disableAnimations` (reduced motion).
 abstract final class Motion {
+  /// Small state changes (press, toggle, selection).
   static const state = Duration(milliseconds: 150);
+
+  /// Elements appearing.
   static const enter = Duration(milliseconds: 220);
+
+  /// Elements leaving (faster than entering).
+  static const exit = Duration(milliseconds: 160);
+
+  /// Page and sheet transitions.
+  static const page = Duration(milliseconds: 260);
+
   static const curve = Curves.easeOutCubic;
+  static const exitCurve = Curves.easeInCubic;
+
+  /// [d], or zero when the platform asks for reduced motion.
+  static Duration of(BuildContext context, Duration d) =>
+      MediaQuery.disableAnimationsOf(context) ? Duration.zero : d;
 }
 
 /// Minimum interactive sizes.
 abstract final class TouchTarget {
   static const min = 48.0;
   static const desktopRowMin = 36.0;
+}
+
+/// Icon sizes (Material Symbols Rounded, weight 400; filled = selected).
+abstract final class IconSizes {
+  static const sm = 18.0;
+  static const md = 20.0;
+  static const lg = 24.0;
+  static const xl = 32.0;
+}
+
+/// Standard component heights.
+abstract final class Heights {
+  static const button = 48.0;
+  static const input = 56.0;
+  static const listRow = 56.0;
+  static const navBar = 72.0;
+}
+
+/// Shadows: flat by default; floating elements get one soft shadow.
+abstract final class Shadows {
+  static List<BoxShadow> floating(CentsyColors c) => [
+    BoxShadow(color: c.glassShadow, blurRadius: 24, offset: const Offset(0, 8)),
+  ];
 }
 
 extension CentsyThemeContext on BuildContext {

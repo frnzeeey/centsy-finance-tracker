@@ -4,6 +4,7 @@ import 'package:centsy_finance_tracker/features/dashboard/presentation/dashboard
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 const phone = Size(390, 844);
@@ -90,7 +91,7 @@ void main() {
       expect(page('New transaction'), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing, reason: 'full screen');
 
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.byIcon(Symbols.close_rounded));
       await tester.pumpAndSettle();
       expect(page('Dashboard'), findsOneWidget);
     });
@@ -200,7 +201,7 @@ void main() {
       expect(page('New transaction'), findsOneWidget);
       // A second Ctrl+N does not stack another add screen.
       await ctrl(tester, LogicalKeyboardKey.keyN);
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.byIcon(Symbols.close_rounded));
       await tester.pumpAndSettle();
       expect(page('Dashboard'), findsOneWidget);
       expect(page('New transaction'), findsNothing);

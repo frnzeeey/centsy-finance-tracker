@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
@@ -44,7 +45,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
               children: [
                 IconButton(
                   onPressed: () => _shift(-1),
-                  icon: const Icon(Icons.chevron_left),
+                  icon: const Icon(Symbols.chevron_left_rounded),
                   tooltip: 'Previous month',
                 ),
                 SizedBox(
@@ -57,7 +58,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
                 ),
                 IconButton(
                   onPressed: () => _shift(1),
-                  icon: const Icon(Icons.chevron_right),
+                  icon: const Icon(Symbols.chevron_right_rounded),
                   tooltip: 'Next month',
                 ),
               ],
@@ -66,7 +67,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
             if (vm.lines.isEmpty)
               SectionCard(
                 child: EmptyState(
-                  icon: Icons.pie_chart_outline,
+                  icon: Symbols.pie_chart_rounded,
                   title: 'No budget for ${monthLabel(_year, _month)}',
                   message:
                       'Set limits per category to see how your month is going.',

@@ -1,6 +1,7 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
@@ -72,7 +73,7 @@ class AccountsScreen extends ConsumerWidget {
             const SizedBox(height: Space.lg),
             OutlinedButton.icon(
               onPressed: () => showPrototypeNotice(context, 'Adding accounts'),
-              icon: const Icon(Icons.add),
+              icon: const Icon(Symbols.add_rounded),
               label: const Text('Add account'),
             ),
           ],
@@ -96,7 +97,7 @@ class AccountDetailScreen extends ConsumerWidget {
         appBar: AppBar(title: const Text('Account')),
         body: const Center(
           child: EmptyState(
-            icon: Icons.help_outline,
+            icon: Symbols.help_rounded,
             title: 'Account not found',
             message: 'It may have been deleted.',
           ),
@@ -139,19 +140,19 @@ class AccountDetailScreen extends ConsumerWidget {
                     children: [
                       FilledButton.icon(
                         onPressed: () => context.push('/add'),
-                        icon: const Icon(Icons.add),
+                        icon: const Icon(Symbols.add_rounded),
                         label: const Text('Add'),
                       ),
                       OutlinedButton.icon(
                         onPressed: () =>
                             showPrototypeNotice(context, 'Transfers'),
-                        icon: const Icon(Icons.swap_horiz),
+                        icon: const Icon(Symbols.swap_horiz_rounded),
                         label: Text(a.isLiability ? 'Pay' : 'Transfer'),
                       ),
                       OutlinedButton.icon(
                         onPressed: () =>
                             showPrototypeNotice(context, 'Reconciliation'),
-                        icon: const Icon(Icons.fact_check_outlined),
+                        icon: const Icon(Symbols.fact_check_rounded),
                         label: const Text('Reconcile'),
                       ),
                     ],
@@ -170,7 +171,7 @@ class AccountDetailScreen extends ConsumerWidget {
               ),
               child: vm.register.isEmpty
                   ? const EmptyState(
-                      icon: Icons.receipt_long_outlined,
+                      icon: Symbols.receipt_long_rounded,
                       title: 'No transactions yet',
                       message: 'Transactions in this account will appear here.',
                     )
@@ -234,18 +235,10 @@ class _CreditCardSummary extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Space.md),
-        Row(
-          children: [
-            Expanded(
-              child: StatTile(label: 'Available credit', value: available),
-            ),
-            Expanded(
-              child: StatTile(
-                label: 'Credit limit',
-                value: limit,
-                role: MoneyRole.muted,
-              ),
-            ),
+        StatGroup(
+          items: [
+            StatItem('Available credit', available),
+            StatItem('Credit limit', limit, role: MoneyRole.muted),
           ],
         ),
         if (account.dueOn != null) ...[

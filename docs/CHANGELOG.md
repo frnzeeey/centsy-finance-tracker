@@ -5,6 +5,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-21 Redesign Phase 1 audit (`docs/REDESIGN_AUDIT.md`); tabular-figure and glass-contrast tests; 360 px goldens.
 - 2026-11-21 M1.4: prototype screens on sample data (Dashboard, Transactions with details, Accounts + detail, Budgets, Add transaction), `TransactionTile`, `CategoryBreakdownBar`, `StatGroup`, category icon map, 8 golden images.
 - 2026-11-21 M1.3: Centsy logo (concept B "Two-tone C + cent" on Sage), generated Android adaptive/monochrome/legacy icons, Windows icon, SVG/PNG brand files, `CentsyMark` and `CentsyLogo` widgets, asset drift tests.
 - 2026-11-21 M1.2: design system: brand tokens (light/dark), explicit contrast-tested colour scheme, Inter 4.1 bundled, `MoneyText`, `AmountInput`, `BudgetProgressBar`, cards, empty state, Pro badge, debug design gallery, golden tests.
@@ -20,6 +21,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 - 2026-11-21: Phase 0 planning documentation (`docs/`).
 
 ### Changed
+- 2026-11-21 Redesign R1: typeface Inter → Montserrat 7.222; icons Material Icons → Material Symbols Rounded (`material_symbols_icons`); tokens v2 (savings, glass, motion, icon sizes, heights, shadows); paired figures stack on phones (`StatGroup` 170 px).
 - 2026-11-21 M1.4: phone nav label "Activity" for Transactions; `SectionCard` no longer merges content into one screen-reader node.
 - 2026-11-21 M1.3: Flutter default launcher and window icons replaced by the Centsy icon.
 - 2026-11-21 M1.2: app uses the Centsy theme (light/dark follow the system). Five palette values adjusted for WCAG AA (BRAND_IDENTITY §4b).
@@ -29,5 +31,6 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 - 2026-11-21 M1.0: Android application ID/namespace `com.example.centsy_finance_tracker` → `app.centsy` (placeholder, D-5). App label, Windows binary (`centsy.exe`), window title, and version resources renamed to Centsy. App version → 0.1.0+1.
 
 ### Removed
+- 2026-11-21 Redesign R1: Inter font files.
 - 2026-11-21 M1.1: Flutter counter template (`lib/main.dart`, `test/widget_test.dart`).
 - 2026-11-21 M1.0: unsupported platform folders `ios/`, `linux/`, `macos/`, `web/` (D-4).

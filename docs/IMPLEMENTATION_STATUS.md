@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** Phase 2 complete; Phase 1 **built** (M1.0–M1.4). M1.4 prototypes **await product-owner review sign-off**; then Phase 3 (core application on the real ledger).
+**Current phase:** UI/UX redesign in progress (docs/REDESIGN_AUDIT.md). **R1 done** (tokens v2, Montserrat, Material Symbols Rounded). Next: R2 glass components. Phase 3 follows the redesign.
 
 ## Completed
 
@@ -120,10 +120,21 @@ Verified 2026-11-21:
 - Tests: 17 prototype screen tests (navigation, search/filters, master–detail, validation, hand-checked register balances), StatGroup and semantics regressions, 8 goldens. Gate: engine 206 + app 250 tests; app coverage 94.8%.
 - On device: Android emulator dashboard renders as in the goldens. A black screen seen first was the emulator's state (hours of uptime, heavy swapping, crashing system services); after a reboot the same build rendered correctly.
 
+### Redesign R1 — Tokens v2, Montserrat, Material Symbols ✅
+Verified 2026-11-21:
+- Phase 1 audit and plan: `docs/REDESIGN_AUDIT.md`. Product-owner decisions: Montserrat everywhere, expenses stay neutral (red for problems), M1.4 committed as baseline (`d6e1cff`).
+- **Montserrat 7.222** replaces Inter (OFL, official repository). Gate passed before adoption: font tables have `tnum`, `lnum`, ₱ and −; rendered-width test proves tabular digits are active.
+- **Material Symbols Rounded** replaces Material Icons in all 59 uses; selected states via `fill: 1`. Release APK measurement: 34 MB of Symbols fonts tree-shaken to about 203 KB.
+- Tokens v2: savings colour, glass tint/border/shadow, on-glass text colours, blur, xl radius, motion (exit, page, reduced motion), icon sizes, heights, shadows. Contrast test extended: savings, and text on glass over black and white (all pass).
+- Montserrat is wider: `StatGroup` threshold 170 px, so paired figures stack on phones; goldens now include 360 px (dashboard, add). Hero and credit card summaries use `StatGroup`.
+- Brand lockups regenerated with the Montserrat wordmark.
+- Gate: engine 206 + app 270 tests; app coverage 94.5%.
+
 ## In progress
 - None.
 
 ## Pending (next up)
+- Redesign R2–R7 (docs/REDESIGN_AUDIT.md §9).
 - Product-owner review of M1.4 (goldens in `test/features/prototype/goldens/`, or run the app).
 - Phase 3: M3.1 onboarding + accounts on the real database (replace sample providers), then M3.2–M3.9.
 

@@ -55,8 +55,8 @@ Auth + Postgres RLS + Edge Functions + Storage, with an open-source/self-hostabl
 **Status:** Accepted (2026-11-21)
 Pro is proven by an Ed25519-signed token from the verification server, cached with an offline grace period. Client flags are never trusted.
 
-### ADR-013 Bundled Inter font, no runtime font fetching
-**Status:** Accepted (2026-11-21)
+### ADR-013 Bundled brand font, no runtime font fetching
+**Status:** Accepted (2026-11-21). Font changed from Inter to Montserrat in redesign R1; the bundling rule is unchanged
 Offline-first and privacy (no Google Fonts request on launch).
 
 ### ADR-014 Local DB encryption with SQLite3 Multiple Ciphers
@@ -125,13 +125,18 @@ The Material `ColorScheme` is assembled from brand tokens rather than generated 
 The mark is defined once (`CentsyMarkGeometry`, round-/butt-capped arcs and dots on the 108 grid). A generator test emits the Android adaptive foreground and monochrome vectors, legacy launcher PNGs, the Windows `.ico` (PNG entries 16–256), SVGs, lockups and the store icon. Always-on tests fail if any committed file differs from what the geometry produces, or if the mark leaves the adaptive-icon safe zone. No external design tools or icon-generator packages are needed.
 
 ### ADR-027 Material Icons instead of Material Symbols
-**Status:** Accepted (2026-11-21; amends BRAND_IDENTITY §7)
+**Status:** Superseded by ADR-029 (redesign R1). Its size argument ignored icon tree-shaking
 Material Icons ship with Flutter (`uses-material-design`), work with `material_ui`, and cost nothing extra. Material Symbols Rounded would add a third-party package and a multi-megabyte variable font for a marginal visual difference. Use outlined icons, filled for the selected state.
 
 
 ### ADR-028 Screens read view models from providers; prototypes ship as the real screens
 **Status:** Accepted (2026-11-21)
 Screens consume presentation view models (`features/shared/presentation/view_models.dart`) from Riverpod providers and never see database rows or postings. In M1.4 the providers serve `SampleData`; Phase 3 overrides them with ledger-backed implementations (`FinancialSummaryService` etc.). The prototype screens become the product screens, nothing is thrown away, and tests can inject any state. A "Sample data" tag is shown while `usingSampleDataProvider` is true.
+
+
+### ADR-029 Material Symbols Rounded via `material_symbols_icons`
+**Status:** Accepted (2026-11-21, redesign R1; supersedes ADR-027)
+The redesign brief asks for Material Symbols Rounded. Measured in a release APK, icon tree-shaking reduces the package's three variable fonts (34 MB) to about 203 KB (Rounded 198 KB with the 59 icons in use; Outlined and Sharp about 2 KB each). Selected states use the same glyph with `fill: 1` (variable axis) instead of separate filled icons. Icons must be referenced as constants (`Symbols.x_rounded`); stored category icon names go through the `categoryIcon()` map, never `SymbolsGet.get()`, which would disable tree-shaking.
 
 ---
 ## Dependency log
@@ -150,5 +155,7 @@ Screens consume presentation view models (`features/shared/presentation/view_mod
 | `flutter_riverpod` | ^3.5.0 | MIT | M1.1 | State management / composition root (ADR-023) |
 | `go_router` | ^18.1.4 | BSD-3 | M1.1 | Declarative routing, `StatefulShellRoute` keeps per-section state |
 | `material_ui` | ^1.2.0 | BSD-3 | M1.1 | Material library, decoupled from the SDK (ADR-022) |
-| Inter font (asset) | 4.1 | SIL OFL 1.1 | M1.2 | Brand typeface, bundled (ADR-013). Downloaded from the official rsms/inter GitHub release (zip sha256 `9883fdd4…b11e`) |
+| ~~Inter font (asset)~~ | 4.1 | SIL OFL 1.1 | M1.2 | **Removed in redesign R1** (replaced by Montserrat) |
+| Montserrat font (asset) | 7.222 | SIL OFL 1.1 | R1 | Brand typeface (product-owner decision). From the official JulietaUla/Montserrat repository, tag v7.222; Regular/Medium/SemiBold sha256 `6eabd0fb…`, `7ce96811…`, `49fbfce0…` |
+| `material_symbols_icons` | ^4.2960.0 | Apache 2.0 | R1 | Material Symbols Rounded (ADR-029). Release builds tree-shake the 34 MB of fonts to about 203 KB |
 | `intl` | ^0.20.2 | BSD-3 | M1.4 | Date labels now (planned for M1.1, needed from M1.4); ARB localisation later. Was already a transitive dependency |

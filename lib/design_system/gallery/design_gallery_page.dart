@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:centsy_engine/centsy_engine.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design_system.dart';
@@ -23,7 +24,7 @@ class DesignGalleryPage extends StatelessWidget {
       const _ControlsSection(),
       const SectionCard(
         child: EmptyState(
-          icon: Icons.account_balance_wallet_outlined,
+          icon: Symbols.account_balance_wallet_rounded,
           title: 'No accounts yet',
           message:
               'Add your first account. Start with the cash in your wallet.',
@@ -72,7 +73,7 @@ class _MoneySection extends StatelessWidget {
         StatTile(
           label: 'Available to spend',
           value: _php(5200000),
-          icon: Icons.account_balance_wallet_outlined,
+          icon: Symbols.account_balance_wallet_rounded,
           large: true,
           caption: 'Cash, GCash and BPI',
         ),
@@ -174,6 +175,7 @@ class _ColorSection extends StatelessWidget {
       'Container': c.primaryContainer,
       'Accent': c.accent,
       'Success': c.success,
+      'Savings': c.savings,
       'Warning': c.warning,
       'Error': c.error,
       'Text': c.textPrimary,
@@ -198,6 +200,70 @@ class _ColorSection extends StatelessWidget {
               for (final color in c.chart)
                 Expanded(child: Container(height: 24, color: color)),
             ],
+          ),
+          const SizedBox(height: Space.md),
+          Text(
+            'Glass (over content)',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          const SizedBox(height: Space.xs),
+          const _GlassSample(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Static preview of the glass tokens over busy content (the real blurred
+/// GlassSurface component arrives in redesign R2).
+class _GlassSample extends StatelessWidget {
+  const _GlassSample();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    return SizedBox(
+      height: 72,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Row(
+              children: [
+                for (final color in [...c.chart, c.textPrimary, c.surface])
+                  Expanded(child: ColoredBox(color: color)),
+              ],
+            ),
+          ),
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.all(Space.sm),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.glassFill,
+                  borderRadius: Radii.xlAll,
+                  border: Border.all(color: c.glassBorder),
+                  boxShadow: Shadows.floating(c),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    Text(
+                      'Home',
+                      style: t.labelMedium?.copyWith(color: c.onGlass),
+                    ),
+                    Text(
+                      'Activity',
+                      style: t.labelMedium?.copyWith(color: c.onGlassSecondary),
+                    ),
+                    Text(
+                      'Reports',
+                      style: t.labelMedium?.copyWith(color: c.onGlassSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -242,7 +308,7 @@ class _TypeSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return SectionCard(
-      title: 'Type · Inter',
+      title: 'Type · Montserrat',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

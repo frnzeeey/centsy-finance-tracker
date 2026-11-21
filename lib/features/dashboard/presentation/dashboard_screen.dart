@@ -1,6 +1,7 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
@@ -22,13 +23,13 @@ String accountKindLabel(AccountKind k) => switch (k) {
 };
 
 IconData accountKindIcon(AccountKind k) => switch (k) {
-  AccountKind.cash => Icons.payments_outlined,
-  AccountKind.bank || AccountKind.savings => Icons.account_balance_outlined,
-  AccountKind.ewallet => Icons.phone_android,
-  AccountKind.creditCard => Icons.credit_card,
-  AccountKind.loan => Icons.request_quote_outlined,
-  AccountKind.receivable => Icons.handshake_outlined,
-  _ => Icons.account_balance_wallet_outlined,
+  AccountKind.cash => Symbols.payments_rounded,
+  AccountKind.bank || AccountKind.savings => Symbols.account_balance_rounded,
+  AccountKind.ewallet => Symbols.phone_android_rounded,
+  AccountKind.creditCard => Symbols.credit_card_rounded,
+  AccountKind.loan => Symbols.request_quote_rounded,
+  AccountKind.receivable => Symbols.handshake_rounded,
+  _ => Symbols.account_balance_wallet_rounded,
 };
 
 /// Dashboard (DESIGN_SYSTEM §4–5). One column on phones, two on wide
@@ -117,19 +118,15 @@ class _HeroCard extends StatelessWidget {
         StatTile(
           label: 'Available to spend',
           value: vm.availableToSpend,
-          icon: Icons.account_balance_wallet_outlined,
+          icon: Symbols.account_balance_wallet_rounded,
           large: true,
           caption: 'Cash, e-wallets and bank accounts',
         ),
         const SizedBox(height: Space.lg),
-        Row(
-          children: [
-            Expanded(
-              child: StatTile(label: 'Net worth', value: vm.netWorth),
-            ),
-            Expanded(
-              child: StatTile(label: 'Owed on cards & loans', value: vm.owed),
-            ),
+        StatGroup(
+          items: [
+            StatItem('Net worth', vm.netWorth),
+            StatItem('Owed on cards & loans', vm.owed),
           ],
         ),
       ],

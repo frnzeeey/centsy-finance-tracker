@@ -1,3 +1,4 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../destinations.dart';
@@ -60,7 +61,7 @@ class AddTransactionPlaceholder extends StatelessWidget {
     appBar: AppBar(
       title: const Text('New transaction'),
       leading: IconButton(
-        icon: const Icon(Icons.close),
+        icon: const Icon(Symbols.close_rounded),
         tooltip: 'Close',
         onPressed: () => Navigator.of(context).maybePop(),
       ),

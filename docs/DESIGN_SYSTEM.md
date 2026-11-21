@@ -97,3 +97,20 @@ Changes from the review of the goldens at 390 px:
 - **Horizontal card strips** use widths that let the next card peek, so they read as scrollable.
 - **Account registers** omit the account name in row subtitles (it is implied), so categories are not truncated.
 - **`SectionCard` no longer merges its content into one screen-reader node** (Material `Card` default). Rows inside sections are announced individually (regression test).
+
+## 12. Tokens v2 (redesign R1, 2026-11-21)
+
+Following the redesign audit (`docs/REDESIGN_AUDIT.md`) and the 70 / 20 / 10 balance (stable surfaces / Liquid Glass / accents):
+
+| Group | Values |
+|---|---|
+| Typeface | Montserrat 400/500/600 (tabular figures for all money styles, enforced by `tabular_figures_test.dart`) |
+| Icons | Material Symbols Rounded, weight 400, optical size 24; selected = same glyph with `fill: 1`. Sizes: `IconSizes` sm 18 · md 20 · lg 24 · xl 32 |
+| New colours | `savings` (muted teal), `glassFill` (86 % tint), `glassBorder` (edge highlight), `glassShadow`, `onGlass`, `onGlassSecondary` |
+| Glass | `Glass.blurSigma` 18, border 1 px; only for floating navigation, sheets, dialogs and toolbars |
+| Radii | adds `xl` 28 (floating bars) |
+| Motion | `state` 150 ms · `enter` 220 ms · `exit` 160 ms · `page` 260 ms; `Motion.of(context, d)` returns zero under reduced motion |
+| Heights | button 48 · input 56 · list row 56 · nav bar 72 |
+| Shadows | `Shadows.floating` (one soft shadow); everything else flat |
+
+**Contrast on glass:** text on glass is tested against the glass tint composited over a solid black *and* a solid white pixel (the extremes of anything that can scroll underneath), and glass must stay ≥ 80 % opaque. Expenses remain neutral; red stays reserved for problems (product-owner decision).
