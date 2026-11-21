@@ -71,6 +71,8 @@ class _DashboardBody extends StatelessWidget {
           final top = [
             // Only when the startup check found a problem.
             const DataCheckBanner(),
+            // Only while a limit is over this month (M3.4c).
+            _OverBudgetNotice(vm.budgets),
             Entrance(child: _HeroCard(vm)),
             groupGap,
             const Entrance(order: 1, child: _QuickActions()),
@@ -540,4 +542,61 @@ class _RecentCard extends StatelessWidget {
             ],
           ),
   );
+}
+
+/// While any limit is over this month: which, by how much, and a way to
+/// the budget. Calm: the money is already spent; this is information.
+class _OverBudgetNotice extends StatelessWidget {
+  const _OverBudgetNotice(this.lines);
+  final List<BudgetLine> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final over = [
+      for (final l in lines)
+        if (l.status == BudgetStatus.over) l,
+    ];
+    if (over.isEmpty) return const SizedBox.shrink();
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    final text = switch (over) {
+      [final l] =>
+        '${l.category} is ${MoneyFormatter().format(l.spent - l.limit)} '
+            'over budget this month.',
+      _ =>
+        '${over.length} budgets are over this month: '
+            '${over.map((l) => l.category).join(', ')}.',
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.lg),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(
+          Space.lg,
+          Space.md,
+          Space.sm,
+          Space.md,
+        ),
+        decoration: BoxDecoration(
+          color: tintContainer(c, c.error),
+          borderRadius: Radii.mdAll,
+        ),
+        child: Row(
+          children: [
+            Icon(Symbols.error_rounded, color: c.error),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Text(
+                text,
+                style: t.bodyMedium?.copyWith(color: c.textPrimary),
+              ),
+            ),
+            TextButton(
+              onPressed: () => context.go('/budgets'),
+              child: const Text('See budgets'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

@@ -39,6 +39,7 @@ BudgetProgress progressOf(
 );
 
 void main() {
+  group('worsened lines', worsenedTests);
   final nov = DatePeriod.month(2026, 11);
   final d = CalendarDate(2026, 11, 15);
 
@@ -234,5 +235,39 @@ void main() {
       'weekly',
       'custom',
     ]);
+  });
+}
+
+void worsenedTests() {
+  final d = CalendarDate(2026, 11, 15);
+  final nov = DatePeriod.month(2026, 11);
+  BudgetProgress at(Map<String, int> spentByCategory) => progressOf(
+    [line('food', 10000), line('fun', 10000), line('transport', 10000)],
+    [for (final e in spentByCategory.entries) spend(e.key, e.value, d)],
+    nov,
+  );
+  List<(String, BudgetStatus)> worse(BudgetProgress? a, BudgetProgress? b) => [
+    for (final l in worsenedBudgetLines(a, b)) (l.line.categoryId, l.status),
+  ];
+
+  test('crossing into near the limit or over is reported once', () {
+    final before = at({'food': 7000, 'fun': 9000, 'transport': 100});
+    final after = at({'food': 8000, 'fun': 10500, 'transport': 200});
+    expect(worse(before, after), [
+      ('food', BudgetStatus.nearLimit),
+      ('fun', BudgetStatus.over),
+    ]);
+    expect(worse(after, after), isEmpty, reason: 'no change, no alert');
+    expect(worse(after, before), isEmpty, reason: 'improvements are quiet');
+  });
+
+  test('on track to over in one step is reported as over', () {
+    expect(worse(at({}), at({'food': 20000})), [('food', BudgetStatus.over)]);
+  });
+
+  test('no budget before (or a new line) counts as on track', () {
+    expect(worse(null, at({'food': 9000})), [('food', BudgetStatus.nearLimit)]);
+    expect(worse(null, at({})), isEmpty);
+    expect(worse(at({'food': 9000}), null), isEmpty);
   });
 }

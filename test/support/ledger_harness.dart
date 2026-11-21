@@ -48,7 +48,7 @@ class LedgerHarness {
   late final activity = ActivityQueryRepository(db);
   late final settings = SettingsRepository(db, clock: clock);
   late final budgets = BudgetRepository(db, clock: clock, ids: ids);
-  late final budgetProgress = BudgetProgressService(queries);
+  late final budgetProgress = BudgetProgressService(queries, budgets);
 
   late final String profile;
   final acct = <String, String>{};

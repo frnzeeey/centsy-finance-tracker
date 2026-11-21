@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** Phase 3. **M3.1, M3.2 and M3.3 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine). Next: M3.4 budgets. The UI/UX redesign is complete (R1–R7).
+**Current phase:** Phase 3. **M3.1–M3.4 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine; monthly budgets with overspend alerts). Next: M3.5 savings goals. The UI/UX redesign is complete (R1–R7).
 
 ## Completed
 
@@ -375,8 +375,28 @@ Verified 2026-11-22.
 - **Tests:** 7 widget tests (month figures checked against the engine, before-start, add + undo, change + status counts + undo, remove + undo, live update, first limit for a new user), plus an accessibility test for the limit sheet (200 % text, linear and non-linear; tap targets).
 - Gate: engine 220 + app 451 tests; app coverage 95.0%.
 
+### M3.4c — Overspend alerts ✅ (M3.4 complete)
+Verified 2026-11-22.
+- **Engine:** `worsenedBudgetLines(before, after)` returns the lines a change made worse (on track → near the limit, or anything → over). Improvements and unchanged lines are quiet; a line that didn't exist before counts as on track.
+- **On save** (expenses and refunds, new or edited): the month's budget is read before and after the save, and the toast says what changed:
+  - over (problem tone): "Expense saved. Food is now ₱35.75 over budget.";
+  - near the limit (success tone): "Expense saved. Food has used 81% of its budget.".
+
+  Undo is kept. A limit that is already over doesn't warn again. If the budget can't be read, the save goes ahead with the plain toast: alerts never block a save.
+- **Dashboard notice** while any limit is over this month: "Food is ₱35.75 over budget this month." or "2 budgets are over this month: Food, Shopping.", with "See budgets". It disappears when the overspend is undone or the limit raised. Reviewed in a one-off render.
+- **Tests:**
+  - engine: 3 (worsened lines);
+  - widget: 5 (over with problem tone and notice, then undo; near the limit; no repeat warning when already over; small and unbudgeted expenses stay plain; two over with "See budgets");
+  - unit: 2 for the wording.
+
+  Mutation check: switching the alert off fails 3 tests.
+- **Test robustness:** these tests unmount the app before closing its database. Without that, one failing test stalled every later test in the file until the 5-minute limit. The same pattern is used elsewhere; applying it in the shared helpers is a follow-up.
+- **Found while testing:** a save's toast covers the bottom of the screen (including the Add screen's Save bar) for about 4 seconds, so a quick second entry can't reach Save until the toast goes. This predates M3.4; recorded under Known issues.
+- **No system notifications yet.** They need notification permissions and arrive with reminders (M3.6).
+- Gate: engine 223 + app 458 tests; app coverage 95.0%.
+
 ## In progress
-- M3.4c: overspend alerts (in-app). A toast when a save takes a category over its limit, and a calm notice on the dashboard while any limit is over. System notifications come with reminders (M3.6).
+- None. Next: M3.5 savings goals.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
@@ -405,6 +425,7 @@ Verified 2026-11-22.
 | D-8 | Windows Pro via account first, MS Store IAP later | Approved |
 
 ## Known issues
+- A toast sits over the bottom of the screen for about 4 seconds; opening Add straight away, its Save bar is under the toast until it goes (found in M3.4c tests). Fix: lift toasts above full-screen routes' bottom bars, or dismiss them when a new route opens.
 - Long-running Android emulators can show a black Flutter surface with no errors (seen in M1.4). Reboot the emulator before investigating.
 - Golden images are Windows baselines; regenerate per OS for CI (`flutter test --update-goldens test/design_system/gallery_golden_test.dart`).
 - When launching with `--route` from Git Bash, set `MSYS_NO_PATHCONV=1`: Git Bash rewrites `/settings/...` into a Windows path.

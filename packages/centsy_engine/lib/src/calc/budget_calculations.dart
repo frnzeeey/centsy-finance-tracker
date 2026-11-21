@@ -218,3 +218,24 @@ final class BudgetCalculator {
     }
   }
 }
+
+/// Lines whose status got worse between [before] and [after] (on track →
+/// near the limit, or anything → over): what a save should warn about.
+/// A line absent [before] (no budget yet, or the line is new) counts as on
+/// track then. Lines that improved or stayed the same are not returned.
+List<BudgetLineProgress> worsenedBudgetLines(
+  BudgetProgress? before,
+  BudgetProgress? after,
+) {
+  if (after == null) return const [];
+  final was = {
+    for (final l in before?.lines ?? const <BudgetLineProgress>[])
+      l.line.categoryId: l.status,
+  };
+  return [
+    for (final l in after.lines)
+      if (l.status.index >
+          (was[l.line.categoryId] ?? BudgetStatus.onTrack).index)
+        l,
+  ];
+}

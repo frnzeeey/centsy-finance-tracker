@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
+import '../../budgets/presentation/budget_alerts.dart';
 import '../../ledger/data/activity_query_repository.dart';
 import '../../shared/presentation/live_view_models.dart'
     show listItemOf, txKindOf;
@@ -428,28 +429,42 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
     setState(() => _saving = true);
     final ledger = ref.read(ledgerServiceProvider);
     final profile = ref.read(profileIdProvider);
+    // Budget limits this save crosses are mentioned in its toast (M3.4c).
+    final watchBudget = _kind == TxKind.expense || _kind == TxKind.refund;
+    final budgetBefore = watchBudget ? await _budgetMonth(profile) : null;
     try {
       final existing = widget.existing;
       if (existing != null) {
         await ledger.edit(profile, existing.id, _draft());
+        final alert = watchBudget
+            ? await _budgetAlert(profile, budgetBefore)
+            : null;
         if (!mounted) return;
-        showToast(context, 'Changes saved', tone: ToastTone.success);
+        showToast(
+          context,
+          alert == null ? 'Changes saved' : 'Changes saved. ${alert.$1}',
+          tone: alert?.$2 ?? ToastTone.success,
+        );
         unawaited(Navigator.of(context).maybePop());
         return;
       }
       final id = await ledger.record(profile, _draft());
+      final alert = watchBudget
+          ? await _budgetAlert(profile, budgetBefore)
+          : null;
       if (!mounted) return;
       // The toast belongs to the screen underneath, so show it before
       // this route (and its context) goes away.
+      final saved = switch (_kind) {
+        TxKind.income => 'Income saved',
+        TxKind.transfer => 'Transfer saved',
+        TxKind.refund => 'Refund saved',
+        _ => 'Expense saved',
+      };
       showToast(
         context,
-        switch (_kind) {
-          TxKind.income => 'Income saved',
-          TxKind.transfer => 'Transfer saved',
-          TxKind.refund => 'Refund saved',
-          _ => 'Expense saved',
-        },
-        tone: ToastTone.success,
+        alert == null ? saved : '$saved. ${alert.$1}',
+        tone: alert?.$2 ?? ToastTone.success,
         actionLabel: 'Undo',
         onAction: () => unawaited(ledger.delete(profile, id)),
       );
@@ -465,6 +480,34 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
         tone: ToastTone.problem,
       );
     }
+  }
+
+  /// The budget for the month of the transaction's date; null without one,
+  /// or if it cannot be read (alerts must never block a save).
+  Future<BudgetProgress?> _budgetMonth(String profile) async {
+    try {
+      return await ref
+          .read(budgetProgressServiceProvider)
+          .monthOf(profile, _date);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// What the save did to the budget: the sentence and the toast tone
+  /// (problem when a limit is now over), or null if no limit was crossed.
+  Future<(String, ToastTone)?> _budgetAlert(
+    String profile,
+    BudgetProgress? before,
+  ) async {
+    final names = ref.read(categoriesByIdProvider).value ?? const {};
+    final crossed = worsenedBudgetLines(before, await _budgetMonth(profile));
+    final text = budgetAlertText(
+      crossed,
+      (id) => names[id]?.name ?? 'A category',
+    );
+    if (text == null) return null;
+    return (text, anyOver(crossed) ? ToastTone.problem : ToastTone.success);
   }
 
   Future<void> _pickDate() async {

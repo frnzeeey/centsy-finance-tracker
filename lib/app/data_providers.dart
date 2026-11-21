@@ -131,7 +131,10 @@ final budgetRepositoryProvider = Provider<BudgetRepository>(
 );
 
 final budgetProgressServiceProvider = Provider<BudgetProgressService>(
-  (ref) => BudgetProgressService(LedgerQueryRepository(ref.watch(dbProvider))),
+  (ref) => BudgetProgressService(
+    LedgerQueryRepository(ref.watch(dbProvider)),
+    ref.watch(budgetRepositoryProvider),
+  ),
 );
 
 final onboardingServiceProvider = Provider<OnboardingService>(

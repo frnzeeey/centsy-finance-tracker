@@ -40,7 +40,7 @@ Audit, PRD, architecture, schema, engine design, sync, auth, entitlement, brand,
 | M3.1 ✅ | Onboarding + Accounts UI (create, opening balance, archive, detail/register) | M2.5, M1.4 | First transaction possible < 60 s from install, no network | Integration (offline) |
 | M3.2 ✅ | Transactions UI: add/edit/delete+undo, splits, search, filters; desktop table + detail pane | M3.1 | 50k transactions scroll smoothly; filters correct | Widget + integration + perf |
 | M3.3 ✅ | Dashboard (available, net worth, cash flow, recent, category breakdown chart) | M3.2 | Figures match engine services; labels per PRD §6 | Goldens + parity |
-| M3.4 | Budgets (monthly, lines, progress, overspend alerts) | M3.2 | Refunds/children handled | Engine + widget tests |
+| M3.4 ✅ | Budgets (monthly, lines, progress, overspend alerts) | M3.2 | Refunds/children handled | Engine + widget tests |
 | M3.5 | Savings goals (linked/allocation modes) | M3.1 | Free limit counter shown (enforcement in Phase 6 via service stub) | Unit + widget |
 | M3.6 | Recurring templates + idempotent generation + local notifications | M3.2 | No duplicates across restarts; reminders fire on both platforms | Unit + integration |
 | M3.7 | Basic analytics + monthly report | M3.3 | Month totals equal engine | Unit + goldens |

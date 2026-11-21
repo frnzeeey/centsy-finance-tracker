@@ -10,11 +10,13 @@ import '../data/budget_repository.dart';
 /// [BudgetCalculator], shared with the reference implementation.
 class BudgetProgressService {
   BudgetProgressService(
-    this._queries, {
+    this._queries,
+    this._budgets, {
     this._calculator = const BudgetCalculator(),
   });
 
   final LedgerQueryRepository _queries;
+  final BudgetRepository _budgets;
   final BudgetCalculator _calculator;
 
   /// Null when there is no budget, or [month] ends before it started.
@@ -34,5 +36,12 @@ class BudgetProgressService {
       categories: categories,
       categorySums: sums,
     );
+  }
+
+  /// The current budget for the month containing [date] (null without a
+  /// budget for it). Used around a save to spot limits it crosses.
+  Future<BudgetProgress?> monthOf(String profileId, CalendarDate date) async {
+    final budget = await _budgets.watch(profileId).first;
+    return progress(profileId, budget, DatePeriod.month(date.year, date.month));
   }
 }
