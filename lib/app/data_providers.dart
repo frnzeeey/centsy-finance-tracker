@@ -12,6 +12,8 @@ import '../features/accounts/data/account_repository.dart';
 import '../features/budgets/application/budget_progress_service.dart';
 import '../features/budgets/data/budget_repository.dart';
 import '../features/categories/data/category_repository.dart';
+import '../features/entitlements/entitlement_service.dart';
+import '../features/goals/data/goal_repository.dart';
 import '../features/ledger/application/financial_summary_service.dart';
 import '../features/ledger/application/ledger_integrity_service.dart';
 import '../features/ledger/application/ledger_service.dart';
@@ -134,6 +136,20 @@ final budgetProgressServiceProvider = Provider<BudgetProgressService>(
   (ref) => BudgetProgressService(
     LedgerQueryRepository(ref.watch(dbProvider)),
     ref.watch(budgetRepositoryProvider),
+  ),
+);
+
+/// What the plan allows. A Free stub until billing (Phase 6).
+final entitlementServiceProvider = Provider<EntitlementService>(
+  (ref) => const EntitlementService(),
+);
+
+final goalRepositoryProvider = Provider<GoalRepository>(
+  (ref) => GoalRepository(
+    ref.watch(dbProvider),
+    clock: ref.watch(clockProvider),
+    ids: ref.watch(idGeneratorProvider),
+    entitlements: ref.watch(entitlementServiceProvider),
   ),
 );
 

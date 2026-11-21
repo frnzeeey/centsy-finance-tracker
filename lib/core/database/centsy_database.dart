@@ -27,6 +27,8 @@ part 'centsy_database.g.dart';
     AppSettingTable,
     BudgetTable,
     BudgetLineTable,
+    GoalTable,
+    GoalAllocationTable,
   ],
   include: {'schema_triggers.drift'},
 )
@@ -56,7 +58,7 @@ class CentsyDatabase extends _$CentsyDatabase {
     return db;
   }
 
-  static const latestSchemaVersion = 2;
+  static const latestSchemaVersion = 3;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -80,6 +82,22 @@ class CentsyDatabase extends _$CentsyDatabase {
           schema.budgetLinesNoOverlapInsert,
           schema.budgetLinesNoOverlapUpdate,
           schema.budgetsCurrencyImmutable,
+        ]) {
+          await m.createTrigger(trigger);
+        }
+      },
+      from2To3: (m, schema) async {
+        // Savings goals (M3.5).
+        await m.createTable(schema.savingsGoals);
+        await m.createTable(schema.goalAllocations);
+        await m.createIndex(schema.savingsGoalsProfile);
+        await m.createIndex(schema.goalAllocationsGoal);
+        for (final trigger in [
+          schema.savingsGoalsLinkedAccountInsert,
+          schema.savingsGoalsLinkedAccountUpdate,
+          schema.savingsGoalsModeCurrencyImmutable,
+          schema.goalAllocationsInsert,
+          schema.goalAllocationsUpdate,
         ]) {
           await m.createTrigger(trigger);
         }

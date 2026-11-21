@@ -6,6 +6,7 @@ library;
 
 export 'src/calc/budget_calculations.dart';
 export 'src/calc/currency_totals.dart';
+export 'src/calc/goal_calculations.dart';
 export 'src/calc/ledger_calculations.dart';
 export 'src/ids/id_generator.dart';
 export 'src/ledger/journal_builder.dart';

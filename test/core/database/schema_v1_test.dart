@@ -178,7 +178,7 @@ void main() {
         }
         expect(
           actual.keys.where((k) => k.startsWith('trigger:')),
-          hasLength(16),
+          hasLength(21),
         );
       },
     );
@@ -866,6 +866,134 @@ void main() {
         db.customStatement(
           "UPDATE budgets SET currency_code = 'USD' WHERE id = ?",
           [uid(budget)],
+        ),
+        rejects('immutable'),
+      );
+    });
+  });
+
+  group('savings goals (v3)', () {
+    Future<void> goal(
+      int n, {
+      String mode = 'allocations',
+      int? account,
+      String currency = 'PHP',
+      int target = 100000,
+      String? targetOn,
+      String status = 'active',
+    }) => db.put('savings_goals', {
+      'id': uid(n),
+      'profile_id': profileId,
+      'name': 'Goal $n',
+      'target_minor': target,
+      'currency_code': currency,
+      'target_on': targetOn,
+      'mode': mode,
+      'linked_account_id': account == null ? null : uid(account),
+      'status': status,
+      'created_at': t0,
+      'updated_at': t0,
+    });
+    Future<void> allocate(int n, int goal, int amount) =>
+        db.put('goal_allocations', {
+          'id': uid(n),
+          'goal_id': uid(goal),
+          'amount_minor': amount,
+          'occurred_on': '2026-11-22',
+          'created_at': t0,
+          'updated_at': t0,
+        });
+
+    setUp(() async {
+      await db.account(1); // cash, PHP
+      await db.account(2, kind: 'credit_card', cls: 'liability');
+      await db.account(3, kind: 'bank', currency: 'USD');
+    });
+
+    test('target, mode, status, dates and the mode/account pairing', () async {
+      await expectLater(goal(10, target: 0), rejects());
+      await expectLater(goal(10, mode: 'jar'), rejects());
+      await expectLater(goal(10, status: 'paused'), rejects());
+      await expectLater(goal(10, targetOn: '2026-02-30'), rejects());
+      await expectLater(
+        goal(10, account: 1),
+        rejects(),
+        reason: 'allocations + account',
+      );
+      await expectLater(
+        goal(10, mode: 'linked_account'),
+        rejects(),
+        reason: 'no account',
+      );
+      await goal(10, targetOn: '2027-06-30');
+      final row = await db.select(db.goalTable).getSingle();
+      expect((row.mode, row.status), (GoalMode.allocations, GoalStatus.active));
+    });
+
+    test('a linked account: live asset, same profile and currency', () async {
+      await expectLater(
+        goal(10, mode: 'linked_account', account: 2),
+        rejects('asset account'),
+      );
+      await expectLater(
+        goal(10, mode: 'linked_account', account: 3),
+        rejects('asset account'),
+      );
+      await goal(10, mode: 'linked_account', account: 3, currency: 'USD');
+      await goal(11, mode: 'linked_account', account: 1);
+      await expectLater(
+        db.customStatement(
+          'UPDATE savings_goals SET linked_account_id = ? WHERE id = ?',
+          [uid(2), uid(11)],
+        ),
+        rejects('asset account'),
+      );
+    });
+
+    test(
+      'allocations: only for allocations goals; total never below zero',
+      () async {
+        await goal(10);
+        await goal(11, mode: 'linked_account', account: 1);
+        await expectLater(allocate(20, 11, 100), rejects('at or above zero'));
+        await expectLater(allocate(20, 10, -1), rejects('at or above zero'));
+        await expectLater(allocate(20, 10, 0), rejects());
+        await allocate(20, 10, 5000);
+        await allocate(21, 10, -5000); // back to exactly zero
+        await expectLater(allocate(22, 10, -1), rejects('at or above zero'));
+        await expectLater(
+          db.customStatement(
+            'UPDATE goal_allocations SET deleted_at = ? WHERE id = ?',
+            [t0, uid(20)],
+          ),
+          rejects('at or above zero'),
+          reason: 'removing the deposit would leave −50.00',
+        );
+        await db.customStatement(
+          'UPDATE goal_allocations SET deleted_at = ? WHERE id = ?',
+          [t0, uid(21)],
+        );
+        await expectLater(
+          db.customStatement(
+            'UPDATE goal_allocations SET amount_minor = ? WHERE id = ?',
+            [-1, uid(20)],
+          ),
+          rejects('at or above zero'),
+        );
+      },
+    );
+
+    test('mode and currency fixed once money is set aside', () async {
+      await goal(10);
+      await db.customStatement(
+        "UPDATE savings_goals SET currency_code = 'USD' WHERE id = ?",
+        [uid(10)],
+      );
+      await allocate(20, 10, 100);
+      await expectLater(
+        db.customStatement(
+          "UPDATE savings_goals SET currency_code = 'PHP' WHERE id = ?",
+          [uid(10)],
         ),
         rejects('immutable'),
       );

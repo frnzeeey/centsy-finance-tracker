@@ -172,3 +172,57 @@ WHEN NEW.currency_code <> OLD.currency_code
 BEGIN
   SELECT RAISE(ABORT, 'budget currency is immutable once it has lines');
 END;
+
+-- Savings goals (schema v3). A linked account must be a live asset account
+-- of the goal's profile, in the goal's currency.
+CREATE TRIGGER savings_goals_linked_account_insert
+BEFORE INSERT ON savings_goals
+WHEN NEW.linked_account_id IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM accounts a
+  WHERE a.id = NEW.linked_account_id AND a.profile_id = NEW.profile_id
+    AND a.account_class = 'asset' AND a.currency_code = NEW.currency_code
+    AND a.deleted_at IS NULL)
+BEGIN
+  SELECT RAISE(ABORT, 'goal account must be an asset account in the goal currency');
+END;
+
+CREATE TRIGGER savings_goals_linked_account_update
+BEFORE UPDATE OF linked_account_id, currency_code, profile_id ON savings_goals
+WHEN NEW.linked_account_id IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM accounts a
+  WHERE a.id = NEW.linked_account_id AND a.profile_id = NEW.profile_id
+    AND a.account_class = 'asset' AND a.currency_code = NEW.currency_code
+    AND a.deleted_at IS NULL)
+BEGIN
+  SELECT RAISE(ABORT, 'goal account must be an asset account in the goal currency');
+END;
+
+-- Mode and currency are fixed once money has been set aside.
+CREATE TRIGGER savings_goals_mode_currency_immutable
+BEFORE UPDATE OF mode, currency_code ON savings_goals
+WHEN (NEW.mode <> OLD.mode OR NEW.currency_code <> OLD.currency_code)
+  AND EXISTS (SELECT 1 FROM goal_allocations WHERE goal_id = OLD.id)
+BEGIN
+  SELECT RAISE(ABORT, 'goal mode/currency is immutable once it has allocations');
+END;
+
+-- Allocations only for allocations-mode goals, and a goal's live total
+-- never goes below zero.
+CREATE TRIGGER goal_allocations_insert
+BEFORE INSERT ON goal_allocations
+WHEN (SELECT mode FROM savings_goals WHERE id = NEW.goal_id) IS NOT 'allocations'
+  OR (NEW.deleted_at IS NULL AND
+      (SELECT COALESCE(SUM(amount_minor), 0) FROM goal_allocations
+        WHERE goal_id = NEW.goal_id AND deleted_at IS NULL) + NEW.amount_minor < 0)
+BEGIN
+  SELECT RAISE(ABORT, 'goal allocations must stay at or above zero');
+END;
+
+CREATE TRIGGER goal_allocations_update
+BEFORE UPDATE OF amount_minor, deleted_at, goal_id ON goal_allocations
+WHEN (SELECT COALESCE(SUM(amount_minor), 0) FROM goal_allocations
+       WHERE goal_id = NEW.goal_id AND deleted_at IS NULL AND id <> NEW.id)
+     + (CASE WHEN NEW.deleted_at IS NULL THEN NEW.amount_minor ELSE 0 END) < 0
+BEGIN
+  SELECT RAISE(ABORT, 'goal allocations must stay at or above zero');
+END;

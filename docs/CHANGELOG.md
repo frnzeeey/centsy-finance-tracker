@@ -5,6 +5,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-22 M3.5a: schema v3 (`savings_goals`, `goal_allocations`): additive, backed up first, and tested to keep every earlier row. Also: the engine's `GoalCalculator` (share saved, per month to reach a target date, overdue), an `EntitlementService` stub (Free: 3 active goals, reported but not yet enforced), and `GoalRepository` (linked and set-aside goals, set aside / take back with undo, status, delete/restore).
 - 2026-11-22 M3.4c: overspend alerts. A save that takes a category over its limit says by how much ("Expense saved. Food is now ₱35.75 over budget."), and nearing 80 % gets a gentle warning. The dashboard shows a calm notice while any limit is over this month. **M3.4 complete.**
 - 2026-11-22 M3.4b: Budgets screen on real data, with a month switcher, ring and totals, status counts and a bar per category. A sheet sets, changes and removes limits, with Undo. The dashboard's Budgets card shows the month's most-used limits.
 - 2026-11-21 M3.4a: schema v2 (`budgets`, `budget_lines`): the first real migration, adding tables only, backed up first, and tested to keep every v1 row. Also: the engine's `BudgetCalculator` (subcategories and refunds included; near the limit from 80 %, over only above it), `BudgetRepository` and `BudgetProgressService`, with SQL figures proven equal to the engine. Budget bars and rings use the engine rule, so exactly at the limit is no longer shown as over.

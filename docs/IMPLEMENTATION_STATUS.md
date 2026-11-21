@@ -395,8 +395,36 @@ Verified 2026-11-22.
 - **No system notifications yet.** They need notification permissions and arrive with reminders (M3.6).
 - Gate: engine 223 + app 458 tests; app coverage 95.0%.
 
+### M3.5a — Savings goals: schema v3, engine, entitlement stub, data layer ✅
+Verified 2026-11-22.
+- **Engine** (`GoalCalculator`):
+  - share saved in basis points, and remaining (zero once reached);
+  - per month needed to reach a target date: this month to the target month, both included, rounded up so it's never short;
+  - overdue when the date has passed unreached; an overdrawn linked account counts as 0 %.
+  - `GoalMode` and `GoalStatus` enums.
+- **Schema v3** (additive): `savings_goals` and `goal_allocations` with CHECKs, indexes and five triggers.
+  - Rules: a linked account must be a live asset account of the profile, in the goal's currency; set-asides only for set-aside goals; a goal's set-aside total never below zero; mode and currency fixed once money is set aside.
+  - New v2 → v3 migration test (every v1 and budget row kept byte-for-byte; goal rules active afterwards). The end-to-end test now opens an encrypted v1 file through two steps (backup `pre-v3-from-v1`).
+- **Entitlement stub** (`EntitlementService`, FREEMIUM §6): Free tier; reports 3 active goals but doesn't enforce until billing exists (Phase 6). The repository already asks it; enforcement is tested with a strict instance.
+- **`GoalRepository`:**
+  - a live list of goals with what's saved;
+  - create (linked or set-aside), edit (name, target, date, icon), mark done / archive / reactivate (returning the old status for undo);
+  - delete and restore with their set-asides;
+  - set aside / take back, and undo a set-aside;
+  - clear, typed errors.
+- **Bug found in my own code before testing, and fixed:** deleting a goal removed its set-asides in one statement. When a set-aside went before a later take-back, the total dipped below zero and the database refused the delete. Take-backs now go first; a mutation check shows the test catches the wrong order.
+- **Tests:**
+  - engine: 8;
+  - schema: 4;
+  - migration: 1 new;
+  - data: 10 (set-asides and their history, never below zero, undo dependencies, delete/restore, linked goals following a balance live, account rules, edits, status, the stub and the enforced limit).
+- Gate: engine 231 + app 475 tests; app coverage 95.0%.
+- **First launch after this update:** existing installs upgrade v2 → v3 (or v1 → v3) automatically, after an encrypted backup.
+
 ## In progress
-- None. Next: M3.5 savings goals.
+- M3.5b: the Savings Goals screen.
+  - Goals with ring, saved / target, per month needed or "Reached", and a free-plan counter ("2 of 3 free goals").
+  - Create and edit (linked to an account, or set aside by hand), set aside / take back with undo, mark done, archive, delete with undo.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

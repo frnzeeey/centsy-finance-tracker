@@ -75,6 +75,45 @@ void main() {
     );
   });
 
+  test('v2 → v3 keeps every v1 and budget row exactly; goals work '
+      'afterwards', () async {
+    final schema = await verifier.schemaAt(2);
+    final raw = schema.rawDatabase..execute('PRAGMA foreign_keys = ON');
+    seedV1(raw);
+    seedBudgetV2(raw);
+    const tables = [...v1Tables, 'budgets', 'budget_lines'];
+    final before = dumpTables(raw, tables);
+
+    final db = CentsyDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 3);
+
+    expectSameV1Data(dumpTables(raw, v1Tables), before);
+    for (final t in ['budgets', 'budget_lines']) {
+      expect(dumpTables(raw, [t])[t], before[t], reason: t);
+      expect(before[t], isNotEmpty, reason: ' was seeded');
+    }
+    expect(raw.userVersion, 3);
+    // The new tables' rules are active: a goal on the seeded cash account.
+    await db.customStatement(
+      'INSERT INTO savings_goals (id, profile_id, name, target_minor, '
+      'currency_code, mode, linked_account_id, status, created_at, '
+      "updated_at) VALUES (?, ?, 'Trip', 100, 'PHP', 'linked_account', ?, "
+      "'active', 1, 1)",
+      [uid(50), uid(1), uid(2)],
+    );
+    await expectLater(
+      db.customStatement(
+        'INSERT INTO savings_goals (id, profile_id, name, target_minor, '
+        'currency_code, mode, linked_account_id, status, created_at, '
+        "updated_at) VALUES (?, ?, 'Card', 100, 'PHP', 'linked_account', ?, "
+        "'active', 1, 1)",
+        [uid(51), uid(1), uid(3)], // a credit card: not an asset
+      ),
+      throwsA(isA<SqliteException>()),
+    );
+  });
+
   test('an encrypted v1 file opened by the app: backed up, then migrated '
       'with its data intact', () async {
     final dir = Directory.systemTemp.createTempSync('centsy_migrate_');
@@ -109,14 +148,14 @@ void main() {
     final db = await CentsyDatabase.open(file, FakeKeyStore(key: key));
     addTearDown(db.close);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 2);
+    expect(version.data.values.first, CentsyDatabase.latestSchemaVersion);
     expect(await db.select(db.budgetTable).get(), isEmpty);
 
     final backups = Directory(p.join(dir.path, 'backups')).listSync();
     expect(backups, hasLength(1));
     expect(
       p.basename(backups.single.path),
-      startsWith('centsy.pre-v2-from-v1.'),
+      startsWith('centsy.pre-v${CentsyDatabase.latestSchemaVersion}-from-v1.'),
     );
 
     await db.close();
@@ -292,4 +331,20 @@ void expectSameV1Data(
     expect(after[t], isNotEmpty, reason: '$t was seeded');
   }
   expect(after['currencies'], containsAll(before['currencies']!));
+}
+
+/// A v2 budget with one line on the seeded expense category.
+void seedBudgetV2(Database db) {
+  db
+    ..execute(
+      'INSERT INTO budgets (id, profile_id, name, period_type, starts_on, '
+      "currency_code, created_at, updated_at) VALUES (?, ?, 'Monthly', "
+      "'monthly', '2026-11-01', 'PHP', 1, 2)",
+      [uid(30), uid(1)],
+    )
+    ..execute(
+      'INSERT INTO budget_lines (id, budget_id, category_id, limit_minor, '
+      'created_at, updated_at, version) VALUES (?, ?, ?, 500000, 1, 3, 2)',
+      [uid(31), uid(30), uid(11)],
+    );
 }

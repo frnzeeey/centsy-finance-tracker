@@ -1,7 +1,7 @@
 // Drift column checks reference their own getter by design.
 // ignore_for_file: recursive_getters
 
-// Centsy schema tables (v1; budgets added in v2). See docs/DATABASE_SCHEMA.md.
+// Centsy schema tables (v1; budgets added in v2; savings goals in v3). See docs/DATABASE_SCHEMA.md.
 //
 // Rules:
 // * Enum columns store CodedEnum codes and carry a literal CHECK listing the
@@ -344,5 +344,73 @@ class BudgetLineTable extends Table with SyncRowColumns {
   List<String> get customConstraints => [
     'CHECK (limit_minor > 0)',
     'UNIQUE (budget_id, category_id)',
+  ];
+}
+
+/// A savings goal (schema v3, M3.5). Progress is a linked asset account's
+/// balance, or the sum of its [GoalAllocationTable] earmarks.
+@DataClassName('GoalRow')
+@TableIndex(name: 'savings_goals_profile', columns: {#profileId, #status})
+class GoalTable extends Table with SyncRowColumns {
+  @override
+  String get tableName => 'savings_goals';
+
+  TextColumn get profileId => text().references(ProfileTable, #id)();
+  TextColumn get name =>
+      text().check(name.trim().length.isBetweenValues(1, 100))();
+  IntColumn get targetMinor => integer()();
+  TextColumn get currencyCode => text().references(CurrencyTable, #code)();
+
+  /// Optional `YYYY-MM-DD` to reach the target by.
+  TextColumn get targetOn => text().nullable()();
+  TextColumn get mode =>
+      text().map(const CodedEnumConverter(GoalMode.values))();
+
+  /// Set iff [mode] is linked_account: an asset account of the same profile
+  /// and currency (trigger).
+  TextColumn get linkedAccountId =>
+      text().nullable().references(AccountTable, #id)();
+  TextColumn get status =>
+      text().map(const CodedEnumConverter(GoalStatus.values))();
+  TextColumn get icon => text().nullable()();
+  IntColumn get color => integer().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (target_minor > 0)',
+    "CHECK (mode IN ('linked_account','allocations'))",
+    "CHECK (status IN ('active','achieved','archived'))",
+    "CHECK ((mode = 'linked_account') = (linked_account_id IS NOT NULL))",
+    'CHECK (target_on IS NULL OR (length(target_on) = 10 AND '
+        'date(target_on) IS target_on))',
+    'CHECK (color IS NULL OR color BETWEEN 0 AND 4294967295)',
+  ];
+}
+
+/// Money set aside for an allocations-mode goal: positive adds, negative
+/// takes back. **Earmarks only: never part of the ledger.** The live total
+/// of a goal can never go below zero (trigger).
+@DataClassName('GoalAllocationRow')
+@TableIndex(name: 'goal_allocations_goal', columns: {#goalId})
+class GoalAllocationTable extends Table with SyncRowColumns {
+  @override
+  String get tableName => 'goal_allocations';
+
+  TextColumn get goalId => text().references(GoalTable, #id)();
+  IntColumn get amountMinor => integer()();
+  TextColumn get occurredOn => text()();
+  TextColumn get note => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (amount_minor <> 0)',
+    'CHECK (length(occurred_on) = 10 AND date(occurred_on) IS occurred_on)',
+    'CHECK (note IS NULL OR length(note) <= 200)',
   ];
 }

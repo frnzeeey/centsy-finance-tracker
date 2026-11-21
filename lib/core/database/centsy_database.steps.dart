@@ -1108,8 +1108,622 @@ i1.GeneratedColumn<int> _column_55(String aliasedName) =>
       type: i1.DriftSqlType.int,
       $customConstraints: 'NOT NULL',
     );
+
+final class Schema3 extends i0.VersionedSchema {
+  Schema3({required super.database}) : super(version: 3);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    currencies,
+    profiles,
+    accounts,
+    transactions,
+    categories,
+    ledgerEntries,
+    accountsCurrencyClassImmutable,
+    ledgerEntriesCurrencyInsert,
+    ledgerEntriesCurrencyUpdate,
+    categoriesParentInsert,
+    categoriesParentUpdate,
+    categoriesKindImmutable,
+    categoriesSystemNoDelete,
+    categoriesSystemNoSoftDelete,
+    ledgerEntriesCopyCheckInsert,
+    ledgerEntriesCopyCheckUpdate,
+    transactionsPropagateToEntries,
+    ledgerEntriesLiveAccountBalance,
+    ledgerEntriesLiveCategoryPeriod,
+    budgets,
+    budgetLines,
+    budgetLinesCategoryInsert,
+    budgetLinesCategoryUpdate,
+    budgetLinesNoOverlapInsert,
+    budgetLinesNoOverlapUpdate,
+    budgetsCurrencyImmutable,
+    savingsGoals,
+    savingsGoalsLinkedAccountInsert,
+    savingsGoalsLinkedAccountUpdate,
+    goalAllocations,
+    savingsGoalsModeCurrencyImmutable,
+    goalAllocationsInsert,
+    goalAllocationsUpdate,
+    appSettings,
+    accountsProfileOrder,
+    categoriesProfileKind,
+    transactionsProfileDate,
+    transactionsRefundOf,
+    ledgerEntriesAccount,
+    ledgerEntriesCategory,
+    budgetsProfile,
+    budgetLinesCategory,
+    savingsGoalsProfile,
+    goalAllocationsGoal,
+  ];
+  late final Shape0 currencies = Shape0(
+    source: i0.VersionedTable(
+      entityName: 'currencies',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(code)'],
+      columns: [_column_0, _column_1, _column_2, _column_3],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape1 profiles = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'profiles',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_10,
+        _column_11,
+        _column_12,
+        _column_13,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape2 accounts = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'accounts',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(kind IN (\'cash\', \'bank\', \'ewallet\', \'savings\', \'investment\', \'receivable\', \'other_asset\', \'credit_card\', \'loan\', \'other_liability\'))',
+        'CHECK((account_class = \'asset\' AND kind IN (\'cash\', \'bank\', \'ewallet\', \'savings\', \'investment\', \'receivable\', \'other_asset\'))OR(account_class = \'liability\' AND kind IN (\'credit_card\', \'loan\', \'other_liability\')))',
+        'CHECK(kind = \'credit_card\' OR(credit_limit_minor IS NULL AND statement_day IS NULL AND due_day IS NULL))',
+        'CHECK(credit_limit_minor IS NULL OR credit_limit_minor >= 0)',
+        'CHECK(statement_day IS NULL OR statement_day BETWEEN 1 AND 31)',
+        'CHECK(due_day IS NULL OR due_day BETWEEN 1 AND 31)',
+        'CHECK(color IS NULL OR color BETWEEN 0 AND 4294967295)',
+        'CHECK(notes IS NULL OR length(notes) <= 1000)',
+        'CHECK(institution IS NULL OR length(institution) <= 100)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_15,
+        _column_16,
+        _column_17,
+        _column_18,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_22,
+        _column_23,
+        _column_24,
+        _column_25,
+        _column_26,
+        _column_27,
+        _column_28,
+        _column_29,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 transactions = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'transactions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(type IN (\'income\', \'expense\', \'transfer\', \'refund\', \'adjustment\', \'opening_balance\', \'card_payment\', \'debt_lend\', \'debt_collect\', \'debt_borrow\', \'debt_repay\', \'fx\'))',
+        'CHECK(status IN (\'posted\', \'pending\'))',
+        'CHECK(length(occurred_on) = 10 AND date(occurred_on) IS occurred_on)',
+        'CHECK(occurred_time IS NULL OR(length(occurred_time) = 5 AND time(occurred_time || \':00\') IS occurred_time || \':00\' AND occurred_time < \'24:00\'))',
+        'CHECK(payee IS NULL OR length(payee) <= 200)',
+        'CHECK(memo IS NULL OR length(memo) <= 1000)',
+        'CHECK(refund_of_id IS NULL OR type = \'refund\')',
+        'CHECK(refund_of_id IS NULL OR refund_of_id <> id)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_30,
+        _column_31,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_36,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape4 categories = Shape4(
+    source: i0.VersionedTable(
+      entityName: 'categories',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(kind IN (\'income\', \'expense\', \'equity\'))',
+        'CHECK(system_key IS NULL OR system_key IN (\'opening_balance\', \'adjustment\', \'fx_clearing\'))',
+        'CHECK((kind = \'equity\')=(system_key IS NOT NULL))',
+        'CHECK(system_key IS NULL OR parent_id IS NULL)',
+        'CHECK(parent_id IS NULL OR parent_id <> id)',
+        'CHECK(color IS NULL OR color BETWEEN 0 AND 4294967295)',
+        'UNIQUE(profile_id, system_key)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_37,
+        _column_15,
+        _column_16,
+        _column_38,
+        _column_20,
+        _column_21,
+        _column_26,
+        _column_22,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape5 ledgerEntries = Shape5(
+    source: i0.VersionedTable(
+      entityName: 'ledger_entries',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK((account_id IS NULL)<>(category_id IS NULL))',
+        'CHECK(amount_minor <> 0)',
+        'CHECK(clear_status IN (\'uncleared\', \'cleared\', \'reconciled\'))',
+        'CHECK(account_id IS NOT NULL OR clear_status = \'uncleared\')',
+        'CHECK(memo IS NULL OR length(memo) <= 500)',
+        'UNIQUE(transaction_id, line_no)',
+      ],
+      columns: [
+        _column_4,
+        _column_39,
+        _column_40,
+        _column_41,
+        _column_42,
+        _column_43,
+        _column_18,
+        _column_34,
+        _column_44,
+        _column_31,
+        _column_45,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger accountsCurrencyClassImmutable = i1.Trigger(
+    'CREATE TRIGGER accounts_currency_class_immutable BEFORE UPDATE OF currency_code, account_class ON accounts WHEN(NEW.currency_code <> OLD.currency_code OR NEW.account_class <> OLD.account_class)AND EXISTS (SELECT 1 FROM ledger_entries WHERE account_id = OLD.id) BEGIN SELECT RAISE (ABORT, \'account currency/class is immutable once it has entries\');END',
+    'accounts_currency_class_immutable',
+  );
+  final i1.Trigger ledgerEntriesCurrencyInsert = i1.Trigger(
+    'CREATE TRIGGER ledger_entries_currency_insert BEFORE INSERT ON ledger_entries WHEN NEW.account_id IS NOT NULL AND NEW.currency_code <> (SELECT currency_code FROM accounts WHERE id = NEW.account_id) BEGIN SELECT RAISE (ABORT, \'entry currency must match account currency\');END',
+    'ledger_entries_currency_insert',
+  );
+  final i1.Trigger ledgerEntriesCurrencyUpdate = i1.Trigger(
+    'CREATE TRIGGER ledger_entries_currency_update BEFORE UPDATE OF account_id, currency_code ON ledger_entries WHEN NEW.account_id IS NOT NULL AND NEW.currency_code <> (SELECT currency_code FROM accounts WHERE id = NEW.account_id) BEGIN SELECT RAISE (ABORT, \'entry currency must match account currency\');END',
+    'ledger_entries_currency_update',
+  );
+  final i1.Trigger categoriesParentInsert = i1.Trigger(
+    'CREATE TRIGGER categories_parent_insert BEFORE INSERT ON categories WHEN NEW.parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM categories AS p WHERE p.id = NEW.parent_id AND p.parent_id IS NULL AND p.system_key IS NULL AND p.kind = NEW.kind AND p.profile_id = NEW.profile_id) BEGIN SELECT RAISE (ABORT, \'invalid parent category\');END',
+    'categories_parent_insert',
+  );
+  final i1.Trigger categoriesParentUpdate = i1.Trigger(
+    'CREATE TRIGGER categories_parent_update BEFORE UPDATE OF parent_id, kind, profile_id ON categories WHEN NEW.parent_id IS NOT NULL AND(NOT EXISTS (SELECT 1 FROM categories AS p WHERE p.id = NEW.parent_id AND p.parent_id IS NULL AND p.system_key IS NULL AND p.kind = NEW.kind AND p.profile_id = NEW.profile_id) OR EXISTS (SELECT 1 FROM categories AS c WHERE c.parent_id = NEW.id))BEGIN SELECT RAISE (ABORT, \'invalid parent category\');END',
+    'categories_parent_update',
+  );
+  final i1.Trigger categoriesKindImmutable = i1.Trigger(
+    'CREATE TRIGGER categories_kind_immutable BEFORE UPDATE OF kind ON categories WHEN NEW.kind <> OLD.kind AND(EXISTS (SELECT 1 FROM categories AS c WHERE c.parent_id = OLD.id) OR EXISTS (SELECT 1 FROM ledger_entries AS e WHERE e.category_id = OLD.id))BEGIN SELECT RAISE (ABORT, \'category kind is immutable once used\');END',
+    'categories_kind_immutable',
+  );
+  final i1.Trigger categoriesSystemNoDelete = i1.Trigger(
+    'CREATE TRIGGER categories_system_no_delete BEFORE DELETE ON categories WHEN OLD.system_key IS NOT NULL BEGIN SELECT RAISE (ABORT, \'system categories cannot be deleted\');END',
+    'categories_system_no_delete',
+  );
+  final i1.Trigger categoriesSystemNoSoftDelete = i1.Trigger(
+    'CREATE TRIGGER categories_system_no_soft_delete BEFORE UPDATE OF deleted_at, system_key ON categories WHEN OLD.system_key IS NOT NULL AND(NEW.deleted_at IS NOT NULL OR NEW.system_key IS NOT OLD.system_key)BEGIN SELECT RAISE (ABORT, \'system categories cannot be deleted or changed\');END',
+    'categories_system_no_soft_delete',
+  );
+  final i1.Trigger ledgerEntriesCopyCheckInsert = i1.Trigger(
+    'CREATE TRIGGER ledger_entries_copy_check_insert BEFORE INSERT ON ledger_entries WHEN NEW.occurred_on IS NOT (SELECT occurred_on FROM transactions WHERE id = NEW.transaction_id) OR NEW.is_live IS NOT (SELECT deleted_at IS NULL FROM transactions WHERE id = NEW.transaction_id) BEGIN SELECT RAISE (ABORT, \'entry date/live flag must match its transaction\');END',
+    'ledger_entries_copy_check_insert',
+  );
+  final i1.Trigger ledgerEntriesCopyCheckUpdate = i1.Trigger(
+    'CREATE TRIGGER ledger_entries_copy_check_update BEFORE UPDATE OF occurred_on, is_live, transaction_id ON ledger_entries WHEN NEW.occurred_on IS NOT (SELECT occurred_on FROM transactions WHERE id = NEW.transaction_id) OR NEW.is_live IS NOT (SELECT deleted_at IS NULL FROM transactions WHERE id = NEW.transaction_id) BEGIN SELECT RAISE (ABORT, \'entry date/live flag must match its transaction\');END',
+    'ledger_entries_copy_check_update',
+  );
+  final i1.Trigger transactionsPropagateToEntries = i1.Trigger(
+    'CREATE TRIGGER transactions_propagate_to_entries AFTER UPDATE OF occurred_on, deleted_at ON transactions BEGIN UPDATE ledger_entries SET occurred_on = NEW.occurred_on, is_live =(NEW.deleted_at IS NULL)WHERE transaction_id = NEW.id;END',
+    'transactions_propagate_to_entries',
+  );
+  final i1.Index ledgerEntriesLiveAccountBalance = i1.Index(
+    'ledger_entries_live_account_balance',
+    'CREATE INDEX ledger_entries_live_account_balance ON ledger_entries (account_id, occurred_on, amount_minor) WHERE is_live = 1 AND account_id IS NOT NULL',
+  );
+  final i1.Index ledgerEntriesLiveCategoryPeriod = i1.Index(
+    'ledger_entries_live_category_period',
+    'CREATE INDEX ledger_entries_live_category_period ON ledger_entries (occurred_on, category_id, currency_code, amount_minor) WHERE is_live = 1 AND category_id IS NOT NULL',
+  );
+  late final Shape6 budgets = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'budgets',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(period_type IN (\'monthly\', \'weekly\', \'custom\'))',
+        'CHECK(length(starts_on) = 10 AND date(starts_on) IS starts_on)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_15,
+        _column_46,
+        _column_47,
+        _column_18,
+        _column_48,
+        _column_26,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape7 budgetLines = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'budget_lines',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(limit_minor > 0)',
+        'UNIQUE(budget_id, category_id)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_49,
+        _column_50,
+        _column_51,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger budgetLinesCategoryInsert = i1.Trigger(
+    'CREATE TRIGGER budget_lines_category_insert BEFORE INSERT ON budget_lines WHEN NOT EXISTS (SELECT 1 FROM categories AS c JOIN budgets AS b ON b.id = NEW.budget_id WHERE c.id = NEW.category_id AND c.kind = \'expense\' AND c.system_key IS NULL AND c.profile_id = b.profile_id AND c.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'budget line needs an expense category of the same profile\');END',
+    'budget_lines_category_insert',
+  );
+  final i1.Trigger budgetLinesCategoryUpdate = i1.Trigger(
+    'CREATE TRIGGER budget_lines_category_update BEFORE UPDATE OF category_id, budget_id ON budget_lines WHEN NOT EXISTS (SELECT 1 FROM categories AS c JOIN budgets AS b ON b.id = NEW.budget_id WHERE c.id = NEW.category_id AND c.kind = \'expense\' AND c.system_key IS NULL AND c.profile_id = b.profile_id AND c.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'budget line needs an expense category of the same profile\');END',
+    'budget_lines_category_update',
+  );
+  final i1.Trigger budgetLinesNoOverlapInsert = i1.Trigger(
+    'CREATE TRIGGER budget_lines_no_overlap_insert BEFORE INSERT ON budget_lines WHEN NEW.deleted_at IS NULL AND EXISTS (SELECT 1 FROM budget_lines AS l JOIN categories AS c ON c.id = l.category_id WHERE l.budget_id = NEW.budget_id AND l.deleted_at IS NULL AND l.id <> NEW.id AND(c.parent_id = NEW.category_id OR c.id = (SELECT parent_id FROM categories WHERE id = NEW.category_id))) BEGIN SELECT RAISE (ABORT, \'budget lines must not overlap\');END',
+    'budget_lines_no_overlap_insert',
+  );
+  final i1.Trigger budgetLinesNoOverlapUpdate = i1.Trigger(
+    'CREATE TRIGGER budget_lines_no_overlap_update BEFORE UPDATE OF deleted_at, category_id, budget_id ON budget_lines WHEN NEW.deleted_at IS NULL AND EXISTS (SELECT 1 FROM budget_lines AS l JOIN categories AS c ON c.id = l.category_id WHERE l.budget_id = NEW.budget_id AND l.deleted_at IS NULL AND l.id <> NEW.id AND(c.parent_id = NEW.category_id OR c.id = (SELECT parent_id FROM categories WHERE id = NEW.category_id))) BEGIN SELECT RAISE (ABORT, \'budget lines must not overlap\');END',
+    'budget_lines_no_overlap_update',
+  );
+  final i1.Trigger budgetsCurrencyImmutable = i1.Trigger(
+    'CREATE TRIGGER budgets_currency_immutable BEFORE UPDATE OF currency_code ON budgets WHEN NEW.currency_code <> OLD.currency_code AND EXISTS (SELECT 1 FROM budget_lines WHERE budget_id = OLD.id) BEGIN SELECT RAISE (ABORT, \'budget currency is immutable once it has lines\');END',
+    'budgets_currency_immutable',
+  );
+  late final Shape9 savingsGoals = Shape9(
+    source: i0.VersionedTable(
+      entityName: 'savings_goals',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(target_minor > 0)',
+        'CHECK(mode IN (\'linked_account\', \'allocations\'))',
+        'CHECK(status IN (\'active\', \'achieved\', \'archived\'))',
+        'CHECK((mode = \'linked_account\')=(linked_account_id IS NOT NULL))',
+        'CHECK(target_on IS NULL OR(length(target_on) = 10 AND date(target_on) IS target_on))',
+        'CHECK(color IS NULL OR color BETWEEN 0 AND 4294967295)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_15,
+        _column_56,
+        _column_18,
+        _column_57,
+        _column_58,
+        _column_59,
+        _column_60,
+        _column_20,
+        _column_21,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger savingsGoalsLinkedAccountInsert = i1.Trigger(
+    'CREATE TRIGGER savings_goals_linked_account_insert BEFORE INSERT ON savings_goals WHEN NEW.linked_account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.linked_account_id AND a.profile_id = NEW.profile_id AND a.account_class = \'asset\' AND a.currency_code = NEW.currency_code AND a.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'goal account must be an asset account in the goal currency\');END',
+    'savings_goals_linked_account_insert',
+  );
+  final i1.Trigger savingsGoalsLinkedAccountUpdate = i1.Trigger(
+    'CREATE TRIGGER savings_goals_linked_account_update BEFORE UPDATE OF linked_account_id, currency_code, profile_id ON savings_goals WHEN NEW.linked_account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.linked_account_id AND a.profile_id = NEW.profile_id AND a.account_class = \'asset\' AND a.currency_code = NEW.currency_code AND a.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'goal account must be an asset account in the goal currency\');END',
+    'savings_goals_linked_account_update',
+  );
+  late final Shape10 goalAllocations = Shape10(
+    source: i0.VersionedTable(
+      entityName: 'goal_allocations',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(amount_minor <> 0)',
+        'CHECK(length(occurred_on) = 10 AND date(occurred_on) IS occurred_on)',
+        'CHECK(note IS NULL OR length(note) <= 200)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_61,
+        _column_43,
+        _column_31,
+        _column_62,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger savingsGoalsModeCurrencyImmutable = i1.Trigger(
+    'CREATE TRIGGER savings_goals_mode_currency_immutable BEFORE UPDATE OF mode, currency_code ON savings_goals WHEN(NEW.mode <> OLD.mode OR NEW.currency_code <> OLD.currency_code)AND EXISTS (SELECT 1 FROM goal_allocations WHERE goal_id = OLD.id) BEGIN SELECT RAISE (ABORT, \'goal mode/currency is immutable once it has allocations\');END',
+    'savings_goals_mode_currency_immutable',
+  );
+  final i1.Trigger goalAllocationsInsert = i1.Trigger(
+    'CREATE TRIGGER goal_allocations_insert BEFORE INSERT ON goal_allocations WHEN (SELECT mode FROM savings_goals WHERE id = NEW.goal_id) IS NOT \'allocations\' OR(NEW.deleted_at IS NULL AND (SELECT COALESCE(SUM(amount_minor), 0) FROM goal_allocations WHERE goal_id = NEW.goal_id AND deleted_at IS NULL) + NEW.amount_minor < 0)BEGIN SELECT RAISE (ABORT, \'goal allocations must stay at or above zero\');END',
+    'goal_allocations_insert',
+  );
+  final i1.Trigger goalAllocationsUpdate = i1.Trigger(
+    'CREATE TRIGGER goal_allocations_update BEFORE UPDATE OF amount_minor, deleted_at, goal_id ON goal_allocations WHEN (SELECT COALESCE(SUM(amount_minor), 0) FROM goal_allocations WHERE goal_id = NEW.goal_id AND deleted_at IS NULL AND id <> NEW.id) +(CASE WHEN NEW.deleted_at IS NULL THEN NEW.amount_minor ELSE 0 END)< 0 BEGIN SELECT RAISE (ABORT, \'goal allocations must stay at or above zero\');END',
+    'goal_allocations_update',
+  );
+  late final Shape8 appSettings = Shape8(
+    source: i0.VersionedTable(
+      entityName: 'app_settings',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY("key")',
+        'CHECK(scope IN (\'device\', \'profile\'))',
+      ],
+      columns: [_column_52, _column_53, _column_54, _column_55],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index accountsProfileOrder = i1.Index(
+    'accounts_profile_order',
+    'CREATE INDEX accounts_profile_order ON accounts (profile_id, is_archived, sort_order)',
+  );
+  final i1.Index categoriesProfileKind = i1.Index(
+    'categories_profile_kind',
+    'CREATE INDEX categories_profile_kind ON categories (profile_id, kind, is_archived)',
+  );
+  final i1.Index transactionsProfileDate = i1.Index(
+    'transactions_profile_date',
+    'CREATE INDEX transactions_profile_date ON transactions (profile_id, occurred_on)',
+  );
+  final i1.Index transactionsRefundOf = i1.Index(
+    'transactions_refund_of',
+    'CREATE INDEX transactions_refund_of ON transactions (refund_of_id)',
+  );
+  final i1.Index ledgerEntriesAccount = i1.Index(
+    'ledger_entries_account',
+    'CREATE INDEX ledger_entries_account ON ledger_entries (account_id)',
+  );
+  final i1.Index ledgerEntriesCategory = i1.Index(
+    'ledger_entries_category',
+    'CREATE INDEX ledger_entries_category ON ledger_entries (category_id)',
+  );
+  final i1.Index budgetsProfile = i1.Index(
+    'budgets_profile',
+    'CREATE INDEX budgets_profile ON budgets (profile_id, is_archived)',
+  );
+  final i1.Index budgetLinesCategory = i1.Index(
+    'budget_lines_category',
+    'CREATE INDEX budget_lines_category ON budget_lines (category_id)',
+  );
+  final i1.Index savingsGoalsProfile = i1.Index(
+    'savings_goals_profile',
+    'CREATE INDEX savings_goals_profile ON savings_goals (profile_id, status)',
+  );
+  final i1.Index goalAllocationsGoal = i1.Index(
+    'goal_allocations_goal',
+    'CREATE INDEX goal_allocations_goal ON goal_allocations (goal_id)',
+  );
+}
+
+class Shape9 extends i0.VersionedTable {
+  Shape9({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get createdAt =>
+      columnsByName['created_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get deletedAt =>
+      columnsByName['deleted_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get version =>
+      columnsByName['version']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverVersion =>
+      columnsByName['server_version']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get profileId =>
+      columnsByName['profile_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get name =>
+      columnsByName['name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get targetMinor =>
+      columnsByName['target_minor']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get currencyCode =>
+      columnsByName['currency_code']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get targetOn =>
+      columnsByName['target_on']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get mode =>
+      columnsByName['mode']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get linkedAccountId =>
+      columnsByName['linked_account_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get status =>
+      columnsByName['status']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get icon =>
+      columnsByName['icon']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get color =>
+      columnsByName['color']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_56(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'target_minor',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_57(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'target_on',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_58(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'mode',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_59(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'linked_account_id',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL REFERENCES accounts(id)',
+    );
+i1.GeneratedColumn<String> _column_60(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'status',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+
+class Shape10 extends i0.VersionedTable {
+  Shape10({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get createdAt =>
+      columnsByName['created_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get deletedAt =>
+      columnsByName['deleted_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get version =>
+      columnsByName['version']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverVersion =>
+      columnsByName['server_version']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get goalId =>
+      columnsByName['goal_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get amountMinor =>
+      columnsByName['amount_minor']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get occurredOn =>
+      columnsByName['occurred_on']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get note =>
+      columnsByName['note']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<String> _column_61(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'goal_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL REFERENCES savings_goals(id)',
+    );
+i1.GeneratedColumn<String> _column_62(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'note',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
+  required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -1118,6 +1732,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from1To2(migrator, schema);
         return 2;
+      case 2:
+        final schema = Schema3(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from2To3(migrator, schema);
+        return 3;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -1126,6 +1745,7 @@ i0.MigrationStepWithVersion migrationSteps({
 
 i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
+  required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
 }) => i0.VersionedSchema.stepByStepHelper(
-  step: migrationSteps(from1To2: from1To2),
+  step: migrationSteps(from1To2: from1To2, from2To3: from2To3),
 );

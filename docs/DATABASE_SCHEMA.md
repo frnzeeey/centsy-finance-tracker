@@ -79,7 +79,7 @@ v1 indexes: `(account_id)`, `(category_id)`, and `UNIQUE (transaction_id, line_n
 
 > The master spec's `transaction_splits` table is intentionally replaced by multi-line category postings (ADR-005). `debt_payments` is replaced by ledger transactions against the debt's backing account (ADR-007).
 
-### Triggers and partial indexes (v1, `schema_triggers.drift`; 11 triggers, plus 5 budget triggers in v2)
+### Triggers and partial indexes (v1, `schema_triggers.drift`; 11 triggers, plus 5 budget triggers in v2 and 5 goal triggers in v3)
 | Trigger | Rule |
 |---|---|
 | `accounts_currency_class_immutable` | Account currency and class cannot change once it has entries |
@@ -110,9 +110,17 @@ Repayment history = ledger transactions on `account_id`.
 
 Not enforced: moving a category under a new parent (category editing, M3.9) could make two existing lines overlap. That screen must check for it.
 
-### savings_goals [S] / goal_allocations [S]
-- `savings_goals`: `id`, `profile_id`, `name`, `target_minor`, `currency_code`, `target_on NULL`, `mode` (`linked_account, allocations`), `linked_account_id NULL`, `status` (`active, achieved, archived`), `icon`, `color`.
-- `goal_allocations`: `id`, `goal_id`, `amount_minor` (signed), `occurred_on`, `note`. **Earmarks only. They never affect the ledger.**
+### savings_goals [S] / goal_allocations [S] (implemented in schema v3, M3.5)
+- `savings_goals`: `id`, `profile_id`, `name`, `target_minor` (> 0), `currency_code`, `target_on NULL` (valid date), `mode` (`linked_account, allocations`), `linked_account_id NULL` (set iff linked), `status` (`active, achieved, archived`), `icon`, `color`. Index `savings_goals_profile (profile_id, status)`.
+- `goal_allocations`: `id`, `goal_id`, `amount_minor` (signed, ≠ 0), `occurred_on`, `note` (≤ 200). **Earmarks only. They never affect the ledger.** Index `goal_allocations_goal`.
+- Only `active` goals count towards the free limit; "Mark as done" (`achieved`) and archiving free a slot.
+- Deleting a goal soft-deletes its set-asides at the same moment, and restoring brings back exactly those. Take-backs are removed before set-asides so the running total never dips below zero.
+
+| Trigger (v3) | Rule |
+|---|---|
+| `savings_goals_linked_account_insert` / `_update` | A linked account must be a live asset account of the goal's profile, in the goal's currency |
+| `savings_goals_mode_currency_immutable` | Mode and currency cannot change once money has been set aside |
+| `goal_allocations_insert` / `_update` | Set-asides only for allocations goals, and a goal's live total never goes below zero (including when one is removed or changed) |
 
 ### recurring_templates [S] / recurring_template_lines [S]
 - `recurring_templates`: `id`, `profile_id`, `name`, `type`, `rule` (RRULE subset text: `FREQ`, `INTERVAL`, `BYMONTHDAY`, `BYDAY`), `starts_on`, `ends_on NULL`, `next_due_on`, `auto_post`, `remind_days_before`, `is_paused`.
@@ -148,6 +156,7 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
 - **History:**
   - v1: base schema (M2.2).
   - v2: adds `budgets` and `budget_lines` with their indexes and triggers (M3.4). The step only adds; it never rewrites existing rows.
+  - v3: adds `savings_goals` and `goal_allocations` with their indexes and triggers (M3.5). Also additive only; a v2 → v3 test keeps every v1 and budget row byte-for-byte.
 - **Migration tests** (`test/drift/centsy/migration_test.dart`):
   - every older version upgrades to the latest (Drift's check);
   - the upgraded schema SQL (CHECKs, triggers, indexes) equals a fresh install;
