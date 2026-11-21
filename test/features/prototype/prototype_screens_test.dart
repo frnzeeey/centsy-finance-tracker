@@ -235,23 +235,27 @@ void main() {
       );
 
       await tester.enterText(find.byType(TextField), 'grab');
-      await tester.pump();
+      // Search waits 250 ms after typing stops.
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
       expect(rows(), 1);
       await tester.enterText(find.byType(TextField), '');
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.widgetWithText(ChoiceChip, 'Income'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(rows(), 2);
       await tester.tap(find.widgetWithText(ChoiceChip, 'Transfers'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(rows(), 2);
       await tester.tap(find.widgetWithText(ChoiceChip, 'Expenses'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(rows(), 8, reason: 'expenses include refunds');
 
       await tester.enterText(find.byType(TextField), 'zzz');
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
       expect(find.text('Nothing found'), findsOneWidget);
     });
 
@@ -402,13 +406,23 @@ void main() {
             kind: CategoryKind.expense,
             icon: c.icon,
             childNames: [for (final child in c.children) child.name],
+            childIds: [for (final child in c.children) child.key],
           ),
       ];
-      final ordered = categoriesByUse(SampleData.transactions, choices);
+      // Postings per category: Food only through its subcategories.
+      final ordered = categoriesByUse({
+        'food.dining': 2,
+        'food.groceries': 2,
+        'shopping': 3,
+        'transport.ride': 1,
+      }, choices);
       expect(ordered, hasLength(choices.length));
       expect(ordered.toSet(), choices.toSet());
-      // Sample: Dining Out + Groceries (+ more) → Food leads.
-      expect(ordered.first.id, 'food');
+      expect(ordered.take(3).map((c) => c.id), [
+        'food', // 4, from its children
+        'shopping', // 3
+        'transport', // 1
+      ]);
       // Unused categories keep their order at the end.
       final unused = ordered.skipWhile((c) => c.id != 'education').toList();
       expect(

@@ -79,7 +79,7 @@ class AddTransactionScreen extends ConsumerWidget {
               child: ErrorState(
                 title: "Couldn't load this transaction",
                 message: 'Your data is safe. Try again.',
-                onRetry: () => ref.invalidate(allActivityProvider),
+                onRetry: () => ref.invalidate(activityByIdProvider(id)),
               ),
             ),
           ),
@@ -639,8 +639,7 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                       else
                         _CategoryPicker(
                           categories: categoriesByUse(
-                            ref.watch(transactionListProvider).value ??
-                                const [],
+                            ref.watch(categoryUseProvider).value ?? const {},
                             _withCurrent(
                               ref
                                       .watch(
@@ -749,24 +748,19 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
 /// Height the floating save bar takes at the bottom of the form.
 const _saveBarClearance = Heights.button + Space.sm * 2 + Space.lg;
 
-/// [categories] ordered by how often [transactions] used them (a child
-/// category counts for its parent); ties keep their sort order.
+/// [categories] ordered by how often they are used ([postingsByCategory]:
+/// live postings per category id; a child category counts for its parent);
+/// ties keep their sort order.
 List<CategoryChoice> categoriesByUse(
-  List<TransactionListItem> transactions,
+  Map<String, int> postingsByCategory,
   List<CategoryChoice> categories,
 ) {
-  final uses = <String, int>{};
-  for (final t in transactions) {
-    for (final cat in categories) {
-      if (cat.name == t.category || cat.childNames.contains(t.category)) {
-        uses[cat.id] = (uses[cat.id] ?? 0) + 1;
-        break;
-      }
-    }
-  }
+  int uses(CategoryChoice c) =>
+      (postingsByCategory[c.id] ?? 0) +
+      c.childIds.fold(0, (sum, id) => sum + (postingsByCategory[id] ?? 0));
   final ranked = categories.indexed.toList()
     ..sort((a, b) {
-      final byUse = (uses[b.$2.id] ?? 0) - (uses[a.$2.id] ?? 0);
+      final byUse = uses(b.$2) - uses(a.$2);
       return byUse != 0 ? byUse : a.$1 - b.$1;
     });
   return [for (final (_, cat) in ranked) cat];

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:drift/drift.dart';
 
@@ -140,21 +142,28 @@ class ActivityQueryRepository {
   Future<List<Activity>> _withEntries(List<QueryRow> txs) async {
     if (txs.isEmpty) return const [];
     final ids = [for (final t in txs) t.read<String>('id')];
-    final rows = await _db
-        .customSelect(
-          'SELECT e.transaction_id AS tx, e.amount_minor AS amt, '
-          'e.currency_code AS cur, e.account_id AS acc, a.name AS acc_name, '
-          'a.kind AS acc_kind, e.category_id AS cat, c.name AS cat_name, '
-          'c.icon AS cat_icon, c.kind AS cat_kind '
-          'FROM ledger_entries e '
-          'LEFT JOIN accounts a ON a.id = e.account_id '
-          'LEFT JOIN categories c ON c.id = e.category_id '
-          'WHERE e.transaction_id IN (${List.filled(ids.length, '?').join(',')}) '
-          'ORDER BY e.transaction_id, e.line_no',
-          variables: [for (final id in ids) Variable.withString(id)],
-          readsFrom: _all,
-        )
-        .get();
+    // In chunks: SQLite limits the number of bound variables per query.
+    final rows = <QueryRow>[];
+    for (var i = 0; i < ids.length; i += _chunk) {
+      final chunk = ids.sublist(i, min(i + _chunk, ids.length));
+      rows.addAll(
+        await _db
+            .customSelect(
+              'SELECT e.transaction_id AS tx, e.amount_minor AS amt, '
+              'e.currency_code AS cur, e.account_id AS acc, a.name AS acc_name, '
+              'a.kind AS acc_kind, e.category_id AS cat, c.name AS cat_name, '
+              'c.icon AS cat_icon, c.kind AS cat_kind '
+              'FROM ledger_entries e '
+              'LEFT JOIN accounts a ON a.id = e.account_id '
+              'LEFT JOIN categories c ON c.id = e.category_id '
+              'WHERE e.transaction_id IN (${List.filled(chunk.length, '?').join(',')}) '
+              'ORDER BY e.transaction_id, e.line_no',
+              variables: [for (final id in chunk) Variable.withString(id)],
+              readsFrom: _all,
+            )
+            .get(),
+      );
+    }
     final byTx = <String, List<ActivityEntry>>{};
     for (final r in rows) {
       final accKind = r.read<String?>('acc_kind');
@@ -189,6 +198,117 @@ class ActivityQueryRepository {
     ];
   }
 
+  static const _chunk = 500;
+
+  /// One live transaction by id (editor, details); emits null once it is
+  /// deleted.
+  Stream<Activity?> watchActivityById(String profileId, String id) => _db
+      .customSelect(
+        'SELECT t.id, t.type, t.occurred_on, t.payee, t.memo, t.refund_of_id '
+        'FROM transactions t WHERE t.profile_id = ? AND t.id = ? '
+        'AND t.deleted_at IS NULL',
+        variables: [Variable.withString(profileId), Variable.withString(id)],
+        readsFrom: _all,
+      )
+      .watch()
+      .asyncMap((rows) async => (await _withEntries(rows)).firstOrNull);
+
+  /// How many live postings use each category (for "most used first").
+  Stream<Map<String, int>> watchCategoryUse(String profileId) => _db
+      .customSelect(
+        'SELECT e.category_id AS id, COUNT(*) AS n FROM ledger_entries e '
+        'JOIN categories c ON c.id = e.category_id '
+        'WHERE e.is_live = 1 AND c.profile_id = ? GROUP BY e.category_id',
+        variables: [Variable.withString(profileId)],
+        readsFrom: {_db.ledgerEntryTable, _db.categoryTable},
+      )
+      .watch()
+      .map(
+        (rows) => {
+          for (final r in rows) r.read<String>('id'): r.read<int>('n'),
+        },
+      );
+
+  /// Live transactions, newest first, for a long list: at least
+  /// [minCount] of them (when there are that many), always ending on a
+  /// complete day so per-day totals are never cut short. Optionally only
+  /// [types], only those touching [accountId], and only those whose payee,
+  /// note, category or account contains [search] (case-insensitive).
+  Stream<ActivityPage> watchActivityPage(
+    String profileId, {
+    required int minCount,
+    String? accountId,
+    Set<TransactionType>? types,
+    String? search,
+  }) {
+    final q = search?.trim().toLowerCase() ?? '';
+    // Typed % and _ are literal: escape them (and the escape character).
+    final escaped = q
+        .replaceAll(r'\', r'\\')
+        .replaceAll('%', r'\%')
+        .replaceAll('_', r'\_');
+    final like = '%$escaped%';
+    const esc = r" ESCAPE '\'";
+    String where(String t) => [
+      '$t.profile_id = ?',
+      '$t.deleted_at IS NULL',
+      "$t.status = 'posted'",
+      if (accountId != null)
+        'EXISTS (SELECT 1 FROM ledger_entries e WHERE '
+            'e.transaction_id = $t.id AND e.account_id = ?)',
+      if (types != null)
+        '$t.type IN (${List.filled(types.length, '?').join(',')})',
+      if (q.isNotEmpty)
+        "(lower(coalesce($t.payee, '')) LIKE ?$esc "
+            "OR lower(coalesce($t.memo, '')) LIKE ?$esc "
+            'OR EXISTS (SELECT 1 FROM ledger_entries e '
+            'LEFT JOIN categories c ON c.id = e.category_id '
+            'LEFT JOIN accounts a ON a.id = e.account_id '
+            'WHERE e.transaction_id = $t.id AND '
+            "(lower(coalesce(c.name, '')) LIKE ?$esc "
+            "OR lower(coalesce(a.name, '')) LIKE ?$esc)))",
+    ].join(' AND ');
+    List<Variable<Object>> vars() => [
+      Variable.withString(profileId),
+      if (accountId != null) Variable.withString(accountId),
+      if (types != null)
+        for (final type in types) Variable.withString(type.code),
+      if (q.isNotEmpty)
+        for (var i = 0; i < 4; i++) Variable.withString(like),
+    ];
+    return _db
+        .customSelect(
+          'SELECT t.id, t.type, t.occurred_on, t.payee, t.memo, t.refund_of_id '
+          'FROM transactions t WHERE ${where('t')} '
+          // The date of the [minCount]th row: take every row on or after it.
+          'AND t.occurred_on >= coalesce((SELECT t2.occurred_on '
+          'FROM transactions t2 WHERE ${where('t2')} '
+          "ORDER BY t2.occurred_on DESC LIMIT 1 OFFSET ?), '') "
+          'ORDER BY t.occurred_on DESC, t.occurred_time DESC, t.created_at DESC',
+          variables: [...vars(), ...vars(), Variable.withInt(minCount - 1)],
+          readsFrom: _all,
+        )
+        .watch()
+        .asyncMap((rows) async {
+          final items = await _withEntries(rows);
+          if (items.length < minCount) {
+            return ActivityPage(items, hasMore: false);
+          }
+          final older = await _db
+              .customSelect(
+                'SELECT 1 FROM transactions t WHERE ${where('t')} '
+                'AND t.occurred_on < ? LIMIT 1',
+                variables: [
+                  ...vars(),
+                  Variable.withString(items.last.occurredOn.toIso()),
+                ],
+                readsFrom: _all,
+              )
+              .get();
+          return ActivityPage(items, hasMore: older.isNotEmpty);
+        });
+  }
+
   static final _types = {for (final v in TransactionType.values) v.code: v};
   static final _accountKinds = {for (final v in AccountKind.values) v.code: v};
   static final _categoryKinds = {
@@ -205,6 +325,7 @@ final class CategoryChoice {
     required this.kind,
     this.icon,
     this.childNames = const [],
+    this.childIds = const [],
   });
 
   final String id;
@@ -212,6 +333,7 @@ final class CategoryChoice {
   final CategoryKind kind;
   final String? icon;
   final List<String> childNames;
+  final List<String> childIds;
 }
 
 /// Live user categories (no system ones), for pickers and labels.
@@ -248,6 +370,10 @@ extension CategoryQueries on ActivityQueryRepository {
                   for (final r in rows)
                     if (r.parentId == t.id) r.name,
                 ],
+                childIds: [
+                  for (final r in rows)
+                    if (r.parentId == t.id) r.id,
+                ],
               ),
           ];
         });
@@ -261,4 +387,15 @@ extension CategoryQueries on ActivityQueryRepository {
         .watch()
         .map((rows) => {for (final r in rows) r.id: r});
   }
+}
+
+/// One window of a long transaction list.
+final class ActivityPage {
+  const ActivityPage(this.items, {required this.hasMore});
+
+  /// Newest first; always whole days.
+  final List<Activity> items;
+
+  /// Whether older transactions exist beyond [items].
+  final bool hasMore;
 }

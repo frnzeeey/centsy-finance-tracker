@@ -58,20 +58,6 @@ final accountStateProvider = FutureProvider.family<AccountState?, String>(
   )).where((a) => a.id == id).firstOrNull,
 );
 
-/// Every live transaction, newest first. (Paging for very long histories
-/// arrives with the transactions milestone, M3.2.)
-final allActivityProvider = StreamProvider<List<Activity>>(
-  (ref) => ref
-      .watch(activityQueryProvider)
-      .watchActivity(ref.watch(profileIdProvider)),
-);
-
-final transactionListProvider = FutureProvider<List<TransactionListItem>>(
-  (ref) async => [
-    for (final a in await ref.watch(allActivityProvider.future)) listItemOf(a),
-  ],
-);
-
 /// How many dashboard rows "Recent" shows.
 const recentCount = 6;
 
@@ -162,9 +148,16 @@ List<CategorySlice> spendingSlices(
   ];
 }
 
-/// One live transaction (for the editor); null when it no longer exists.
-final activityByIdProvider = FutureProvider.family<Activity?, String>(
-  (ref, id) async => (await ref.watch(
-    allActivityProvider.future,
-  )).where((a) => a.id == id).firstOrNull,
+/// One live transaction (editor, details); null once it is deleted.
+final activityByIdProvider = StreamProvider.family<Activity?, String>(
+  (ref, id) => ref
+      .watch(activityQueryProvider)
+      .watchActivityById(ref.watch(profileIdProvider), id),
+);
+
+/// Live postings per category id (orders the Add screen's categories).
+final categoryUseProvider = StreamProvider<Map<String, int>>(
+  (ref) => ref
+      .watch(activityQueryProvider)
+      .watchCategoryUse(ref.watch(profileIdProvider)),
 );

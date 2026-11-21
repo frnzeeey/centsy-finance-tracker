@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** Phase 3, M3.2 transactions in progress (M3.2a and M3.2b done). M3.1 complete; the UI/UX redesign is complete (R1–R7).
+**Current phase:** Phase 3. **M3.1 and M3.2 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000). Next: M3.3. The UI/UX redesign is complete (R1–R7).
 
 ## Completed
 
@@ -279,8 +279,27 @@ Verified 2026-11-21.
 - On device: split editor at phone size (first line takes the chosen category, status follows the total).
 - Gate: engine 206 + app 417 tests; app coverage 94.3%.
 
+### M3.2c — Long histories: paging, SQL filters, desktop table ✅ (M3.2 complete)
+Verified 2026-11-21.
+- **Paged list** (`ActivityQueryRepository.watchActivityPage`): the newest N transactions **extended to whole days** (so day totals are never partial), filter by type and search (payee, note, category or account name; `%` and `_` typed literally) done in SQL on the `transactions_profile_date` index; `hasMore`; entry lookup chunked under SQLite's variable limit. The Transactions screen loads 150 rows at a time, asks for more well before the end, builds rows lazily, keeps the previous rows while a bigger page loads, and debounces search (250 ms).
+- No screen loads the whole history any more: the editor and the desktop details pane load one transaction by id (`watchActivityById`), and the Add screen's "most used first" comes from per-category posting counts in SQL (`watchCategoryUse`; a subcategory's use counts for its parent).
+- **Desktop table** (≥ 900 px): Payee · Category · Account · Amount columns (amount column fixed and scaled with text size, so columns line up and amounts are never cut off at 200 %), arrow keys move the selection, details pane beside it.
+- **Acceptance (MASTER_ROADMAP M3.2): 50,000 transactions** (`integration_test/transactions_scroll_test.dart`, profile builds, encrypted file database, own key):
+
+| | Windows | Android emulator |
+|---|---|---|
+| First rows after opening | 75 ms | 364 ms |
+| Income filter applied (only income left) | 35 ms | 107 ms |
+| Frames while flinging deep (25 long flings) | 2,093; 1 over 16 ms | 2,113; build p99 7.4 ms, raster avg 13.6 ms |
+
+  Windows scrolls smoothly. On the emulator the app's own work per frame is small (build p99 7.4 ms); the drawing time is the emulator's GPU, the same baseline as the R7 dashboard measurement, so a real mid-range phone is still needed for a verdict.
+- `seedLargeLedger` (test support) now shared by the benchmark and the scroll test; benchmark figures unchanged.
+- Tests: paging (whole days, more than 500 rows, filters, search, literal `%`/`_`, live updates), screen tests updated for the debounced search and SQL filters.
+- Known limitation: an account's own register still loads that account's whole history (its running balances are computed back from the current balance); fine for typical accounts, to be paged when needed.
+- Gate: engine 206 + app 422 tests; app coverage 94.2%.
+
 ## In progress
-- M3.2 transactions: M3.2a and M3.2b done (edit, delete + undo, payee, startup data check; splits, refunds). Next M3.2c (paging for long histories, desktop table, 50k scroll test).
+- None. Next: M3.3 dashboard (figures already live from the engine since M3.1; remaining: parity tests and the category breakdown chart).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
