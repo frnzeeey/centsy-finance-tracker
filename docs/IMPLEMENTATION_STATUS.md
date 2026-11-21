@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** UI/UX redesign in progress (docs/REDESIGN_AUDIT.md). **R1–R5 done** (tokens v2, Montserrat, Material Symbols; glass and feedback components; dashboard; transactions and Add; accounts and budgets). Next: R6 motion and accessibility. Phase 3 follows the redesign.
+**Current phase:** UI/UX redesign in progress (docs/REDESIGN_AUDIT.md). **R1–R6 done** (tokens v2, Montserrat, Material Symbols; glass and feedback components; dashboard; transactions and Add; accounts and budgets; motion and accessibility). Next: R7 QA report. Phase 3 follows the redesign.
 
 ## Completed
 
@@ -174,6 +174,19 @@ Verified 2026-11-21:
 - Tests: wallet grid columns and desktop groups, detail and budgets two-column layouts, ring labels and colours per band, status counts against sample data. New goldens: accounts phone and desktop, card detail desktop, budgets desktop.
 - On device: Accounts screen matches the goldens.
 - Gate: engine 206 + app 320 tests; app coverage 95.3%.
+
+### Redesign R6 — Motion and accessibility ✅
+Verified 2026-11-21:
+- **Motion** (`design_system/motion.dart`): page transitions are a 260 ms fade-and-rise (160 ms back) on every platform, replacing Material's 450 ms default; dashboard sections fade up once (staggered, all within 300 ms); headline figures crossfade when they change (`MoneyText(animate: true)`: hero balance, budget totals); the budget ring sweeps to new values. Everything is instant under reduced motion. A test asserts no transition exceeds 300 ms; mutation checks confirmed the reduced-motion tests fail when either path is removed. (Flutter also shortens animations to 5 % under reduced motion, so the page test inspects the first frame.)
+- **Accessibility sweep** (`test/app/accessibility_test.dart`) over Dashboard, Transactions, Accounts, card detail, Budgets and Add at phone and desktop sizes: labelled tap targets, 48 px targets, 200 % text without overflow and with no amount cut off, both linear and Android 14-style non-linear scaling, and a screen-reader walk-through (headings in reading order, labels before amounts).
+- **Found and fixed by the sweep and the emulator:**
+  - Budget bars overflowed at 200 % (17 places): the amounts line now stays on one row when it fits and stacks when it does not.
+  - Dashboard hero label and the wallet strip (fixed 136 px height) overflowed; the strip now takes its tallest card's height and widens cards with text size.
+  - On the emulator at 200 %, paired figures were cut off although tests passed: layout thresholds were scaled like font sizes, which Android 14 enlarges non-linearly. New `textGrowth(context)` measures growth at body size; the sweep now includes a non-linear scaler at the emulator's width (mutation-checked: the old code reproduces the device failure).
+  - Large amounts (`display`, `hero`) shrink to fit instead of fading.
+- Not used: Flutter's pixel-sampling `textContrastGuideline` measures anti-aliased edge pixels of Montserrat (reported near-black text as 1.4:1). Exact colour pairs remain enforced in `contrast_test.dart`.
+- Not done: a full TalkBack session by a person and blur frame-time profiling (R7).
+- Gate: engine 206 + app 370 tests; app coverage 96.7%.
 
 ## In progress
 - None.

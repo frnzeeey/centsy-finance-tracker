@@ -18,5 +18,6 @@ export 'components/money_text.dart';
 export 'components/transaction_tile.dart';
 export 'components/wallet_card.dart';
 export 'contrast.dart';
+export 'motion.dart';
 export 'theme.dart';
 export 'tokens.dart';

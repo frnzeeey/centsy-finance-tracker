@@ -165,7 +165,9 @@ class StatGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      if (box.maxWidth / items.length >= minItemWidth) {
+      // Larger text needs wider columns: scale the threshold with it.
+      final min = minItemWidth * textGrowth(context);
+      if (box.maxWidth / items.length >= min) {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

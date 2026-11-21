@@ -301,7 +301,11 @@ void main() {
 
       expect((await bar(45000)).color, c.primary);
       expect(find.text('45%'), findsOneWidget);
-      expect(find.text(' left'), findsOneWidget);
+      expect(find.text('₱550.00 left', findRichText: true), findsOneWidget);
+      expect(
+        find.text('₱450.00 of ₱1,000.00', findRichText: true),
+        findsOneWidget,
+      );
       expect(
         find.bySemanticsLabel('Food: 45 percent of budget used'),
         findsOneWidget,
@@ -313,7 +317,7 @@ void main() {
       expect(over.color, c.error);
       expect(over.value, 1.0, reason: 'bar clamps; text tells the truth');
       expect(find.text('112%'), findsOneWidget);
-      expect(find.text(' over'), findsOneWidget);
+      expect(find.text('₱120.00 over', findRichText: true), findsOneWidget);
       expect(
         find.bySemanticsLabel('Food: 112 percent of budget used, over budget'),
         findsOneWidget,

@@ -119,7 +119,8 @@ class _AccountGroup extends StatelessWidget {
         LayoutBuilder(
           builder: (context, box) {
             // Cards of at least 160 px: two per row on phones.
-            final cols = (box.maxWidth / 160).floor().clamp(1, 4);
+            final minWidth = 160 * textGrowth(context);
+            final cols = (box.maxWidth / minWidth).floor().clamp(1, 4);
             final width = (box.maxWidth - Space.md * (cols - 1)) / cols;
             return Wrap(
               spacing: Space.md,

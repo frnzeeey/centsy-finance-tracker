@@ -132,7 +132,7 @@ class _BudgetSummary extends StatelessWidget {
               style: t.bodyMedium?.copyWith(color: c.textSecondary),
             ),
           ),
-          MoneyText(value, size: MoneySize.title, role: role),
+          MoneyText(value, size: MoneySize.title, role: role, animate: true),
         ],
       ),
     );

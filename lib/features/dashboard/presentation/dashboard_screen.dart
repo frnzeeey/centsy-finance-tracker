@@ -40,12 +40,13 @@ class DashboardScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: children,
             );
+            // Sections fade up once on first show, lightly staggered.
             final top = [
-              _HeroCard(vm),
+              Entrance(child: _HeroCard(vm)),
               groupGap,
-              const _QuickActions(),
+              const Entrance(order: 1, child: _QuickActions()),
               sectionGap,
-              _ThisMonthCard(vm),
+              Entrance(order: 2, child: _ThisMonthCard(vm)),
             ];
 
             if (box.maxWidth < 900) {
@@ -139,14 +140,16 @@ class _HeroCard extends StatelessWidget {
                 color: c.textSecondary,
               ),
               const SizedBox(width: Space.xs),
-              Text(
-                'Available to spend',
-                style: t.labelLarge?.copyWith(color: c.textSecondary),
+              Flexible(
+                child: Text(
+                  'Available to spend',
+                  style: t.labelLarge?.copyWith(color: c.textSecondary),
+                ),
               ),
             ],
           ),
           const SizedBox(height: Space.sm),
-          MoneyText(vm.availableToSpend, size: MoneySize.hero),
+          MoneyText(vm.availableToSpend, size: MoneySize.hero, animate: true),
           const SizedBox(height: Space.xs),
           Text('Cash, e-wallets and bank accounts', style: t.bodySmall),
           const SizedBox(height: Space.xl),
@@ -352,14 +355,22 @@ class _AccountsStrip extends StatelessWidget {
           ),
         ],
       ),
-      SizedBox(
-        height: 136,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: accounts.length,
-          separatorBuilder: (_, _) => const SizedBox(width: Space.md),
-          itemBuilder: (context, i) =>
-              SizedBox(width: 168, child: _AccountCard(accounts[i])),
+      // As tall as the tallest card, and wider cards at large text sizes,
+      // so nothing is clipped at 200 % text.
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Space.md,
+            children: [
+              for (final a in accounts)
+                SizedBox(
+                  width: (168 * textGrowth(context)).clamp(168, 320),
+                  child: _AccountCard(a),
+                ),
+            ],
+          ),
         ),
       ),
     ],

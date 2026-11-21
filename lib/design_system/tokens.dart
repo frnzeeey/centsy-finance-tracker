@@ -359,3 +359,11 @@ class CentsyText extends ThemeExtension<CentsyText> {
     );
   }
 }
+
+/// How much body text is enlarged by the user's text-size setting (1 = off,
+/// about 2 at 200 %). Use it to widen layout thresholds that must hold the
+/// enlarged text. Measured at body size because platform scaling can be
+/// non-linear (Android 14+ enlarges large sizes less), so `scale(170)`
+/// of a layout width would understate the growth.
+double textGrowth(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(15) / 15;

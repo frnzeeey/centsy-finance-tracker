@@ -38,12 +38,20 @@ class BudgetRing extends StatelessWidget {
       excludeSemantics: true,
       child: SizedBox.square(
         dimension: size,
-        child: CustomPaint(
-          painter: _RingPainter(
-            // Drawing only; the figure itself comes from exact integers.
-            fraction: (percent ?? 0).clamp(0, 100) / 100,
-            color: color,
-            track: c.surfaceMuted,
+        // The ring sweeps to a new value (e.g. another month); instant
+        // under reduced motion. Drawing only: the figure comes from exact
+        // integers.
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: (percent ?? 0).clamp(0, 100) / 100),
+          duration: Motion.of(context, Motion.enter),
+          curve: Motion.curve,
+          builder: (context, fraction, child) => CustomPaint(
+            painter: _RingPainter(
+              fraction: fraction,
+              color: color,
+              track: c.surfaceMuted,
+            ),
+            child: child,
           ),
           child: Center(
             child: Column(

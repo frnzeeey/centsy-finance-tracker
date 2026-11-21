@@ -1,0 +1,179 @@
+import 'package:centsy_finance_tracker/app/centsy_app.dart';
+import 'package:centsy_finance_tracker/app/router.dart';
+import 'package:centsy_finance_tracker/design_system/design_system.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart'
+    show MediaQuery, MediaQueryData, RichText, TextScaler;
+
+/// Accessibility sweep over every implemented screen (redesign R6):
+/// labelled, large-enough tap targets, and 200 % text without overflow.
+///
+/// Text contrast is enforced on exact token pairs in contrast_test.dart.
+/// Flutter's pixel-sampling `textContrastGuideline` is not used: with
+/// the real Montserrat font it measures anti-aliased edge pixels (it
+/// reported near-black body text as 1.4:1), so it cannot tell real
+/// failures from rendering artefacts.
+const routes = [
+  '/',
+  '/transactions',
+  '/accounts',
+  '/accounts/bdo-card',
+  '/budgets',
+  '/add',
+];
+
+Future<void> pumpRoute(
+  WidgetTester tester,
+  String location,
+  Size size, {
+  double textScale = 1,
+  double pixelRatio = 1,
+  TextScaler? textScaler,
+}) async {
+  tester.view
+    ..physicalSize = size * pixelRatio
+    ..devicePixelRatio = pixelRatio;
+  addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        routerProvider.overrideWithValue(
+          buildRouter(initialLocation: location),
+        ),
+      ],
+      child: textScaler == null
+          ? const CentsyApp()
+          : MediaQuery(
+              data: MediaQueryData.fromView(
+                tester.view,
+              ).copyWith(textScaler: textScaler),
+              child: const CentsyApp(),
+            ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Android 14-style non-linear 200 % text: body sizes double, larger
+/// sizes grow less, and 100 px and up stay as they are. Found on the
+/// emulator: a layout threshold scaled like a font size barely grew.
+class AndroidLikeScaler extends TextScaler {
+  const AndroidLikeScaler();
+
+  @override
+  double scale(double fontSize) {
+    if (fontSize <= 14) return fontSize * 2;
+    if (fontSize >= 100) return fontSize;
+    return fontSize * (2 - (fontSize - 14) / 86);
+  }
+
+  @override
+  double get textScaleFactor => 2;
+}
+
+void main() {
+  walkthroughTests();
+
+  for (final (device, size) in [
+    ('phone', const Size(390, 844)),
+    ('desktop', const Size(1280, 900)),
+  ]) {
+    for (final route in routes) {
+      testWidgets('$device $route: tap targets labelled and large enough', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await pumpRoute(tester, route, size);
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        semantics.dispose();
+      });
+    }
+  }
+
+  for (final (device, size, scaler) in [
+    ('phone 360', const Size(360, 800), null),
+    ('desktop', const Size(1280, 900), null),
+    ('phone 360 non-linear', const Size(360, 800), const AndroidLikeScaler()),
+    // The emulator's width (1280 px at 420 dpi), where the bug showed.
+    ('phone 488 non-linear', const Size(488, 1000), const AndroidLikeScaler()),
+    ('desktop non-linear', const Size(1280, 900), const AndroidLikeScaler()),
+  ]) {
+    for (final route in routes) {
+      testWidgets('$device $route: 200 % text lays out without overflow', (
+        tester,
+      ) async {
+        await pumpRoute(tester, route, size, textScale: 2, textScaler: scaler);
+        expect(tester.takeException(), isNull);
+        // Amounts fade rather than overflow, so check them directly: no
+        // figure may be cut off.
+        final cut = [
+          for (final p in tester.renderObjectList<RenderParagraph>(
+            find.descendant(
+              of: find.byType(MoneyText),
+              matching: find.byType(RichText),
+            ),
+          ))
+            if (p.debugHasOverflowShader) p.text.toPlainText(),
+        ];
+        expect(cut, isEmpty, reason: 'amounts cut off');
+      });
+    }
+  }
+}
+
+/// Screen-reader walk-through of the dashboard: headings in reading order
+/// (so "next heading" navigation works) and the hero read label-first.
+void walkthroughTests() {
+  testWidgets('dashboard: headings in reading order; hero label first', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpRoute(tester, '/', const Size(390, 3000));
+    final headers = <String>[];
+    final labels = <String>[];
+    void visit(SemanticsNode node) {
+      final data = node.getSemanticsData();
+      if (data.label.isNotEmpty) {
+        labels.add(data.label);
+        if (data.flagsCollection.isHeader) headers.add(data.label);
+      }
+      node.visitChildren((child) {
+        visit(child);
+        return true;
+      });
+    }
+
+    visit(
+      tester
+          .binding
+          .renderViews
+          .first
+          .owner!
+          .semanticsOwner!
+          .rootSemanticsNode!,
+    );
+    expect(
+      headers,
+      containsAllInOrder([
+        'This month',
+        'Accounts',
+        'Recent',
+        'Budgets',
+        'Coming up',
+      ]),
+    );
+    final label = labels.indexOf('Available to spend');
+    expect(label, isNonNegative);
+    expect(
+      labels[label + 1],
+      '52,000.00 Philippine Peso',
+      reason: 'the amount follows its label',
+    );
+    semantics.dispose();
+  });
+}

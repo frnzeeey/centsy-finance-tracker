@@ -157,3 +157,12 @@ All pairings are in `contrast_test.dart`: text on glass ≥ 4.5:1 and status ico
 - **`BudgetRing`:** 128 px, 12 px stroke, `surfaceMuted` track, band colour (`budgetStatusColor`). The percentage is written inside (band colour once near or over) and spoken ("Spent 76 percent of budget").
 - **Status pills:** icon + count + words on the band's tint container.
 - **Desktop:** Accounts, account detail and Budgets switch to two columns at 900 px.
+
+## 17. Motion and accessibility (redesign R6, 2026-11-21)
+
+- **Durations:** state 150 ms, enter 220 ms, exit 160 ms, page 260 ms; nothing over 300 ms (tested). The skeleton pulse (1.2 s loop) is ambient, not a transition.
+- **`CentsyPageTransitionsBuilder`:** fade + 2 % rise, all platforms.
+- **`Entrance`:** fade + 3 % rise, once, 40 ms stagger for at most two steps.
+- **`MoneyText(animate: true)`:** crossfade + small rise for figures that change while visible. Use on headline figures only, not in lists.
+- **Reduced motion:** every component above is instant when `MediaQuery.disableAnimations` is set.
+- **Large text:** widen layout thresholds with `textGrowth(context)` (body-size growth), never `textScaler.scale(width)`. Large amounts shrink to fit; no amount may be cut off at 200 % (tested on every screen, linear and non-linear scaling).

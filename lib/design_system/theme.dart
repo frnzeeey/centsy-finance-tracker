@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'motion.dart';
 import 'tokens.dart';
 
 /// Bundled brand typeface (pubspec `fonts:`).
@@ -197,6 +198,13 @@ ThemeData buildCentsyTheme(Brightness brightness) {
       shape: RoundedRectangleBorder(borderRadius: Radii.smAll),
       titleTextStyle: text.bodyLarge,
       subtitleTextStyle: text.bodySmall?.copyWith(color: c.textSecondary),
+    ),
+    // 260 ms fade-and-rise everywhere (Material's default is 450 ms).
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final p in TargetPlatform.values)
+          p: const CentsyPageTransitionsBuilder(),
+      },
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

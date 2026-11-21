@@ -57,6 +57,12 @@ class BudgetProgressBar extends StatelessWidget {
     final color = budgetStatusColor(c, status);
     final remaining = limit - spent;
     final fraction = percent == null ? 0.0 : (percent.clamp(0, 100) / 100);
+    // The whole bar is one spoken label (above), so the amounts are plain
+    // text spans here, formatted exactly like [MoneyText].
+    MoneyText money(Money m) => MoneyText(m, size: MoneySize.small);
+    final amount = context.centsyText.moneySmall.copyWith(
+      color: c.textSecondary,
+    );
 
     return Semantics(
       label: percent == null
@@ -91,30 +97,46 @@ class BudgetProgressBar extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Space.xs),
-          Row(
+          // One row when it fits; stacked at large text sizes or narrow
+          // widths instead of overflowing.
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            spacing: Space.xs,
+            overflowSpacing: 2,
             children: [
-              MoneyText(spent, size: MoneySize.small, role: MoneyRole.muted),
-              Text(' of ', style: theme.textTheme.bodySmall),
-              MoneyText(limit, size: MoneySize.small, role: MoneyRole.muted),
-              const Spacer(),
-              if (remaining.isNegative) ...[
-                MoneyText(
-                  -remaining,
-                  size: MoneySize.small,
-                  role: MoneyRole.problem,
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: money(spent).text, style: amount),
+                    TextSpan(text: ' of ', style: theme.textTheme.bodySmall),
+                    TextSpan(text: money(limit).text, style: amount),
+                  ],
                 ),
-                Text(
-                  ' over',
-                  style: theme.textTheme.bodySmall?.copyWith(color: c.error),
-                ),
-              ] else ...[
-                MoneyText(
-                  remaining,
-                  size: MoneySize.small,
-                  role: MoneyRole.muted,
-                ),
-                Text(' left', style: theme.textTheme.bodySmall),
-              ],
+              ),
+              Text.rich(
+                remaining.isNegative
+                    ? TextSpan(
+                        style: amount.copyWith(color: c.error),
+                        children: [
+                          TextSpan(text: money(-remaining).text),
+                          TextSpan(
+                            text: ' over',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: c.error,
+                            ),
+                          ),
+                        ],
+                      )
+                    : TextSpan(
+                        children: [
+                          TextSpan(text: money(remaining).text, style: amount),
+                          TextSpan(
+                            text: ' left',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+              ),
             ],
           ),
         ],

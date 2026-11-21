@@ -36,6 +36,7 @@ class MoneyText extends StatelessWidget {
     this.size = MoneySize.body,
     this.showSymbol = true,
     this.style,
+    this.animate = false,
     super.key,
   });
 
@@ -46,6 +47,10 @@ class MoneyText extends StatelessWidget {
 
   /// Optional overrides merged onto the size's style.
   final TextStyle? style;
+
+  /// Crossfades to a new value instead of jumping (headline figures that
+  /// change while visible). Instant under reduced motion.
+  final bool animate;
 
   /// The value displayed for [role]: expenses are shown negated.
   Money get displayed => role == MoneyRole.expense ? -amount : amount;
@@ -94,18 +99,40 @@ class MoneyText extends StatelessWidget {
       softWrap: false,
       overflow: TextOverflow.fade,
     );
+    // Large figures (hero, display) shrink to fit instead of fading out:
+    // a balance must never be cut off, even at 200 % text.
+    final fitted = size == MoneySize.hero || size == MoneySize.display
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: label,
+          )
+        : label;
     return Semantics(
       label: semanticsLabel,
       excludeSemantics: true,
-      // The hero figure shrinks to fit instead of fading out: a
-      // balance must never be cut off.
-      child: size == MoneySize.hero
-          ? FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: label,
-            )
-          : label,
+      child: !animate
+          ? fitted
+          : AnimatedSwitcher(
+              duration: Motion.of(context, Motion.enter),
+              switchInCurve: Motion.curve,
+              switchOutCurve: Motion.exitCurve,
+              layoutBuilder: (current, previous) => Stack(
+                alignment: AlignmentDirectional.centerStart,
+                children: [...previous, ?current],
+              ),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween(
+                    begin: const Offset(0, 0.15),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: KeyedSubtree(key: ValueKey(text), child: fitted),
+            ),
     );
   }
 }
