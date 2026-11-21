@@ -69,3 +69,20 @@ Contrast AA · semantic labels for money (`MoneyText`) and charts (summary text 
 ## 9. Phase 1 prototypes to deliver
 
 Dashboard (compact + expanded), Add Transaction sheet, Transactions list/table, Account detail, Budget overview, in both themes, built as real Flutter screens on fake in-memory data so they double as golden tests.
+
+## 10. Implementation (M1.2, 2026-11-21)
+
+| Piece | Location |
+|---|---|
+| Colour tokens (`CentsyColors` light/dark, `ThemeExtension`) + spacing, radii, motion, touch targets | `lib/design_system/tokens.dart` |
+| Theme (`buildCentsyTheme`): explicit `ColorScheme` from tokens (no seed), Inter type scale, money styles (`CentsyText`, tabular figures), component themes | `lib/design_system/theme.dart` |
+| WCAG contrast utility | `lib/design_system/contrast.dart` |
+| `MoneyText` (roles: balance, income "+", expense "−" not red, problem, muted; spoken label) | `components/money_text.dart` |
+| `AmountInput` + `AmountInputFormatter` (exact `Money`, currency decimals, 13 integer digits max, comma accepted as decimal point) | `components/amount_input.dart` |
+| `BudgetProgressBar` (integer %, bands at 80 % / 100 %, "left"/"over", spoken status) | `components/budget_progress_bar.dart` |
+| `SectionCard`, `StatTile`, `EmptyState`, `ProBadge` | `components/cards.dart` |
+| Design gallery (debug builds: Settings → "Design system (debug)", route `/settings/design-system`) | `gallery/design_gallery_page.dart` |
+
+Inter 4.1 (Regular/Medium/SemiBold, SIL OFL) is bundled in `assets/fonts/inter/`. Read colours through `context.centsy` and money styles through `context.centsyText`; never use hex literals in widgets.
+
+**Verification:** 53 contrast checks (every text token on background/surface/muted, "on" pairs, input borders, all 8 chart colours, both themes); component tests (formatting, spoken labels, colours, tabular figures, input rules for PHP/JPY/KWD, budget maths and bands); golden images of the gallery (phone and desktop × light and dark, rendered with the real fonts, `test/design_system/goldens/`); a layout regression test at widths 0–840.

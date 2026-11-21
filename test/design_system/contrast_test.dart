@@ -1,0 +1,108 @@
+import 'package:centsy_finance_tracker/design_system/contrast.dart';
+import 'package:centsy_finance_tracker/design_system/tokens.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// WCAG 2.2 AA for every token pairing the UI uses (docs/DESIGN_SYSTEM.md §8).
+void main() {
+  group('contrast math', () {
+    test('known values', () {
+      expect(
+        contrastRatio(const Color(0xFF000000), const Color(0xFFFFFFFF)),
+        closeTo(21, 0.01),
+      );
+      expect(
+        contrastRatio(const Color(0xFF777777), const Color(0xFF777777)),
+        closeTo(1, 0.001),
+      );
+      // #767676 on white is the classic 4.54:1 AA boundary.
+      expect(
+        contrastRatio(const Color(0xFF767676), const Color(0xFFFFFFFF)),
+        closeTo(4.54, 0.01),
+      );
+    });
+  });
+
+  for (final (name, t) in [
+    ('light', CentsyColors.light),
+    ('dark', CentsyColors.dark),
+  ]) {
+    group('$name theme', () {
+      final backgrounds = {
+        'background': t.background,
+        'surface': t.surface,
+        'surfaceMuted': t.surfaceMuted,
+      };
+
+      // Text that appears on any background.
+      final textOnAny = {
+        'textPrimary': t.textPrimary,
+        'textSecondary': t.textSecondary,
+        'primary (links, selected labels)': t.primary,
+        'success (income)': t.success,
+        'warning': t.warning,
+        'error': t.error,
+      };
+      for (final fg in textOnAny.entries) {
+        for (final bg in backgrounds.entries) {
+          test('${fg.key} on ${bg.key} ≥ 4.5', () {
+            final r = contrastRatio(fg.value, bg.value);
+            expect(
+              r,
+              greaterThanOrEqualTo(WcagAA.text),
+              reason: '${r.toStringAsFixed(2)}:1',
+            );
+          });
+        }
+      }
+
+      final onPairs = {
+        'onPrimary on primary': (t.onPrimary, t.primary),
+        'onPrimaryContainer on primaryContainer': (
+          t.onPrimaryContainer,
+          t.primaryContainer,
+        ),
+        'onAccent on accent': (t.onAccent, t.accent),
+        'onError on error': (t.onError, t.error),
+        'textPrimary on primaryContainer': (t.textPrimary, t.primaryContainer),
+      };
+      for (final p in onPairs.entries) {
+        test('${p.key} ≥ 4.5', () {
+          final r = contrastRatio(p.value.$1, p.value.$2);
+          expect(
+            r,
+            greaterThanOrEqualTo(WcagAA.text),
+            reason: '${r.toStringAsFixed(2)}:1',
+          );
+        });
+      }
+
+      test('strong borders (inputs) ≥ 3 on background and surface', () {
+        for (final bg in [t.background, t.surface]) {
+          expect(
+            contrastRatio(t.borderStrong, bg),
+            greaterThanOrEqualTo(WcagAA.largeTextAndUi),
+          );
+        }
+      });
+
+      test('every chart colour ≥ 3 on surface and background', () {
+        for (final (i, c) in t.chart.indexed) {
+          for (final bg in [t.surface, t.background]) {
+            final r = contrastRatio(c, bg);
+            expect(
+              r,
+              greaterThanOrEqualTo(WcagAA.largeTextAndUi),
+              reason: 'chart[$i] ${r.toStringAsFixed(2)}:1',
+            );
+          }
+        }
+      });
+
+      test('eight distinct chart colours', () {
+        expect(t.chart, hasLength(8));
+        expect(t.chart.toSet(), hasLength(8));
+      });
+    });
+  }
+}

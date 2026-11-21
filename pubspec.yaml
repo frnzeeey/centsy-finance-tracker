@@ -36,6 +36,18 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # Inter 4.1 (SIL OFL 1.1, assets/fonts/inter/OFL.txt). Bundled so text
+  # renders identically offline; never fetched at runtime (ADR-013).
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/inter/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/inter/Inter-SemiBold.ttf
+          weight: 600
+
 # Bundle SQLite3MultipleCiphers instead of plain SQLite so the local database
 # is encrypted at rest (ADR-014). See docs/DATABASE_SCHEMA.md §5.
 hooks:

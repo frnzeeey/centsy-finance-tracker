@@ -1,0 +1,11 @@
+/// Centsy design system: tokens, theme and core components
+/// (docs/DESIGN_SYSTEM.md, docs/BRAND_IDENTITY.md).
+library;
+
+export 'components/amount_input.dart';
+export 'components/budget_progress_bar.dart';
+export 'components/cards.dart';
+export 'components/money_text.dart';
+export 'contrast.dart';
+export 'theme.dart';
+export 'tokens.dart';

@@ -79,6 +79,18 @@ The palette below starts from the brief's reference colours. Two adjustments wer
 - Money uses **tabular figures** (`FontFeature.tabularFigures()`) so amounts align in lists and tables.
 - Scale (sp): Display 32/40 · Headline 24/32 · Title 18/26 · Body 15/22 · Label 13/18 · Caption 12/16. Weights: 400, 500, 600 only.
 
+## 4b. Palette changes made by the contrast tests (M1.2)
+
+The automated contrast test (`test/design_system/contrast_test.dart`) replaced these proposal values. The code (`CentsyColors`) is the source of truth.
+
+| Token | Proposal | Implemented | Reason |
+|---|---|---|---|
+| success (light) | `#3F7A4F` | `#376F46` | 4.14:1 on muted surfaces; now ≥ 4.5 |
+| warning (light) | `#9A6B1F` | `#8A5F17` | ≥ 4.5 on every light surface |
+| primary container (light) | — | `#DCE5D7` | selected nav / chips; dark text ≥ 4.5 |
+| strong border (light / dark) | — | `#858C83` / `#7D857C` | input outlines ≥ 3:1 (WCAG 1.4.11) |
+| chart sand / rose / taupe (light) | `#C9BBA7` / `#D7A59A` / `#B7AAA0` | `#9A8566` / `#B8786B` / `#8C7E73` | chart marks ≥ 3:1 on white and ivory; the dark theme keeps the lighter brand tints |
+
 ## 6. Logo directions (pick one for Phase 1)
 
 | Direction | Concept | Strengths | Risks |

@@ -7,11 +7,15 @@ class PlaceholderPage extends StatelessWidget {
   const PlaceholderPage({
     required this.destination,
     required this.milestone,
+    this.action,
     super.key,
   });
 
   final AppDestination destination;
   final String milestone;
+
+  /// Optional button under the message (e.g. debug tools).
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +42,7 @@ class PlaceholderPage extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (action != null) ...[const SizedBox(height: 24), action!],
             ],
           ),
         ),

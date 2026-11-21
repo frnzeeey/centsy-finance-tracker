@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** Phase 2 complete; Phase 1 in progress (**M1.0, M1.1 done**). Next: M1.2 design system, then M1.3 logo assets and M1.4 prototypes.
+**Current phase:** Phase 2 complete; Phase 1 in progress (**M1.0, M1.1, M1.2 done**). Next: M1.3 logo and app icons, then M1.4 prototypes.
 
 ## Completed
 
@@ -90,11 +90,20 @@ Verified 2026-11-21:
 - Tests: 11 widget tests (each width, More sheet, add, back incl. exit, shortcuts, live resize desktop → tablet → phone → desktop keeping the section). Device smoke test: Windows window 1264×761 → sidebar; Android emulator 427×952 → bottom bar; navigation works on both. Release builds OK.
 - Gate: engine 206 + app 123 tests; app coverage 96.4%.
 
+### M1.2 — Design system ✅
+Verified 2026-11-21:
+- Tokens (`CentsyColors` light/dark, spacing, radii, motion), explicit Material colour scheme (no seed), Inter 4.1 bundled (400/500/600), money styles with tabular figures, component themes.
+- Components: `MoneyText`, `AmountInput`, `BudgetProgressBar`, `SectionCard`, `StatTile`, `EmptyState`, `ProBadge`. Debug-only design gallery (Settings → "Design system (debug)").
+- **Contrast test enforces WCAG AA** for every token pairing in both themes (53 checks). It changed 5 proposal colours (BRAND_IDENTITY §4b).
+- Tests: component tests, 4 golden images (phone/desktop × light/dark, real fonts), layout regression test.
+- **Bug found on device, not by goldens:** the gallery crashed on the Android emulator (first layout pass at width 0 → negative `SizedBox` width). Fixed with a clamp, plus a regression test confirmed to fail without the fix.
+- Verified on the Android emulator (screenshot: gallery, themed bottom bar).
+- Gate: engine 206 + app 209 tests; app coverage 95.1%.
+
 ## In progress
 - None.
 
 ## Pending (next up)
-- M1.2 design system (tokens, light/dark themes, Inter, `MoneyText`, `AmountInput`, core components, contrast test).
 - M1.3 logo assets, M1.4 prototypes, then Phase 3 (core application).
 
 ## Code reality check
@@ -119,6 +128,9 @@ Verified 2026-11-21:
 | D-8 | Windows Pro via account first, MS Store IAP later | Approved |
 
 ## Known issues
+- Golden images are Windows baselines; regenerate per OS for CI (`flutter test --update-goldens test/design_system/gallery_golden_test.dart`).
+- Icons are Material Icons (bundled with Flutter), not Material Symbols Rounded as BRAND_IDENTITY §7 proposes. Evaluate the Symbols font (size cost) in M1.3.
+- When launching with `--route` from Git Bash, set `MSYS_NO_PATHCONV=1`: Git Bash rewrites `/settings/...` into a Windows path.
 - **Nothing is committed to git yet.** The roadmap's "v1 snapshot committed" criterion is met on disk only until the first commit.
 - `test/support/spike_database.dart` (M2.1 spike schema) is still used by `encrypted_database_test.dart`. Remove when those tests move to `CentsyDatabase`.
 - First build needs network: the sqlite3 hook downloads the sqlite3mc binary from GitHub releases (sha256-verified, cached in `.dart_tool/`).

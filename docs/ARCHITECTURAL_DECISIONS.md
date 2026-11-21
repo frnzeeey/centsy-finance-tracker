@@ -114,6 +114,11 @@ With Flutter 3.44 the Material library was decoupled into the `material_ui` pack
 **Status:** Accepted (2026-11-21)
 Shortcuts (`Ctrl+N`, `Ctrl+1…8`) are installed through `MaterialApp.builder` (`AppShortcuts`), not inside the shell. A test showed that focus sits on the route's focus scope, above the shell, so shell-level shortcuts were missed depending on focus timing.
 
+
+### ADR-025 Explicit, contrast-tested colour scheme; goldens with real fonts
+**Status:** Accepted (2026-11-21)
+The Material `ColorScheme` is assembled from brand tokens rather than generated from a seed. Every colour is a reviewed value, and a test enforces WCAG AA for every pairing the UI uses. That test changed five proposal colours (BRAND_IDENTITY §4b). Golden tests load the bundled Inter and Material Icons fonts (`test/flutter_test_config.dart`) so images show real text. Goldens are rendered on Windows; another OS needs its own baseline.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
@@ -131,3 +136,4 @@ Shortcuts (`Ctrl+N`, `Ctrl+1…8`) are installed through `MaterialApp.builder` (
 | `flutter_riverpod` | ^3.5.0 | MIT | M1.1 | State management / composition root (ADR-023) |
 | `go_router` | ^18.1.4 | BSD-3 | M1.1 | Declarative routing, `StatefulShellRoute` keeps per-section state |
 | `material_ui` | ^1.2.0 | BSD-3 | M1.1 | Material library, decoupled from the SDK (ADR-022) |
+| Inter font (asset) | 4.1 | SIL OFL 1.1 | M1.2 | Brand typeface, bundled (ADR-013). Downloaded from the official rsms/inter GitHub release (zip sha256 `9883fdd4…b11e`) |
