@@ -27,6 +27,12 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final vm = ref.watch(dashboardProvider);
+    // Real accounts (M3.1): their cards link to real account pages.
+    final accounts = [
+      for (final a
+          in ref.watch(accountListProvider).value ?? const <AccountSummary>[])
+        if (!a.isArchived) a,
+    ];
     return Scaffold(
       appBar: AppBar(
         title: const CentsyLogo(height: 22),
@@ -53,7 +59,7 @@ class DashboardScreen extends ConsumerWidget {
               return column([
                 ...top,
                 sectionGap,
-                _AccountsStrip(vm.accounts),
+                _AccountsStrip(accounts),
                 sectionGap,
                 _RecentCard(vm),
                 sectionGap,
@@ -74,7 +80,7 @@ class DashboardScreen extends ConsumerWidget {
                   Expanded(
                     flex: 2,
                     child: column([
-                      _AccountsList(vm.accounts),
+                      _AccountsList(accounts),
                       sectionGap,
                       _BudgetsCard(vm.budgets.take(4).toList()),
                       sectionGap,
@@ -102,7 +108,7 @@ class DashboardScreen extends ConsumerWidget {
                 Expanded(
                   flex: 3,
                   child: column([
-                    _AccountsList(vm.accounts),
+                    _AccountsList(accounts),
                     sectionGap,
                     _BudgetsCard(vm.budgets.take(4).toList()),
                   ]),

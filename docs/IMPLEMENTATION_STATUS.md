@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** Phase 3, M3.1 (onboarding + accounts on the real database) in progress: M3.1a done. The UI/UX redesign is complete (R1–R7, 2026-11-21).
+**Current phase:** Phase 3, M3.1 (onboarding + accounts on the real database) in progress: M3.1a and M3.1b done. The UI/UX redesign is complete (R1–R7, 2026-11-21).
 
 ## Completed
 
@@ -234,8 +234,21 @@ Verified 2026-11-21. First step of M3.1 (onboarding + accounts on the real datab
 - Tests: 13 (opening balances for asset/overdrawn/liability and their absence from cash flow, atomicity, edit/archive/delete rules, activity order/filter/limit, streams re-emitting on change, settings, profile).
 - Gate: engine 206 + app 383 tests; app coverage 96.8%.
 
+### M3.1b — Startup, onboarding, Accounts on the real database ✅
+Verified 2026-11-21.
+- **Startup gate** (`CentsyApp`): opens the encrypted database (`databaseProvider`, `centsy.db` in app support, key in platform secure storage), then onboarding on first run, then the app. Open failures show `StartupErrorScreen`: plain explanation per failure (key missing, key mismatch, newer version, corrupt, other), always stating nothing was deleted, with Try again. No automatic retries (Riverpod 3 retries failing providers by default; these failures do not fix themselves).
+- **Session and data providers** (`lib/app/data_providers.dart`): clock, ids, today, repositories, services, `sessionProvider` (profile + onboarded), `profileIdProvider`.
+- **Onboarding** (DESIGN_SYSTEM §6): currency (23, searchable, PHP default) → first account (type, name, balance or amount owed) → starter categories → done; every step skippable, no sign-up. `OnboardingService` writes profile, categories, first account (or a zero-balance "Cash" wallet if skipped) and the completion flag in **one database transaction**. "Add your first transaction" opens Add straight after.
+- **Accounts on real data**: list (live balances, Archived section, empty state), account detail with register and running balances, actions menu (Edit, Archive/Unarchive with Undo, Delete only when unused, otherwise a dialog offering Archive), `AccountFormScreen` (create with opening balance; edit name, provider, card limit and due day; type and currency fixed). Routes `/accounts/new`, `/accounts/:id/edit`. Dashboard account cards now link to real accounts.
+- `TxKind.balance` for opening balances and adjustments (neutral in lists; never income or spending).
+- **Found on the emulator and fixed:** onboarding category chips looked the same selected and unselected (two similar fills, no checkmark). Selected now shows a check, unselected an outline and its icon; regression test added.
+- **Tests:** test database seeded with the sample dataset through the real services (opening balances chosen so balances match); it reproduces every sample balance, row and due date, and the card register's hand-computed running balances. Onboarding (8: full path, skip all, validation and back, add-first-transaction exit, finished setup skipped on restart, startup errors and retry), account screens (7: add, card fields, name required, edit, archive/undo, delete refused with archive offered, delete unused), mapping (5). Existing app tests run through the startup gate on the seeded database; test databases close streams synchronously (Drift otherwise leaves a zero-length timer that widget tests report).
+- **On device** (Android emulator, release build): encrypted database created on first launch; full onboarding; data survives force-stop and relaunch; onboarding not shown again; Accounts shows the real account.
+- Still sample until M3.1c: dashboard figures, Transactions, Budgets, Add (does not save yet).
+- Gate: engine 206 + app 403 tests; app coverage 95.9%.
+
 ## In progress
-- M3.1 onboarding + accounts on the real database: M3.1a done; next M3.1b (startup, onboarding, account forms), then M3.1c (screens on real data, Add saves, offline first-transaction test).
+- M3.1 onboarding + accounts on the real database: M3.1a and M3.1b done; next M3.1c (screens on real data, Add saves, offline first-transaction test).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

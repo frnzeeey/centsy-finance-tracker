@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../shared/presentation/account_style.dart';
 import '../../shared/presentation/providers.dart';
@@ -16,69 +17,124 @@ class AccountsScreen extends ConsumerWidget {
   const AccountsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final accounts = ref.watch(accountsProvider);
-    final assets = [
-      for (final a in accounts)
-        if (!a.isLiability) a,
-    ];
-    final liabilities = [
-      for (final a in accounts)
-        if (a.isLiability) a,
-    ];
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(title: const Text('Accounts')),
+    body: ref
+        .watch(accountListProvider)
+        .when(
+          data: _AccountsBody.new,
+          loading: () => const PageBody(child: SkeletonRows()),
+          error: (_, _) => Center(
+            child: ErrorState(
+              title: "Couldn't load your accounts",
+              message: 'Your data is safe. Try again.',
+              onRetry: () => ref.invalidate(accountStatesProvider),
+            ),
+          ),
+        ),
+  );
+}
+
+class _AccountsBody extends StatelessWidget {
+  const _AccountsBody(this.all);
+  final List<AccountSummary> all;
+
+  @override
+  Widget build(BuildContext context) {
     final addButton = OutlinedButton.icon(
-      onPressed: () => showPrototypeNotice(context, 'Adding accounts'),
+      onPressed: () => context.push('/accounts/new'),
       icon: const Icon(Symbols.add_rounded),
       label: const Text('Add account'),
     );
+    if (all.isEmpty) {
+      return Center(
+        child: EmptyState(
+          icon: Symbols.account_balance_wallet_rounded,
+          title: 'No accounts yet',
+          message:
+              'Add your first account. Start with the cash in your wallet.',
+          action: FilledButton.icon(
+            onPressed: () => context.push('/accounts/new'),
+            icon: const Icon(Symbols.add_rounded),
+            label: const Text('Add account'),
+          ),
+        ),
+      );
+    }
+    final active = [
+      for (final a in all)
+        if (!a.isArchived) a,
+    ];
+    final archived = [
+      for (final a in all)
+        if (a.isArchived) a,
+    ];
+    final assets = [
+      for (final a in active)
+        if (!a.isLiability) a,
+    ];
+    final liabilities = [
+      for (final a in active)
+        if (a.isLiability) a,
+    ];
+    final archivedSection = archived.isEmpty
+        ? null
+        : _AccountGroup(
+            title: 'Archived',
+            caption: 'Hidden from lists and pickers; history kept',
+            accounts: archived,
+            showTotal: false,
+          );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Accounts'),
-        actions: const [SampleDataTag()],
-      ),
-      body: PageBody(
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final have = _AccountGroup(
-              title: 'What you have',
-              caption: 'Cash, e-wallets and bank accounts',
-              accounts: assets,
-            );
-            final owe = _AccountGroup(
-              title: 'What you owe',
-              caption: 'Credit cards and loans',
-              accounts: liabilities,
-            );
-            if (box.maxWidth < 900) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  have,
-                  const SizedBox(height: Space.xl),
-                  owe,
-                  const SizedBox(height: Space.xl),
-                  addButton,
-                ],
-              );
-            }
+    return PageBody(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final have = _AccountGroup(
+            title: 'What you have',
+            caption: 'Cash, e-wallets and bank accounts',
+            accounts: assets,
+          );
+          final owe = _AccountGroup(
+            title: 'What you owe',
+            caption: 'Credit cards and loans',
+            accounts: liabilities,
+          );
+          if (box.maxWidth < 900) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: have),
-                    const SizedBox(width: Space.xl),
-                    Expanded(child: owe),
-                  ],
-                ),
+                have,
                 const SizedBox(height: Space.xl),
-                Align(alignment: Alignment.centerLeft, child: addButton),
+                owe,
+                const SizedBox(height: Space.xl),
+                addButton,
+                if (archivedSection != null) ...[
+                  const SizedBox(height: Space.xxl),
+                  archivedSection,
+                ],
               ],
             );
-          },
-        ),
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: have),
+                  const SizedBox(width: Space.xl),
+                  Expanded(child: owe),
+                ],
+              ),
+              const SizedBox(height: Space.xl),
+              Align(alignment: Alignment.centerLeft, child: addButton),
+              if (archivedSection != null) ...[
+                const SizedBox(height: Space.xxl),
+                archivedSection,
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -90,11 +146,15 @@ class _AccountGroup extends StatelessWidget {
     required this.title,
     required this.caption,
     required this.accounts,
+    this.showTotal = true,
   });
 
   final String title;
   final String caption;
   final List<AccountSummary> accounts;
+
+  /// False for groups mixing assets and liabilities (Archived).
+  final bool showTotal;
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +171,7 @@ class _AccountGroup extends StatelessWidget {
                 child: Text(title, style: t.titleMedium),
               ),
             ),
-            MoneyText(total, size: MoneySize.title),
+            if (showTotal) MoneyText(total, size: MoneySize.title),
           ],
         ),
         Text(caption, style: t.bodySmall),
@@ -152,24 +212,129 @@ class AccountDetailScreen extends ConsumerWidget {
   final String accountId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final vm = ref.watch(accountDetailProvider(accountId));
-    if (vm == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Account')),
-        body: const Center(
-          child: EmptyState(
-            icon: Symbols.help_rounded,
-            title: 'Account not found',
-            message: 'It may have been deleted.',
+  Widget build(BuildContext context, WidgetRef ref) => ref
+      .watch(accountDetailLiveProvider(accountId))
+      .when(
+        data: (vm) => vm == null
+            ? Scaffold(
+                appBar: AppBar(title: const Text('Account')),
+                body: const Center(
+                  child: EmptyState(
+                    icon: Symbols.help_rounded,
+                    title: 'Account not found',
+                    message: 'It may have been deleted.',
+                  ),
+                ),
+              )
+            : _AccountDetail(vm),
+        loading: () => Scaffold(
+          appBar: AppBar(),
+          body: const PageBody(child: SkeletonRows()),
+        ),
+        error: (_, _) => Scaffold(
+          appBar: AppBar(title: const Text('Account')),
+          body: Center(
+            child: ErrorState(
+              title: "Couldn't load this account",
+              message: 'Your data is safe. Try again.',
+              onRetry: () => ref.invalidate(accountStatesProvider),
+            ),
           ),
         ),
       );
+}
+
+enum _AccountAction { edit, archive, unarchive, delete }
+
+class _AccountDetail extends ConsumerWidget {
+  const _AccountDetail(this.vm);
+  final AccountDetailViewModel vm;
+
+  Future<void> _act(
+    BuildContext context,
+    WidgetRef ref,
+    _AccountAction action,
+  ) async {
+    final a = vm.account;
+    final repo = ref.read(accountRepositoryProvider);
+    final profile = ref.read(profileIdProvider);
+    switch (action) {
+      case _AccountAction.edit:
+        await context.push('/accounts/${a.id}/edit');
+      case _AccountAction.archive:
+        await repo.setArchived(profile, a.id, archived: true);
+        if (!context.mounted) return;
+        showToast(
+          context,
+          '${a.name} archived',
+          tone: ToastTone.success,
+          actionLabel: 'Undo',
+          onAction: () => repo.setArchived(profile, a.id, archived: false),
+        );
+      case _AccountAction.unarchive:
+        await repo.setArchived(profile, a.id, archived: false);
+        if (!context.mounted) return;
+        showToast(context, '${a.name} is back in your lists');
+      case _AccountAction.delete:
+        if (await repo.isUsed(a.id)) {
+          if (!context.mounted) return;
+          final archive = await showGlassDialog<bool>(
+            context: context,
+            builder: (d) => GlassDialog(
+              title: '${a.name} has history',
+              message:
+                  "Accounts with transactions can't be deleted, so your "
+                  'history stays complete. Archive it to hide it instead.',
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(d, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(d, true),
+                  child: const Text('Archive'),
+                ),
+              ],
+            ),
+          );
+          if (archive ?? false) {
+            if (!context.mounted) return;
+            await _act(context, ref, _AccountAction.archive);
+          }
+          return;
+        }
+        if (!context.mounted) return;
+        final confirmed = await showGlassDialog<bool>(
+          context: context,
+          builder: (d) => GlassDialog(
+            title: 'Delete ${a.name}?',
+            message: 'It has no transactions. This cannot be undone.',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(d, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(d, true),
+                child: const Text('Delete'),
+              ),
+            ],
+          ),
+        );
+        if (!(confirmed ?? false) || !context.mounted) return;
+        await repo.delete(profile, a.id);
+        if (!context.mounted) return;
+        context.go('/accounts');
+        showToast(context, '${a.name} deleted');
     }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final a = vm.account;
     final theme = Theme.of(context);
     final c = context.centsy;
-    final today = ref.watch(dashboardProvider).today;
+    final today = ref.watch(todayProvider);
     final tint = accountKindTint(c, a.kind);
 
     // Tinted like the account's wallet card; actions stay outside it on
@@ -273,7 +438,36 @@ class AccountDetailScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(a.name), actions: const [SampleDataTag()]),
+      appBar: AppBar(
+        title: Text(a.name),
+        actions: [
+          PopupMenuButton<_AccountAction>(
+            tooltip: 'Account actions',
+            icon: const Icon(Symbols.more_vert_rounded),
+            onSelected: (action) => _act(context, ref, action),
+            itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: _AccountAction.edit,
+                child: Text('Edit'),
+              ),
+              if (a.isArchived)
+                const PopupMenuItem(
+                  value: _AccountAction.unarchive,
+                  child: Text('Unarchive'),
+                )
+              else
+                const PopupMenuItem(
+                  value: _AccountAction.archive,
+                  child: Text('Archive'),
+                ),
+              const PopupMenuItem(
+                value: _AccountAction.delete,
+                child: Text('Delete'),
+              ),
+            ],
+          ),
+        ],
+      ),
       body: PageBody(
         child: LayoutBuilder(
           builder: (context, box) {

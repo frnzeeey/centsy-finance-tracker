@@ -5,6 +5,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-21 M3.1b: encrypted database opened at startup with a no-data-loss error screen; onboarding (currency, first account, starter categories; skippable, no sign-up); Accounts on the real database (live list, register, create/edit form, archive, delete when unused).
 - 2026-11-21 M3.1a: account service (create with opening balance atomically), edit/archive/delete-if-unused, live account and activity queries, settings repository.
 - 2026-11-21 Redesign R7: QA and functionality preservation report; scroll performance test (glass vs opaque, profile mode).
 - 2026-11-21 Redesign R6: 260 ms page transitions, dashboard entrance, crossfading headline figures and animated budget ring (all instant under reduced motion); accessibility sweep tests (tap targets, 200 % text linear and non-linear, screen-reader order).

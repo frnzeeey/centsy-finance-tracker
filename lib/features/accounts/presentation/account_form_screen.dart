@@ -1,0 +1,359 @@
+import 'package:centsy_engine/centsy_engine.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/data_providers.dart';
+import '../../../design_system/design_system.dart';
+import '../../ledger/data/activity_query_repository.dart';
+import '../../shared/presentation/account_style.dart';
+import '../../shared/presentation/providers.dart';
+import '../../shared/presentation/widgets.dart' show PageBody;
+import '../data/account_repository.dart';
+
+/// Create an account (with its opening balance) or edit one. Type,
+/// currency and opening balance are set only at creation: they decide how
+/// the account's history is read.
+class AccountFormScreen extends ConsumerWidget {
+  const AccountFormScreen({this.accountId, super.key});
+
+  /// Null to create a new account.
+  final String? accountId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = accountId;
+    if (id == null) return const _AccountForm();
+    return ref
+        .watch(accountStateProvider(id))
+        .when(
+          data: (a) => a == null
+              ? Scaffold(
+                  appBar: AppBar(title: const Text('Edit account')),
+                  body: const Center(
+                    child: EmptyState(
+                      icon: Symbols.help_rounded,
+                      title: 'Account not found',
+                      message: 'It may have been deleted.',
+                    ),
+                  ),
+                )
+              : _AccountForm(existing: a),
+          loading: () => Scaffold(
+            appBar: AppBar(title: const Text('Edit account')),
+            body: const PageBody(child: SkeletonRows(count: 3)),
+          ),
+          error: (_, _) => Scaffold(
+            appBar: AppBar(title: const Text('Edit account')),
+            body: Center(
+              child: ErrorState(
+                title: "Couldn't load this account",
+                message: 'Your data is safe. Try again.',
+                onRetry: () => ref.invalidate(accountStatesProvider),
+              ),
+            ),
+          ),
+        );
+  }
+}
+
+class _AccountForm extends ConsumerStatefulWidget {
+  const _AccountForm({this.existing});
+
+  final AccountState? existing;
+
+  @override
+  ConsumerState<_AccountForm> createState() => _AccountFormState();
+}
+
+class _AccountFormState extends ConsumerState<_AccountForm> {
+  static const kinds = [
+    AccountKind.cash,
+    AccountKind.ewallet,
+    AccountKind.bank,
+    AccountKind.savings,
+    AccountKind.creditCard,
+    AccountKind.loan,
+    AccountKind.receivable,
+    AccountKind.otherAsset,
+  ];
+
+  /// Height the floating save bar takes at the bottom of the form.
+  static const _saveBarClearance = Heights.button + Space.sm * 2 + Space.lg;
+
+  late final _existing = widget.existing;
+  late AccountKind _kind = _existing?.kind ?? AccountKind.cash;
+  late final _name = TextEditingController(
+    text: _existing?.row.name ?? accountKindLabel(_kind),
+  );
+  late var _nameEdited = _existing != null;
+  late final _institution = TextEditingController(
+    text: _existing?.row.institution ?? '',
+  );
+  Money? _opening;
+  late Money? _creditLimit = _existing?.creditLimit;
+  late int? _dueDay = _existing?.row.dueDay;
+  String? _nameError;
+  var _saving = false;
+
+  bool get _isEdit => _existing != null;
+  Currency get _currency =>
+      _existing?.currency ??
+      Currencies.byCode(
+        // New accounts use the profile's base currency (PHP until
+        // multi-currency accounts, M4.4).
+        Currencies.defaultBase.code,
+      );
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _institution.dispose();
+    super.dispose();
+  }
+
+  void _chooseKind(AccountKind k) => setState(() {
+    _kind = k;
+    if (!_nameEdited) _name.text = accountKindLabel(k);
+    if (k != AccountKind.creditCard) {
+      _creditLimit = null;
+      _dueDay = null;
+    }
+  });
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      setState(() => _nameError = 'Give the account a name');
+      return;
+    }
+    setState(() {
+      _nameError = null;
+      _saving = true;
+    });
+    final profile = ref.read(profileIdProvider);
+    final isCard = _kind == AccountKind.creditCard;
+    try {
+      if (_isEdit) {
+        await ref
+            .read(accountRepositoryProvider)
+            .update(
+              profileId: profile,
+              id: _existing!.id,
+              name: name,
+              institution: _institution.text,
+              isSpendable: _existing.row.isSpendable,
+              includeInNetWorth: _existing.row.includeInNetWorth,
+              creditLimit: isCard ? _creditLimit : null,
+              statementDay: isCard ? _existing.row.statementDay : null,
+              dueDay: isCard ? _dueDay : null,
+            );
+      } else {
+        await ref
+            .read(accountServiceProvider)
+            .create(
+              profileId: profile,
+              name: name,
+              kind: _kind,
+              currency: _currency,
+              openedOn: ref.read(todayProvider),
+              openingBalance: _opening,
+              institution: _institution.text,
+              creditLimit: isCard ? _creditLimit : null,
+              dueDay: isCard ? _dueDay : null,
+            );
+      }
+      if (!mounted) return;
+      showToast(
+        context,
+        _isEdit ? '$name saved' : '$name added',
+        tone: ToastTone.success,
+      );
+      context.pop();
+    } on AccountValidationException catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(context, switch (e.violation) {
+        AccountViolation.invalidName => 'Names can be up to 100 characters.',
+        AccountViolation.invalidCardDetails =>
+          'Check the credit limit and due day.',
+        AccountViolation.notFound => 'This account no longer exists.',
+        AccountViolation.inUse => 'This account is in use.',
+      }, tone: ToastTone.problem);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(
+        context,
+        "Couldn't save. Nothing was changed; try again.",
+        tone: ToastTone.problem,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    final isCard = _kind == AccountKind.creditCard;
+    final openingLabel = switch (_kind) {
+      AccountKind.creditCard || AccountKind.loan => 'Amount you owe now',
+      AccountKind.receivable => 'Amount owed to you now',
+      _ => 'Balance now',
+    };
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isEdit ? 'Edit account' : 'New account'),
+        leading: IconButton(
+          icon: const Icon(Symbols.close_rounded),
+          tooltip: 'Close',
+          onPressed: () => context.pop(),
+        ),
+      ),
+      body: SafeArea(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                padding: MediaQuery.paddingOf(
+                  context,
+                ).copyWith(bottom: _saveBarClearance),
+              ),
+              child: PageBody(
+                maxWidth: 560,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!_isEdit) ...[
+                      Text('Type', style: t.labelMedium),
+                      const SizedBox(height: Space.sm),
+                      CategoryGrid(
+                        children: [
+                          for (final k in kinds)
+                            CategoryTile(
+                              icon: accountKindIcon(k),
+                              label: accountKindLabel(k),
+                              tint: accountKindTint(c, k),
+                              selected: k == _kind,
+                              onTap: () => _chooseKind(k),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: Space.lg),
+                    ] else ...[
+                      Row(
+                        children: [
+                          CategoryIcon(
+                            accountKindIcon(_kind),
+                            tint: accountKindTint(c, _kind),
+                          ),
+                          const SizedBox(width: Space.md),
+                          Expanded(
+                            child: Text(
+                              '${accountKindLabel(_kind)} · ${_currency.code}'
+                              ' (fixed once created)',
+                              style: t.bodyMedium?.copyWith(
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: Space.lg),
+                    ],
+                    TextField(
+                      controller: _name,
+                      decoration: InputDecoration(
+                        labelText: 'Name',
+                        errorText: _nameError,
+                      ),
+                      maxLength: 100,
+                      onChanged: (_) => _nameEdited = true,
+                    ),
+                    if (_kind != AccountKind.cash) ...[
+                      const SizedBox(height: Space.sm),
+                      TextField(
+                        controller: _institution,
+                        decoration: const InputDecoration(
+                          labelText: 'Bank or provider (optional)',
+                        ),
+                        maxLength: 100,
+                      ),
+                    ],
+                    if (!_isEdit) ...[
+                      const SizedBox(height: Space.sm),
+                      AmountInput(
+                        currency: _currency,
+                        label: openingLabel,
+                        onChanged: (m) => _opening = m,
+                      ),
+                      const SizedBox(height: Space.xs),
+                      Text(
+                        'Leave it empty to start from zero. It is never '
+                        'counted as income or spending.',
+                        style: t.bodySmall,
+                      ),
+                    ],
+                    if (isCard) ...[
+                      const SizedBox(height: Space.lg),
+                      AmountInput(
+                        currency: _currency,
+                        label: 'Credit limit (optional)',
+                        initialValue: _creditLimit,
+                        onChanged: (m) => _creditLimit = m,
+                      ),
+                      const SizedBox(height: Space.lg),
+                      DropdownMenu<int>(
+                        expandedInsets: EdgeInsets.zero,
+                        label: const Text('Payment due day (optional)'),
+                        initialSelection: _dueDay,
+                        onSelected: (d) => setState(() => _dueDay = d),
+                        dropdownMenuEntries: [
+                          for (var d = 1; d <= 31; d++)
+                            DropdownMenuEntry(value: d, label: 'Day $d'),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: 560 + Space.lg * 2,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.lg,
+                      0,
+                      Space.lg,
+                      Space.lg,
+                    ),
+                    child: GlassToolbar(
+                      expand: true,
+                      children: [
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: _saving ? null : _save,
+                            child: Text(_isEdit ? 'Save' : 'Add account'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// All amounts are **display amounts** (positive spent/earned/owed).
 
-enum TxKind { expense, income, transfer, refund }
+/// How a transaction reads in lists. [balance] covers opening balances and
+/// balance adjustments: neither income nor spending, shown neutrally.
+enum TxKind { expense, income, transfer, refund, balance }
 
 @immutable
 class AccountSummary {
@@ -19,6 +21,7 @@ class AccountSummary {
     this.institution,
     this.creditLimit,
     this.dueOn,
+    this.isArchived = false,
   });
 
   final String id;
@@ -30,6 +33,9 @@ class AccountSummary {
   final String? institution;
   final Money? creditLimit;
   final CalendarDate? dueOn;
+
+  /// Kept with its history but out of the main lists and pickers.
+  final bool isArchived;
 
   bool get isLiability => kind.accountClass == AccountClass.liability;
 }

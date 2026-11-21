@@ -288,12 +288,12 @@ abstract final class SampleData {
     final a = t.amount;
     if (account.isLiability) {
       return switch (t.kind) {
-        TxKind.expense => a, // more owed
+        TxKind.expense || TxKind.balance => a, // more owed
         TxKind.refund || TxKind.income || TxKind.transfer => -a,
       };
     }
     return switch (t.kind) {
-      TxKind.income || TxKind.refund => a,
+      TxKind.income || TxKind.refund || TxKind.balance => a,
       TxKind.expense || TxKind.transfer => -a,
     };
   }

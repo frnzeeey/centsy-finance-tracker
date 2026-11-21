@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/app_harness.dart';
+
 const maxMotion = Duration(milliseconds: 300);
 
 Money php(int minor) => Money(minor, Currencies.php);
@@ -21,7 +23,11 @@ Future<void> pumpApp(WidgetTester tester, {required bool reduced}) async {
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   }
-  await tester.pumpWidget(const ProviderScope(child: CentsyApp()));
+  final app = await SeededApp.create();
+  addTearDown(app.db.close);
+  await tester.pumpWidget(
+    ProviderScope(overrides: appOverrides(app.db), child: const CentsyApp()),
+  );
 }
 
 double heroOpacity(WidgetTester tester) => tester

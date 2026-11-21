@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design_system/gallery/design_gallery_page.dart';
+import '../features/accounts/presentation/account_form_screen.dart';
 import '../features/accounts/presentation/accounts_screens.dart';
 import '../features/budgets/presentation/budgets_screen.dart';
 import '../features/dashboard/presentation/dashboard_screen.dart';
@@ -56,6 +57,22 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: initialLocation,
   routes: [
+    // Full-screen account forms, above the shell. Listed first so
+    // "/accounts/new" is not read as an account id.
+    GoRoute(
+      path: '/accounts/new',
+      pageBuilder: (context, state) => const MaterialPage(
+        fullscreenDialog: true,
+        child: AccountFormScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/accounts/:id/edit',
+      pageBuilder: (context, state) => MaterialPage(
+        fullscreenDialog: true,
+        child: AccountFormScreen(accountId: state.pathParameters['id']),
+      ),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => AdaptiveShell(shell: shell),
       branches: [

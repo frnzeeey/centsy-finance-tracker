@@ -298,13 +298,14 @@ class TransactionDetails extends StatelessWidget {
     final role = switch (item.kind) {
       TxKind.expense => MoneyRole.expense,
       TxKind.income || TxKind.refund => MoneyRole.income,
-      TxKind.transfer => MoneyRole.balance,
+      TxKind.transfer || TxKind.balance => MoneyRole.balance,
     };
     final type = switch (item.kind) {
       TxKind.expense => 'Expense',
       TxKind.income => 'Income',
       TxKind.transfer => 'Transfer (not spending)',
       TxKind.refund => 'Refund',
+      TxKind.balance => 'Balance (not income or spending)',
     };
     Widget row(String label, String value) => Padding(
       padding: const EdgeInsets.symmetric(vertical: Space.sm),

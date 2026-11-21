@@ -2,10 +2,11 @@
 library;
 
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
-import 'package:centsy_finance_tracker/app/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../support/app_harness.dart';
 
 /// Golden images of the prototype screens (the review set), plus glass
 /// overlays over real content.
@@ -88,7 +89,7 @@ void main() {
         ),
         (
           'card_detail_phone_light',
-          '/accounts/bdo-card',
+          '/accounts/{bdo-card}',
           const Size(390, 1150),
           Brightness.light,
           null,
@@ -117,7 +118,7 @@ void main() {
         ),
         (
           'card_detail_desktop_light',
-          '/accounts/bdo-card',
+          '/accounts/{bdo-card}',
           const Size(1280, 900),
           Brightness.light,
           null,
@@ -146,7 +147,7 @@ void main() {
         ),
         (
           'toast_phone_light',
-          '/accounts/bdo-card',
+          '/accounts/{bdo-card}',
           const Size(390, 844),
           Brightness.light,
           (t) => tapAndSettle(t, 'Reconcile'),
@@ -170,13 +171,11 @@ void main() {
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       EditableText.debugDeterministicCursor = true;
       addTearDown(() => EditableText.debugDeterministicCursor = false);
+      final app = await SeededApp.create();
+      addTearDown(app.db.close);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            routerProvider.overrideWithValue(
-              buildRouter(initialLocation: location),
-            ),
-          ],
+          overrides: appOverrides(app.db, location: app.location(location)),
           child: const CentsyApp(),
         ),
       );

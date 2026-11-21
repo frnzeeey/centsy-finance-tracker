@@ -1,11 +1,12 @@
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
-import 'package:centsy_finance_tracker/app/router.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
     show MediaQuery, MediaQueryData, RichText, TextScaler;
+
+import '../support/app_harness.dart';
 
 /// Accessibility sweep over every implemented screen (redesign R6):
 /// labelled, large-enough tap targets, and 200 % text without overflow.
@@ -19,7 +20,7 @@ const routes = [
   '/',
   '/transactions',
   '/accounts',
-  '/accounts/bdo-card',
+  '/accounts/{bdo-card}',
   '/budgets',
   '/add',
 ];
@@ -38,13 +39,11 @@ Future<void> pumpRoute(
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  final app = await SeededApp.create();
+  addTearDown(app.db.close);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        routerProvider.overrideWithValue(
-          buildRouter(initialLocation: location),
-        ),
-      ],
+      overrides: appOverrides(app.db, location: app.location(location)),
       child: textScaler == null
           ? const CentsyApp()
           : MediaQuery(

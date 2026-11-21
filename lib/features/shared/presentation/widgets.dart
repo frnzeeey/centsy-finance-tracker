@@ -76,7 +76,7 @@ String relativeDays(CalendarDate date, CalendarDate today) {
 TileAmountKind tileKind(TxKind k) => switch (k) {
   TxKind.expense => TileAmountKind.expense,
   TxKind.income => TileAmountKind.income,
-  TxKind.transfer => TileAmountKind.transfer,
+  TxKind.transfer || TxKind.balance => TileAmountKind.transfer,
   TxKind.refund => TileAmountKind.refund,
 };
 

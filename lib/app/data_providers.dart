@@ -1,0 +1,171 @@
+import 'dart:io';
+
+import 'package:centsy_engine/centsy_engine.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../core/database/centsy_database.dart';
+import '../core/database/database_key_store.dart';
+import '../features/accounts/application/account_service.dart';
+import '../features/accounts/data/account_repository.dart';
+import '../features/categories/data/category_repository.dart';
+import '../features/ledger/application/financial_summary_service.dart';
+import '../features/ledger/application/ledger_service.dart';
+import '../features/ledger/data/activity_query_repository.dart';
+import '../features/ledger/data/ledger_query_repository.dart';
+import '../features/ledger/data/ledger_repository.dart';
+import '../features/onboarding/application/onboarding_service.dart';
+import '../features/profile/data/profile_repository.dart';
+import '../features/settings/data/settings_repository.dart';
+
+/// App-wide data wiring (ADR-023: Riverpod without code generation).
+/// Tests override [databaseProvider] with an in-memory database and
+/// [todayProvider] with a fixed date.
+
+final clockProvider = Provider<Clock>((ref) => const SystemClock());
+
+final idGeneratorProvider = Provider<IdGenerator>(
+  (ref) => UuidV7Generator(clock: ref.watch(clockProvider)),
+);
+
+/// The user's local calendar date (financial dates are local dates).
+final todayProvider = Provider<CalendarDate>((ref) => CalendarDate.today());
+
+/// The encrypted local database, opened once at startup. Open failures
+/// (missing key, newer version, corruption) surface as errors and never
+/// delete or recreate the file (DatabaseOpenException).
+final databaseProvider = FutureProvider<CentsyDatabase>(
+  (ref) async {
+    final dir = await getApplicationSupportDirectory();
+    final db = await CentsyDatabase.open(
+      File(p.join(dir.path, 'centsy.db')),
+      SecureStorageDatabaseKeyStore(),
+    );
+    ref.onDispose(db.close);
+    return db;
+  },
+  // No automatic retries: these failures (missing key, newer version,
+  // corruption) do not fix themselves; the user retries from the
+  // error screen.
+  retry: _noRetry,
+);
+
+Duration? _noRetry(int retryCount, Object error) => null;
+
+/// The open database. Only read below the startup gate (CentsyApp), where
+/// [databaseProvider] has a value.
+final dbProvider = Provider<CentsyDatabase>(
+  (ref) => ref.watch(databaseProvider).requireValue,
+);
+
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) => SettingsRepository(
+    ref.watch(dbProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+final profileRepositoryProvider = Provider<ProfileRepository>(
+  (ref) => ProfileRepository(
+    ref.watch(dbProvider),
+    clock: ref.watch(clockProvider),
+    ids: ref.watch(idGeneratorProvider),
+  ),
+);
+
+final categoryRepositoryProvider = Provider<CategoryRepository>(
+  (ref) => CategoryRepository(
+    ref.watch(dbProvider),
+    clock: ref.watch(clockProvider),
+    ids: ref.watch(idGeneratorProvider),
+  ),
+);
+
+final accountRepositoryProvider = Provider<AccountRepository>(
+  (ref) => AccountRepository(
+    ref.watch(dbProvider),
+    clock: ref.watch(clockProvider),
+    ids: ref.watch(idGeneratorProvider),
+  ),
+);
+
+final ledgerRepositoryProvider = Provider<LedgerRepository>(
+  (ref) => LedgerRepository(
+    ref.watch(dbProvider),
+    clock: ref.watch(clockProvider),
+    ids: ref.watch(idGeneratorProvider),
+  ),
+);
+
+final ledgerServiceProvider = Provider<LedgerService>(
+  (ref) => LedgerService(ref.watch(ledgerRepositoryProvider)),
+);
+
+final accountServiceProvider = Provider<AccountService>(
+  (ref) => AccountService(
+    ref.watch(accountRepositoryProvider),
+    ref.watch(ledgerServiceProvider),
+    ref.watch(ledgerRepositoryProvider),
+  ),
+);
+
+final activityQueryProvider = Provider<ActivityQueryRepository>(
+  (ref) => ActivityQueryRepository(ref.watch(dbProvider)),
+);
+
+final financialSummaryProvider = Provider<FinancialSummaryService>(
+  (ref) =>
+      FinancialSummaryService(LedgerQueryRepository(ref.watch(dbProvider))),
+);
+
+final onboardingServiceProvider = Provider<OnboardingService>(
+  (ref) => OnboardingService(
+    profiles: ref.watch(profileRepositoryProvider),
+    categories: ref.watch(categoryRepositoryProvider),
+    accounts: ref.watch(accountServiceProvider),
+    settings: ref.watch(settingsRepositoryProvider),
+    ledger: ref.watch(ledgerRepositoryProvider),
+  ),
+);
+
+/// Who is using the app on this device and whether setup is done.
+final class Session {
+  const Session({required this.profileId, required this.onboarded});
+
+  /// Null until onboarding creates the profile.
+  final String? profileId;
+  final bool onboarded;
+}
+
+class SessionNotifier extends AsyncNotifier<Session> {
+  @override
+  Future<Session> build() async {
+    await ref.watch(databaseProvider.future);
+    final id = await ref.read(profileRepositoryProvider).primaryProfileId();
+    final done =
+        await ref
+            .read(settingsRepositoryProvider)
+            .read(SettingKeys.onboardingComplete) ==
+        'true';
+    return Session(profileId: id, onboarded: id != null && done);
+  }
+
+  /// Writes the onboarding choices and enters the app.
+  Future<void> completeOnboarding(OnboardingChoices choices) async {
+    final id = await ref
+        .read(onboardingServiceProvider)
+        .complete(choices, today: ref.read(todayProvider));
+    state = AsyncData(Session(profileId: id, onboarded: true));
+  }
+}
+
+final sessionProvider = AsyncNotifierProvider<SessionNotifier, Session>(
+  SessionNotifier.new,
+  retry: _noRetry,
+);
+
+/// The active profile. Only read below the startup gate, after onboarding.
+final profileIdProvider = Provider<String>(
+  (ref) => ref.watch(sessionProvider).requireValue.profileId!,
+);

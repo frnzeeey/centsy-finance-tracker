@@ -8,13 +8,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/app_harness.dart';
+
 const phone = Size(390, 844);
 const tablet = Size(800, 1000);
 const desktop = Size(1280, 800);
 
 Future<void> pumpApp(WidgetTester tester, Size size) async {
   setSize(tester, size);
-  await tester.pumpWidget(const ProviderScope(child: CentsyApp()));
+  final app = await SeededApp.create();
+  addTearDown(app.db.close);
+  await tester.pumpWidget(
+    ProviderScope(overrides: appOverrides(app.db), child: const CentsyApp()),
+  );
   await tester.pumpAndSettle();
 }
 

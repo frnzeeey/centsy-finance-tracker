@@ -1,6 +1,5 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
-import 'package:centsy_finance_tracker/app/router.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:centsy_finance_tracker/features/budgets/presentation/budgets_screen.dart';
 import 'package:centsy_finance_tracker/features/categories/domain/default_categories.dart';
@@ -13,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/app_harness.dart';
+
 Money php(int minor) => Money(minor, Currencies.php);
 const phone = Size(390, 1600);
 const desktop = Size(1280, 900);
@@ -24,13 +25,11 @@ Future<void> pumpAt(WidgetTester tester, String location, Size size) async {
   addTearDown(tester.view.reset);
   EditableText.debugDeterministicCursor = true;
   addTearDown(() => EditableText.debugDeterministicCursor = false);
+  final app = await SeededApp.create();
+  addTearDown(app.db.close);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        routerProvider.overrideWithValue(
-          buildRouter(initialLocation: location),
-        ),
-      ],
+      overrides: appOverrides(app.db, location: app.location(location)),
       child: const CentsyApp(),
     ),
   );
@@ -322,7 +321,7 @@ void main() {
     testWidgets('desktop account detail: history beside the summary', (
       tester,
     ) async {
-      await pumpAt(tester, '/accounts/bdo-card', desktop);
+      await pumpAt(tester, '/accounts/{bdo-card}', desktop);
       final owed = tester.getRect(find.text('Amount owed'));
       final history = tester.getRect(find.text('History'));
       expect(history.left, greaterThan(owed.right));
