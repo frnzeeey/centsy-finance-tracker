@@ -133,3 +133,11 @@ Following the redesign audit (`docs/REDESIGN_AUDIT.md`) and the 70 / 20 / 10 bal
 | `ErrorState` | Load/save failures | Live region; optional "Try again". Say that data is safe when it is |
 
 All pairings are in `contrast_test.dart`: text on glass ≥ 4.5:1 and status icons ≥ 3:1 over solid black and white behind the glass; tinted icons ≥ 3:1 on their containers.
+
+## 14. Dashboard (redesign R3, 2026-11-21)
+
+- **One dominant figure:** "Available to spend" in `MoneySize.hero` (40/48, w600, −1 tracking) on a borderless `surface` block (radius lg). It is the only hero-size amount on any screen. `hero` scales down to fit; other sizes fade.
+- **Order:** balance (with net worth and owed) → quick actions → this month → accounts → recent → budgets → coming up. On two-column layouts, the lists move to the right; on three zones (≥ 1150 px content width): overview · activity · accounts and budgets.
+- **Rhythm:** 24 px between sections, 12 px inside a group (balance + quick actions).
+- **Quick actions:** three equal tiles with a `CategoryIcon` and a short label; screen readers hear "Add expense", "Add income", "Add transfer". Income is the only coloured one (success); the others stay neutral (primary).
+- **Month result:** the cash-flow line pairs an icon (trending up/down), words and colour, never colour alone.

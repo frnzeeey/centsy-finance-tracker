@@ -12,8 +12,24 @@ import '../../shared/presentation/widgets.dart';
 /// Add transaction (DESIGN_SYSTEM §4: amount first, then category, Save;
 /// optional fields stay out of the way). Prototype: validates but does not
 /// save; M3.2 connects it to `LedgerService`.
+/// Location of the add screen preset to [kind] (`/add?kind=income`).
+String addTransactionLocation(TxKind kind) =>
+    kind == TxKind.expense ? '/add' : '/add?kind=${kind.name}';
+
+/// The add screen's type from its `kind` query value; anything unknown
+/// (or a refund, which is recorded from the original expense) is an
+/// expense.
+TxKind addKindFromQuery(String? value) => switch (value) {
+  'income' => TxKind.income,
+  'transfer' => TxKind.transfer,
+  _ => TxKind.expense,
+};
+
 class AddTransactionScreen extends ConsumerStatefulWidget {
-  const AddTransactionScreen({super.key});
+  const AddTransactionScreen({this.initialKind = TxKind.expense, super.key});
+
+  /// Preselected type (quick actions open it as income or transfer).
+  final TxKind initialKind;
 
   @override
   ConsumerState<AddTransactionScreen> createState() =>
@@ -21,7 +37,7 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
 }
 
 class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
-  TxKind _kind = TxKind.expense;
+  late TxKind _kind = widget.initialKind;
   Money? _amount;
   String? _categoryKey;
   late String _accountId = ref.read(accountsProvider).first.id;

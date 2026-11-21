@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** UI/UX redesign in progress (docs/REDESIGN_AUDIT.md). **R1–R2 done** (tokens v2, Montserrat, Material Symbols; glass and feedback components). Next: R3 dashboard redesign. Phase 3 follows the redesign.
+**Current phase:** UI/UX redesign in progress (docs/REDESIGN_AUDIT.md). **R1–R3 done** (tokens v2, Montserrat, Material Symbols; glass and feedback components; dashboard). Next: R4 transactions and Add. Phase 3 follows the redesign.
 
 ## Completed
 
@@ -141,6 +141,17 @@ Verified 2026-11-21:
 - On device (Android emulator, release build): bar floats with content blurring underneath; More sheet frosted and readable.
 - Not measured yet: frame times of the blur while scrolling on a mid-range device (moved to R6/R7 profiling).
 - Gate: engine 206 + app 299 tests; app coverage 94.7%.
+
+### Redesign R3 — Dashboard ✅
+Verified 2026-11-21:
+- Hierarchy: one dominant balance (new `MoneySize.hero`, 40/48, shrinks to fit instead of being cut off) on a borderless surface; net worth and owed beneath it; quick actions; this month; then accounts, recent, budgets, coming up. Larger gaps between sections (24 px) than inside groups (12 px).
+- Quick actions (Expense, Income, Transfer) open Add preset to the type via `/add?kind=…` (`addTransactionLocation`, `addKindFromQuery`; unknown values and refunds fall back to expense).
+- This month: income/spent pair plus a cash-flow line that says the result in words and colour ("Spent more than came in" with the problem colour when negative).
+- Coming up uses `CategoryIcon`. Recent rows keep their round badges until R4 rebuilds transaction rows.
+- Layout: one column < 900 px, two columns to 1150 px, three zones (overview · activity · accounts and budgets) from 1150 px, i.e. a ≥ 1440 px window with the sidebar.
+- Tests: quick actions preset each type, query parsing, hero shrink-to-fit; desktop test now scrolls Recent into view (pushed down by quick actions, behaviour unchanged). New golden: three-zone desktop at 1600 px.
+- On device: dashboard as in the goldens; Income quick action opens Add with Income selected.
+- Gate: engine 206 + app 303 tests; app coverage 94.8%.
 
 ## In progress
 - None.

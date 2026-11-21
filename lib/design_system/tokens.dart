@@ -321,13 +321,17 @@ extension CentsyThemeContext on BuildContext {
 @immutable
 class CentsyText extends ThemeExtension<CentsyText> {
   const CentsyText({
+    required this.moneyHero,
     required this.moneyDisplay,
     required this.moneyTitle,
     required this.moneyBody,
     required this.moneySmall,
   });
 
-  /// Hero amounts (e.g. available to spend).
+  /// The one dominant figure of a screen (dashboard balance).
+  final TextStyle moneyHero;
+
+  /// Large amounts (account balance, amount input).
   final TextStyle moneyDisplay;
 
   /// Card totals.
@@ -347,6 +351,7 @@ class CentsyText extends ThemeExtension<CentsyText> {
     if (other == null) return this;
     TextStyle s(TextStyle a, TextStyle b) => TextStyle.lerp(a, b, t)!;
     return CentsyText(
+      moneyHero: s(moneyHero, other.moneyHero),
       moneyDisplay: s(moneyDisplay, other.moneyDisplay),
       moneyTitle: s(moneyTitle, other.moneyTitle),
       moneyBody: s(moneyBody, other.moneyBody),

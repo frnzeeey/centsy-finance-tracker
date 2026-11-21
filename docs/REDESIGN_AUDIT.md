@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-21
 **Scope:** The "Complete UI/UX Redesign & Design System Transformation" brief, plus the product owner's 70 / 20 / 10 visual balance (clean surfaces / Liquid Glass / accents).
-**Status:** R1 and R2 done (2026-11-21): tokens v2, Montserrat, Material Symbols Rounded; glass and feedback components. Next: R3 (dashboard redesign). Blur frame-time profiling moved to R6/R7.
+**Status:** R1–R3 done (2026-11-21): tokens v2, Montserrat, Material Symbols Rounded; glass and feedback components; dashboard. Next: R4 (transactions and Add). Blur frame-time profiling moved to R6/R7.
 
 ---
 

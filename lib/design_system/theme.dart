@@ -309,6 +309,7 @@ CentsyText _moneyText(CentsyColors c) {
     fontFeatures: tabular,
   );
   return CentsyText(
+    moneyHero: s(40, 48, FontWeight.w600, tracking: -1),
     moneyDisplay: s(32, 40, FontWeight.w600, tracking: -0.5),
     moneyTitle: s(18, 26, FontWeight.w600),
     moneyBody: s(15, 22, FontWeight.w500),

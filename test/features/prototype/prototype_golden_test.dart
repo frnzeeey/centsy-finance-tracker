@@ -57,6 +57,14 @@ void main() {
           Brightness.light,
           null,
         ),
+        // Three zones (a 1440+ px window with the sidebar).
+        (
+          'dashboard_desktop_wide_light',
+          '/',
+          const Size(1600, 1100),
+          Brightness.light,
+          null,
+        ),
         (
           'transactions_phone_light',
           '/transactions',

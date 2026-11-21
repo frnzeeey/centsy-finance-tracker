@@ -50,6 +50,7 @@ void main() {
           }
           final money = theme.extension<CentsyText>()!;
           for (final s in [
+            money.moneyHero,
             money.moneyDisplay,
             money.moneyTitle,
             money.moneyBody,

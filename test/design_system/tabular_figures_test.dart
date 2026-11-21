@@ -19,6 +19,7 @@ void main() {
 
   test('money styles: "111.11" and "888.88" are equally wide', () {
     for (final s in [
+      money.moneyHero,
       money.moneyDisplay,
       money.moneyTitle,
       money.moneyBody,

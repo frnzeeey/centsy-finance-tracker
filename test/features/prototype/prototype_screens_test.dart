@@ -6,6 +6,7 @@ import 'package:centsy_finance_tracker/features/budgets/presentation/budgets_scr
 import 'package:centsy_finance_tracker/features/categories/domain/default_categories.dart';
 import 'package:centsy_finance_tracker/features/shared/presentation/sample_data.dart';
 import 'package:centsy_finance_tracker/features/shared/presentation/view_models.dart';
+import 'package:centsy_finance_tracker/features/transactions/presentation/add_transaction_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -146,10 +147,64 @@ void main() {
       expect(appBarTitled('GCash'), findsOneWidget);
     });
 
+    testWidgets('quick actions open Add preset to their type', (tester) async {
+      for (final (label, kind) in [
+        ('Add expense', TxKind.expense),
+        ('Add income', TxKind.income),
+        ('Add transfer', TxKind.transfer),
+      ]) {
+        await pumpAt(tester, '/', phone);
+        await tester.tap(find.bySemanticsLabel(label));
+        await tester.pumpAndSettle();
+        expect(appBarTitled('New transaction'), findsOneWidget);
+        final segments = tester.widget<SegmentedButton<TxKind>>(
+          find.byType(SegmentedButton<TxKind>),
+        );
+        expect(segments.selected, {kind}, reason: label);
+      }
+    });
+
+    test('add kind from the query: unknown values are expenses', () {
+      expect(addKindFromQuery('income'), TxKind.income);
+      expect(addKindFromQuery('transfer'), TxKind.transfer);
+      expect(addKindFromQuery('refund'), TxKind.expense);
+      expect(addKindFromQuery(null), TxKind.expense);
+      expect(addKindFromQuery('bogus'), TxKind.expense);
+      expect(addTransactionLocation(TxKind.expense), '/add');
+      expect(addTransactionLocation(TxKind.income), '/add?kind=income');
+    });
+
+    testWidgets('the hero balance shrinks to fit rather than being cut off', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(320, 600)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildCentsyTheme(Brightness.light),
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(Space.xl),
+              child: MoneyText(php(123456789012), size: MoneySize.hero),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final text = tester.getSize(find.text('₱1,234,567,890.12'));
+      final fitted = tester.getRect(find.byType(FittedBox));
+      expect(fitted.width, lessThanOrEqualTo(320 - 2 * Space.xl));
+      expect(text.width, greaterThan(fitted.width), reason: 'scaled down');
+    });
+
     testWidgets(
       'desktop: recent transaction opens Transactions with it selected',
       (tester) async {
         await pumpAt(tester, '/', desktop);
+        await tester.ensureVisible(find.text('Jollibee'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Jollibee'));
         await tester.pumpAndSettle();
         expect(appBarTitled('Transactions'), findsOneWidget);

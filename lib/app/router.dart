@@ -87,9 +87,11 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
     GoRoute(
       path: addTransactionPath,
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) => const MaterialPage(
+      pageBuilder: (context, state) => MaterialPage(
         fullscreenDialog: true,
-        child: AddTransactionScreen(),
+        child: AddTransactionScreen(
+          initialKind: addKindFromQuery(state.uri.queryParameters['kind']),
+        ),
       ),
     ),
   ],

@@ -24,7 +24,7 @@ enum MoneyRole {
   muted,
 }
 
-enum MoneySize { small, body, title, display }
+enum MoneySize { small, body, title, display, hero }
 
 /// Displays [amount] with tabular figures, the right sign and colour for
 /// its [role], and a spoken label for screen readers ("minus 1,234.50
@@ -79,6 +79,7 @@ class MoneyText extends StatelessWidget {
       MoneySize.body => t.moneyBody,
       MoneySize.title => t.moneyTitle,
       MoneySize.display => t.moneyDisplay,
+      MoneySize.hero => t.moneyHero,
     };
     final color = switch (role) {
       MoneyRole.income => c.success,
@@ -86,16 +87,25 @@ class MoneyText extends StatelessWidget {
       MoneyRole.muted => c.textSecondary,
       MoneyRole.balance || MoneyRole.expense => c.textPrimary,
     };
+    final Widget label = Text(
+      text,
+      style: base.copyWith(color: color).merge(style),
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.fade,
+    );
     return Semantics(
       label: semanticsLabel,
       excludeSemantics: true,
-      child: Text(
-        text,
-        style: base.copyWith(color: color).merge(style),
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.fade,
-      ),
+      // The hero figure shrinks to fit instead of fading out: a
+      // balance must never be cut off.
+      child: size == MoneySize.hero
+          ? FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: label,
+            )
+          : label,
     );
   }
 }

@@ -8,6 +8,8 @@ import '../../../design_system/design_system.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/view_models.dart';
 import '../../shared/presentation/widgets.dart';
+import '../../transactions/presentation/add_transaction_screen.dart'
+    show addTransactionLocation;
 
 String accountKindLabel(AccountKind k) => switch (k) {
   AccountKind.cash => 'Cash',
@@ -32,10 +34,18 @@ IconData accountKindIcon(AccountKind k) => switch (k) {
   _ => Symbols.account_balance_wallet_rounded,
 };
 
-/// Dashboard (DESIGN_SYSTEM §4–5). One column on phones, two on wide
-/// windows. Figures are labelled distinctly (PRODUCT_REQUIREMENTS §6).
+/// Dashboard (DESIGN_SYSTEM §4–5, §14). Hierarchy: one dominant balance,
+/// quick actions, this month, then lists. Figures are labelled distinctly
+/// (PRODUCT_REQUIREMENTS §6).
+///
+/// Layout by available width: one column on phones, two columns from
+/// 900 px, three zones from 1150 px (a ≥ 1440 px window with the sidebar).
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
+
+  /// Space between sections; tighter spacing groups related blocks.
+  static const sectionGap = SizedBox(height: Space.xl, width: Space.xl);
+  static const groupGap = SizedBox(height: Space.md, width: Space.md);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,56 +56,78 @@ class DashboardScreen extends ConsumerWidget {
         actions: const [SampleDataTag()],
       ),
       body: PageBody(
+        maxWidth: 1560,
         child: LayoutBuilder(
           builder: (context, box) {
-            const gap = SizedBox(height: Space.lg, width: Space.lg);
+            Widget column(List<Widget> children) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            );
+            final top = [
+              _HeroCard(vm),
+              groupGap,
+              const _QuickActions(),
+              sectionGap,
+              _ThisMonthCard(vm),
+            ];
+
             if (box.maxWidth < 900) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              return column([
+                ...top,
+                sectionGap,
+                _AccountsStrip(vm.accounts),
+                sectionGap,
+                _RecentCard(vm),
+                sectionGap,
+                _BudgetsCard(vm.budgets.take(3).toList()),
+                sectionGap,
+                _UpcomingCard(vm),
+              ]);
+            }
+            if (box.maxWidth < 1150) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _HeroCard(vm),
-                  gap,
-                  _ThisMonthCard(vm),
-                  gap,
-                  _AccountsStrip(vm.accounts),
-                  gap,
-                  _BudgetsCard(vm.budgets.take(3).toList()),
-                  gap,
-                  _UpcomingCard(vm),
-                  gap,
-                  _RecentCard(vm),
+                  Expanded(
+                    flex: 3,
+                    child: column([...top, sectionGap, _RecentCard(vm)]),
+                  ),
+                  sectionGap,
+                  Expanded(
+                    flex: 2,
+                    child: column([
+                      _AccountsList(vm.accounts),
+                      sectionGap,
+                      _BudgetsCard(vm.budgets.take(4).toList()),
+                      sectionGap,
+                      _UpcomingCard(vm),
+                    ]),
+                  ),
                 ],
               );
             }
+            // Three zones: overview · activity · accounts and plans.
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Expanded(flex: 4, child: column(top)),
+                sectionGap,
+                Expanded(
+                  flex: 4,
+                  child: column([
+                    _RecentCard(vm),
+                    sectionGap,
+                    _UpcomingCard(vm),
+                  ]),
+                ),
+                sectionGap,
                 Expanded(
                   flex: 3,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _HeroCard(vm),
-                      gap,
-                      _ThisMonthCard(vm),
-                      gap,
-                      _RecentCard(vm),
-                    ],
-                  ),
-                ),
-                gap,
-                Expanded(
-                  flex: 2,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _AccountsList(vm.accounts),
-                      gap,
-                      _BudgetsCard(vm.budgets.take(4).toList()),
-                      gap,
-                      _UpcomingCard(vm),
-                    ],
-                  ),
+                  child: column([
+                    _AccountsList(vm.accounts),
+                    sectionGap,
+                    _BudgetsCard(vm.budgets.take(4).toList()),
+                  ]),
                 ),
               ],
             );
@@ -106,32 +138,133 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
+/// The one dominant figure. A plain, borderless surface: nothing competes
+/// with the balance (no glass, no gradient).
 class _HeroCard extends StatelessWidget {
   const _HeroCard(this.vm);
   final DashboardViewModel vm;
 
   @override
-  Widget build(BuildContext context) => SectionCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(Space.xl),
+      decoration: BoxDecoration(color: c.surface, borderRadius: Radii.lgAll),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Symbols.account_balance_wallet_rounded,
+                size: IconSizes.sm,
+                color: c.textSecondary,
+              ),
+              const SizedBox(width: Space.xs),
+              Text(
+                'Available to spend',
+                style: t.labelLarge?.copyWith(color: c.textSecondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.sm),
+          MoneyText(vm.availableToSpend, size: MoneySize.hero),
+          const SizedBox(height: Space.xs),
+          Text('Cash, e-wallets and bank accounts', style: t.bodySmall),
+          const SizedBox(height: Space.xl),
+          StatGroup(
+            items: [
+              StatItem('Net worth', vm.netWorth),
+              StatItem('Owed on cards & loans', vm.owed),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shortcuts into the add screen, preset to the transaction type.
+class _QuickActions extends StatelessWidget {
+  const _QuickActions();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    return Row(
+      spacing: Space.md,
       children: [
-        StatTile(
-          label: 'Available to spend',
-          value: vm.availableToSpend,
-          icon: Symbols.account_balance_wallet_rounded,
-          large: true,
-          caption: 'Cash, e-wallets and bank accounts',
+        _QuickAction(
+          icon: Symbols.remove_rounded,
+          label: 'Expense',
+          semanticLabel: 'Add expense',
+          tint: c.primary,
+          kind: TxKind.expense,
         ),
-        const SizedBox(height: Space.lg),
-        StatGroup(
-          items: [
-            StatItem('Net worth', vm.netWorth),
-            StatItem('Owed on cards & loans', vm.owed),
-          ],
+        _QuickAction(
+          icon: Symbols.add_rounded,
+          label: 'Income',
+          semanticLabel: 'Add income',
+          tint: c.success,
+          kind: TxKind.income,
+        ),
+        _QuickAction(
+          icon: Symbols.swap_horiz_rounded,
+          label: 'Transfer',
+          semanticLabel: 'Add transfer',
+          tint: c.primary,
+          kind: TxKind.transfer,
         ),
       ],
-    ),
-  );
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    required this.icon,
+    required this.label,
+    required this.semanticLabel,
+    required this.tint,
+    required this.kind,
+  });
+
+  final IconData icon;
+  final String label;
+  final String semanticLabel;
+  final Color tint;
+  final TxKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        label: semanticLabel,
+        excludeSemantics: true,
+        child: Material(
+          color: c.surface,
+          borderRadius: Radii.mdAll,
+          child: InkWell(
+            borderRadius: Radii.mdAll,
+            onTap: () => context.push(addTransactionLocation(kind)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Space.md),
+              child: Column(
+                children: [
+                  CategoryIcon(icon, tint: tint),
+                  const SizedBox(height: Space.xs),
+                  Text(label, style: Theme.of(context).textTheme.labelMedium),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ThisMonthCard extends StatelessWidget {
@@ -139,39 +272,73 @@ class _ThisMonthCard extends StatelessWidget {
   final DashboardViewModel vm;
 
   @override
-  Widget build(BuildContext context) => SectionCard(
-    title: 'This month',
-    trailing: Text(
-      monthLabel(vm.today.year, vm.today.month),
-      style: Theme.of(context).textTheme.bodySmall,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        StatGroup(
-          items: [
-            StatItem('Money in', vm.monthIncome, role: MoneyRole.income),
-            StatItem('Spent', vm.monthExpenses, role: MoneyRole.expense),
-            StatItem(
-              'Cash flow',
-              vm.monthNet,
-              role: vm.monthNet.isNegative
-                  ? MoneyRole.problem
-                  : MoneyRole.balance,
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    final net = vm.monthNet;
+    final overspent = net.isNegative;
+    return SectionCard(
+      title: 'This month',
+      trailing: Text(
+        monthLabel(vm.today.year, vm.today.month),
+        style: t.bodySmall,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StatGroup(
+            items: [
+              StatItem('Money in', vm.monthIncome, role: MoneyRole.income),
+              StatItem('Spent', vm.monthExpenses, role: MoneyRole.expense),
+            ],
+          ),
+          const SizedBox(height: Space.md),
+          // The month's result, said in words as well as colour.
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.md,
+              vertical: Space.sm,
             ),
-          ],
-        ),
-        const SizedBox(height: Space.lg),
-        Text('Where it went', style: Theme.of(context).textTheme.labelMedium),
-        const SizedBox(height: Space.sm),
-        CategoryBreakdownBar(
-          slices: [
-            for (final s in vm.spendingByCategory) (s.category, s.amount),
-          ],
-        ),
-      ],
-    ),
-  );
+            decoration: BoxDecoration(
+              color: c.surfaceMuted,
+              borderRadius: Radii.smAll,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  overspent
+                      ? Symbols.trending_down_rounded
+                      : Symbols.trending_up_rounded,
+                  size: IconSizes.md,
+                  color: overspent ? c.error : c.success,
+                ),
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  child: Text(
+                    overspent ? 'Spent more than came in' : 'Cash flow',
+                    style: t.bodyMedium,
+                  ),
+                ),
+                MoneyText(
+                  net,
+                  size: MoneySize.title,
+                  role: overspent ? MoneyRole.problem : MoneyRole.balance,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.lg),
+          Text('Where it went', style: t.labelMedium),
+          const SizedBox(height: Space.sm),
+          CategoryBreakdownBar(
+            slices: [
+              for (final s in vm.spendingByCategory) (s.category, s.amount),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _AccountCard extends StatelessWidget {
@@ -334,7 +501,7 @@ class _UpcomingCard extends StatelessWidget {
         for (final b in vm.upcoming)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(categoryIcon(b.icon)),
+            leading: CategoryIcon(categoryIcon(b.icon)),
             title: Text(b.title),
             subtitle: Text(
               '${shortDate(b.dueOn)} · ${relativeDays(b.dueOn, vm.today)}',
