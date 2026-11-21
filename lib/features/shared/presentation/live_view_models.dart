@@ -109,10 +109,10 @@ TransactionListItem listItemOf(Activity a) {
     kind: kind,
     note: a.memo,
     editable:
-        categories.length <= 1 &&
-        (a.type == TransactionType.expense ||
-            a.type == TransactionType.income ||
-            a.type == TransactionType.transfer),
+        a.type == TransactionType.expense ||
+        a.type == TransactionType.income ||
+        a.type == TransactionType.refund ||
+        a.type == TransactionType.transfer,
   );
 }
 

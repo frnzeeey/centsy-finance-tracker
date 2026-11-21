@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** Phase 3, M3.2 transactions in progress (M3.2a done). M3.1 complete; the UI/UX redesign is complete (R1–R7).
+**Current phase:** Phase 3, M3.2 transactions in progress (M3.2a and M3.2b done). M3.1 complete; the UI/UX redesign is complete (R1–R7).
 
 ## Completed
 
@@ -270,8 +270,17 @@ Verified 2026-11-21.
 - On device: startup check on the real encrypted database: no banner; data recorded earlier still present.
 - Gate: engine 206 + app 411 tests; app coverage 94.2%.
 
+### M3.2b — Splits and refunds ✅
+Verified 2026-11-21.
+- **Splits** (expenses and income): Split turns the category into lines of category + amount (compact `AmountInput`), with add/remove (at least two) and a live status: "Left to assign ₱x", "Over by ₱x" (problem colour) or "All assigned". Saving requires every line complete and the lines to equal the total ("The lines add up to ₱700.00; the total is ₱1,000.00"). "Use one category" goes back. Saved as one transaction with one posting per line; a saved split reopens split in the editor. Categories of every line (subcategories included) stay as they are while editing.
+- **Refunds**: an expense's details offer "Record a refund", which opens the form in refund mode: no type switcher, a header "Money back for Shopee · Nov 18 · ₱1,899.00", prefilled account, category (or split lines), amount and payee, "Refunded to". Partial refunds are allowed; more than the original is refused in the form (the ledger itself only checks that the target is a live expense). Saved as a `RefundDraft` linked to the expense; refunds can be edited too. `Activity` now carries `refundOfId`.
+- Shared "All categories" sheet (`showCategorySheet`) for the main picker and split lines.
+- Tests: 6 (split saved as two postings with live status, incomplete and unbalanced lines refused, a saved split reopens split, refund prefilled and linked, refund cap, refunds offered only for expenses).
+- On device: split editor at phone size (first line takes the chosen category, status follows the total).
+- Gate: engine 206 + app 417 tests; app coverage 94.3%.
+
 ## In progress
-- M3.2 transactions: M3.2a done (edit, delete + undo, payee, startup data check). Next M3.2b (splits, refunds from an expense), then M3.2c (paging for long histories, desktop table, 50k scroll test).
+- M3.2 transactions: M3.2a and M3.2b done (edit, delete + undo, payee, startup data check; splits, refunds). Next M3.2c (paging for long histories, desktop table, 50k scroll test).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

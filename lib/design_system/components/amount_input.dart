@@ -55,10 +55,15 @@ class AmountInput extends StatefulWidget {
     this.label,
     this.autofocus = false,
     this.controller,
+    this.compact = false,
     super.key,
   });
 
   final Currency currency;
+
+  /// Body-size figures for amounts inside rows (split lines); the default
+  /// is the large display size of a screen's main amount.
+  final bool compact;
   final ValueChanged<Money?> onChanged;
   final Money? initialValue;
   final String? label;
@@ -101,6 +106,7 @@ class _AmountInputState extends State<AmountInput> {
   Widget build(BuildContext context) {
     final t = context.centsyText;
     final c = context.centsy;
+    final style = widget.compact ? t.moneyTitle : t.moneyDisplay;
     return TextField(
       controller: _controller,
       autofocus: widget.autofocus,
@@ -108,16 +114,18 @@ class _AmountInputState extends State<AmountInput> {
         decimal: widget.currency.exponent > 0,
       ),
       inputFormatters: [_formatter],
-      style: t.moneyDisplay,
+      style: style,
       textAlign: TextAlign.end,
       decoration: InputDecoration(
         labelText: widget.label,
         hintText: widget.currency.exponent == 0
             ? '0'
             : '0.${'0' * widget.currency.exponent}',
-        hintStyle: t.moneyDisplay.copyWith(color: c.textSecondary),
+        hintStyle: style.copyWith(color: c.textSecondary),
         prefixText: '${widget.currency.symbol} ',
-        prefixStyle: t.moneyTitle.copyWith(color: c.textSecondary),
+        prefixStyle: (widget.compact ? t.moneyBody : t.moneyTitle).copyWith(
+          color: c.textSecondary,
+        ),
       ),
       onChanged: (text) => widget.onChanged(_formatter.parse(text)),
     );

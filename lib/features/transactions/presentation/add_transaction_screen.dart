@@ -9,7 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../ledger/data/activity_query_repository.dart';
-import '../../shared/presentation/live_view_models.dart' show txKindOf;
+import '../../shared/presentation/live_view_models.dart'
+    show listItemOf, txKindOf;
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/view_models.dart';
 import '../../shared/presentation/widgets.dart';
@@ -27,11 +28,13 @@ TxKind addKindFromQuery(String? value) => switch (value) {
   _ => TxKind.expense,
 };
 
-/// New transaction, or editing an existing one ([transactionId]).
+/// New transaction, editing an existing one ([transactionId]), or a
+/// refund of an expense ([refundOfId]).
 class AddTransactionScreen extends ConsumerWidget {
   const AddTransactionScreen({
     this.initialKind = TxKind.expense,
     this.transactionId,
+    this.refundOfId,
     super.key,
   });
 
@@ -41,10 +44,14 @@ class AddTransactionScreen extends ConsumerWidget {
   /// The transaction to edit; null for a new one.
   final String? transactionId;
 
+  /// The expense being refunded (a new refund).
+  final String? refundOfId;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final id = transactionId;
+    final id = transactionId ?? refundOfId;
     if (id == null) return _TransactionForm(initialKind: initialKind);
+    final refund = refundOfId != null;
     return ref
         .watch(activityByIdProvider(id))
         .when(
@@ -59,6 +66,8 @@ class AddTransactionScreen extends ConsumerWidget {
                     ),
                   ),
                 )
+              : refund
+              ? _TransactionForm(initialKind: TxKind.refund, refundOf: a)
               : _TransactionForm(initialKind: txKindOf(a.type), existing: a),
           loading: () => Scaffold(
             appBar: AppBar(title: const Text('Edit transaction')),
@@ -79,19 +88,37 @@ class AddTransactionScreen extends ConsumerWidget {
 }
 
 class _TransactionForm extends ConsumerStatefulWidget {
-  const _TransactionForm({required this.initialKind, this.existing});
+  const _TransactionForm({
+    required this.initialKind,
+    this.existing,
+    this.refundOf,
+  });
 
   final TxKind initialKind;
   final Activity? existing;
 
+  /// For a new refund: the expense it refunds.
+  final Activity? refundOf;
+
   @override
   ConsumerState<_TransactionForm> createState() => _TransactionFormState();
+}
+
+/// One line of a split: a category and its share of the total.
+final class _SplitLine {
+  _SplitLine({this.categoryId, this.amount});
+  String? categoryId;
+  Money? amount;
+  final key = UniqueKey();
 }
 
 class _TransactionFormState extends ConsumerState<_TransactionForm> {
   late TxKind _kind = widget.initialKind;
   Money? _amount;
   String? _categoryId;
+
+  /// Split lines; null when the transaction has a single category.
+  List<_SplitLine>? _lines;
 
   /// Chosen account; until the user picks, the first spendable one.
   String? _accountId;
@@ -103,20 +130,45 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
   var _saving = false;
 
   bool get _isEdit => widget.existing != null;
+  bool get _isRefund => _kind == TxKind.refund;
+
+  /// The expense a refund refunds: given for a new refund, looked up for
+  /// an edited one.
+  Activity? get _refundOf {
+    final given = widget.refundOf;
+    if (given != null) return given;
+    final id = widget.existing?.refundOfId;
+    return id == null ? null : ref.watch(activityByIdProvider(id)).value;
+  }
+
+  /// Total of an expense or refund (its category lines).
+  static Money? _categoryTotal(Activity a) {
+    final lines = [
+      for (final e in a.entries)
+        if (e.categoryId != null) e.amount.abs,
+    ];
+    return lines.isEmpty ? null : Money.sum(lines, lines.first.currency);
+  }
 
   @override
   void initState() {
     super.initState();
-    final a = widget.existing;
+    // Prefill from the stored postings (debit-positive ledger amounts): the
+    // transaction being edited, or the expense being refunded.
+    final a = widget.existing ?? widget.refundOf;
     if (a == null) return;
-    // Prefill from the stored postings (debit-positive ledger amounts).
     final accounts = [
       for (final e in a.entries)
         if (e.accountId != null) e,
     ];
-    final category = a.entries.where((e) => e.categoryId != null).firstOrNull;
-    _date = a.occurredOn;
-    _note.text = a.memo ?? '';
+    final categories = [
+      for (final e in a.entries)
+        if (e.categoryId != null) e,
+    ];
+    if (widget.existing != null) {
+      _date = a.occurredOn;
+      _note.text = a.memo ?? '';
+    }
     _payee.text = a.payee ?? '';
     if (_kind == TxKind.transfer) {
       final from = accounts.where((e) => e.amount.isNegative).firstOrNull;
@@ -124,12 +176,30 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
       _accountId = from?.accountId;
       _toAccountId = to?.accountId;
       _amount = to?.amount.abs;
+      return;
+    }
+    _accountId = accounts.firstOrNull?.accountId;
+    _amount = _categoryTotal(a);
+    if (categories.length > 1) {
+      _lines = [
+        for (final e in categories)
+          _SplitLine(categoryId: e.categoryId, amount: e.amount.abs),
+      ];
     } else {
-      _accountId = accounts.firstOrNull?.accountId;
-      _categoryId = category?.categoryId;
-      _amount = category?.amount.abs;
+      _categoryId = categories.firstOrNull?.categoryId;
     }
   }
+
+  void _startSplit() => setState(() {
+    _lines = [_SplitLine(categoryId: _categoryId), _SplitLine()];
+    _errors.remove('category');
+  });
+
+  void _endSplit() => setState(() {
+    _categoryId = _lines?.firstOrNull?.categoryId ?? _categoryId;
+    _lines = null;
+    _errors.remove('category');
+  });
 
   @override
   void dispose() {
@@ -145,19 +215,122 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
   /// among them (a subcategory such as "Dining Out"), so editing shows
   /// it selected and never silently moves it to the parent.
   List<CategoryChoice> _withCurrent(List<CategoryChoice> choices) {
-    final id = _categoryId;
-    if (id == null || choices.any((c) => c.id == id)) return choices;
-    final row = ref.watch(categoriesByIdProvider).value?[id];
-    if (row == null || row.kind != _categoryKind) return choices;
+    // Every category in use: the single one, or each split line's.
+    final ids = {
+      ?_categoryId,
+      for (final l in _lines ?? const <_SplitLine>[]) ?l.categoryId,
+    };
+    final byId = ref.watch(categoriesByIdProvider).value ?? const {};
     return [
       ...choices,
-      CategoryChoice(
-        id: row.id,
-        name: row.name,
-        kind: row.kind,
-        icon: row.icon,
-      ),
+      for (final id in ids)
+        if (!choices.any((c) => c.id == id))
+          if (byId[id] case final row? when row.kind == _categoryKind)
+            CategoryChoice(
+              id: row.id,
+              name: row.name,
+              kind: row.kind,
+              icon: row.icon,
+            ),
     ];
+  }
+
+  /// One row per line (category, amount, remove), then what is left to
+  /// assign. The lines must add up to the total before saving.
+  Widget _splitEditor(
+    BuildContext context,
+    List<_SplitLine> lines,
+    Currency currency,
+  ) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    final choices = _withCurrent(
+      ref.watch(categoryChoicesProvider(_categoryKind)).value ?? const [],
+    );
+    final assigned = Money.sum(
+      lines.map((l) => l.amount).whereType<Money>(),
+      currency,
+    );
+    final left = (_amount ?? Money.zero(currency)) - assigned;
+    final format = MoneyFormatter();
+    final (status, color) = left.isZero
+        ? ('All assigned', c.success)
+        : left.isNegative
+        ? ('Over by ${format.format(-left)}', c.error)
+        : ('Left to assign ${format.format(left)}', c.textSecondary);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, line) in lines.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.sm),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: _LineCategoryButton(
+                    index: i,
+                    choice: choices
+                        .where((x) => x.id == line.categoryId)
+                        .firstOrNull,
+                    onTap: () async {
+                      final id = await showCategorySheet(
+                        context,
+                        choices,
+                        line.categoryId,
+                      );
+                      if (id != null) setState(() => line.categoryId = id);
+                    },
+                  ),
+                ),
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  flex: 4,
+                  child: AmountInput(
+                    key: line.key,
+                    compact: true,
+                    currency: currency,
+                    label: 'Amount',
+                    initialValue: line.amount,
+                    onChanged: (m) => setState(() => line.amount = m),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Remove line ${i + 1}',
+                  icon: const Icon(Symbols.close_rounded),
+                  onPressed: lines.length > 2
+                      ? () => setState(() => lines.remove(line))
+                      : null,
+                ),
+              ],
+            ),
+          ),
+        Row(
+          children: [
+            TextButton.icon(
+              onPressed: () => setState(() => lines.add(_SplitLine())),
+              icon: const Icon(Symbols.add_rounded),
+              label: const Text('Add a line'),
+            ),
+            const Spacer(),
+            Flexible(
+              child: Text(
+                status,
+                style: t.labelLarge?.copyWith(color: color),
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ],
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: _endSplit,
+            child: const Text('Use one category'),
+          ),
+        ),
+      ],
+    );
   }
 
   bool _validate(List<AccountSummary> accounts) {
@@ -175,8 +348,33 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
       } else if (from != null && to.balance.currency != from.balance.currency) {
         _errors['to'] = 'Transfers between currencies come in an update';
       }
+    } else if (_lines case final lines?) {
+      final complete = lines.every(
+        (l) => l.categoryId != null && (l.amount?.isPositive ?? false),
+      );
+      if (!complete) {
+        _errors['category'] = 'Each line needs a category and an amount';
+      } else if (_amount != null) {
+        final assigned = Money.sum(
+          lines.map((l) => l.amount!),
+          _amount!.currency,
+        );
+        if (assigned != _amount) {
+          _errors['category'] =
+              'The lines add up to ${MoneyFormatter().format(assigned)}; '
+              'the total is ${MoneyFormatter().format(_amount!)}';
+        }
+      }
     } else if (_categoryId == null) {
       _errors['category'] = 'Choose a category';
+    }
+    if (_isRefund && _errors['amount'] == null) {
+      final original = _refundOf == null ? null : _categoryTotal(_refundOf!);
+      if (original != null && _amount!.compareTo(original) > 0) {
+        _errors['amount'] =
+            "A refund can't be more than the original "
+            '${MoneyFormatter().format(original)}';
+      }
     }
     setState(() {});
     return _errors.isEmpty;
@@ -185,8 +383,21 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
   TransactionDraft _draft() {
     final note = _note.text.trim().isEmpty ? null : _note.text.trim();
     final payee = _payee.text.trim().isEmpty ? null : _payee.text.trim();
-    final lines = [CategoryLine(_categoryId ?? '', _amount!)];
+    final lines = switch (_lines) {
+      final split? => [
+        for (final l in split) CategoryLine(l.categoryId!, l.amount!),
+      ],
+      null => [CategoryLine(_categoryId ?? '', _amount!)],
+    };
     return switch (_kind) {
+      TxKind.refund => RefundDraft(
+        accountId: _accountId!,
+        lines: lines,
+        refundOfId: widget.refundOf?.id ?? widget.existing?.refundOfId,
+        occurredOn: _date,
+        payee: payee,
+        memo: note,
+      ),
       TxKind.income => IncomeDraft(
         accountId: _accountId!,
         lines: lines,
@@ -235,6 +446,7 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
         switch (_kind) {
           TxKind.income => 'Income saved',
           TxKind.transfer => 'Transfer saved',
+          TxKind.refund => 'Refund saved',
           _ => 'Expense saved',
         },
         tone: ToastTone.success,
@@ -347,29 +559,33 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SegmentedButton<TxKind>(
-                      segments: const [
-                        ButtonSegment(
-                          value: TxKind.expense,
-                          label: Text('Expense'),
-                        ),
-                        ButtonSegment(
-                          value: TxKind.income,
-                          label: Text('Income'),
-                        ),
-                        ButtonSegment(
-                          value: TxKind.transfer,
-                          label: Text('Transfer'),
-                        ),
-                      ],
-                      selected: {_kind},
-                      showSelectedIcon: false,
-                      onSelectionChanged: (s) => setState(() {
-                        _kind = s.first;
-                        _categoryId = null;
-                        _errors.clear();
-                      }),
-                    ),
+                    if (_isRefund)
+                      _RefundHeader(original: _refundOf)
+                    else
+                      SegmentedButton<TxKind>(
+                        segments: const [
+                          ButtonSegment(
+                            value: TxKind.expense,
+                            label: Text('Expense'),
+                          ),
+                          ButtonSegment(
+                            value: TxKind.income,
+                            label: Text('Income'),
+                          ),
+                          ButtonSegment(
+                            value: TxKind.transfer,
+                            label: Text('Transfer'),
+                          ),
+                        ],
+                        selected: {_kind},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (s) => setState(() {
+                          _kind = s.first;
+                          _categoryId = null;
+                          _lines = null;
+                          _errors.clear();
+                        }),
+                      ),
                     const SizedBox(height: Space.lg),
                     AmountInput(
                       key: ValueKey(currency),
@@ -377,7 +593,10 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                       label: 'Amount',
                       autofocus: !_isEdit,
                       initialValue: _amount,
-                      onChanged: (m) => _amount = m,
+                      // A split shows what is left to assign: keep it current.
+                      onChanged: (m) => _lines == null
+                          ? _amount = m
+                          : setState(() => _amount = m),
                     ),
                     if (_errors['amount'] != null)
                       _ErrorText(_errors['amount']!),
@@ -410,31 +629,42 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                         style: theme.textTheme.bodySmall,
                       ),
                     ] else ...[
-                      Text('Category', style: theme.textTheme.labelMedium),
-                      const SizedBox(height: Space.sm),
-                      _CategoryPicker(
-                        categories: categoriesByUse(
-                          ref.watch(transactionListProvider).value ?? const [],
-                          _withCurrent(
-                            ref
-                                    .watch(
-                                      categoryChoicesProvider(_categoryKind),
-                                    )
-                                    .value ??
-                                const [],
-                          ),
-                        ),
-                        selectedId: _categoryId,
-                        onSelected: (id) => setState(() {
-                          _categoryId = id;
-                          _errors.remove('category');
-                        }),
+                      Text(
+                        _lines == null ? 'Category' : 'Split between',
+                        style: theme.textTheme.labelMedium,
                       ),
+                      const SizedBox(height: Space.sm),
+                      if (_lines case final lines?)
+                        _splitEditor(context, lines, currency)
+                      else
+                        _CategoryPicker(
+                          categories: categoriesByUse(
+                            ref.watch(transactionListProvider).value ??
+                                const [],
+                            _withCurrent(
+                              ref
+                                      .watch(
+                                        categoryChoicesProvider(_categoryKind),
+                                      )
+                                      .value ??
+                                  const [],
+                            ),
+                          ),
+                          selectedId: _categoryId,
+                          onSelected: (id) => setState(() {
+                            _categoryId = id;
+                            _errors.remove('category');
+                          }),
+                        ),
                       if (_errors['category'] != null)
                         _ErrorText(_errors['category']!),
                       const SizedBox(height: Space.lg),
                       accountMenu(
-                        _kind == TxKind.income ? 'Into account' : 'Paid from',
+                        switch (_kind) {
+                          TxKind.income => 'Into account',
+                          TxKind.refund => 'Refunded to',
+                          _ => 'Paid from',
+                        },
                         _accountId,
                         (v) => setState(() => _accountId = v ?? _accountId),
                       ),
@@ -452,16 +682,16 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                           label: Text(dayLabel(_date, today)),
                           onPressed: _pickDate,
                         ),
-                        ActionChip(
-                          avatar: Icon(
-                            Symbols.call_split_rounded,
-                            size: 18,
-                            color: c.textSecondary,
+                        if (_kind != TxKind.transfer && _lines == null)
+                          ActionChip(
+                            avatar: Icon(
+                              Symbols.call_split_rounded,
+                              size: 18,
+                              color: c.textSecondary,
+                            ),
+                            label: const Text('Split'),
+                            onPressed: _startSplit,
                           ),
-                          label: const Text('Split'),
-                          onPressed: () =>
-                              showPrototypeNotice(context, 'Splitting'),
-                        ),
                       ],
                     ),
                     const SizedBox(height: Space.md),
@@ -563,38 +793,10 @@ class _CategoryPicker extends StatelessWidget {
     onTap: onTap,
   );
 
-  Future<void> _showAll(BuildContext context) => showCentsySheet<void>(
-    context: context,
-    glass: true,
-    isScrollControlled: true,
-    builder: (sheetContext) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                'All categories',
-                style: Theme.of(sheetContext).textTheme.titleMedium,
-              ),
-            ),
-            const SizedBox(height: Space.md),
-            CategoryGrid(
-              children: [
-                for (final cat in categories)
-                  _tile(cat, () {
-                    Navigator.of(sheetContext).pop();
-                    onSelected(cat.id);
-                  }),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
+  Future<void> _showAll(BuildContext context) async {
+    final id = await showCategorySheet(context, categories, selectedId);
+    if (id != null) onSelected(id);
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -635,4 +837,150 @@ class _ErrorText extends StatelessWidget {
       ).textTheme.bodySmall?.copyWith(color: context.centsy.error),
     ),
   );
+}
+
+/// Every category of [categories] in a glass sheet; returns the chosen id
+/// (null when dismissed).
+Future<String?> showCategorySheet(
+  BuildContext context,
+  List<CategoryChoice> categories,
+  String? selectedId,
+) => showCentsySheet<String>(
+  context: context,
+  glass: true,
+  isScrollControlled: true,
+  builder: (sheetContext) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              'All categories',
+              style: Theme.of(sheetContext).textTheme.titleMedium,
+            ),
+          ),
+          const SizedBox(height: Space.md),
+          CategoryGrid(
+            children: [
+              for (final cat in categories)
+                CategoryTile(
+                  icon: categoryIcon(cat.icon),
+                  label: cat.name,
+                  selected: cat.id == selectedId,
+                  onTap: () => Navigator.of(sheetContext).pop(cat.id),
+                ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  ),
+);
+
+/// Which expense a refund gives money back for.
+class _RefundHeader extends StatelessWidget {
+  const _RefundHeader({required this.original});
+
+  final Activity? original;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    final item = original == null ? null : listItemOf(original!);
+    return Container(
+      padding: const EdgeInsets.all(Space.md),
+      decoration: BoxDecoration(
+        color: tintContainer(c, c.success),
+        borderRadius: Radii.mdAll,
+      ),
+      child: Row(
+        children: [
+          CategoryIcon(Symbols.undo_rounded, tint: c.success),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Refund', style: t.titleSmall),
+                Text(
+                  item == null
+                      ? 'Money back for an expense'
+                      : 'Money back for ${item.title} · '
+                            '${shortDate(item.date)} · '
+                            '${MoneyFormatter().format(item.amount)}',
+                  style: t.bodySmall?.copyWith(color: c.textSecondary),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The category of one split line: its icon and name, tap to change.
+class _LineCategoryButton extends StatelessWidget {
+  const _LineCategoryButton({
+    required this.index,
+    required this.choice,
+    required this.onTap,
+  });
+
+  final int index;
+  final CategoryChoice? choice;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    final name = choice?.name;
+    return Semantics(
+      button: true,
+      label: 'Category for line ${index + 1}: ${name ?? 'not chosen'}',
+      excludeSemantics: true,
+      child: Material(
+        color: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: Radii.smAll,
+          side: BorderSide(color: c.borderStrong),
+        ),
+        child: InkWell(
+          customBorder: RoundedRectangleBorder(borderRadius: Radii.smAll),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: Heights.input),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.sm),
+              child: Row(
+                children: [
+                  CategoryIcon(
+                    categoryIcon(choice?.icon),
+                    tint: name == null ? c.textSecondary : null,
+                    size: 32,
+                  ),
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: Text(
+                      name ?? 'Category',
+                      style: t.bodyMedium?.copyWith(
+                        color: name == null ? c.textSecondary : c.textPrimary,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

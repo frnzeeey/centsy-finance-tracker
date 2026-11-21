@@ -53,6 +53,7 @@ final class Activity {
     required this.entries,
     this.payee,
     this.memo,
+    this.refundOfId,
   });
 
   final String id;
@@ -60,6 +61,9 @@ final class Activity {
   final CalendarDate occurredOn;
   final String? payee;
   final String? memo;
+
+  /// For refunds: the expense it refunds.
+  final String? refundOfId;
   final List<ActivityEntry> entries;
 }
 
@@ -117,7 +121,7 @@ class ActivityQueryRepository {
     int? limit,
   }) => _db
       .customSelect(
-        'SELECT t.id, t.type, t.occurred_on, t.payee, t.memo '
+        'SELECT t.id, t.type, t.occurred_on, t.payee, t.memo, t.refund_of_id '
         'FROM transactions t WHERE t.profile_id = ? AND t.deleted_at IS NULL '
         "AND t.status = 'posted' "
         '${accountId == null ? '' : 'AND EXISTS (SELECT 1 FROM ledger_entries e '
@@ -179,6 +183,7 @@ class ActivityQueryRepository {
           occurredOn: CalendarDate.parse(t.read<String>('occurred_on')),
           payee: t.read<String?>('payee'),
           memo: t.read<String?>('memo'),
+          refundOfId: t.read<String?>('refund_of_id'),
           entries: byTx[t.read<String>('id')] ?? const [],
         ),
     ];

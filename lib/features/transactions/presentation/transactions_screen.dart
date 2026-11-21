@@ -356,10 +356,11 @@ class TransactionDetails extends ConsumerWidget {
     }
   }
 
-  void _edit(BuildContext context) {
+  /// Opens [path] above everything, closing the sheet first on phones.
+  void _open(BuildContext context, String path) {
     final router = GoRouter.of(context);
     if (inSheet) Navigator.of(context).pop();
-    unawaited(router.push('/transactions/${item.id}/edit'));
+    unawaited(router.push(path));
   }
 
   @override
@@ -411,7 +412,8 @@ class TransactionDetails extends ConsumerWidget {
             if (item.editable) ...[
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => _edit(context),
+                  onPressed: () =>
+                      _open(context, '/transactions/${item.id}/edit'),
                   icon: const Icon(Symbols.edit_rounded),
                   label: const Text('Edit'),
                 ),
@@ -427,6 +429,18 @@ class TransactionDetails extends ConsumerWidget {
             ),
           ],
         ),
+        if (item.kind == TxKind.expense) ...[
+          const SizedBox(height: Space.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () =>
+                  _open(context, '/transactions/${item.id}/refund'),
+              icon: const Icon(Symbols.undo_rounded),
+              label: const Text('Record a refund'),
+            ),
+          ),
+        ],
       ],
     );
   }

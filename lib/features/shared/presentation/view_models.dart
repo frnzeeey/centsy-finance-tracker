@@ -69,8 +69,8 @@ class TransactionListItem {
   final TxKind kind;
   final String? note;
 
-  /// Whether it can be opened in the editor (expenses, income and
-  /// transfers with one category; splits and refunds arrive with M3.2b).
+  /// Whether it can be opened in the editor (expenses, income, refunds
+  /// and transfers, splits included; not opening balances or adjustments).
   final bool editable;
 }
 

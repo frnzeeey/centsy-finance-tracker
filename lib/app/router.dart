@@ -82,6 +82,13 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
       ),
     ),
     GoRoute(
+      path: '/transactions/:id/refund',
+      pageBuilder: (context, state) => MaterialPage(
+        fullscreenDialog: true,
+        child: AddTransactionScreen(refundOfId: state.pathParameters['id']),
+      ),
+    ),
+    GoRoute(
       path: '/data-check',
       builder: (context, state) => const DataCheckScreen(),
     ),
