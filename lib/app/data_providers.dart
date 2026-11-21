@@ -11,6 +11,7 @@ import '../features/accounts/application/account_service.dart';
 import '../features/accounts/data/account_repository.dart';
 import '../features/categories/data/category_repository.dart';
 import '../features/ledger/application/financial_summary_service.dart';
+import '../features/ledger/application/ledger_integrity_service.dart';
 import '../features/ledger/application/ledger_service.dart';
 import '../features/ledger/data/activity_query_repository.dart';
 import '../features/ledger/data/ledger_query_repository.dart';
@@ -168,4 +169,19 @@ final sessionProvider = AsyncNotifierProvider<SessionNotifier, Session>(
 /// The active profile. Only read below the startup gate, after onboarding.
 final profileIdProvider = Provider<String>(
   (ref) => ref.watch(sessionProvider).requireValue.profileId!,
+);
+
+final integrityServiceProvider = Provider<LedgerIntegrityService>(
+  (ref) => LedgerIntegrityService(ref.watch(dbProvider)),
+);
+
+/// The ledger check run once per app start, in the background (it never
+/// blocks the UI and never repairs anything). A failure is shown as a
+/// banner with details; the app stays usable (product decision,
+/// 2026-11-21) because every new write is validated on its own.
+final startupIntegrityProvider = FutureProvider<IntegrityReport>(
+  (ref) => ref
+      .watch(integrityServiceProvider)
+      .check(depth: IntegrityCheckDepth.ledgerOnly),
+  retry: _noRetry,
 );

@@ -161,3 +161,10 @@ List<CategorySlice> spendingSlices(
     ),
   ];
 }
+
+/// One live transaction (for the editor); null when it no longer exists.
+final activityByIdProvider = FutureProvider.family<Activity?, String>(
+  (ref, id) async => (await ref.watch(
+    allActivityProvider.future,
+  )).where((a) => a.id == id).firstOrNull,
+);

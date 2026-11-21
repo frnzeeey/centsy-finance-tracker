@@ -345,8 +345,23 @@ void showToast(
   ToastTone tone = ToastTone.info,
   String? actionLabel,
   VoidCallback? onAction,
+}) => showToastWith(
+  ScaffoldMessenger.of(context),
+  message,
+  tone: tone,
+  actionLabel: actionLabel,
+  onAction: onAction,
+);
+
+/// [showToast] on a messenger captured earlier, for feedback after the
+/// widget that asked has gone (e.g. a sheet closed before deleting).
+void showToastWith(
+  ScaffoldMessengerState messenger,
+  String message, {
+  ToastTone tone = ToastTone.info,
+  String? actionLabel,
+  VoidCallback? onAction,
 }) {
-  final messenger = ScaffoldMessenger.of(context);
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(

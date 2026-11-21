@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** Phase 3. **M3.1 complete** (onboarding, accounts and every screen on the encrypted database; first transaction in under 60 s, offline). Next: M3.2 transactions. The UI/UX redesign is complete (R1–R7).
+**Current phase:** Phase 3, M3.2 transactions in progress (M3.2a done). M3.1 complete; the UI/UX redesign is complete (R1–R7).
 
 ## Completed
 
@@ -260,8 +260,18 @@ Verified 2026-11-21.
 - **Test-tool hazard (not an app bug):** running `flutter test integration_test/... -d <device>` installs a debug build over the release build, which replaces the app and **wipes its data on that device** (data recorded earlier on the emulator was lost this way). Use a separate device or emulator for integration runs.
 - Gate: engine 206 + app 404 tests; app coverage 94.7%.
 
+### M3.2a — Edit, delete with undo, payee, startup data check ✅
+Verified 2026-11-21.
+- **Edit**: transaction details → Edit opens the Add form prefilled (`/transactions/:id/edit`) and saves with `LedgerService.edit` (validated and balanced like a new entry; reconciled transactions stay locked by the ledger). Editable now: expenses, income and transfers with one category. Opening balances, adjustments, refunds and splits are not opened in the editor (splits and refunds: M3.2b). A subcategory (e.g. "Dining Out") is shown selected while editing instead of being silently replaced by its parent (mutation-checked).
+- **Delete with undo**: Delete removes the transaction at once (soft delete) and the toast's Undo restores it; reconciled transactions are refused with a plain message. On phones the details sheet closes first (`showToastWith` keeps the toast working after it is gone).
+- **Payee**: optional "Payee or description" on Add/Edit; becomes the list title.
+- **Startup data check** (product decision 2026-11-21: banner, app stays usable): the ledger-only integrity check runs once per app start in the background. If it finds anything, the dashboard shows "Centsy found a problem in your data. Nothing was changed." with Details (`/data-check`): plain words per kind, counts, record ids for support (never amounts, payees or notes), copy and check again. It never repairs; new writes stay validated.
+- Tests: 7 (edit keeps the subcategory and updates everywhere, editor not offered for opening balances, delete + undo, payee title, healthy ledger shows no banner, a reported problem shows banner and details while figures stay usable, every kind has plain words).
+- On device: startup check on the real encrypted database: no banner; data recorded earlier still present.
+- Gate: engine 206 + app 411 tests; app coverage 94.2%.
+
 ## In progress
-- None. Next: M3.2 transactions (edit, delete with undo, splits, paging for long histories, desktop table).
+- M3.2 transactions: M3.2a done (edit, delete + undo, payee, startup data check). Next M3.2b (splits, refunds from an expense), then M3.2c (paging for long histories, desktop table, 50k scroll test).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
@@ -313,7 +323,7 @@ Verified 2026-11-21.
 - **Accounts can still be soft-deleted while they have live postings** at the SQL level (no trigger). The account API (M3.1a) now deletes only accounts no posting refers to (live or restorable) and offers archive otherwise, so the app cannot cause this; the SQL level still allows it, and the integrity checker flags violations (`postingToDeletedAccount`).
 - **Cross-profile postings are blocked by the engine and detected by the checker, but not by a trigger.** Acceptable with one local profile; revisit before household sharing.
 - Category merge (reassign postings, then delete) is not built. Used categories can only be archived. Planned with the category UI.
-- The integrity checker is not yet wired into start-up, backup, restore or upload. Start-up was planned for M3.1 but **not done**: it needs a decision on what the user sees if a check fails (and a time budget on large ledgers). Moved to M3.2; backup/restore stay in M3.8 and upload in Phase 5.
+- The integrity checker is not yet wired into backup, restore or upload. Start-up is done (M3.2a: background check, banner and details, app stays usable). Backup/restore stay in M3.8 and upload in Phase 5.
 - `Currencies` is a hard-coded list. Fine for now. Revisit if users need currencies outside it.
 
 ## Deferred decisions

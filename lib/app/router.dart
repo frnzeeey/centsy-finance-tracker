@@ -9,6 +9,7 @@ import '../features/accounts/presentation/account_form_screen.dart';
 import '../features/accounts/presentation/accounts_screens.dart';
 import '../features/budgets/presentation/budgets_screen.dart';
 import '../features/dashboard/presentation/dashboard_screen.dart';
+import '../features/settings/presentation/data_check_screen.dart';
 import '../features/transactions/presentation/add_transaction_screen.dart';
 import '../features/transactions/presentation/transactions_screen.dart';
 import 'destinations.dart';
@@ -72,6 +73,17 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
         fullscreenDialog: true,
         child: AccountFormScreen(accountId: state.pathParameters['id']),
       ),
+    ),
+    GoRoute(
+      path: '/transactions/:id/edit',
+      pageBuilder: (context, state) => MaterialPage(
+        fullscreenDialog: true,
+        child: AddTransactionScreen(transactionId: state.pathParameters['id']),
+      ),
+    ),
+    GoRoute(
+      path: '/data-check',
+      builder: (context, state) => const DataCheckScreen(),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => AdaptiveShell(shell: shell),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -129,7 +131,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                         Space.xl,
                         Space.xl,
                       ),
-                      child: TransactionDetails(item: t, today: today),
+                      child: TransactionDetails(
+                        item: t,
+                        today: today,
+                        inSheet: true,
+                      ),
                     ),
                   ),
                 );
@@ -309,18 +315,55 @@ class _DayHeader extends StatelessWidget {
 }
 
 /// Details of one transaction (pane on desktop, sheet on phones).
-class TransactionDetails extends StatelessWidget {
+class TransactionDetails extends ConsumerWidget {
   const TransactionDetails({
     required this.item,
     required this.today,
+    this.inSheet = false,
     super.key,
   });
 
   final TransactionListItem item;
   final CalendarDate today;
 
+  /// Shown in a bottom sheet (phones): actions close it first, so it never
+  /// shows a stale copy.
+  final bool inSheet;
+
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final ledger = ref.read(ledgerServiceProvider);
+    final profile = ref.read(profileIdProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    if (inSheet) Navigator.of(context).pop();
+    try {
+      await ledger.delete(profile, item.id);
+      if (!messenger.mounted) return;
+      showToastWith(
+        messenger,
+        'Transaction deleted',
+        actionLabel: 'Undo',
+        onAction: () => unawaited(ledger.restore(profile, item.id)),
+      );
+    } on LedgerValidationException catch (e) {
+      if (!messenger.mounted) return;
+      showToastWith(
+        messenger,
+        e.violation == LedgerViolation.reconciledLocked
+            ? "Reconciled transactions can't be deleted."
+            : "Couldn't delete it. Nothing was changed.",
+        tone: ToastTone.problem,
+      );
+    }
+  }
+
+  void _edit(BuildContext context) {
+    final router = GoRouter.of(context);
+    if (inSheet) Navigator.of(context).pop();
+    unawaited(router.push('/transactions/${item.id}/edit'));
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final role = switch (item.kind) {
       TxKind.expense => MoneyRole.expense,
@@ -365,17 +408,19 @@ class TransactionDetails extends StatelessWidget {
         const SizedBox(height: Space.lg),
         Row(
           children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => showPrototypeNotice(context, 'Editing'),
-                icon: const Icon(Symbols.edit_rounded),
-                label: const Text('Edit'),
+            if (item.editable) ...[
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _edit(context),
+                  icon: const Icon(Symbols.edit_rounded),
+                  label: const Text('Edit'),
+                ),
               ),
-            ),
-            const SizedBox(width: Space.md),
+              const SizedBox(width: Space.md),
+            ],
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => showPrototypeNotice(context, 'Deleting'),
+                onPressed: () => _delete(context, ref),
                 icon: const Icon(Symbols.delete_rounded),
                 label: const Text('Delete'),
               ),

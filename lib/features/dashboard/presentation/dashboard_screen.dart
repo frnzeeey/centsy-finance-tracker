@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
+import '../../settings/presentation/data_check_screen.dart';
 import '../../shared/presentation/account_style.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/view_models.dart';
@@ -67,6 +68,8 @@ class _DashboardBody extends StatelessWidget {
           );
           // Sections fade up once on first show, lightly staggered.
           final top = [
+            // Only when the startup check found a problem.
+            const DataCheckBanner(),
             Entrance(child: _HeroCard(vm)),
             groupGap,
             const Entrance(order: 1, child: _QuickActions()),

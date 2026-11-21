@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../ledger/data/activity_query_repository.dart';
+import '../../shared/presentation/live_view_models.dart' show txKindOf;
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/view_models.dart';
 import '../../shared/presentation/widgets.dart';
@@ -26,18 +27,68 @@ TxKind addKindFromQuery(String? value) => switch (value) {
   _ => TxKind.expense,
 };
 
-class AddTransactionScreen extends ConsumerStatefulWidget {
-  const AddTransactionScreen({this.initialKind = TxKind.expense, super.key});
+/// New transaction, or editing an existing one ([transactionId]).
+class AddTransactionScreen extends ConsumerWidget {
+  const AddTransactionScreen({
+    this.initialKind = TxKind.expense,
+    this.transactionId,
+    super.key,
+  });
 
   /// Preselected type (quick actions open it as income or transfer).
   final TxKind initialKind;
 
+  /// The transaction to edit; null for a new one.
+  final String? transactionId;
+
   @override
-  ConsumerState<AddTransactionScreen> createState() =>
-      _AddTransactionScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = transactionId;
+    if (id == null) return _TransactionForm(initialKind: initialKind);
+    return ref
+        .watch(activityByIdProvider(id))
+        .when(
+          data: (a) => a == null
+              ? Scaffold(
+                  appBar: AppBar(title: const Text('Edit transaction')),
+                  body: const Center(
+                    child: EmptyState(
+                      icon: Symbols.help_rounded,
+                      title: 'Transaction not found',
+                      message: 'It may have been deleted.',
+                    ),
+                  ),
+                )
+              : _TransactionForm(initialKind: txKindOf(a.type), existing: a),
+          loading: () => Scaffold(
+            appBar: AppBar(title: const Text('Edit transaction')),
+            body: const PageBody(child: SkeletonRows(count: 3)),
+          ),
+          error: (_, _) => Scaffold(
+            appBar: AppBar(title: const Text('Edit transaction')),
+            body: Center(
+              child: ErrorState(
+                title: "Couldn't load this transaction",
+                message: 'Your data is safe. Try again.',
+                onRetry: () => ref.invalidate(allActivityProvider),
+              ),
+            ),
+          ),
+        );
+  }
 }
 
-class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
+class _TransactionForm extends ConsumerStatefulWidget {
+  const _TransactionForm({required this.initialKind, this.existing});
+
+  final TxKind initialKind;
+  final Activity? existing;
+
+  @override
+  ConsumerState<_TransactionForm> createState() => _TransactionFormState();
+}
+
+class _TransactionFormState extends ConsumerState<_TransactionForm> {
   late TxKind _kind = widget.initialKind;
   Money? _amount;
   String? _categoryId;
@@ -47,17 +98,67 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   String? _toAccountId;
   late CalendarDate _date = ref.read(todayProvider);
   final _note = TextEditingController();
+  final _payee = TextEditingController();
   final _errors = <String, String>{};
   var _saving = false;
+
+  bool get _isEdit => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final a = widget.existing;
+    if (a == null) return;
+    // Prefill from the stored postings (debit-positive ledger amounts).
+    final accounts = [
+      for (final e in a.entries)
+        if (e.accountId != null) e,
+    ];
+    final category = a.entries.where((e) => e.categoryId != null).firstOrNull;
+    _date = a.occurredOn;
+    _note.text = a.memo ?? '';
+    _payee.text = a.payee ?? '';
+    if (_kind == TxKind.transfer) {
+      final from = accounts.where((e) => e.amount.isNegative).firstOrNull;
+      final to = accounts.where((e) => e.amount.isPositive).firstOrNull;
+      _accountId = from?.accountId;
+      _toAccountId = to?.accountId;
+      _amount = to?.amount.abs;
+    } else {
+      _accountId = accounts.firstOrNull?.accountId;
+      _categoryId = category?.categoryId;
+      _amount = category?.amount.abs;
+    }
+  }
 
   @override
   void dispose() {
     _note.dispose();
+    _payee.dispose();
     super.dispose();
   }
 
   CategoryKind get _categoryKind =>
       _kind == TxKind.income ? CategoryKind.income : CategoryKind.expense;
+
+  /// [choices] plus the transaction's current category when it is not
+  /// among them (a subcategory such as "Dining Out"), so editing shows
+  /// it selected and never silently moves it to the parent.
+  List<CategoryChoice> _withCurrent(List<CategoryChoice> choices) {
+    final id = _categoryId;
+    if (id == null || choices.any((c) => c.id == id)) return choices;
+    final row = ref.watch(categoriesByIdProvider).value?[id];
+    if (row == null || row.kind != _categoryKind) return choices;
+    return [
+      ...choices,
+      CategoryChoice(
+        id: row.id,
+        name: row.name,
+        kind: row.kind,
+        icon: row.icon,
+      ),
+    ];
+  }
 
   bool _validate(List<AccountSummary> accounts) {
     _errors.clear();
@@ -83,12 +184,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
   TransactionDraft _draft() {
     final note = _note.text.trim().isEmpty ? null : _note.text.trim();
+    final payee = _payee.text.trim().isEmpty ? null : _payee.text.trim();
     final lines = [CategoryLine(_categoryId ?? '', _amount!)];
     return switch (_kind) {
       TxKind.income => IncomeDraft(
         accountId: _accountId!,
         lines: lines,
         occurredOn: _date,
+        payee: payee,
         memo: note,
       ),
       TxKind.transfer => TransferDraft(
@@ -96,12 +199,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         toAccountId: _toAccountId!,
         amount: _amount!,
         occurredOn: _date,
+        payee: payee,
         memo: note,
       ),
       _ => ExpenseDraft(
         accountId: _accountId!,
         lines: lines,
         occurredOn: _date,
+        payee: payee,
         memo: note,
       ),
     };
@@ -113,6 +218,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     final ledger = ref.read(ledgerServiceProvider);
     final profile = ref.read(profileIdProvider);
     try {
+      final existing = widget.existing;
+      if (existing != null) {
+        await ledger.edit(profile, existing.id, _draft());
+        if (!mounted) return;
+        showToast(context, 'Changes saved', tone: ToastTone.success);
+        unawaited(Navigator.of(context).maybePop());
+        return;
+      }
       final id = await ledger.record(profile, _draft());
       if (!mounted) return;
       // The toast belongs to the screen underneath, so show it before
@@ -134,7 +247,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       setState(() => _saving = false);
       showToast(
         context,
-        "Couldn't save. Nothing was recorded; try again.",
+        _isEdit
+            ? "Couldn't save the changes. Nothing was changed; try again."
+            : "Couldn't save. Nothing was recorded; try again.",
         tone: ToastTone.problem,
       );
     }
@@ -208,7 +323,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('New transaction'),
+        title: Text(_isEdit ? 'Edit transaction' : 'New transaction'),
         leading: IconButton(
           icon: const Icon(Symbols.close_rounded),
           tooltip: 'Close',
@@ -260,11 +375,21 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                       key: ValueKey(currency),
                       currency: currency,
                       label: 'Amount',
-                      autofocus: true,
+                      autofocus: !_isEdit,
+                      initialValue: _amount,
                       onChanged: (m) => _amount = m,
                     ),
                     if (_errors['amount'] != null)
                       _ErrorText(_errors['amount']!),
+                    const SizedBox(height: Space.md),
+                    TextField(
+                      controller: _payee,
+                      decoration: const InputDecoration(
+                        labelText: 'Payee or description (optional)',
+                      ),
+                      maxLength: 200,
+                      textCapitalization: TextCapitalization.sentences,
+                    ),
                     const SizedBox(height: Space.lg),
                     if (_kind == TxKind.transfer) ...[
                       accountMenu(
@@ -290,10 +415,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                       _CategoryPicker(
                         categories: categoriesByUse(
                           ref.watch(transactionListProvider).value ?? const [],
-                          ref
-                                  .watch(categoryChoicesProvider(_categoryKind))
-                                  .value ??
-                              const [],
+                          _withCurrent(
+                            ref
+                                    .watch(
+                                      categoryChoicesProvider(_categoryKind),
+                                    )
+                                    .value ??
+                                const [],
+                          ),
                         ),
                         selectedId: _categoryId,
                         onSelected: (id) => setState(() {

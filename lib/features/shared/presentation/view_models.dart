@@ -52,6 +52,7 @@ class TransactionListItem {
     required this.amount,
     required this.kind,
     this.note,
+    this.editable = false,
   });
 
   final String id;
@@ -67,6 +68,10 @@ class TransactionListItem {
   final Money amount;
   final TxKind kind;
   final String? note;
+
+  /// Whether it can be opened in the editor (expenses, income and
+  /// transfers with one category; splits and refunds arrive with M3.2b).
+  final bool editable;
 }
 
 @immutable
