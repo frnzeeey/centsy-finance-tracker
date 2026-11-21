@@ -21,6 +21,9 @@ String dayLabel(CalendarDate date, CalendarDate today) {
 /// "Nov 25" style short date.
 String shortDate(CalendarDate date) => DateFormat('MMM d').format(_dt(date));
 
+/// "Mar 31, 2027".
+String longDate(CalendarDate date) => DateFormat('MMM d, y').format(_dt(date));
+
 /// "November 2026".
 String monthLabel(int year, int month) =>
     DateFormat('MMMM y').format(DateTime(year, month));

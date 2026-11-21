@@ -5,6 +5,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-22 M3.5b: Savings Goals screen. Goal cards with a progress ring and plain words ("₱4,000.00 a month until June 2027", "Reached", "Target date passed"), and a free-plan counter ("2 of 3 free goals", not enforced until Pro exists). Create goals that follow an account or that you set money aside for by hand; set aside, take back, mark done, archive and delete, all with undo. **M3.5 complete.**
 - 2026-11-22 M3.5a: schema v3 (`savings_goals`, `goal_allocations`): additive, backed up first, and tested to keep every earlier row. Also: the engine's `GoalCalculator` (share saved, per month to reach a target date, overdue), an `EntitlementService` stub (Free: 3 active goals, reported but not yet enforced), and `GoalRepository` (linked and set-aside goals, set aside / take back with undo, status, delete/restore).
 - 2026-11-22 M3.4c: overspend alerts. A save that takes a category over its limit says by how much ("Expense saved. Food is now ₱35.75 over budget."), and nearing 80 % gets a gentle warning. The dashboard shows a calm notice while any limit is over this month. **M3.4 complete.**
 - 2026-11-22 M3.4b: Budgets screen on real data, with a month switcher, ring and totals, status counts and a bar per category. A sheet sets, changes and removes limits, with Undo. The dashboard's Budgets card shows the month's most-used limits.

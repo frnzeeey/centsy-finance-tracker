@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart'
     show MediaQuery, MediaQueryData, RichText, TextScaler;
 
 import '../support/app_harness.dart';
+import '../support/sample_goals.dart';
 
 /// Accessibility sweep over every implemented screen (redesign R6):
 /// labelled, large-enough tap targets, and 200 % text without overflow.
@@ -22,6 +23,8 @@ const routes = [
   '/accounts',
   '/accounts/{bdo-card}',
   '/budgets',
+  '/goals',
+  '/goals/{goal}',
   '/add',
 ];
 
@@ -40,10 +43,17 @@ Future<void> pumpRoute(
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final app = await SeededApp.create();
+  // {goal}: the sample "Emergency fund" (set aside by hand, with history).
+  final goals = await seedSampleGoals(app);
   addTearDown(app.db.close);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: appOverrides(app.db, location: app.location(location)),
+      overrides: appOverrides(
+        app.db,
+        location: app.location(
+          location.replaceAll('{goal}', goals['Emergency fund']!),
+        ),
+      ),
       child: textScaler == null
           ? const CentsyApp()
           : MediaQuery(
@@ -153,6 +163,36 @@ void main() {
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       semantics.dispose();
     });
+
+    // The goal sheets (M3.5): new goal (following an account, so the
+    // account chips show) and set aside.
+    for (final (sheet, route, open, title) in [
+      ('new goal', '/goals', ['New goal', 'Follow an account'], 'BPI Savings'),
+      (
+        'set aside',
+        '/goals/{goal}',
+        ['Set aside'],
+        'Set aside for Emergency fund',
+      ),
+    ]) {
+      testWidgets('$device $sheet sheet: 200 % text, targets', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpRoute(tester, route, size, textScale: 2, textScaler: scaler);
+        for (final label in open) {
+          final f = find.byTooltip(label).evaluate().isNotEmpty
+              ? find.byTooltip(label)
+              : find.text(label).first;
+          await tester.ensureVisible(f);
+          await tester.tap(f);
+          await tester.pumpAndSettle();
+        }
+        expect(find.text(title), findsOneWidget, reason: 'sheet open');
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        semantics.dispose();
+      });
+    }
   }
 }
 

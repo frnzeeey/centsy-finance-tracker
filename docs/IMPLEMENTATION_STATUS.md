@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** Phase 3. **M3.1–M3.4 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine; monthly budgets with overspend alerts). Next: M3.5 savings goals. The UI/UX redesign is complete (R1–R7).
+**Current phase:** Phase 3. **M3.1–M3.5 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine; monthly budgets with overspend alerts; savings goals, linked or set aside). Next: M3.6 recurring transactions. The UI/UX redesign is complete (R1–R7).
 
 ## Completed
 
@@ -421,10 +421,32 @@ Verified 2026-11-22.
 - Gate: engine 231 + app 475 tests; app coverage 95.0%.
 - **First launch after this update:** existing installs upgrade v2 → v3 (or v1 → v3) automatically, after an encrypted backup.
 
+### M3.5b — Savings Goals screen ✅ (M3.5 complete)
+Verified 2026-11-22.
+- **Goals list** (`/goals`, replaces the placeholder):
+  - free-plan counter: "2 of 3 free goals"; when full, "Mark a goal done or archive it to free a slot."; above the limit (possible while it isn't enforced), "4 active goals. The free plan includes 3 active goals. Extra goals keep working for now.";
+  - one card per active goal: `GoalRing` (new design-system component, savings colour, percentage inside, a check once reached), saved of target, and where it stands in words, from the engine: "₱4,000.00 a month until June 2027", "Reached", "Target date passed (Oct 31, 2026)" or "₱8,000.00 to go"; then how it saves ("Follows BPI Savings" / "Set aside by hand");
+  - one, two or three columns by width; goals marked done and archived listed below.
+- **Goal detail** (`/goals/:id`): large ring, details (still to save, target date, needed a month), and:
+  - set-aside goals: Set aside / Take back sheets (amount, optional note) and a history, newest first. Taking back more than is set aside is not offered ("Only ₱18,000.00 is set aside."). The sheets say balances don't change;
+  - linked goals: explains that progress follows the account, with "Open account";
+  - once reached: "You reached your target", with Mark as done;
+  - edit (name, target, date; how it saves is fixed), and a menu: Mark as done, Archive, Make active again, Delete.
+- **Every change offers undo**: create, edit, set aside, take back, status changes and delete (restoring its set-asides). An undo that can't be done says so instead of failing silently (for example, undoing a set-aside that a later take-back depends on).
+- **Create sheet:** name, "Set aside" or "Follow an account" (only accounts you hold money in; the target takes that account's currency), target, optional date.
+- **Tests:**
+  - widget: 11 (list figures and words, first goal + undo, linked goal with a date, set aside / take back / history / undo, reaching the target, done / archive / reactivate, delete + undo, edit + undo, above the limit, enforced limit refused with a reason, unknown goal);
+  - unit: 2 (status wording, ring percentage);
+  - goldens: 5 (list phone light, 360 px dark, desktop; detail light and dark), reviewed;
+  - accessibility: the list and detail joined the sweep (labelled 48 dp tap targets; 200 % text, linear and non-linear, phone and desktop), plus the new-goal and set-aside sheets at 200 % text.
+
+  Mutation check: allowing a take-back above what is set aside fails the take-back test.
+- **Flaky test fixed (from M3.5a):** a data test failed about half the time. Its two set-asides got the same timestamp from the frozen test clock, so "newest first" fell back to random ids. The test clock now moves on between writes. The app is unaffected: real timestamps differ.
+- **Not done here:** no goals card on the dashboard (not in the roadmap; can be added later), and no icon picker (goals use the savings icon).
+- Gate: engine 231 + app 511 tests; app coverage 95.2%.
+
 ## In progress
-- M3.5b: the Savings Goals screen.
-  - Goals with ring, saved / target, per month needed or "Reached", and a free-plan counter ("2 of 3 free goals").
-  - Create and edit (linked to an account, or set aside by hand), set aside / take back with undo, mark done, archive, delete with undo.
+- Nothing. Next: M3.6 recurring transactions and reminders.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

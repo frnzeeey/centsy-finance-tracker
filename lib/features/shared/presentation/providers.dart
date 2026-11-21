@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/data_providers.dart';
 import '../../../core/database/centsy_database.dart';
 import '../../budgets/data/budget_repository.dart';
+import '../../entitlements/entitlement_service.dart';
+import '../../goals/data/goal_repository.dart';
+import '../../goals/presentation/goals_view_model.dart';
 import '../../ledger/data/activity_query_repository.dart';
 import 'live_view_models.dart';
 import 'view_models.dart';
@@ -116,6 +119,30 @@ final budgetMonthProvider = FutureProvider.family<BudgetsViewModel, (int, int)>(
     );
   },
 );
+
+/// Every live goal of the profile with what is saved (live: goals,
+/// set-asides and the ledger).
+final goalStatesProvider = StreamProvider<List<GoalState>>(
+  (ref) =>
+      ref.watch(goalRepositoryProvider).watch(ref.watch(profileIdProvider)),
+);
+
+/// The Goals screen: goals by status with today's figures and the plan's
+/// limit of active goals.
+final goalsViewModelProvider = FutureProvider<GoalsViewModel>(
+  (ref) async => goalsViewModelOf(
+    await ref.watch(goalStatesProvider.future),
+    today: ref.watch(todayProvider),
+    freeLimit: ref.watch(entitlementServiceProvider).limit(Feature.activeGoals),
+  ),
+);
+
+/// Set-asides and take-backs of one goal, newest first.
+final goalAllocationsProvider =
+    StreamProvider.family<List<GoalAllocation>, String>(
+      (ref, goalId) =>
+          ref.watch(goalRepositoryProvider).watchAllocations(goalId),
+    );
 
 /// Dashboard figures from the engine's balance sheet and cash flow
 /// (FinancialSummaryService), recomputed whenever the ledger changes.

@@ -9,6 +9,7 @@ import '../features/accounts/presentation/account_form_screen.dart';
 import '../features/accounts/presentation/accounts_screens.dart';
 import '../features/budgets/presentation/budgets_screen.dart';
 import '../features/dashboard/presentation/dashboard_screen.dart';
+import '../features/goals/presentation/goals_screen.dart';
 import '../features/settings/presentation/data_check_screen.dart';
 import '../features/transactions/presentation/add_transaction_screen.dart';
 import '../features/transactions/presentation/transactions_screen.dart';
@@ -20,7 +21,6 @@ import 'shell/placeholder_page.dart';
 /// (docs/MASTER_ROADMAP.md).
 const _milestones = {
   AppDestination.analytics: 'M3.7',
-  AppDestination.goals: 'M3.5',
   AppDestination.recurring: 'M3.6',
   AppDestination.settings: 'M3.9',
 };
@@ -37,6 +37,7 @@ Widget _sectionRoot(AppDestination d, GoRouterState state) => switch (d) {
   ),
   AppDestination.accounts => const AccountsScreen(),
   AppDestination.budgets => const BudgetsScreen(),
+  AppDestination.goals => const GoalsScreen(),
   _ => Builder(
     builder: (context) => PlaceholderPage(
       destination: d,
@@ -108,6 +109,12 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
                       builder: (context, state) => AccountDetailScreen(
                         accountId: state.pathParameters['id']!,
                       ),
+                    ),
+                  if (d == AppDestination.goals)
+                    GoRoute(
+                      path: ':id',
+                      builder: (context, state) =>
+                          GoalDetailScreen(goalId: state.pathParameters['id']!),
                     ),
                   if (d == AppDestination.settings)
                     GoRoute(

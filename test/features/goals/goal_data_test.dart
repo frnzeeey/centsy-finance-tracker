@@ -29,13 +29,18 @@ void main() {
     targetOn: CalendarDate(2027, 6, 30),
   );
 
-  Future<String> put(String goalId, int amount) => h.goals.allocate(
-    profileId: h.profile,
-    goalId: goalId,
-    amount: php(amount),
-    on: day,
-    note: '  payday  ',
-  );
+  // A second apart: history is newest first, and same-millisecond ids
+  // have no order.
+  Future<String> put(String goalId, int amount) {
+    h.clock.advance(const Duration(seconds: 1));
+    return h.goals.allocate(
+      profileId: h.profile,
+      goalId: goalId,
+      amount: php(amount),
+      on: day,
+      note: '  payday  ',
+    );
+  }
 
   group('set-aside goals', () {
     test('created active, nothing saved; set aside and take back', () async {

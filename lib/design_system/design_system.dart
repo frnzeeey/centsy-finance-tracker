@@ -14,6 +14,7 @@ export 'components/category_tile.dart';
 export 'components/feedback.dart';
 export 'components/filter_pills.dart';
 export 'components/glass.dart';
+export 'components/goal_ring.dart';
 export 'components/money_text.dart';
 export 'components/transaction_tile.dart';
 export 'components/wallet_card.dart';
