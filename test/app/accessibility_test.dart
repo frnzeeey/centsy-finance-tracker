@@ -123,6 +123,37 @@ void main() {
       });
     }
   }
+
+  // The budget limit sheet (M3.4): opened from a category, at 200 % text,
+  // with targets labelled and large enough.
+  for (final (device, size, scaler) in [
+    ('phone 360', const Size(360, 800), null),
+    ('phone 360 non-linear', const Size(360, 800), const AndroidLikeScaler()),
+  ]) {
+    testWidgets('$device budget limit sheet: 200 % text, targets', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpRoute(
+        tester,
+        '/budgets',
+        size,
+        textScale: 2,
+        textScaler: scaler,
+      );
+      final food = find.byWidgetPredicate(
+        (w) => w is BudgetProgressBar && w.label == 'Food',
+      );
+      await tester.ensureVisible(food);
+      await tester.tap(food);
+      await tester.pumpAndSettle();
+      expect(find.text('Food limit'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      semantics.dispose();
+    });
+  }
 }
 
 /// Screen-reader walk-through of the dashboard: headings in reading order

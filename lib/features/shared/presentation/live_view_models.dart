@@ -1,5 +1,7 @@
 import 'package:centsy_engine/centsy_engine.dart';
 
+import '../../../core/database/centsy_database.dart';
+import '../../budgets/data/budget_repository.dart';
 import '../../ledger/data/activity_query_repository.dart';
 import 'view_models.dart';
 
@@ -138,3 +140,52 @@ AccountDetailViewModel accountDetailOf(
   }
   return AccountDetailViewModel(accountSummaryOf(account, today), rows);
 }
+
+/// The Budgets screen's month from the engine's [progress] (null when there
+/// is no budget yet, or [month] is before it started). Lines are sorted by
+/// category name; categories deleted since keep their name.
+BudgetsViewModel budgetsViewModelOf({
+  required int year,
+  required int month,
+  required Currency baseCurrency,
+  required BudgetState? budget,
+  required BudgetProgress? progress,
+  required Map<String, CategoryRow> categories,
+}) {
+  final currency = budget?.currency ?? baseCurrency;
+  final lines =
+      [
+        for (final p in progress?.lines ?? const <BudgetLineProgress>[])
+          BudgetLine(
+            categoryId: p.line.categoryId,
+            category: categories[p.line.categoryId]?.name ?? 'Category',
+            icon: categories[p.line.categoryId]?.icon,
+            spent: p.spent,
+            limit: p.limit,
+            otherCurrencies: [
+              for (final m in p.otherCurrencies.parts.values)
+                if (!m.isZero) m,
+            ],
+          ),
+      ]..sort(
+        (a, b) => a.category.toLowerCase().compareTo(b.category.toLowerCase()),
+      );
+  return BudgetsViewModel(
+    year: year,
+    month: month,
+    currency: currency,
+    lines: lines,
+    totalLimit: progress?.totalLimit ?? Money.zero(currency),
+    totalSpent: progress?.totalSpent ?? Money.zero(currency),
+    hasBudget: budget != null && budget.lines.isNotEmpty,
+    startsOn: budget?.startsOn,
+  );
+}
+
+/// The dashboard's budget lines: the month's lines, most used first.
+List<BudgetLine> dashboardBudgetLines(BudgetsViewModel vm) => vm.beforeStart
+    ? const []
+    : ([...vm.lines]..sort((a, b) {
+        final byUse = b.usedBasisPoints.compareTo(a.usedBasisPoints);
+        return byUse != 0 ? byUse : a.category.compareTo(b.category);
+      }));

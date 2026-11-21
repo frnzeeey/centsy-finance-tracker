@@ -310,10 +310,4 @@ abstract final class SampleData {
     }
     return AccountDetailViewModel(account, rows);
   }
-
-  static BudgetsViewModel budgetsFor(int year, int month) => BudgetsViewModel(
-    year: year,
-    month: month,
-    lines: year == 2026 && month == 11 ? budgets : const [],
-  );
 }

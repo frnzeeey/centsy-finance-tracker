@@ -349,8 +349,34 @@ Verified 2026-11-21.
 - **First launch after this update:** existing installs (your Windows and emulator data) upgrade to v2 automatically. An encrypted backup is written to `backups/` first.
 - **Not kept:** a history of limits. Changing a limit also changes how past months are shown.
 
+### M3.4b — Budgets screen and dashboard section ✅
+Verified 2026-11-22.
+- **Budgets screen** (replaces the "on the way" placeholder; the R5 prototype layout, now on real data):
+  - a month switcher;
+  - a summary: ring with the share used, Budgeted / Spent / Left (or Over), and status counts ("1 over · 4 on track");
+  - one bar per limited category, sorted by name; spending in other currencies is shown under its bar, not counted;
+  - summary and categories side by side from 900 px.
+- **Before the budget starts:** earlier months say "No budget for October 2026 · Your budget starts in November 2026." A new user sees "Plan your month" with "Set a limit".
+- **Limit sheet:**
+  - "Add limit" picks a top-level expense category; categories that already have a limit aren't offered. Then enter the monthly amount.
+  - Tapping a category's bar changes or removes its limit.
+  - The sheet names the subcategories a limit includes ("Includes Groceries, Dining Out") and says refunds reduce spending.
+  - Every save and removal shows a toast with Undo; errors are plain sentences.
+  - Limits are set on top-level categories only in the UI; the data layer also supports subcategory limits.
+- **Dashboard:** the Budgets card shows this month's limits, most used first (3 on phones, 4 on wider screens). It stays hidden until a limit exists.
+- **Live:** figures recompute on every ledger or budget change (tested: a new expense updates its bar at once).
+- **Bugs found by the tests and fixed:**
+  - editing a limit lost the list of subcategories it includes;
+  - Undo used the closed sheet's state and threw.
+- **Sample data:** `SeededApp` now sets the sample limits through `BudgetRepository`.
+- **Goldens regenerated and reviewed:**
+  - Budgets screen on phone (dark) and desktop;
+  - dashboards with the Budgets card.
+- **Tests:** 7 widget tests (month figures checked against the engine, before-start, add + undo, change + status counts + undo, remove + undo, live update, first limit for a new user), plus an accessibility test for the limit sheet (200 % text, linear and non-linear; tap targets).
+- Gate: engine 220 + app 451 tests; app coverage 95.0%.
+
 ## In progress
-- M3.4b: the Budgets screen (set, change and remove limits per category, progress for any month) and the dashboard's budget section. Then M3.4c: overspend alerts (in-app).
+- M3.4c: overspend alerts (in-app). A toast when a save takes a category over its limit, and a calm notice on the dashboard while any limit is over. System notifications come with reminders (M3.6).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

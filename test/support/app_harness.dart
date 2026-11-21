@@ -5,6 +5,7 @@ import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
 import 'package:centsy_finance_tracker/core/database/encrypted_database.dart';
 import 'package:centsy_finance_tracker/features/accounts/application/account_service.dart';
 import 'package:centsy_finance_tracker/features/accounts/data/account_repository.dart';
+import 'package:centsy_finance_tracker/features/budgets/data/budget_repository.dart';
 import 'package:centsy_finance_tracker/features/categories/data/category_repository.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
 import 'package:centsy_finance_tracker/features/ledger/data/ledger_repository.dart';
@@ -145,6 +146,16 @@ final class SeededApp {
         ),
         TxKind.balance => throw UnsupportedError('no sample balance entries'),
       });
+    }
+    // The sample month's budget (SampleData.budgets limits).
+    final budgets = BudgetRepository(db, clock: clock, ids: ids);
+    for (final b in SampleData.budgets) {
+      await budgets.setLimit(
+        profileId: profile,
+        categoryId: categoryIds[b.category]!,
+        limit: b.limit,
+        today: SampleData.today,
+      );
     }
     await SettingsRepository(
       db,

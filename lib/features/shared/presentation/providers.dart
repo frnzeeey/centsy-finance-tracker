@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../core/database/centsy_database.dart';
+import '../../budgets/data/budget_repository.dart';
 import '../../ledger/data/activity_query_repository.dart';
 import 'live_view_models.dart';
 import 'view_models.dart';
@@ -84,6 +85,38 @@ final categoriesByIdProvider = StreamProvider<Map<String, CategoryRow>>(
 /// How many categories "Where it went" names before grouping the rest.
 const breakdownSlices = 4;
 
+/// The profile's budget and its lines (null before the first limit).
+final budgetStateProvider = StreamProvider<BudgetState?>(
+  (ref) =>
+      ref.watch(budgetRepositoryProvider).watch(ref.watch(profileIdProvider)),
+);
+
+/// One month of the budget, from the engine's [BudgetCalculator]
+/// (BudgetProgressService), recomputed whenever the ledger or the budget
+/// changes.
+final budgetMonthProvider = FutureProvider.family<BudgetsViewModel, (int, int)>(
+  (ref, yearMonth) async {
+    final (year, month) = yearMonth;
+    final profile = ref.watch(profileIdProvider);
+    // Account balances change with every posting: re-run on ledger writes.
+    await ref.watch(accountStatesProvider.future);
+    final budget = await ref.watch(budgetStateProvider.future);
+    final categories = await ref.watch(categoriesByIdProvider.future);
+    final base = await ref.watch(baseCurrencyProvider.future);
+    final progress = await ref
+        .read(budgetProgressServiceProvider)
+        .progress(profile, budget, DatePeriod.month(year, month));
+    return budgetsViewModelOf(
+      year: year,
+      month: month,
+      baseCurrency: base,
+      budget: budget,
+      progress: progress,
+      categories: categories,
+    );
+  },
+);
+
 /// Dashboard figures from the engine's balance sheet and cash flow
 /// (FinancialSummaryService), recomputed whenever the ledger changes.
 final dashboardLiveProvider = FutureProvider<DashboardViewModel>((ref) async {
@@ -94,6 +127,9 @@ final dashboardLiveProvider = FutureProvider<DashboardViewModel>((ref) async {
   final recent = await ref.watch(recentActivityProvider.future);
   final categories = await ref.watch(categoriesByIdProvider.future);
   final currency = await ref.watch(baseCurrencyProvider.future);
+  final budgets = await ref.watch(
+    budgetMonthProvider((today.year, today.month)).future,
+  );
   final summary = ref.read(financialSummaryProvider);
   final sheet = await summary.balanceSheet(profile, asOf: today);
   final flow = await summary.cashFlow(
@@ -117,9 +153,9 @@ final dashboardLiveProvider = FutureProvider<DashboardViewModel>((ref) async {
       for (final a in accounts)
         if (!a.isArchived) a,
     ],
-    // Budgets (M3.4) and bills (M3.6) have no data source yet: their
-    // dashboard sections stay hidden until they do.
-    budgets: const [],
+    budgets: dashboardBudgetLines(budgets),
+
+    // Bills (M3.6) have no data source yet: the section stays hidden.
     upcoming: const [],
     recent: [for (final a in recent) listItemOf(a)],
     otherCurrencies: [

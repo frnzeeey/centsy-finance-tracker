@@ -74,6 +74,7 @@ class TransactionListItem {
   final bool editable;
 }
 
+/// One category's limit and its spending in a month.
 @immutable
 class BudgetLine {
   const BudgetLine({
@@ -81,12 +82,24 @@ class BudgetLine {
     required this.icon,
     required this.spent,
     required this.limit,
+    this.categoryId = '',
+    this.otherCurrencies = const [],
   });
 
+  final String categoryId;
   final String category;
-  final String icon;
+  final String? icon;
+
+  /// Net of refunds, subcategories included; in the budget's currency.
   final Money spent;
   final Money limit;
+
+  /// Spending in other currencies: shown, not counted against the limit.
+  final List<Money> otherCurrencies;
+
+  BudgetStatus get status => BudgetCalculator.statusOf(spent, limit);
+  int get usedBasisPoints =>
+      spent.isPositive ? BudgetCalculator.basisPoints(spent, limit) : 0;
 }
 
 @immutable
@@ -171,17 +184,37 @@ class AccountDetailViewModel {
   final List<RegisterRow> register;
 }
 
+/// The Budgets screen for one month.
 @immutable
 class BudgetsViewModel {
   const BudgetsViewModel({
     required this.year,
     required this.month,
+    required this.currency,
     required this.lines,
+    required this.totalLimit,
+    required this.totalSpent,
+    this.hasBudget = true,
+    this.startsOn,
   });
+
   final int year;
   final int month;
-  final List<BudgetLine> lines;
 
-  Money get totalLimit => Money.sum(lines.map((l) => l.limit), Currencies.php);
-  Money get totalSpent => Money.sum(lines.map((l) => l.spent), Currencies.php);
+  /// The budget's currency (the base currency before one exists).
+  final Currency currency;
+
+  /// By category name.
+  final List<BudgetLine> lines;
+  final Money totalLimit;
+  final Money totalSpent;
+
+  /// False until the first limit is set.
+  final bool hasBudget;
+
+  /// First day the budget applies; earlier months show no figures.
+  final CalendarDate? startsOn;
+
+  bool get beforeStart =>
+      startsOn != null && DatePeriod.month(year, month).end.isBefore(startsOn!);
 }

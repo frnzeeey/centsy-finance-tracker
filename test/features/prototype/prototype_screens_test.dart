@@ -148,9 +148,11 @@ void main() {
       expect(find.text('−₱7,314.75'), findsOneWidget);
       expect(find.textContaining('other currencies'), findsNothing);
       expect(find.text('Sample data'), findsNothing);
-      // No data source yet: hidden rather than faked.
+      // Bills have no data source yet: hidden rather than faked.
       expect(find.text('Coming up'), findsNothing);
-      expect(find.text('Budgets'), findsNothing);
+      // The month's budget, most used first.
+      expect(find.text('Budgets'), findsOneWidget);
+      expect(find.byType(BudgetProgressBar), findsNWidgets(3));
 
       await tester.tap(find.widgetWithText(Card, 'GCash'));
       await tester.pumpAndSettle();
@@ -365,16 +367,6 @@ void main() {
     testWidgets('unknown account shows a friendly empty state', (tester) async {
       await pumpAt(tester, '/accounts/nope', phone);
       expect(find.text('Account not found'), findsOneWidget);
-    });
-  });
-
-  group('budgets', () {
-    testWidgets('say plainly that budgets are coming (no fake figures)', (
-      tester,
-    ) async {
-      await pumpAt(tester, '/budgets', phone);
-      expect(find.text('Budgets are on the way'), findsOneWidget);
-      expect(find.byType(BudgetRing), findsNothing);
     });
   });
 
