@@ -75,7 +75,7 @@ void main() {
         ),
         (
           'transactions_desktop_light',
-          '/transactions?selected=t03',
+          '/transactions?selected={t03}',
           const Size(1280, 900),
           Brightness.light,
           null,

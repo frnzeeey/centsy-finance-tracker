@@ -30,6 +30,16 @@ Future<void> pumpApp(WidgetTester tester, {required bool reduced}) async {
   );
 }
 
+/// Zero-length frames until the dashboard has loaded its figures (the
+/// first frame its sections are on screen).
+Future<void> pumpUntilDashboard(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    if (find.byType(Entrance).evaluate().isNotEmpty) return;
+    await tester.pump(Duration.zero);
+  }
+  fail('dashboard never appeared');
+}
+
 double heroOpacity(WidgetTester tester) => tester
     .widget<FadeTransition>(
       find
@@ -100,7 +110,7 @@ void main() {
   group('normal motion', () {
     testWidgets('dashboard sections fade in, then rest', (tester) async {
       await pumpApp(tester, reduced: false);
-      await tester.pump(const Duration(milliseconds: 50));
+      await pumpUntilDashboard(tester);
       expect(heroOpacity(tester), lessThan(1));
       await tester.pump(maxMotion);
       expect(heroOpacity(tester), 1);
@@ -131,7 +141,7 @@ void main() {
   group('reduced motion', () {
     testWidgets('sections and pages appear at once', (tester) async {
       await pumpApp(tester, reduced: true);
-      await tester.pump();
+      await pumpUntilDashboard(tester);
       expect(heroOpacity(tester), 1);
       await tester.pumpAndSettle();
 

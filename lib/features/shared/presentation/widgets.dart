@@ -1,45 +1,9 @@
 import 'package:centsy_engine/centsy_engine.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
-import 'providers.dart';
 import 'view_models.dart';
-
-/// "Sample data" pill for app bars while screens show prototype data.
-class SampleDataTag extends ConsumerWidget {
-  const SampleDataTag({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(usingSampleDataProvider)) return const SizedBox.shrink();
-    final c = context.centsy;
-    return Padding(
-      padding: const EdgeInsets.only(right: Space.md),
-      child: Semantics(
-        label: 'Showing sample data',
-        excludeSemantics: true,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: Space.sm,
-            vertical: 4,
-          ),
-          decoration: BoxDecoration(
-            color: c.surfaceMuted,
-            borderRadius: Radii.smAll,
-          ),
-          child: Text(
-            'Sample data',
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: c.textSecondary),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 DateTime _dt(CalendarDate d) => DateTime(d.year, d.month, d.day);
 

@@ -5,6 +5,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-21 M3.1c: dashboard, Transactions and Add on the real database (Add saves expenses, income and transfers, with undo); honest empty states; first-transaction acceptance test (Windows 3.6 s, Android 6.2 s). **M3.1 complete.**
 - 2026-11-21 M3.1b: encrypted database opened at startup with a no-data-loss error screen; onboarding (currency, first account, starter categories; skippable, no sign-up); Accounts on the real database (live list, register, create/edit form, archive, delete when unused).
 - 2026-11-21 M3.1a: account service (create with opening balance atomically), edit/archive/delete-if-unused, live account and activity queries, settings repository.
 - 2026-11-21 Redesign R7: QA and functionality preservation report; scroll performance test (glass vs opaque, profile mode).
@@ -43,6 +44,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 - 2026-11-21 M1.0: Android application ID/namespace `com.example.centsy_finance_tracker` → `app.centsy` (placeholder, D-5). App label, Windows binary (`centsy.exe`), window title, and version resources renamed to Centsy. App version → 0.1.0+1.
 
 ### Removed
+- 2026-11-21 Sample data in the app (providers and "Sample data" tag); it remains as test fixtures only.
 - 2026-11-21 Redesign R1: Inter font files.
 - 2026-11-21 M1.1: Flutter counter template (`lib/main.dart`, `test/widget_test.dart`).
 - 2026-11-21 M1.0: unsupported platform folders `ios/`, `linux/`, `macos/`, `web/` (D-4).

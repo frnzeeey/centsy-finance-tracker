@@ -10,11 +10,12 @@ import 'package:centsy_finance_tracker/features/ledger/application/ledger_servic
 import 'package:centsy_finance_tracker/features/ledger/data/ledger_repository.dart';
 import 'package:centsy_finance_tracker/features/profile/data/profile_repository.dart';
 import 'package:centsy_finance_tracker/features/settings/data/settings_repository.dart';
-import 'package:centsy_finance_tracker/features/shared/presentation/sample_data.dart';
 import 'package:centsy_finance_tracker/features/shared/presentation/view_models.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+
+import 'sample_data.dart';
 
 /// The fixed "today" of the sample data (golden images stay stable).
 final sampleToday = SampleData.today;

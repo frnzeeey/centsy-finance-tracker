@@ -190,3 +190,70 @@ class ActivityQueryRepository {
     for (final v in CategoryKind.values) v.code: v,
   };
 }
+
+/// A category the user can pick, with the names of its children (whose
+/// use counts towards it).
+final class CategoryChoice {
+  const CategoryChoice({
+    required this.id,
+    required this.name,
+    required this.kind,
+    this.icon,
+    this.childNames = const [],
+  });
+
+  final String id;
+  final String name;
+  final CategoryKind kind;
+  final String? icon;
+  final List<String> childNames;
+}
+
+/// Live user categories (no system ones), for pickers and labels.
+extension CategoryQueries on ActivityQueryRepository {
+  /// Top-level, live, unarchived categories of [kind] in their sort order,
+  /// each with its children's names.
+  Stream<List<CategoryChoice>> watchCategoryChoices(
+    String profileId,
+    CategoryKind kind,
+  ) {
+    final db = _db;
+    return (db.select(db.categoryTable)..where(
+          (c) =>
+              c.profileId.equals(profileId) &
+              c.deletedAt.isNull() &
+              c.isArchived.equals(false) &
+              c.systemKey.isNull() &
+              c.kind.equalsValue(kind),
+        ))
+        .watch()
+        .map((rows) {
+          final top = [
+            for (final r in rows)
+              if (r.parentId == null) r,
+          ]..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+          return [
+            for (final t in top)
+              CategoryChoice(
+                id: t.id,
+                name: t.name,
+                kind: t.kind,
+                icon: t.icon,
+                childNames: [
+                  for (final r in rows)
+                    if (r.parentId == t.id) r.name,
+                ],
+              ),
+          ];
+        });
+  }
+
+  /// Every category of the profile by id (names for figures and lists).
+  Stream<Map<String, CategoryRow>> watchCategoriesById(String profileId) {
+    final db = _db;
+    return (db.select(db.categoryTable)
+          ..where((c) => c.profileId.equals(profileId)))
+        .watch()
+        .map((rows) => {for (final r in rows) r.id: r});
+  }
+}

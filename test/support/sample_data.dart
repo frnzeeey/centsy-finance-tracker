@@ -1,6 +1,5 @@
 import 'package:centsy_engine/centsy_engine.dart';
-
-import 'view_models.dart';
+import 'package:centsy_finance_tracker/features/shared/presentation/view_models.dart';
 
 Money _p(int minor) => Money(minor, Currencies.php);
 

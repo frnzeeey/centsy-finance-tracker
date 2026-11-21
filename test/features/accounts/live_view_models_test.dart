@@ -1,11 +1,11 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/features/ledger/data/activity_query_repository.dart';
 import 'package:centsy_finance_tracker/features/shared/presentation/live_view_models.dart';
-import 'package:centsy_finance_tracker/features/shared/presentation/sample_data.dart';
 import 'package:centsy_finance_tracker/features/shared/presentation/view_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/sample_data.dart';
 
 Money php(int minor) => Money(minor, Currencies.php);
 

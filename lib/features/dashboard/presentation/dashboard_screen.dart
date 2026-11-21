@@ -25,98 +25,119 @@ class DashboardScreen extends ConsumerWidget {
   static const groupGap = SizedBox(height: Space.md, width: Space.md);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final vm = ref.watch(dashboardProvider);
-    // Real accounts (M3.1): their cards link to real account pages.
-    final accounts = [
-      for (final a
-          in ref.watch(accountListProvider).value ?? const <AccountSummary>[])
-        if (!a.isArchived) a,
-    ];
-    return Scaffold(
-      appBar: AppBar(
-        title: const CentsyLogo(height: 22),
-        actions: const [SampleDataTag()],
-      ),
-      body: PageBody(
-        maxWidth: 1560,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            Widget column(List<Widget> children) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            );
-            // Sections fade up once on first show, lightly staggered.
-            final top = [
-              Entrance(child: _HeroCard(vm)),
-              groupGap,
-              const Entrance(order: 1, child: _QuickActions()),
-              sectionGap,
-              Entrance(order: 2, child: _ThisMonthCard(vm)),
-            ];
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(title: const CentsyLogo(height: 22)),
+    body: ref
+        .watch(dashboardLiveProvider)
+        .when(
+          data: _DashboardBody.new,
+          loading: () => const PageBody(child: SkeletonRows(count: 6)),
+          error: (_, _) => Center(
+            child: ErrorState(
+              title: "Couldn't load your figures",
+              message: 'Your data is safe. Try again.',
+              onRetry: () => ref.invalidate(dashboardLiveProvider),
+            ),
+          ),
+        ),
+  );
+}
 
-            if (box.maxWidth < 900) {
-              return column([
-                ...top,
-                sectionGap,
-                _AccountsStrip(accounts),
-                sectionGap,
-                _RecentCard(vm),
+class _DashboardBody extends StatelessWidget {
+  const _DashboardBody(this.vm);
+  final DashboardViewModel vm;
+
+  static const sectionGap = DashboardScreen.sectionGap;
+  static const groupGap = DashboardScreen.groupGap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accounts = vm.accounts;
+    // Sections without a data source yet (budgets M3.4, bills M3.6) stay
+    // hidden until they have something to show.
+    final hasBudgets = vm.budgets.isNotEmpty;
+    final hasUpcoming = vm.upcoming.isNotEmpty;
+    return PageBody(
+      maxWidth: 1560,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          Widget column(List<Widget> children) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          );
+          // Sections fade up once on first show, lightly staggered.
+          final top = [
+            Entrance(child: _HeroCard(vm)),
+            groupGap,
+            const Entrance(order: 1, child: _QuickActions()),
+            sectionGap,
+            Entrance(order: 2, child: _ThisMonthCard(vm)),
+          ];
+
+          if (box.maxWidth < 900) {
+            return column([
+              ...top,
+              sectionGap,
+              _AccountsStrip(accounts),
+              sectionGap,
+              _RecentCard(vm),
+              if (hasBudgets) ...[
                 sectionGap,
                 _BudgetsCard(vm.budgets.take(3).toList()),
-                sectionGap,
-                _UpcomingCard(vm),
-              ]);
-            }
-            if (box.maxWidth < 1150) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: column([...top, sectionGap, _RecentCard(vm)]),
-                  ),
-                  sectionGap,
-                  Expanded(
-                    flex: 2,
-                    child: column([
-                      _AccountsList(accounts),
-                      sectionGap,
-                      _BudgetsCard(vm.budgets.take(4).toList()),
-                      sectionGap,
-                      _UpcomingCard(vm),
-                    ]),
-                  ),
-                ],
-              );
-            }
-            // Three zones: overview · activity · accounts and plans.
+              ],
+              if (hasUpcoming) ...[sectionGap, _UpcomingCard(vm)],
+            ]);
+          }
+          if (box.maxWidth < 1150) {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(flex: 4, child: column(top)),
-                sectionGap,
                 Expanded(
-                  flex: 4,
-                  child: column([
-                    _RecentCard(vm),
-                    sectionGap,
-                    _UpcomingCard(vm),
-                  ]),
+                  flex: 3,
+                  child: column([...top, sectionGap, _RecentCard(vm)]),
                 ),
                 sectionGap,
                 Expanded(
-                  flex: 3,
+                  flex: 2,
                   child: column([
                     _AccountsList(accounts),
-                    sectionGap,
-                    _BudgetsCard(vm.budgets.take(4).toList()),
+                    if (hasBudgets) ...[
+                      sectionGap,
+                      _BudgetsCard(vm.budgets.take(4).toList()),
+                    ],
+                    if (hasUpcoming) ...[sectionGap, _UpcomingCard(vm)],
                   ]),
                 ),
               ],
             );
-          },
-        ),
+          }
+          // Three zones: overview · activity · accounts and plans.
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 4, child: column(top)),
+              sectionGap,
+              Expanded(
+                flex: 4,
+                child: column([
+                  _RecentCard(vm),
+                  if (hasUpcoming) ...[sectionGap, _UpcomingCard(vm)],
+                ]),
+              ),
+              sectionGap,
+              Expanded(
+                flex: 3,
+                child: column([
+                  _AccountsList(accounts),
+                  if (hasBudgets) ...[
+                    sectionGap,
+                    _BudgetsCard(vm.budgets.take(4).toList()),
+                  ],
+                ]),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -316,11 +337,17 @@ class _ThisMonthCard extends StatelessWidget {
           const SizedBox(height: Space.lg),
           Text('Where it went', style: t.labelMedium),
           const SizedBox(height: Space.sm),
-          CategoryBreakdownBar(
-            slices: [
-              for (final s in vm.spendingByCategory) (s.category, s.amount),
-            ],
-          ),
+          if (vm.spendingByCategory.isEmpty)
+            Text(
+              'Nothing spent yet this month.',
+              style: t.bodyMedium?.copyWith(color: c.textSecondary),
+            )
+          else
+            CategoryBreakdownBar(
+              slices: [
+                for (final s in vm.spendingByCategory) (s.category, s.amount),
+              ],
+            ),
         ],
       ),
     );
@@ -477,14 +504,26 @@ class _RecentCard extends StatelessWidget {
       child: const Text('See all'),
     ),
     padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.sm, Space.sm),
-    child: Column(
-      children: [
-        for (final t in vm.recent)
-          TransactionRow(
-            item: t,
-            onTap: () => context.go('/transactions?selected=${t.id}'),
+    child: vm.recent.isEmpty
+        ? EmptyState(
+            icon: Symbols.receipt_long_rounded,
+            title: 'No transactions yet',
+            message: 'Record what you spend or receive; it shows up here.',
+            action: FilledButton.icon(
+              onPressed: () =>
+                  context.push(addTransactionLocation(TxKind.expense)),
+              icon: const Icon(Symbols.add_rounded),
+              label: const Text('Add a transaction'),
+            ),
+          )
+        : Column(
+            children: [
+              for (final t in vm.recent)
+                TransactionRow(
+                  item: t,
+                  onTap: () => context.go('/transactions?selected=${t.id}'),
+                ),
+            ],
           ),
-      ],
-    ),
   );
 }

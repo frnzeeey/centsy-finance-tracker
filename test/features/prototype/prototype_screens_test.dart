@@ -3,7 +3,7 @@ import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:centsy_finance_tracker/features/budgets/presentation/budgets_screen.dart';
 import 'package:centsy_finance_tracker/features/categories/domain/default_categories.dart';
-import 'package:centsy_finance_tracker/features/shared/presentation/sample_data.dart';
+import 'package:centsy_finance_tracker/features/ledger/data/activity_query_repository.dart';
 import 'package:centsy_finance_tracker/features/shared/presentation/view_models.dart';
 import 'package:centsy_finance_tracker/features/transactions/presentation/add_transaction_screen.dart';
 import 'package:centsy_finance_tracker/features/transactions/presentation/transactions_screen.dart';
@@ -13,6 +13,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/sample_data.dart';
 
 Money php(int minor) => Money(minor, Currencies.php);
 const phone = Size(390, 1600);
@@ -140,7 +141,12 @@ void main() {
       expect(find.text('₱43,260.00'), findsOneWidget);
       expect(find.text('Owed on cards & loans'), findsOneWidget);
       expect(find.text('+₱36,500.00'), findsOneWidget);
-      expect(find.text('Sample data'), findsOneWidget);
+      // The engine's figure: seven expenses less the 499.00 refund.
+      expect(find.text('−₱7,314.75'), findsOneWidget);
+      expect(find.text('Sample data'), findsNothing);
+      // No data source yet: hidden rather than faked.
+      expect(find.text('Coming up'), findsNothing);
+      expect(find.text('Budgets'), findsNothing);
 
       await tester.tap(find.widgetWithText(Card, 'GCash'));
       await tester.pumpAndSettle();
@@ -222,7 +228,11 @@ void main() {
     testWidgets('search and filters', (tester) async {
       await pumpAt(tester, '/transactions', phone);
       int rows() => find.byType(TransactionTile).evaluate().length;
-      expect(rows(), SampleData.transactions.length);
+      // The sample transactions plus each account's opening balance.
+      expect(
+        rows(),
+        SampleData.transactions.length + SampleData.accounts.length,
+      );
 
       await tester.enterText(find.byType(TextField), 'grab');
       await tester.pump();
@@ -351,36 +361,12 @@ void main() {
   });
 
   group('budgets', () {
-    testWidgets('overall ring and status counts', (tester) async {
+    testWidgets('say plainly that budgets are coming (no fake figures)', (
+      tester,
+    ) async {
       await pumpAt(tester, '/budgets', phone);
-      // Sample: 18,420 of 24,000 spent = 76 %; Shopping 112 % is over,
-      // Transportation 86 % is close, three are on track.
-      expect(
-        find.bySemanticsLabel('Spent 76 percent of budget'),
-        findsOneWidget,
-      );
-      expect(find.text('76%'), findsOneWidget);
-      expect(find.text('1 over'), findsOneWidget);
-      expect(find.text('1 close to limit'), findsOneWidget);
-      expect(find.text('3 on track'), findsOneWidget);
-    });
-
-    testWidgets('desktop: summary beside the categories', (tester) async {
-      await pumpAt(tester, '/budgets', desktop);
-      final ring = tester.getRect(find.byType(BudgetRing));
-      final categories = tester.getRect(find.text('Categories'));
-      expect(categories.left, greaterThan(ring.right));
-      expect(categories.top, lessThan(ring.bottom));
-    });
-
-    testWidgets('totals and month navigation', (tester) async {
-      await pumpAt(tester, '/budgets', phone);
-      expect(find.text('November 2026'), findsOneWidget);
-      expect(find.text('₱24,000.00'), findsOneWidget);
-      expect(find.text('₱5,580.00'), findsOneWidget);
-      await tester.tap(find.byIcon(Symbols.chevron_left_rounded));
-      await tester.pumpAndSettle();
-      expect(find.text('No budget for October 2026'), findsOneWidget);
+      expect(find.text('Budgets are on the way'), findsOneWidget);
+      expect(find.byType(BudgetRing), findsNothing);
     });
   });
 
@@ -408,18 +394,25 @@ void main() {
     });
 
     test('categories ordered by use; children count for their parent', () {
-      final ordered = categoriesByUse(
-        SampleData.transactions,
-        DefaultCategories.expense,
-      );
-      expect(ordered, hasLength(DefaultCategories.expense.length));
-      expect(ordered.toSet(), DefaultCategories.expense.toSet());
+      final choices = [
+        for (final c in DefaultCategories.expense)
+          CategoryChoice(
+            id: c.key,
+            name: c.name,
+            kind: CategoryKind.expense,
+            icon: c.icon,
+            childNames: [for (final child in c.children) child.name],
+          ),
+      ];
+      final ordered = categoriesByUse(SampleData.transactions, choices);
+      expect(ordered, hasLength(choices.length));
+      expect(ordered.toSet(), choices.toSet());
       // Sample: Dining Out + Groceries (+ more) → Food leads.
-      expect(ordered.first.key, 'food');
-      // Unused categories keep the starter order at the end.
-      final unused = ordered.skipWhile((c) => c.key != 'education').toList();
+      expect(ordered.first.id, 'food');
+      // Unused categories keep their order at the end.
+      final unused = ordered.skipWhile((c) => c.id != 'education').toList();
       expect(
-        unused.map((c) => c.key),
+        unused.map((c) => c.id),
         containsAllInOrder(['education', 'insurance', 'travel']),
       );
     });
@@ -448,9 +441,7 @@ void main() {
       expect(find.text('Choose a category'), findsNothing);
     });
 
-    testWidgets('a valid expense closes with a prototype notice', (
-      tester,
-    ) async {
+    testWidgets('a valid expense is recorded; undo removes it', (tester) async {
       // Opened the way users do: from the shell, so there is a screen
       // underneath to return to.
       await pumpAt(tester, '/', phone);
@@ -462,7 +453,23 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();
       expect(find.text('New transaction'), findsNothing);
-      expect(find.textContaining('not saved yet'), findsOneWidget);
+      expect(find.text('Expense saved'), findsOneWidget);
+      // It is on the dashboard at once (live), as the newest row.
+      final recent = find.ancestor(
+        of: find.text('Recent'),
+        matching: find.byType(SectionCard),
+      );
+      expect(
+        find.descendant(of: recent, matching: find.text('−₱289.00')),
+        findsNWidgets(2),
+        reason: 'the new Food expense and the sample Jollibee lunch',
+      );
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: recent, matching: find.text('−₱289.00')),
+        findsOneWidget,
+      );
     });
   });
 }

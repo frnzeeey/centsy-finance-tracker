@@ -41,6 +41,13 @@ class ProfileRepository {
   });
 
   /// Idempotently creates any missing system categories for [profileId].
+  /// The base currency of [profileId] (amounts are shown in it).
+  Future<Currency> baseCurrencyOf(String profileId) async => Currencies.byCode(
+    (await (_db.select(
+      _db.profileTable,
+    )..where((p) => p.id.equals(profileId))).getSingle()).baseCurrency,
+  );
+
   /// The profile this device works with: the oldest live one, or null
   /// before onboarding created it. (One profile per device until cloud
   /// accounts arrive.)

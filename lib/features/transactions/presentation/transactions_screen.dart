@@ -1,8 +1,10 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/view_models.dart';
@@ -66,16 +68,41 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final all = ref.watch(transactionsProvider);
-    final today = ref.watch(dashboardProvider).today;
+    final async = ref.watch(transactionListProvider);
+    final today = ref.watch(todayProvider);
+    final all = async.value;
+    if (all == null || all.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Transactions')),
+        body: switch ((all, async.hasError)) {
+          (null, true) => Center(
+            child: ErrorState(
+              title: "Couldn't load your transactions",
+              message: 'Your data is safe. Try again.',
+              onRetry: () => ref.invalidate(allActivityProvider),
+            ),
+          ),
+          (null, _) => const PageBody(child: SkeletonRows(count: 8)),
+          _ => Center(
+            child: EmptyState(
+              icon: Symbols.receipt_long_rounded,
+              title: 'No transactions yet',
+              message: 'Everything you record appears here, newest first.',
+              action: FilledButton.icon(
+                onPressed: () => context.push('/add'),
+                icon: const Icon(Symbols.add_rounded),
+                label: const Text('Add a transaction'),
+              ),
+            ),
+          ),
+        },
+      );
+    }
     final items = _visible(all);
     final selected = all.where((t) => t.id == _selectedId).firstOrNull;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Transactions'),
-        actions: const [SampleDataTag()],
-      ),
+      appBar: AppBar(title: const Text('Transactions')),
       body: LayoutBuilder(
         builder: (context, box) {
           final wide = box.maxWidth >= 900;

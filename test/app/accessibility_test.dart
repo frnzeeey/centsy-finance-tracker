@@ -157,16 +157,9 @@ void walkthroughTests() {
           .semanticsOwner!
           .rootSemanticsNode!,
     );
-    expect(
-      headers,
-      containsAllInOrder([
-        'This month',
-        'Accounts',
-        'Recent',
-        'Budgets',
-        'Coming up',
-      ]),
-    );
+    expect(headers, containsAllInOrder(['This month', 'Accounts', 'Recent']));
+    // Budgets and bills have no data yet: their sections are hidden.
+    expect(headers, isNot(contains('Coming up')));
     final label = labels.indexOf('Available to spend');
     expect(label, isNonNegative);
     expect(
@@ -179,11 +172,18 @@ void walkthroughTests() {
       'Net worth\n43,260.00 Philippine Peso',
       'Owed on cards & loans\n8,740.00 Philippine Peso',
       'Money in\nplus 36,500.00 Philippine Peso',
-      'Spent\nminus 18,776.00 Philippine Peso',
-      'Food\n36%\n6,850.00 Philippine Peso',
+      'Spent\nminus 7,314.75 Philippine Peso',
     ]) {
       expect(labels, contains(unit));
     }
+    // Each breakdown row: "Name, NN%, amount".
+    expect(
+      labels.where(
+        (l) =>
+            RegExp(r'^[^\n]+\n\d+%\n[\d,]+\.\d\d Philippine Peso$').hasMatch(l),
+      ),
+      isNotEmpty,
+    );
     semantics.dispose();
   });
 }

@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** Phase 3, M3.1 (onboarding + accounts on the real database) in progress: M3.1a and M3.1b done. The UI/UX redesign is complete (R1–R7, 2026-11-21).
+**Current phase:** Phase 3. **M3.1 complete** (onboarding, accounts and every screen on the encrypted database; first transaction in under 60 s, offline). Next: M3.2 transactions. The UI/UX redesign is complete (R1–R7).
 
 ## Completed
 
@@ -247,13 +247,26 @@ Verified 2026-11-21.
 - Still sample until M3.1c: dashboard figures, Transactions, Budgets, Add (does not save yet).
 - Gate: engine 206 + app 403 tests; app coverage 95.9%.
 
+### M3.1c — Every screen on the real database; Add saves ✅ (M3.1 complete)
+Verified 2026-11-21.
+- **Dashboard** reads the engine (FinancialSummaryService): available to spend, net worth, owed, the month's money in and spending (net of refunds), "Where it went" rolled up to parent categories (top four, then Other), Recent from the ledger. Recomputed live after any change. Budgets and Coming up are hidden until M3.4/M3.6 (product decision 2026-11-21). Empty states: "No transactions yet", "Nothing spent yet this month."
+- **Transactions** lists every live transaction (day groups, filters, search, details as before), with loading, error and empty states. Not paged yet: paging for very long histories is part of M3.2.
+- **Budgets** shows an honest empty state ("Budgets are on the way"); the budget components stay in the design system for M3.4.
+- **Add saves** expenses, income and transfers through LedgerService (balanced by construction, re-checked in SQL). Categories come from the database (onboarding's choices respected, most-used first, children count for their parent); accounts are the live, unarchived ones (default: first spendable); the amount uses the account's currency; transfers across currencies are refused until FX (M4.4). The saved toast offers Undo (deletes the transaction). Without accounts, Add asks for one first.
+- **No sample data in the app:** the sample providers and "Sample data" tag are gone; `SampleData` moved to `test/support/` (tests, goldens).
+- **Acceptance (MASTER_ROADMAP M3.1): first transaction under 60 s from install, offline.** `integration_test/first_transaction_test.dart` (own database file and key): fresh install → skip setup → Expense → 250 → Food → Save → shown on the dashboard. Measured: **Windows 3.6 s, Android emulator 6.2 s** (debug builds, automated taps). No networking package in the dependencies.
+- **Tests:** dashboard figures checked against the engine (spent ₱7,314.75 = seven expenses less the ₱499 refund), saving with undo, empty states for a new user (3), accessibility and motion tests on real data (they now wait for the dashboard to load). 
+- **On device** (release build): new-user dashboard at zero; an expense recorded through the UI survives force-stop and relaunch; negative cash and "Spent more than came in" shown correctly.
+- **Test-tool hazard (not an app bug):** running `flutter test integration_test/... -d <device>` installs a debug build over the release build, which replaces the app and **wipes its data on that device** (data recorded earlier on the emulator was lost this way). Use a separate device or emulator for integration runs.
+- Gate: engine 206 + app 404 tests; app coverage 94.7%.
+
 ## In progress
-- M3.1 onboarding + accounts on the real database: M3.1a and M3.1b done; next M3.1c (screens on real data, Add saves, offline first-transaction test).
+- None. Next: M3.2 transactions (edit, delete with undo, splits, paging for long histories, desktop table).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
 - Real-device checks the emulator cannot replace: scroll frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`), and a TalkBack / Narrator session.
-- Phase 3: M3.1 onboarding + accounts on the real database (replace sample providers), then M3.2–M3.9.
+- Phase 3: M3.2 transactions (edit, delete + undo, splits, paging, desktop table), then M3.3–M3.9.
 
 ## Code reality check
 | Item | State |
@@ -297,10 +310,10 @@ Verified 2026-11-21.
 
 ## Architectural concerns / technical debt
 - Editing a transaction resets its postings to `uncleared`. Preserving cleared flags across edits belongs with reconciliation (M4.3). Reconciled transactions are locked meanwhile.
-- **Accounts can still be soft-deleted while they have live postings** at the SQL level (no trigger). The account-management API (M3.1) must allow deleting only unused accounts (archive otherwise). The integrity checker flags violations (`postingToDeletedAccount`).
+- **Accounts can still be soft-deleted while they have live postings** at the SQL level (no trigger). The account API (M3.1a) now deletes only accounts no posting refers to (live or restorable) and offers archive otherwise, so the app cannot cause this; the SQL level still allows it, and the integrity checker flags violations (`postingToDeletedAccount`).
 - **Cross-profile postings are blocked by the engine and detected by the checker, but not by a trigger.** Acceptable with one local profile; revisit before household sharing.
 - Category merge (reassign postings, then delete) is not built. Used categories can only be archived. Planned with the category UI.
-- The integrity checker is not yet wired into start-up, backup, restore or upload. Those call sites arrive with M3.1 (start-up), M3.8 (backup/restore) and Phase 5 (upload).
+- The integrity checker is not yet wired into start-up, backup, restore or upload. Start-up was planned for M3.1 but **not done**: it needs a decision on what the user sees if a check fails (and a time budget on large ledgers). Moved to M3.2; backup/restore stay in M3.8 and upload in Phase 5.
 - `Currencies` is a hard-coded list. Fine for now. Revisit if users need currencies outside it.
 
 ## Deferred decisions

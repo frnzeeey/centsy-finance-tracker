@@ -2,8 +2,8 @@ import 'package:centsy_engine/centsy_engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Presentation models consumed by screens. Screens never see database
-/// rows or postings; in M1.4 these come from [SampleData], in Phase 3 from
-/// the ledger services (same shapes).
+/// rows or postings; they come from the ledger services
+/// (providers.dart, live_view_models.dart).
 ///
 /// All amounts are **display amounts** (positive spent/earned/owed).
 

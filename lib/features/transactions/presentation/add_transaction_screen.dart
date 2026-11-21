@@ -1,17 +1,18 @@
+import 'dart:async';
+
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
-import '../../categories/domain/default_categories.dart';
+import '../../ledger/data/activity_query_repository.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/view_models.dart';
 import '../../shared/presentation/widgets.dart';
 
-/// Add transaction (DESIGN_SYSTEM §4: amount first, then category, Save;
-/// optional fields stay out of the way). Prototype: validates but does not
-/// save; M3.2 connects it to `LedgerService`.
 /// Location of the add screen preset to [kind] (`/add?kind=income`).
 String addTransactionLocation(TxKind kind) =>
     kind == TxKind.expense ? '/add' : '/add?kind=${kind.name}';
@@ -39,12 +40,15 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
 class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   late TxKind _kind = widget.initialKind;
   Money? _amount;
-  String? _categoryKey;
-  late String _accountId = ref.read(accountsProvider).first.id;
+  String? _categoryId;
+
+  /// Chosen account; until the user picks, the first spendable one.
+  String? _accountId;
   String? _toAccountId;
-  late CalendarDate _date = ref.read(dashboardProvider).today;
+  late CalendarDate _date = ref.read(todayProvider);
   final _note = TextEditingController();
   final _errors = <String, String>{};
+  var _saving = false;
 
   @override
   void dispose() {
@@ -52,42 +56,92 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     super.dispose();
   }
 
-  List<DefaultCategory> get _categories => DefaultCategories.of(
-    _kind == TxKind.income ? CategoryKind.income : CategoryKind.expense,
-  );
+  CategoryKind get _categoryKind =>
+      _kind == TxKind.income ? CategoryKind.income : CategoryKind.expense;
 
-  bool _validate() {
+  bool _validate(List<AccountSummary> accounts) {
     _errors.clear();
     if (_amount == null || !_amount!.isPositive) {
       _errors['amount'] = 'Enter an amount';
     }
     if (_kind == TxKind.transfer) {
-      if (_toAccountId == null) {
+      final from = accounts.where((a) => a.id == _accountId).firstOrNull;
+      final to = accounts.where((a) => a.id == _toAccountId).firstOrNull;
+      if (to == null) {
         _errors['to'] = 'Choose where the money goes';
-      } else if (_toAccountId == _accountId) {
+      } else if (to.id == _accountId) {
         _errors['to'] = 'Choose a different account';
+      } else if (from != null && to.balance.currency != from.balance.currency) {
+        _errors['to'] = 'Transfers between currencies come in an update';
       }
-    } else if (_categoryKey == null) {
+    } else if (_categoryId == null) {
       _errors['category'] = 'Choose a category';
     }
     setState(() {});
     return _errors.isEmpty;
   }
 
-  void _save() {
-    if (!_validate()) return;
-    // The toast belongs to the screen underneath, so show it before
-    // this route (and its context) goes away.
-    showToast(
-      context,
-      'Prototype: transaction checked but not saved yet.',
-      tone: ToastTone.success,
-    );
-    Navigator.of(context).maybePop();
+  TransactionDraft _draft() {
+    final note = _note.text.trim().isEmpty ? null : _note.text.trim();
+    final lines = [CategoryLine(_categoryId ?? '', _amount!)];
+    return switch (_kind) {
+      TxKind.income => IncomeDraft(
+        accountId: _accountId!,
+        lines: lines,
+        occurredOn: _date,
+        memo: note,
+      ),
+      TxKind.transfer => TransferDraft(
+        fromAccountId: _accountId!,
+        toAccountId: _toAccountId!,
+        amount: _amount!,
+        occurredOn: _date,
+        memo: note,
+      ),
+      _ => ExpenseDraft(
+        accountId: _accountId!,
+        lines: lines,
+        occurredOn: _date,
+        memo: note,
+      ),
+    };
+  }
+
+  Future<void> _save(List<AccountSummary> accounts) async {
+    if (_saving || !_validate(accounts)) return;
+    setState(() => _saving = true);
+    final ledger = ref.read(ledgerServiceProvider);
+    final profile = ref.read(profileIdProvider);
+    try {
+      final id = await ledger.record(profile, _draft());
+      if (!mounted) return;
+      // The toast belongs to the screen underneath, so show it before
+      // this route (and its context) goes away.
+      showToast(
+        context,
+        switch (_kind) {
+          TxKind.income => 'Income saved',
+          TxKind.transfer => 'Transfer saved',
+          _ => 'Expense saved',
+        },
+        tone: ToastTone.success,
+        actionLabel: 'Undo',
+        onAction: () => unawaited(ledger.delete(profile, id)),
+      );
+      unawaited(Navigator.of(context).maybePop());
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showToast(
+        context,
+        "Couldn't save. Nothing was recorded; try again.",
+        tone: ToastTone.problem,
+      );
+    }
   }
 
   Future<void> _pickDate() async {
-    final today = ref.read(dashboardProvider).today;
+    final today = ref.read(todayProvider);
     final picked = await showDatePicker(
       context: context,
       initialDate: DateTime(_date.year, _date.month, _date.day),
@@ -103,10 +157,38 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final accounts = ref.watch(accountsProvider);
-    final today = ref.watch(dashboardProvider).today;
+    final today = ref.watch(todayProvider);
     final theme = Theme.of(context);
     final c = context.centsy;
+    final loaded = ref.watch(accountListProvider).value;
+    final accounts = [
+      for (final a in loaded ?? const <AccountSummary>[])
+        if (!a.isArchived) a,
+    ];
+    if (loaded != null && accounts.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('New transaction')),
+        body: Center(
+          child: EmptyState(
+            icon: Symbols.account_balance_wallet_rounded,
+            title: 'Add an account first',
+            message: 'Transactions are recorded in an account.',
+            action: FilledButton.icon(
+              onPressed: () => context.push('/accounts/new'),
+              icon: const Icon(Symbols.add_rounded),
+              label: const Text('Add account'),
+            ),
+          ),
+        ),
+      );
+    }
+    _accountId ??= accounts
+        .where((a) => a.kind.spendableByDefault)
+        .followedBy(accounts)
+        .firstOrNull
+        ?.id;
+    final account = accounts.where((a) => a.id == _accountId).firstOrNull;
+    final currency = account?.balance.currency ?? Currencies.defaultBase;
 
     DropdownMenu<String> accountMenu(
       String label,
@@ -132,7 +214,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           tooltip: 'Close',
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        actions: const [SampleDataTag()],
       ),
       body: SafeArea(
         child: Stack(
@@ -170,13 +251,14 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                       showSelectedIcon: false,
                       onSelectionChanged: (s) => setState(() {
                         _kind = s.first;
-                        _categoryKey = null;
+                        _categoryId = null;
                         _errors.clear();
                       }),
                     ),
                     const SizedBox(height: Space.lg),
                     AmountInput(
-                      currency: Currencies.php,
+                      key: ValueKey(currency),
+                      currency: currency,
                       label: 'Amount',
                       autofocus: true,
                       onChanged: (m) => _amount = m,
@@ -207,12 +289,15 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                       const SizedBox(height: Space.sm),
                       _CategoryPicker(
                         categories: categoriesByUse(
-                          ref.watch(transactionsProvider),
-                          _categories,
+                          ref.watch(transactionListProvider).value ?? const [],
+                          ref
+                                  .watch(categoryChoicesProvider(_categoryKind))
+                                  .value ??
+                              const [],
                         ),
-                        selectedKey: _categoryKey,
-                        onSelected: (key) => setState(() {
-                          _categoryKey = key;
+                        selectedId: _categoryId,
+                        onSelected: (id) => setState(() {
+                          _categoryId = id;
                           _errors.remove('category');
                         }),
                       ),
@@ -285,7 +370,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                       children: [
                         Expanded(
                           child: FilledButton(
-                            onPressed: _save,
+                            onPressed: _saving ? null : () => _save(accounts),
                             child: const Text('Save'),
                           ),
                         ),
@@ -306,24 +391,23 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 const _saveBarClearance = Heights.button + Space.sm * 2 + Space.lg;
 
 /// [categories] ordered by how often [transactions] used them (a child
-/// category counts for its parent); ties keep the starter order.
-List<DefaultCategory> categoriesByUse(
+/// category counts for its parent); ties keep their sort order.
+List<CategoryChoice> categoriesByUse(
   List<TransactionListItem> transactions,
-  List<DefaultCategory> categories,
+  List<CategoryChoice> categories,
 ) {
   final uses = <String, int>{};
   for (final t in transactions) {
     for (final cat in categories) {
-      if (cat.name == t.category ||
-          cat.children.any((child) => child.name == t.category)) {
-        uses[cat.key] = (uses[cat.key] ?? 0) + 1;
+      if (cat.name == t.category || cat.childNames.contains(t.category)) {
+        uses[cat.id] = (uses[cat.id] ?? 0) + 1;
         break;
       }
     }
   }
   final ranked = categories.indexed.toList()
     ..sort((a, b) {
-      final byUse = (uses[b.$2.key] ?? 0) - (uses[a.$2.key] ?? 0);
+      final byUse = (uses[b.$2.id] ?? 0) - (uses[a.$2.id] ?? 0);
       return byUse != 0 ? byUse : a.$1 - b.$1;
     });
   return [for (final (_, cat) in ranked) cat];
@@ -335,18 +419,18 @@ List<DefaultCategory> categoriesByUse(
 class _CategoryPicker extends StatelessWidget {
   const _CategoryPicker({
     required this.categories,
-    required this.selectedKey,
+    required this.selectedId,
     required this.onSelected,
   });
 
-  final List<DefaultCategory> categories;
-  final String? selectedKey;
+  final List<CategoryChoice> categories;
+  final String? selectedId;
   final ValueChanged<String> onSelected;
 
-  CategoryTile _tile(DefaultCategory cat, VoidCallback onTap) => CategoryTile(
+  CategoryTile _tile(CategoryChoice cat, VoidCallback onTap) => CategoryTile(
     icon: categoryIcon(cat.icon),
     label: cat.name,
-    selected: cat.key == selectedKey,
+    selected: cat.id == selectedId,
     onTap: onTap,
   );
 
@@ -373,7 +457,7 @@ class _CategoryPicker extends StatelessWidget {
                 for (final cat in categories)
                   _tile(cat, () {
                     Navigator.of(sheetContext).pop();
-                    onSelected(cat.key);
+                    onSelected(cat.id);
                   }),
               ],
             ),
@@ -388,13 +472,13 @@ class _CategoryPicker extends StatelessWidget {
     builder: (context, box) {
       final slots = CategoryTile.columnsFor(box.maxWidth) * 2 - 1;
       final shown = categories.take(slots).toList();
-      final picked = categories.where((c) => c.key == selectedKey).firstOrNull;
+      final picked = categories.where((c) => c.id == selectedId).firstOrNull;
       if (picked != null && !shown.contains(picked)) {
         shown[shown.length - 1] = picked;
       }
       return CategoryGrid(
         children: [
-          for (final cat in shown) _tile(cat, () => onSelected(cat.key)),
+          for (final cat in shown) _tile(cat, () => onSelected(cat.id)),
           if (categories.length > shown.length)
             CategoryTile(
               icon: Symbols.apps_rounded,
