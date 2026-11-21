@@ -116,6 +116,7 @@ class DashboardViewModel {
   const DashboardViewModel({
     required this.today,
     required this.availableToSpend,
+    required this.assets,
     required this.netWorth,
     required this.owed,
     required this.monthIncome,
@@ -125,12 +126,22 @@ class DashboardViewModel {
     required this.budgets,
     required this.upcoming,
     required this.recent,
+    this.otherCurrencies = const [],
   });
 
   final CalendarDate today;
+
+  /// PRODUCT_REQUIREMENTS §6, each with its own label: spendable assets,
+  /// total tracked assets ("What you have"), net worth, and outstanding
+  /// liabilities ("Owed on cards & loans"). In the base currency.
   final Money availableToSpend;
+  final Money assets;
   final Money netWorth;
   final Money owed;
+
+  /// Net worth held in other currencies, shown separately: amounts are
+  /// never added across currencies without a rate (FINANCIAL_ENGINE).
+  final List<Money> otherCurrencies;
   final Money monthIncome;
   final Money monthExpenses;
   final List<CategorySlice> spendingByCategory;

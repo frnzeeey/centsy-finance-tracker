@@ -98,13 +98,14 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
   var _saving = false;
 
   bool get _isEdit => _existing != null;
+
+  /// An account's own currency; new accounts use the profile's base
+  /// currency (chosen in onboarding). Choosing another currency per account
+  /// arrives with multi-currency accounts (M4.4).
   Currency get _currency =>
       _existing?.currency ??
-      Currencies.byCode(
-        // New accounts use the profile's base currency (PHP until
-        // multi-currency accounts, M4.4).
-        Currencies.defaultBase.code,
-      );
+      ref.read(baseCurrencyProvider).value ??
+      Currencies.defaultBase;
 
   @override
   void dispose() {
@@ -194,6 +195,8 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
 
   @override
   Widget build(BuildContext context) {
+    // Rebuild once the base currency is known ([_currency] reads it).
+    ref.watch(baseCurrencyProvider);
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
     final isCard = _kind == AccountKind.creditCard;

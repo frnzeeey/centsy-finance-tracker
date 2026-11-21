@@ -169,6 +169,7 @@ void walkthroughTests() {
     );
     // Side-by-side figures and legend rows are each one spoken unit.
     for (final unit in [
+      'What you have\n52,000.00 Philippine Peso',
       'Net worth\n43,260.00 Philippine Peso',
       'Owed on cards & loans\n8,740.00 Philippine Peso',
       'Money in\nplus 36,500.00 Philippine Peso',

@@ -104,6 +104,7 @@ final dashboardLiveProvider = FutureProvider<DashboardViewModel>((ref) async {
   return DashboardViewModel(
     today: today,
     availableToSpend: sheet.availableToSpend.of(currency),
+    assets: sheet.assets.of(currency),
     netWorth: sheet.netWorth.of(currency),
     owed: sheet.liabilities.of(currency),
     monthIncome: flow.income.of(currency),
@@ -121,6 +122,10 @@ final dashboardLiveProvider = FutureProvider<DashboardViewModel>((ref) async {
     budgets: const [],
     upcoming: const [],
     recent: [for (final a in recent) listItemOf(a)],
+    otherCurrencies: [
+      for (final e in sheet.netWorth.parts.entries)
+        if (e.key != currency && !e.value.isZero) e.value,
+    ],
   );
 });
 

@@ -239,6 +239,7 @@ abstract final class SampleData {
     return DashboardViewModel(
       today: today,
       availableToSpend: available,
+      assets: available,
       netWorth: available - owed,
       owed: owed,
       monthIncome: _p(3650000),

@@ -58,6 +58,10 @@ void main() {
     );
     // The database opens and writes on a background isolate (real I/O),
     // which pumpAndSettle does not wait for: wait for each state.
+    // Per-step timings, printed to diagnose a slow run.
+    void step(String name) =>
+        debugPrint('STEP $name at ${clock.elapsedMilliseconds} ms');
+
     Future<void> waitFor(Finder f) async {
       for (var i = 0; i < 200 && f.evaluate().isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -77,16 +81,20 @@ void main() {
     }
 
     await waitFor(find.byType(OnboardingScreen));
+    step('onboarding shown');
 
     // The quickest path a new user can take: skip setup, record a lunch.
     await tap(find.text('Skip setup'));
     await waitFor(find.text('Available to spend'));
+    step('dashboard shown');
     // The dashboard's Expense quick action exists on every layout.
     await tap(find.text('Expense'));
     await waitFor(find.widgetWithText(CategoryTile, 'Food'));
+    step('add screen shown');
     await tester.enterText(find.byType(TextField).first, '250');
     await tester.pumpAndSettle();
     await tap(find.widgetWithText(CategoryTile, 'Food'));
+    step('form filled');
     await tap(find.widgetWithText(FilledButton, 'Save'));
     await waitFor(find.text('Expense saved'));
     clock.stop();

@@ -1,5 +1,9 @@
+import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
+import 'package:centsy_finance_tracker/app/data_providers.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
+import 'package:centsy_finance_tracker/features/onboarding/application/onboarding_service.dart';
+import 'package:centsy_finance_tracker/features/shared/presentation/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -38,6 +42,7 @@ Future<void> menu(WidgetTester tester, String item) async {
 }
 
 void main() {
+  baseCurrencyTests();
   testWidgets('add an account with an opening balance', (tester) async {
     await pumpAt(tester, '/accounts');
     await tap(tester, find.widgetWithText(OutlinedButton, 'Add account'));
@@ -129,5 +134,46 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Accounts'), findsOneWidget);
     expect(find.widgetWithText(WalletCard, 'Spare wallet'), findsNothing);
     expect(find.text('Spare wallet deleted'), findsOneWidget);
+  });
+}
+
+/// A profile set up in US dollars: new accounts must be in dollars too, not
+/// the app's default currency.
+void baseCurrencyTests() {
+  testWidgets('new accounts use the profile base currency', (tester) async {
+    tester.view
+      ..physicalSize = phone
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = emptyDatabase();
+    addTearDown(db.close);
+    final container = ProviderContainer(
+      overrides: appOverrides(db, location: '/accounts/new'),
+    );
+    addTearDown(container.dispose);
+    await container.read(databaseProvider.future);
+    await container
+        .read(onboardingServiceProvider)
+        .complete(
+          const OnboardingChoices(currency: Currencies.usd),
+          today: sampleToday,
+        );
+    container.invalidate(sessionProvider);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const CentsyApp()),
+    );
+    await tester.pumpAndSettle();
+
+    await tap(tester, find.widgetWithText(CategoryTile, 'Savings'));
+    await tester.enterText(find.byType(TextField).first, 'Dollar savings');
+    await tester.enterText(find.byType(TextField).at(2), '100');
+    await tap(tester, find.widgetWithText(FilledButton, 'Add account'));
+
+    final accounts = await container
+        .listen(accountStatesProvider.future, (_, _) {})
+        .read();
+    final saved = accounts.singleWhere((a) => a.row.name == 'Dollar savings');
+    expect(saved.currency, Currencies.usd);
+    expect(saved.displayBalance, Money(10000, Currencies.usd));
   });
 }

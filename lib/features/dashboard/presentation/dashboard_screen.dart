@@ -1,3 +1,4 @@
+import 'package:centsy_engine/centsy_engine.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -183,12 +184,22 @@ class _HeroCard extends StatelessWidget {
           const SizedBox(height: Space.xs),
           Text('Cash, e-wallets and bank accounts', style: t.bodySmall),
           const SizedBox(height: Space.xl),
+          // The net-worth equation in reading order (PRODUCT_REQUIREMENTS §6).
           StatGroup(
             items: [
-              StatItem('Net worth', vm.netWorth),
+              StatItem('What you have', vm.assets),
               StatItem('Owed on cards & loans', vm.owed),
+              StatItem('Net worth', vm.netWorth),
             ],
           ),
+          if (vm.otherCurrencies.isNotEmpty) ...[
+            const SizedBox(height: Space.md),
+            Text(
+              'Also held in other currencies (not converted): '
+              '${vm.otherCurrencies.map(MoneyFormatter().format).join(', ')}',
+              style: t.bodySmall,
+            ),
+          ],
         ],
       ),
     );

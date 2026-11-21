@@ -135,14 +135,18 @@ void main() {
   group('dashboard', () {
     testWidgets('labelled figures; accounts open their detail', (tester) async {
       await pumpAt(tester, '/', phone);
+      // PRODUCT_REQUIREMENTS §6: each figure under its own plain label.
       expect(find.text('Available to spend'), findsOneWidget);
-      expect(find.text('₱52,000.00'), findsOneWidget);
+      expect(find.text('What you have'), findsOneWidget);
+      // Every sample asset is spendable: available equals what you have.
+      expect(find.text('₱52,000.00'), findsNWidgets(2));
       expect(find.text('Net worth'), findsOneWidget);
       expect(find.text('₱43,260.00'), findsOneWidget);
       expect(find.text('Owed on cards & loans'), findsOneWidget);
       expect(find.text('+₱36,500.00'), findsOneWidget);
       // The engine's figure: seven expenses less the 499.00 refund.
       expect(find.text('−₱7,314.75'), findsOneWidget);
+      expect(find.textContaining('other currencies'), findsNothing);
       expect(find.text('Sample data'), findsNothing);
       // No data source yet: hidden rather than faked.
       expect(find.text('Coming up'), findsNothing);

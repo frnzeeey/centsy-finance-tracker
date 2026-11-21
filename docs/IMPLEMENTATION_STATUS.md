@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** Phase 3. **M3.1 and M3.2 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000). Next: M3.3. The UI/UX redesign is complete (R1–R7).
+**Current phase:** Phase 3. **M3.1, M3.2 and M3.3 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine). Next: M3.4 budgets. The UI/UX redesign is complete (R1–R7).
 
 ## Completed
 
@@ -298,13 +298,36 @@ Verified 2026-11-21.
 - Known limitation: an account's own register still loads that account's whole history (its running balances are computed back from the current balance); fine for typical accounts, to be paged when needed.
 - Gate: engine 206 + app 422 tests; app coverage 94.2%.
 
+### M3.3 — Dashboard ✅
+Verified 2026-11-21.
+- **PRD §6 labels:** under "Available to spend", the hero now shows the net-worth equation in reading order:
+  - "What you have" (total tracked assets; new);
+  - "Owed on cards & loans";
+  - "Net worth".
+
+  Phones stack these as rows; wider screens put them side by side. Screen readers read each label with its amount as one unit.
+- **Other currencies** are no longer dropped silently. A caption lists them unconverted: "Also held in other currencies (not converted): …". Conversion arrives with multi-currency (M4.4).
+- **Fix:** new accounts used the app default (PHP) instead of the base currency chosen in onboarding.
+- **Acceptance: parity** (`test/features/dashboard/dashboard_parity_test.dart`).
+  - Data: 600 random transactions: expenses (some split), income, refunds, and transfers, including to cards and loans. They span a subcategory, earlier months, future dates, deletions and a USD account.
+  - Figures compared: available, assets, owed, net worth, other currencies, the month's income, spending and cash flow, each "Where it went" slice (subcategories rolled up), account cards and the order of recent transactions.
+  - Each figure equals an independent reference: raw postings aggregated in Dart (`LedgerAggregator` + `FinancialCalculator`), not SQL.
+  - Mutation-checked: switching off the subcategory roll-up makes the test fail.
+- **Acceptance: performance** (PRD §7: under 150 ms at 50,000 transactions): the whole dashboard computes in **26–30 ms**, cold, on the host (encrypted in-memory database).
+- Goldens regenerated and reviewed: dashboard on phone, at 360 px, dark, desktop and wide desktop, plus the More sheet.
+- Tests added: parity; the 50k timing; base currency for new accounts (mutation-checked); the §6 labels, on screen and in the screen-reader walkthrough.
+- `integration_test/first_transaction_test.dart` now prints per-step timings. On Windows it passed in 3.9 s and 4.9 s, but two other runs that evening took 87 s and 307 s. In the slow run the app was idle (near-zero CPU), not computing, and the screen was not locked. Cause not found; the step timings are there to catch it next time.
+- Gate: engine 206 + app 425 tests; app coverage 94.4%.
+- **Open question:** PRD §6 defines an account balance "as of today". Account cards and account pages include future-dated transactions, as before M3.3. With future-dated entries, the cards don't add up to the hero's figures.
+- **Not done:** the category breakdown keeps the existing bar and legend; there is no new chart type.
+
 ## In progress
-- None. Next: M3.3 dashboard (figures already live from the engine since M3.1; remaining: parity tests and the category breakdown chart).
+- None. Next: M3.4 budgets.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
 - Real-device checks the emulator cannot replace: scroll frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`), and a TalkBack / Narrator session.
-- Phase 3: M3.2 transactions (edit, delete + undo, splits, paging, desktop table), then M3.3–M3.9.
+- Phase 3: M3.4–M3.9.
 
 ## Code reality check
 | Item | State |
@@ -340,7 +363,6 @@ Verified 2026-11-21.
 
 ## Outstanding tests
 - Performance is measured on an emulator on a fast PC only. **Re-measure on a physical mid-range Android phone** before release (PRD §7).
-- Summary services are request/response. Reactive streams for the UI (Drift `watch`) come with the dashboard (M3.3).
 - No real upgrade migration has run yet (only v1 exists). The first v2 migration must add data-preserving tests with fixtures, per DATABASE_SCHEMA §3.
 - Automatic restore from a pre-migration backup is not implemented (backup is created; recovery UI is M3.8).
 - Device integration tests are run manually (`flutter test integration_test/... -d windows` and `-d <emulator> --no-uninstall`). There is no CI device runner yet.
