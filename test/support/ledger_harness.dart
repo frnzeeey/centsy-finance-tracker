@@ -3,6 +3,8 @@ import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
 import 'package:centsy_finance_tracker/core/database/encrypted_database.dart';
 import 'package:centsy_finance_tracker/features/accounts/application/account_service.dart';
 import 'package:centsy_finance_tracker/features/accounts/data/account_repository.dart';
+import 'package:centsy_finance_tracker/features/budgets/application/budget_progress_service.dart';
+import 'package:centsy_finance_tracker/features/budgets/data/budget_repository.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/financial_summary_service.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
 import 'package:centsy_finance_tracker/features/ledger/data/activity_query_repository.dart';
@@ -45,6 +47,8 @@ class LedgerHarness {
   late final accountService = AccountService(accountsRepo, service, repo);
   late final activity = ActivityQueryRepository(db);
   late final settings = SettingsRepository(db, clock: clock);
+  late final budgets = BudgetRepository(db, clock: clock, ids: ids);
+  late final budgetProgress = BudgetProgressService(queries);
 
   late final String profile;
   final acct = <String, String>{};

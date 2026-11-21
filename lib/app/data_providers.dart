@@ -9,6 +9,8 @@ import '../core/database/centsy_database.dart';
 import '../core/database/database_key_store.dart';
 import '../features/accounts/application/account_service.dart';
 import '../features/accounts/data/account_repository.dart';
+import '../features/budgets/application/budget_progress_service.dart';
+import '../features/budgets/data/budget_repository.dart';
 import '../features/categories/data/category_repository.dart';
 import '../features/ledger/application/financial_summary_service.dart';
 import '../features/ledger/application/ledger_integrity_service.dart';
@@ -118,6 +120,18 @@ final activityQueryProvider = Provider<ActivityQueryRepository>(
 final financialSummaryProvider = Provider<FinancialSummaryService>(
   (ref) =>
       FinancialSummaryService(LedgerQueryRepository(ref.watch(dbProvider))),
+);
+
+final budgetRepositoryProvider = Provider<BudgetRepository>(
+  (ref) => BudgetRepository(
+    ref.watch(dbProvider),
+    clock: ref.watch(clockProvider),
+    ids: ref.watch(idGeneratorProvider),
+  ),
+);
+
+final budgetProgressServiceProvider = Provider<BudgetProgressService>(
+  (ref) => BudgetProgressService(LedgerQueryRepository(ref.watch(dbProvider))),
 );
 
 final onboardingServiceProvider = Provider<OnboardingService>(

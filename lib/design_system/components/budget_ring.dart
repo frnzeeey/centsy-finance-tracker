@@ -28,7 +28,9 @@ class BudgetRing extends StatelessWidget {
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
     final percent = budgetPercent(spent, limit);
-    final status = budgetStatus(percent);
+    final status = limit.isPositive
+        ? BudgetCalculator.statusOf(spent, limit)
+        : BudgetStatus.onTrack;
     final color = budgetStatusColor(c, status);
     return Semantics(
       label: percent == null

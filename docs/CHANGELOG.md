@@ -5,6 +5,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-21 M3.4a: schema v2 (`budgets`, `budget_lines`): the first real migration, adding tables only, backed up first, and tested to keep every v1 row. Also: the engine's `BudgetCalculator` (subcategories and refunds included; near the limit from 80 %, over only above it), `BudgetRepository` and `BudgetProgressService`, with SQL figures proven equal to the engine. Budget bars and rings use the engine rule, so exactly at the limit is no longer shown as over.
 - 2026-11-21 M3.3: the dashboard shows "What you have" (total assets) beside "Owed on cards & loans" and "Net worth" (PRD §6), and lists amounts in other currencies, unconverted. Every figure is proven equal to the engine on random data; the dashboard computes in about 30 ms at 50,000 transactions. Fix: new accounts use the profile's base currency instead of PHP. **M3.3 complete.**
 - 2026-11-21 M3.2c: transactions load a page at a time (whole days), filters and search in SQL, desktop table with arrow keys; 50,000-transaction scroll test (Windows: first rows 75 ms, filter 35 ms, 1 slow frame in 2,093). **M3.2 complete.**
 - 2026-11-21 M3.2b: split a payment across categories (live "left to assign"), refunds recorded from the original expense (partial allowed, capped at the original).

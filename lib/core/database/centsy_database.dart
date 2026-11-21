@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:drift/drift.dart';
 
+import 'centsy_database.steps.dart';
 import 'coded_enum_converter.dart';
 import 'database_key_store.dart';
 import 'encrypted_database.dart';
@@ -24,6 +25,8 @@ part 'centsy_database.g.dart';
     TransactionTable,
     LedgerEntryTable,
     AppSettingTable,
+    BudgetTable,
+    BudgetLineTable,
   ],
   include: {'schema_triggers.drift'},
 )
@@ -53,7 +56,7 @@ class CentsyDatabase extends _$CentsyDatabase {
     return db;
   }
 
-  static const latestSchemaVersion = 1;
+  static const latestSchemaVersion = 2;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -61,11 +64,27 @@ class CentsyDatabase extends _$CentsyDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
-    onUpgrade: (m, from, to) async {
-      // No released versions before v1 yet. Future versions use the
-      // generated `stepByStep` from centsy_database.steps.dart.
-      throw UnsupportedError('No migration path from v$from to v$to');
-    },
+    // Each step runs inside the pre-migration backup + integrity checks
+    // (encrypted_database.dart, _verifyAfterMigration). Steps only add;
+    // existing rows are never rewritten.
+    onUpgrade: stepByStep(
+      from1To2: (m, schema) async {
+        // Budgets (M3.4).
+        await m.createTable(schema.budgets);
+        await m.createTable(schema.budgetLines);
+        await m.createIndex(schema.budgetsProfile);
+        await m.createIndex(schema.budgetLinesCategory);
+        for (final trigger in [
+          schema.budgetLinesCategoryInsert,
+          schema.budgetLinesCategoryUpdate,
+          schema.budgetLinesNoOverlapInsert,
+          schema.budgetLinesNoOverlapUpdate,
+          schema.budgetsCurrencyImmutable,
+        ]) {
+          await m.createTrigger(trigger);
+        }
+      },
+    ),
     beforeOpen: (details) async {
       final fk = await customSelect('PRAGMA foreign_keys').getSingle();
       if (fk.data.values.first != 1) {

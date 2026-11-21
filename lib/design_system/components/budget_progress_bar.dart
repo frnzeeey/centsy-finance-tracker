@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../tokens.dart';
 import 'money_text.dart';
 
-/// Budget health band (docs/DESIGN_SYSTEM.md §2: colour shifts at 80% and
-/// 100%). Colour is never the only signal: the percentage is always shown.
-enum BudgetStatus { onTrack, nearLimit, over }
+// Budget health bands use the engine's [BudgetStatus] and its rule
+// ([BudgetCalculator.statusOf]: near from 80 %, over above the limit).
+// Colour is never the only signal: the percentage is always shown.
 
 /// Spent / limit as an integer percentage, floor-rounded, from exact
 /// integers (no doubles). Null when [limit] is not positive.
@@ -22,6 +22,9 @@ int? budgetPercent(Money spent, Money limit) {
   return p.toInt();
 }
 
+/// Band for a usage percentage alone (credit-card usage on wallet cards,
+/// where 100 % used means maxed out). Budgets with amounts use
+/// [BudgetCalculator.statusOf].
 BudgetStatus budgetStatus(int? percent) {
   if (percent == null || percent >= 100) {
     return percent == null ? BudgetStatus.onTrack : BudgetStatus.over;
@@ -53,7 +56,9 @@ class BudgetProgressBar extends StatelessWidget {
     final c = context.centsy;
     final theme = Theme.of(context);
     final percent = budgetPercent(spent, limit);
-    final status = budgetStatus(percent);
+    final status = limit.isPositive
+        ? BudgetCalculator.statusOf(spent, limit)
+        : BudgetStatus.onTrack;
     final color = budgetStatusColor(c, status);
     final remaining = limit - spent;
     final fraction = percent == null ? 0.0 : (percent.clamp(0, 100) / 100);

@@ -321,8 +321,36 @@ Verified 2026-11-21.
 - **Open question:** PRD §6 defines an account balance "as of today". Account cards and account pages include future-dated transactions, as before M3.3. With future-dated entries, the cards don't add up to the hero's figures.
 - **Not done:** the category breakdown keeps the existing bar and legend; there is no new chart type.
 
+### M3.4a — Budgets: schema v2, engine, data layer ✅
+Verified 2026-11-21.
+- **Engine** (`BudgetCalculator`, pure Dart):
+  - per line: spent in the category and its subcategories, net of refunds; remaining; the share used in whole basis points (no overflow at any amount);
+  - status: over only when spent > limit, near the limit from 80 %, otherwise on track;
+  - spending in other currencies is reported, not counted;
+  - totals per budget;
+  - overlapping lines are refused.
+
+  The design system's budget bars and rings now use this rule (`BudgetCalculator.statusOf`), so there is one definition. Visible change: spending exactly the limit now shows "near the limit", not "over". Credit-card usage on wallet cards keeps its percent rule (100 % used = maxed out).
+- **Schema v2: the first real migration.** Adds `budgets` and `budget_lines` (indexes, CHECKs, five triggers); it only adds and never rewrites rows. Details in DATABASE_SCHEMA §2–3.
+  - Migration tests: Drift's schema check; the upgraded schema SQL equals a fresh install; every v1 row kept byte-for-byte; an encrypted v1 file opened by the app is backed up and then migrated.
+  - Mutation check: leaving one trigger out of the step fails three tests.
+- **Data layer:**
+  - `BudgetRepository` sets a limit (creating the monthly budget in the base currency on first use), changes or removes it (returning the old value, for undo), and revives a removed line.
+  - It gives clear errors (invalid limit, invalid category, overlap); triggers enforce the same rules in the database as a backstop.
+  - `BudgetRepository.watch`: a live stream of the budget.
+  - `BudgetProgressService`: SQL month sums through the engine calculator.
+- **Tests:**
+  - engine: 14 (subcategory roll-up, refunds, the 80 % / over boundaries, month boundaries including 29 February, other currencies, overlap, overflow);
+  - schema: 4 (rules and triggers);
+  - migration: 4;
+  - data: 10. These include **parity**: SQL budget figures equal the engine reference on 400 random transactions over three months, with refunds, subcategories, deletions and a USD expense.
+- `tool/check.ps1` excludes Drift's generated `*.steps.dart` from app coverage, like `*.g.dart`.
+- Gate: engine 220 + app 443 tests; engine coverage 99.6%, app coverage 94.5%.
+- **First launch after this update:** existing installs (your Windows and emulator data) upgrade to v2 automatically. An encrypted backup is written to `backups/` first.
+- **Not kept:** a history of limits. Changing a limit also changes how past months are shown.
+
 ## In progress
-- None. Next: M3.4 budgets.
+- M3.4b: the Budgets screen (set, change and remove limits per category, progress for any month) and the dashboard's budget section. Then M3.4c: overspend alerts (in-app).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
@@ -335,7 +363,7 @@ Verified 2026-11-21.
 | `lib/main.dart` | App shell with placeholder sections (M1.1) |
 | App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui` |
 | Engine | Money, dates, ids, drafts, posting builder, calculation services |
-| Database | Schema v1 + migration guard + ledger write path (L1 enforced) |
+| Database | Schema v2 (v1 + budgets) + migration guard + ledger write path (L1 enforced) |
 | UI | Adaptive shell + placeholders only. Sync / billing not started |
 
 ## Decisions
@@ -363,7 +391,7 @@ Verified 2026-11-21.
 
 ## Outstanding tests
 - Performance is measured on an emulator on a fast PC only. **Re-measure on a physical mid-range Android phone** before release (PRD §7).
-- No real upgrade migration has run yet (only v1 exists). The first v2 migration must add data-preserving tests with fixtures, per DATABASE_SCHEMA §3.
+- The v1 → v2 migration is tested on in-memory and encrypted-file databases, but has not yet run on a real installed app. It will on the next launch on Windows and the emulator; check that the app opens with its data.
 - Automatic restore from a pre-migration backup is not implemented (backup is created; recovery UI is M3.8).
 - Device integration tests are run manually (`flutter test integration_test/... -d windows` and `-d <emulator> --no-uninstall`). There is no CI device runner yet.
 - Encrypted DB not yet exercised on a **physical** Android device or a real ARM build at runtime (APK packaging verified only).

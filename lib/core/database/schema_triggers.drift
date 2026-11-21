@@ -116,3 +116,59 @@ CREATE INDEX ledger_entries_live_account_balance
 CREATE INDEX ledger_entries_live_category_period
   ON ledger_entries (occurred_on, category_id, currency_code, amount_minor)
   WHERE is_live = 1 AND category_id IS NOT NULL;
+
+-- Budgets (schema v2). A line's category must be a live, non-system expense
+-- category of the budget's profile.
+CREATE TRIGGER budget_lines_category_insert
+BEFORE INSERT ON budget_lines
+WHEN NOT EXISTS (
+  SELECT 1 FROM categories c JOIN budgets b ON b.id = NEW.budget_id
+  WHERE c.id = NEW.category_id AND c.kind = 'expense' AND c.system_key IS NULL
+    AND c.profile_id = b.profile_id AND c.deleted_at IS NULL)
+BEGIN
+  SELECT RAISE(ABORT, 'budget line needs an expense category of the same profile');
+END;
+
+CREATE TRIGGER budget_lines_category_update
+BEFORE UPDATE OF category_id, budget_id ON budget_lines
+WHEN NOT EXISTS (
+  SELECT 1 FROM categories c JOIN budgets b ON b.id = NEW.budget_id
+  WHERE c.id = NEW.category_id AND c.kind = 'expense' AND c.system_key IS NULL
+    AND c.profile_id = b.profile_id AND c.deleted_at IS NULL)
+BEGIN
+  SELECT RAISE(ABORT, 'budget line needs an expense category of the same profile');
+END;
+
+-- Live lines of one budget must not overlap (a category and its parent or
+-- child), or spending would count twice. Checked when a line is added or
+-- revived.
+CREATE TRIGGER budget_lines_no_overlap_insert
+BEFORE INSERT ON budget_lines
+WHEN NEW.deleted_at IS NULL AND EXISTS (
+  SELECT 1 FROM budget_lines l JOIN categories c ON c.id = l.category_id
+  WHERE l.budget_id = NEW.budget_id AND l.deleted_at IS NULL AND l.id <> NEW.id
+    AND (c.parent_id = NEW.category_id
+      OR c.id = (SELECT parent_id FROM categories WHERE id = NEW.category_id)))
+BEGIN
+  SELECT RAISE(ABORT, 'budget lines must not overlap');
+END;
+
+CREATE TRIGGER budget_lines_no_overlap_update
+BEFORE UPDATE OF deleted_at, category_id, budget_id ON budget_lines
+WHEN NEW.deleted_at IS NULL AND EXISTS (
+  SELECT 1 FROM budget_lines l JOIN categories c ON c.id = l.category_id
+  WHERE l.budget_id = NEW.budget_id AND l.deleted_at IS NULL AND l.id <> NEW.id
+    AND (c.parent_id = NEW.category_id
+      OR c.id = (SELECT parent_id FROM categories WHERE id = NEW.category_id)))
+BEGIN
+  SELECT RAISE(ABORT, 'budget lines must not overlap');
+END;
+
+-- A budget's currency is fixed once it has lines (limits are in it).
+CREATE TRIGGER budgets_currency_immutable
+BEFORE UPDATE OF currency_code ON budgets
+WHEN NEW.currency_code <> OLD.currency_code
+  AND EXISTS (SELECT 1 FROM budget_lines WHERE budget_id = OLD.id)
+BEGIN
+  SELECT RAISE(ABORT, 'budget currency is immutable once it has lines');
+END;

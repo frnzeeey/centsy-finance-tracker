@@ -4,6 +4,7 @@
 /// See docs/FINANCIAL_ENGINE.md.
 library;
 
+export 'src/calc/budget_calculations.dart';
 export 'src/calc/currency_totals.dart';
 export 'src/calc/ledger_calculations.dart';
 export 'src/ids/id_generator.dart';

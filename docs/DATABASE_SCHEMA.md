@@ -79,7 +79,7 @@ v1 indexes: `(account_id)`, `(category_id)`, and `UNIQUE (transaction_id, line_n
 
 > The master spec's `transaction_splits` table is intentionally replaced by multi-line category postings (ADR-005). `debt_payments` is replaced by ledger transactions against the debt's backing account (ADR-007).
 
-### Triggers and partial indexes (v1, `schema_triggers.drift`; 11 triggers)
+### Triggers and partial indexes (v1, `schema_triggers.drift`; 11 triggers, plus 5 budget triggers in v2)
 | Trigger | Rule |
 |---|---|
 | `accounts_currency_class_immutable` | Account currency and class cannot change once it has entries |
@@ -96,9 +96,19 @@ Enum columns store stable codes (`CodedEnum.code` in the engine, e.g. `credit_ca
 `id`, `profile_id`, `account_id` (UNIQUE FK; the receivable or loan account), `direction` (`owed_to_me, i_owe`), `counterparty`, `original_principal_minor`, `interest_rate_bps NULL`, `due_on NULL`, `notes`.
 Repayment history = ledger transactions on `account_id`.
 
-### budgets [S] / budget_lines [S]
-- `budgets`: `id`, `profile_id`, `name`, `period_type` (`monthly`; `weekly`/`custom` Pro), `starts_on`, `currency_code`, `rollover` (Pro), `is_archived`.
-- `budget_lines`: `id`, `budget_id`, `category_id`, `limit_minor`. UNIQUE `(budget_id, category_id)`.
+### budgets [S] / budget_lines [S] (implemented in schema v2, M3.4)
+- `budgets`: `id`, `profile_id`, `name`, `period_type` (`monthly`; `weekly`/`custom` Pro), `starts_on` (valid `YYYY-MM-DD`; the first day of the month the budget was created, so earlier months show no budget), `currency_code`, `rollover` (Pro), `is_archived`. Index `budgets_profile (profile_id, is_archived)`.
+- `budget_lines`: `id`, `budget_id`, `category_id`, `limit_minor` (CHECK > 0). UNIQUE `(budget_id, category_id)`, which **includes soft-deleted lines**. Removing a limit soft-deletes its line; setting it again revives the same row. Index `budget_lines_category`.
+- One budget per profile for now, created together with its first line in the profile's base currency.
+- Limits apply to every month from `starts_on`. **Limit history is not kept**: changing a limit also changes how past months are shown.
+
+| Trigger (v2) | Rule |
+|---|---|
+| `budget_lines_category_insert` / `_update` | A line's category must be a live, non-system expense category of the budget's profile |
+| `budget_lines_no_overlap_insert` / `_update` | Live lines of one budget must not overlap (the same category, or a category and its parent or child). Otherwise spending would count twice. Checked when a line is added, revived or moved |
+| `budgets_currency_immutable` | A budget's currency cannot change once it has lines |
+
+Not enforced: moving a category under a new parent (category editing, M3.9) could make two existing lines overlap. That screen must check for it.
 
 ### savings_goals [S] / goal_allocations [S]
 - `savings_goals`: `id`, `profile_id`, `name`, `target_minor`, `currency_code`, `target_on NULL`, `mode` (`linked_account, allocations`), `linked_account_id NULL`, `status` (`active, achieved, archived`), `icon`, `color`.
@@ -134,7 +144,17 @@ Repayment history = ledger transactions on `account_id`.
 ## 3. Migrations
 
 - **Workflow:** bump `CentsyDatabase.latestSchemaVersion` → `dart run build_runner build` → `dart run drift_dev make-migrations` (writes `drift_schemas/centsy/drift_schema_vN.json` and the step-by-step helpers) → implement the step → `dart run drift_dev schema generate drift_schemas/centsy test/drift/centsy/generated` → add data-preserving migration tests. **Never edit a released snapshot.**
-- **Snapshot check:** Drift's `migrateAndValidate` compares columns but **not CHECK constraints or triggers** (found in M2.2). `schema_v1_test.dart` therefore also compares the canonicalised `sqlite_master` SQL of a fresh DB with one built from the snapshot. A mutation test confirmed it catches a stale snapshot.
+- **Snapshot check:** Drift's `migrateAndValidate` compares columns but **not CHECK constraints or triggers** (found in M2.2). `schema_v1_test.dart` therefore also compares the canonicalised `sqlite_master` SQL of a fresh DB with one built from the latest snapshot. A mutation test confirmed it catches a stale snapshot.
+- **History:**
+  - v1: base schema (M2.2).
+  - v2: adds `budgets` and `budget_lines` with their indexes and triggers (M3.4). The step only adds; it never rewrites existing rows.
+- **Migration tests** (`test/drift/centsy/migration_test.dart`):
+  - every older version upgrades to the latest (Drift's check);
+  - the upgraded schema SQL (CHECKs, triggers, indexes) equals a fresh install;
+  - a populated v1 database keeps every row of every v1 table byte-for-byte;
+  - an **encrypted v1 file opened by the app** gets its `pre-v2-from-v1` backup, then migrates with its data intact.
+
+  Mutation check: leaving one trigger out of the step fails three of these tests.
 - **Before every migration (implemented):** a preflight on a short-lived isolate opens the file, verifies the key, and runs `guardSchemaVersion`: a file **newer** than the app → `DatabaseNewerThanAppException` (file untouched); an **older** file → `PRAGMA integrity_check` (failure → `DatabaseCorruptException`, no migration), then an encrypted `VACUUM INTO` snapshot in `backups/` (newest 3 kept). Verified the backup is encrypted with the same key and complete.
 - **After a migration (implemented):** `integrity_check` + `foreign_key_check` in `beforeOpen`. Failure throws at startup.
 - **Not yet implemented:** automatic restore from the pre-migration backup on failure. The backup is kept and the error surfaces; the recovery UI is M3.8.

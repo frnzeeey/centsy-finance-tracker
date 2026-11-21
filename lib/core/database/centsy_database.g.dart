@@ -4617,6 +4617,1384 @@ class LedgerEntryTableCompanion extends UpdateCompanion<LedgerEntryRow> {
   }
 }
 
+class $BudgetTableTable extends BudgetTable
+    with TableInfo<$BudgetTableTable, BudgetRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BudgetTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    check: () => id.length.equals(36),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(updatedAt).isBiggerOrEqual(createdAt),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(version).isBiggerOrEqualValue(1),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _serverVersionMeta = const VerificationMeta(
+    'serverVersion',
+  );
+  @override
+  late final GeneratedColumn<int> serverVersion = GeneratedColumn<int>(
+    'server_version',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _profileIdMeta = const VerificationMeta(
+    'profileId',
+  );
+  @override
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+    'profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES profiles (id)',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(
+      StringExpressionOperators(name).trim().length,
+    ).isBetweenValues(1, 100),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<BudgetPeriodType, String>
+  periodType = GeneratedColumn<String>(
+    'period_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  ).withConverter<BudgetPeriodType>($BudgetTableTable.$converterperiodType);
+  static const VerificationMeta _startsOnMeta = const VerificationMeta(
+    'startsOn',
+  );
+  @override
+  late final GeneratedColumn<String> startsOn = GeneratedColumn<String>(
+    'starts_on',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyCodeMeta = const VerificationMeta(
+    'currencyCode',
+  );
+  @override
+  late final GeneratedColumn<String> currencyCode = GeneratedColumn<String>(
+    'currency_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES currencies (code)',
+    ),
+  );
+  static const VerificationMeta _rolloverMeta = const VerificationMeta(
+    'rollover',
+  );
+  @override
+  late final GeneratedColumn<bool> rollover = GeneratedColumn<bool>(
+    'rollover',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("rollover" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isArchivedMeta = const VerificationMeta(
+    'isArchived',
+  );
+  @override
+  late final GeneratedColumn<bool> isArchived = GeneratedColumn<bool>(
+    'is_archived',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_archived" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+    serverVersion,
+    profileId,
+    name,
+    periodType,
+    startsOn,
+    currencyCode,
+    rollover,
+    isArchived,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'budgets';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BudgetRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('server_version')) {
+      context.handle(
+        _serverVersionMeta,
+        serverVersion.isAcceptableOrUnknown(
+          data['server_version']!,
+          _serverVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('profile_id')) {
+      context.handle(
+        _profileIdMeta,
+        profileId.isAcceptableOrUnknown(data['profile_id']!, _profileIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_profileIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('starts_on')) {
+      context.handle(
+        _startsOnMeta,
+        startsOn.isAcceptableOrUnknown(data['starts_on']!, _startsOnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startsOnMeta);
+    }
+    if (data.containsKey('currency_code')) {
+      context.handle(
+        _currencyCodeMeta,
+        currencyCode.isAcceptableOrUnknown(
+          data['currency_code']!,
+          _currencyCodeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyCodeMeta);
+    }
+    if (data.containsKey('rollover')) {
+      context.handle(
+        _rolloverMeta,
+        rollover.isAcceptableOrUnknown(data['rollover']!, _rolloverMeta),
+      );
+    }
+    if (data.containsKey('is_archived')) {
+      context.handle(
+        _isArchivedMeta,
+        isArchived.isAcceptableOrUnknown(data['is_archived']!, _isArchivedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BudgetRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BudgetRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      serverVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}server_version'],
+      ),
+      profileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      periodType: $BudgetTableTable.$converterperiodType.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}period_type'],
+        )!,
+      ),
+      startsOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}starts_on'],
+      )!,
+      currencyCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency_code'],
+      )!,
+      rollover: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}rollover'],
+      )!,
+      isArchived: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_archived'],
+      )!,
+    );
+  }
+
+  @override
+  $BudgetTableTable createAlias(String alias) {
+    return $BudgetTableTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<BudgetPeriodType, String> $converterperiodType =
+      const CodedEnumConverter(BudgetPeriodType.values);
+}
+
+class BudgetRow extends DataClass implements Insertable<BudgetRow> {
+  /// UUIDv7, lowercase canonical form.
+  final String id;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
+
+  /// Local edit counter, bumped on every change.
+  final int version;
+
+  /// Last version acknowledged by the server; null until synced.
+  final int? serverVersion;
+  final String profileId;
+  final String name;
+  final BudgetPeriodType periodType;
+
+  /// First day the budget applies (`YYYY-MM-DD`); earlier periods show no
+  /// budget.
+  final String startsOn;
+
+  /// Limits are in this currency; fixed once the budget has lines (trigger).
+  final String currencyCode;
+  final bool rollover;
+  final bool isArchived;
+  const BudgetRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.version,
+    this.serverVersion,
+    required this.profileId,
+    required this.name,
+    required this.periodType,
+    required this.startsOn,
+    required this.currencyCode,
+    required this.rollover,
+    required this.isArchived,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['version'] = Variable<int>(version);
+    if (!nullToAbsent || serverVersion != null) {
+      map['server_version'] = Variable<int>(serverVersion);
+    }
+    map['profile_id'] = Variable<String>(profileId);
+    map['name'] = Variable<String>(name);
+    {
+      map['period_type'] = Variable<String>(
+        $BudgetTableTable.$converterperiodType.toSql(periodType),
+      );
+    }
+    map['starts_on'] = Variable<String>(startsOn);
+    map['currency_code'] = Variable<String>(currencyCode);
+    map['rollover'] = Variable<bool>(rollover);
+    map['is_archived'] = Variable<bool>(isArchived);
+    return map;
+  }
+
+  BudgetTableCompanion toCompanion(bool nullToAbsent) {
+    return BudgetTableCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      version: Value(version),
+      serverVersion: serverVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serverVersion),
+      profileId: Value(profileId),
+      name: Value(name),
+      periodType: Value(periodType),
+      startsOn: Value(startsOn),
+      currencyCode: Value(currencyCode),
+      rollover: Value(rollover),
+      isArchived: Value(isArchived),
+    );
+  }
+
+  factory BudgetRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BudgetRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      version: serializer.fromJson<int>(json['version']),
+      serverVersion: serializer.fromJson<int?>(json['serverVersion']),
+      profileId: serializer.fromJson<String>(json['profileId']),
+      name: serializer.fromJson<String>(json['name']),
+      periodType: serializer.fromJson<BudgetPeriodType>(json['periodType']),
+      startsOn: serializer.fromJson<String>(json['startsOn']),
+      currencyCode: serializer.fromJson<String>(json['currencyCode']),
+      rollover: serializer.fromJson<bool>(json['rollover']),
+      isArchived: serializer.fromJson<bool>(json['isArchived']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'version': serializer.toJson<int>(version),
+      'serverVersion': serializer.toJson<int?>(serverVersion),
+      'profileId': serializer.toJson<String>(profileId),
+      'name': serializer.toJson<String>(name),
+      'periodType': serializer.toJson<BudgetPeriodType>(periodType),
+      'startsOn': serializer.toJson<String>(startsOn),
+      'currencyCode': serializer.toJson<String>(currencyCode),
+      'rollover': serializer.toJson<bool>(rollover),
+      'isArchived': serializer.toJson<bool>(isArchived),
+    };
+  }
+
+  BudgetRow copyWith({
+    String? id,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    int? version,
+    Value<int?> serverVersion = const Value.absent(),
+    String? profileId,
+    String? name,
+    BudgetPeriodType? periodType,
+    String? startsOn,
+    String? currencyCode,
+    bool? rollover,
+    bool? isArchived,
+  }) => BudgetRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    version: version ?? this.version,
+    serverVersion: serverVersion.present
+        ? serverVersion.value
+        : this.serverVersion,
+    profileId: profileId ?? this.profileId,
+    name: name ?? this.name,
+    periodType: periodType ?? this.periodType,
+    startsOn: startsOn ?? this.startsOn,
+    currencyCode: currencyCode ?? this.currencyCode,
+    rollover: rollover ?? this.rollover,
+    isArchived: isArchived ?? this.isArchived,
+  );
+  BudgetRow copyWithCompanion(BudgetTableCompanion data) {
+    return BudgetRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      version: data.version.present ? data.version.value : this.version,
+      serverVersion: data.serverVersion.present
+          ? data.serverVersion.value
+          : this.serverVersion,
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
+      name: data.name.present ? data.name.value : this.name,
+      periodType: data.periodType.present
+          ? data.periodType.value
+          : this.periodType,
+      startsOn: data.startsOn.present ? data.startsOn.value : this.startsOn,
+      currencyCode: data.currencyCode.present
+          ? data.currencyCode.value
+          : this.currencyCode,
+      rollover: data.rollover.present ? data.rollover.value : this.rollover,
+      isArchived: data.isArchived.present
+          ? data.isArchived.value
+          : this.isArchived,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BudgetRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version, ')
+          ..write('serverVersion: $serverVersion, ')
+          ..write('profileId: $profileId, ')
+          ..write('name: $name, ')
+          ..write('periodType: $periodType, ')
+          ..write('startsOn: $startsOn, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('rollover: $rollover, ')
+          ..write('isArchived: $isArchived')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+    serverVersion,
+    profileId,
+    name,
+    periodType,
+    startsOn,
+    currencyCode,
+    rollover,
+    isArchived,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BudgetRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.version == this.version &&
+          other.serverVersion == this.serverVersion &&
+          other.profileId == this.profileId &&
+          other.name == this.name &&
+          other.periodType == this.periodType &&
+          other.startsOn == this.startsOn &&
+          other.currencyCode == this.currencyCode &&
+          other.rollover == this.rollover &&
+          other.isArchived == this.isArchived);
+}
+
+class BudgetTableCompanion extends UpdateCompanion<BudgetRow> {
+  final Value<String> id;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<int> version;
+  final Value<int?> serverVersion;
+  final Value<String> profileId;
+  final Value<String> name;
+  final Value<BudgetPeriodType> periodType;
+  final Value<String> startsOn;
+  final Value<String> currencyCode;
+  final Value<bool> rollover;
+  final Value<bool> isArchived;
+  final Value<int> rowid;
+  const BudgetTableCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.serverVersion = const Value.absent(),
+    this.profileId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.periodType = const Value.absent(),
+    this.startsOn = const Value.absent(),
+    this.currencyCode = const Value.absent(),
+    this.rollover = const Value.absent(),
+    this.isArchived = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BudgetTableCompanion.insert({
+    required String id,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.serverVersion = const Value.absent(),
+    required String profileId,
+    required String name,
+    required BudgetPeriodType periodType,
+    required String startsOn,
+    required String currencyCode,
+    this.rollover = const Value.absent(),
+    this.isArchived = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       profileId = Value(profileId),
+       name = Value(name),
+       periodType = Value(periodType),
+       startsOn = Value(startsOn),
+       currencyCode = Value(currencyCode);
+  static Insertable<BudgetRow> custom({
+    Expression<String>? id,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? version,
+    Expression<int>? serverVersion,
+    Expression<String>? profileId,
+    Expression<String>? name,
+    Expression<String>? periodType,
+    Expression<String>? startsOn,
+    Expression<String>? currencyCode,
+    Expression<bool>? rollover,
+    Expression<bool>? isArchived,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (version != null) 'version': version,
+      if (serverVersion != null) 'server_version': serverVersion,
+      if (profileId != null) 'profile_id': profileId,
+      if (name != null) 'name': name,
+      if (periodType != null) 'period_type': periodType,
+      if (startsOn != null) 'starts_on': startsOn,
+      if (currencyCode != null) 'currency_code': currencyCode,
+      if (rollover != null) 'rollover': rollover,
+      if (isArchived != null) 'is_archived': isArchived,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BudgetTableCompanion copyWith({
+    Value<String>? id,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<int>? version,
+    Value<int?>? serverVersion,
+    Value<String>? profileId,
+    Value<String>? name,
+    Value<BudgetPeriodType>? periodType,
+    Value<String>? startsOn,
+    Value<String>? currencyCode,
+    Value<bool>? rollover,
+    Value<bool>? isArchived,
+    Value<int>? rowid,
+  }) {
+    return BudgetTableCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      version: version ?? this.version,
+      serverVersion: serverVersion ?? this.serverVersion,
+      profileId: profileId ?? this.profileId,
+      name: name ?? this.name,
+      periodType: periodType ?? this.periodType,
+      startsOn: startsOn ?? this.startsOn,
+      currencyCode: currencyCode ?? this.currencyCode,
+      rollover: rollover ?? this.rollover,
+      isArchived: isArchived ?? this.isArchived,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (serverVersion.present) {
+      map['server_version'] = Variable<int>(serverVersion.value);
+    }
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (periodType.present) {
+      map['period_type'] = Variable<String>(
+        $BudgetTableTable.$converterperiodType.toSql(periodType.value),
+      );
+    }
+    if (startsOn.present) {
+      map['starts_on'] = Variable<String>(startsOn.value);
+    }
+    if (currencyCode.present) {
+      map['currency_code'] = Variable<String>(currencyCode.value);
+    }
+    if (rollover.present) {
+      map['rollover'] = Variable<bool>(rollover.value);
+    }
+    if (isArchived.present) {
+      map['is_archived'] = Variable<bool>(isArchived.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BudgetTableCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version, ')
+          ..write('serverVersion: $serverVersion, ')
+          ..write('profileId: $profileId, ')
+          ..write('name: $name, ')
+          ..write('periodType: $periodType, ')
+          ..write('startsOn: $startsOn, ')
+          ..write('currencyCode: $currencyCode, ')
+          ..write('rollover: $rollover, ')
+          ..write('isArchived: $isArchived, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BudgetLineTableTable extends BudgetLineTable
+    with TableInfo<$BudgetLineTableTable, BudgetLineRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BudgetLineTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    check: () => id.length.equals(36),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(updatedAt).isBiggerOrEqual(createdAt),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(version).isBiggerOrEqualValue(1),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _serverVersionMeta = const VerificationMeta(
+    'serverVersion',
+  );
+  @override
+  late final GeneratedColumn<int> serverVersion = GeneratedColumn<int>(
+    'server_version',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _budgetIdMeta = const VerificationMeta(
+    'budgetId',
+  );
+  @override
+  late final GeneratedColumn<String> budgetId = GeneratedColumn<String>(
+    'budget_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES budgets (id)',
+    ),
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES categories (id)',
+    ),
+  );
+  static const VerificationMeta _limitMinorMeta = const VerificationMeta(
+    'limitMinor',
+  );
+  @override
+  late final GeneratedColumn<int> limitMinor = GeneratedColumn<int>(
+    'limit_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+    serverVersion,
+    budgetId,
+    categoryId,
+    limitMinor,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'budget_lines';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BudgetLineRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('server_version')) {
+      context.handle(
+        _serverVersionMeta,
+        serverVersion.isAcceptableOrUnknown(
+          data['server_version']!,
+          _serverVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('budget_id')) {
+      context.handle(
+        _budgetIdMeta,
+        budgetId.isAcceptableOrUnknown(data['budget_id']!, _budgetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_budgetIdMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryIdMeta);
+    }
+    if (data.containsKey('limit_minor')) {
+      context.handle(
+        _limitMinorMeta,
+        limitMinor.isAcceptableOrUnknown(data['limit_minor']!, _limitMinorMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_limitMinorMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BudgetLineRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BudgetLineRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      serverVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}server_version'],
+      ),
+      budgetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}budget_id'],
+      )!,
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      )!,
+      limitMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}limit_minor'],
+      )!,
+    );
+  }
+
+  @override
+  $BudgetLineTableTable createAlias(String alias) {
+    return $BudgetLineTableTable(attachedDatabase, alias);
+  }
+}
+
+class BudgetLineRow extends DataClass implements Insertable<BudgetLineRow> {
+  /// UUIDv7, lowercase canonical form.
+  final String id;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
+
+  /// Local edit counter, bumped on every change.
+  final int version;
+
+  /// Last version acknowledged by the server; null until synced.
+  final int? serverVersion;
+  final String budgetId;
+  final String categoryId;
+
+  /// Per period, in the budget's currency.
+  final int limitMinor;
+  const BudgetLineRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.version,
+    this.serverVersion,
+    required this.budgetId,
+    required this.categoryId,
+    required this.limitMinor,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['version'] = Variable<int>(version);
+    if (!nullToAbsent || serverVersion != null) {
+      map['server_version'] = Variable<int>(serverVersion);
+    }
+    map['budget_id'] = Variable<String>(budgetId);
+    map['category_id'] = Variable<String>(categoryId);
+    map['limit_minor'] = Variable<int>(limitMinor);
+    return map;
+  }
+
+  BudgetLineTableCompanion toCompanion(bool nullToAbsent) {
+    return BudgetLineTableCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      version: Value(version),
+      serverVersion: serverVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serverVersion),
+      budgetId: Value(budgetId),
+      categoryId: Value(categoryId),
+      limitMinor: Value(limitMinor),
+    );
+  }
+
+  factory BudgetLineRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BudgetLineRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      version: serializer.fromJson<int>(json['version']),
+      serverVersion: serializer.fromJson<int?>(json['serverVersion']),
+      budgetId: serializer.fromJson<String>(json['budgetId']),
+      categoryId: serializer.fromJson<String>(json['categoryId']),
+      limitMinor: serializer.fromJson<int>(json['limitMinor']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'version': serializer.toJson<int>(version),
+      'serverVersion': serializer.toJson<int?>(serverVersion),
+      'budgetId': serializer.toJson<String>(budgetId),
+      'categoryId': serializer.toJson<String>(categoryId),
+      'limitMinor': serializer.toJson<int>(limitMinor),
+    };
+  }
+
+  BudgetLineRow copyWith({
+    String? id,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    int? version,
+    Value<int?> serverVersion = const Value.absent(),
+    String? budgetId,
+    String? categoryId,
+    int? limitMinor,
+  }) => BudgetLineRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    version: version ?? this.version,
+    serverVersion: serverVersion.present
+        ? serverVersion.value
+        : this.serverVersion,
+    budgetId: budgetId ?? this.budgetId,
+    categoryId: categoryId ?? this.categoryId,
+    limitMinor: limitMinor ?? this.limitMinor,
+  );
+  BudgetLineRow copyWithCompanion(BudgetLineTableCompanion data) {
+    return BudgetLineRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      version: data.version.present ? data.version.value : this.version,
+      serverVersion: data.serverVersion.present
+          ? data.serverVersion.value
+          : this.serverVersion,
+      budgetId: data.budgetId.present ? data.budgetId.value : this.budgetId,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      limitMinor: data.limitMinor.present
+          ? data.limitMinor.value
+          : this.limitMinor,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BudgetLineRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version, ')
+          ..write('serverVersion: $serverVersion, ')
+          ..write('budgetId: $budgetId, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('limitMinor: $limitMinor')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+    serverVersion,
+    budgetId,
+    categoryId,
+    limitMinor,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BudgetLineRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.version == this.version &&
+          other.serverVersion == this.serverVersion &&
+          other.budgetId == this.budgetId &&
+          other.categoryId == this.categoryId &&
+          other.limitMinor == this.limitMinor);
+}
+
+class BudgetLineTableCompanion extends UpdateCompanion<BudgetLineRow> {
+  final Value<String> id;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<int> version;
+  final Value<int?> serverVersion;
+  final Value<String> budgetId;
+  final Value<String> categoryId;
+  final Value<int> limitMinor;
+  final Value<int> rowid;
+  const BudgetLineTableCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.serverVersion = const Value.absent(),
+    this.budgetId = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.limitMinor = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BudgetLineTableCompanion.insert({
+    required String id,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.serverVersion = const Value.absent(),
+    required String budgetId,
+    required String categoryId,
+    required int limitMinor,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       budgetId = Value(budgetId),
+       categoryId = Value(categoryId),
+       limitMinor = Value(limitMinor);
+  static Insertable<BudgetLineRow> custom({
+    Expression<String>? id,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? version,
+    Expression<int>? serverVersion,
+    Expression<String>? budgetId,
+    Expression<String>? categoryId,
+    Expression<int>? limitMinor,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (version != null) 'version': version,
+      if (serverVersion != null) 'server_version': serverVersion,
+      if (budgetId != null) 'budget_id': budgetId,
+      if (categoryId != null) 'category_id': categoryId,
+      if (limitMinor != null) 'limit_minor': limitMinor,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BudgetLineTableCompanion copyWith({
+    Value<String>? id,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<int>? version,
+    Value<int?>? serverVersion,
+    Value<String>? budgetId,
+    Value<String>? categoryId,
+    Value<int>? limitMinor,
+    Value<int>? rowid,
+  }) {
+    return BudgetLineTableCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      version: version ?? this.version,
+      serverVersion: serverVersion ?? this.serverVersion,
+      budgetId: budgetId ?? this.budgetId,
+      categoryId: categoryId ?? this.categoryId,
+      limitMinor: limitMinor ?? this.limitMinor,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (serverVersion.present) {
+      map['server_version'] = Variable<int>(serverVersion.value);
+    }
+    if (budgetId.present) {
+      map['budget_id'] = Variable<String>(budgetId.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (limitMinor.present) {
+      map['limit_minor'] = Variable<int>(limitMinor.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BudgetLineTableCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version, ')
+          ..write('serverVersion: $serverVersion, ')
+          ..write('budgetId: $budgetId, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('limitMinor: $limitMinor, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AppSettingTableTable extends AppSettingTable
     with TableInfo<$AppSettingTableTable, AppSettingRow> {
   @override
@@ -4994,6 +6372,30 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     'ledger_entries_live_category_period',
     'CREATE INDEX ledger_entries_live_category_period ON ledger_entries (occurred_on, category_id, currency_code, amount_minor) WHERE is_live = 1 AND category_id IS NOT NULL',
   );
+  late final $BudgetTableTable budgetTable = $BudgetTableTable(this);
+  late final $BudgetLineTableTable budgetLineTable = $BudgetLineTableTable(
+    this,
+  );
+  late final Trigger budgetLinesCategoryInsert = Trigger(
+    'CREATE TRIGGER budget_lines_category_insert BEFORE INSERT ON budget_lines WHEN NOT EXISTS (SELECT 1 FROM categories AS c JOIN budgets AS b ON b.id = NEW.budget_id WHERE c.id = NEW.category_id AND c.kind = \'expense\' AND c.system_key IS NULL AND c.profile_id = b.profile_id AND c.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'budget line needs an expense category of the same profile\');END',
+    'budget_lines_category_insert',
+  );
+  late final Trigger budgetLinesCategoryUpdate = Trigger(
+    'CREATE TRIGGER budget_lines_category_update BEFORE UPDATE OF category_id, budget_id ON budget_lines WHEN NOT EXISTS (SELECT 1 FROM categories AS c JOIN budgets AS b ON b.id = NEW.budget_id WHERE c.id = NEW.category_id AND c.kind = \'expense\' AND c.system_key IS NULL AND c.profile_id = b.profile_id AND c.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'budget line needs an expense category of the same profile\');END',
+    'budget_lines_category_update',
+  );
+  late final Trigger budgetLinesNoOverlapInsert = Trigger(
+    'CREATE TRIGGER budget_lines_no_overlap_insert BEFORE INSERT ON budget_lines WHEN NEW.deleted_at IS NULL AND EXISTS (SELECT 1 FROM budget_lines AS l JOIN categories AS c ON c.id = l.category_id WHERE l.budget_id = NEW.budget_id AND l.deleted_at IS NULL AND l.id <> NEW.id AND(c.parent_id = NEW.category_id OR c.id = (SELECT parent_id FROM categories WHERE id = NEW.category_id))) BEGIN SELECT RAISE (ABORT, \'budget lines must not overlap\');END',
+    'budget_lines_no_overlap_insert',
+  );
+  late final Trigger budgetLinesNoOverlapUpdate = Trigger(
+    'CREATE TRIGGER budget_lines_no_overlap_update BEFORE UPDATE OF deleted_at, category_id, budget_id ON budget_lines WHEN NEW.deleted_at IS NULL AND EXISTS (SELECT 1 FROM budget_lines AS l JOIN categories AS c ON c.id = l.category_id WHERE l.budget_id = NEW.budget_id AND l.deleted_at IS NULL AND l.id <> NEW.id AND(c.parent_id = NEW.category_id OR c.id = (SELECT parent_id FROM categories WHERE id = NEW.category_id))) BEGIN SELECT RAISE (ABORT, \'budget lines must not overlap\');END',
+    'budget_lines_no_overlap_update',
+  );
+  late final Trigger budgetsCurrencyImmutable = Trigger(
+    'CREATE TRIGGER budgets_currency_immutable BEFORE UPDATE OF currency_code ON budgets WHEN NEW.currency_code <> OLD.currency_code AND EXISTS (SELECT 1 FROM budget_lines WHERE budget_id = OLD.id) BEGIN SELECT RAISE (ABORT, \'budget currency is immutable once it has lines\');END',
+    'budgets_currency_immutable',
+  );
   late final $AppSettingTableTable appSettingTable = $AppSettingTableTable(
     this,
   );
@@ -5021,6 +6423,14 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     'ledger_entries_category',
     'CREATE INDEX ledger_entries_category ON ledger_entries (category_id)',
   );
+  late final Index budgetsProfile = Index(
+    'budgets_profile',
+    'CREATE INDEX budgets_profile ON budgets (profile_id, is_archived)',
+  );
+  late final Index budgetLinesCategory = Index(
+    'budget_lines_category',
+    'CREATE INDEX budget_lines_category ON budget_lines (category_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5045,6 +6455,13 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     transactionsPropagateToEntries,
     ledgerEntriesLiveAccountBalance,
     ledgerEntriesLiveCategoryPeriod,
+    budgetTable,
+    budgetLineTable,
+    budgetLinesCategoryInsert,
+    budgetLinesCategoryUpdate,
+    budgetLinesNoOverlapInsert,
+    budgetLinesNoOverlapUpdate,
+    budgetsCurrencyImmutable,
     appSettingTable,
     accountsProfileOrder,
     categoriesProfileKind,
@@ -5052,6 +6469,8 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     transactionsRefundOf,
     ledgerEntriesAccount,
     ledgerEntriesCategory,
+    budgetsProfile,
+    budgetLinesCategory,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -5139,6 +6558,41 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
       ),
       result: [TableUpdate('ledger_entries', kind: UpdateKind.update)],
     ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'budget_lines',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'budget_lines',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'budget_lines',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'budget_lines',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'budgets',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
   ]);
 }
 
@@ -5219,6 +6673,24 @@ final class $$CurrencyTableTableReferences
     final cache = $_typedResult.readTableOrNull(
       _ledgerEntryTableRefsTable($_db),
     );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$BudgetTableTable, List<BudgetRow>>
+  _budgetTableRefsTable(_$CentsyDatabase db) => MultiTypedResultKey.fromTable(
+    db.budgetTable,
+    aliasName: 'currencies__code__budgets__currency_code',
+  );
+
+  $$BudgetTableTableProcessedTableManager get budgetTableRefs {
+    final manager = $$BudgetTableTableTableManager($_db, $_db.budgetTable)
+        .filter(
+          (f) => f.currencyCode.code.sqlEquals($_itemColumn<String>('code')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(_budgetTableRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -5320,6 +6792,31 @@ class $$CurrencyTableTableFilterComposer
           }) => $$LedgerEntryTableTableFilterComposer(
             $db: $db,
             $table: $db.ledgerEntryTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> budgetTableRefs(
+    Expression<bool> Function($$BudgetTableTableFilterComposer f) f,
+  ) {
+    final $$BudgetTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.code,
+      referencedTable: $db.budgetTable,
+      getReferencedColumn: (t) => t.currencyCode,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetTableTableFilterComposer(
+            $db: $db,
+            $table: $db.budgetTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5455,6 +6952,31 @@ class $$CurrencyTableTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> budgetTableRefs<T extends Object>(
+    Expression<T> Function($$BudgetTableTableAnnotationComposer a) f,
+  ) {
+    final $$BudgetTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.code,
+      referencedTable: $db.budgetTable,
+      getReferencedColumn: (t) => t.currencyCode,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.budgetTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$CurrencyTableTableTableManager
@@ -5474,6 +6996,7 @@ class $$CurrencyTableTableTableManager
             bool profileTableRefs,
             bool accountTableRefs,
             bool ledgerEntryTableRefs,
+            bool budgetTableRefs,
           })
         > {
   $$CurrencyTableTableTableManager(
@@ -5530,6 +7053,7 @@ class $$CurrencyTableTableTableManager
                 profileTableRefs = false,
                 accountTableRefs = false,
                 ledgerEntryTableRefs = false,
+                budgetTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -5537,6 +7061,7 @@ class $$CurrencyTableTableTableManager
                     if (profileTableRefs) db.profileTable,
                     if (accountTableRefs) db.accountTable,
                     if (ledgerEntryTableRefs) db.ledgerEntryTable,
+                    if (budgetTableRefs) db.budgetTable,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -5604,6 +7129,27 @@ class $$CurrencyTableTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (budgetTableRefs)
+                        await $_getPrefetchedData<
+                          CurrencyRow,
+                          $CurrencyTableTable,
+                          BudgetRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CurrencyTableTableReferences
+                              ._budgetTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CurrencyTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).budgetTableRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.currencyCode == item.code,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -5628,6 +7174,7 @@ typedef $$CurrencyTableTableProcessedTableManager =
         bool profileTableRefs,
         bool accountTableRefs,
         bool ledgerEntryTableRefs,
+        bool budgetTableRefs,
       })
     >;
 typedef $$ProfileTableTableCreateCompanionBuilder =
@@ -5732,6 +7279,24 @@ final class $$ProfileTableTableReferences
     ).filter((f) => f.profileId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_categoryTableRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$BudgetTableTable, List<BudgetRow>>
+  _budgetTableRefsTable(_$CentsyDatabase db) => MultiTypedResultKey.fromTable(
+    db.budgetTable,
+    aliasName: 'profiles__id__budgets__profile_id',
+  );
+
+  $$BudgetTableTableProcessedTableManager get budgetTableRefs {
+    final manager = $$BudgetTableTableTableManager(
+      $_db,
+      $_db.budgetTable,
+    ).filter((f) => f.profileId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_budgetTableRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -5881,6 +7446,31 @@ class $$ProfileTableTableFilterComposer
           }) => $$CategoryTableTableFilterComposer(
             $db: $db,
             $table: $db.categoryTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> budgetTableRefs(
+    Expression<bool> Function($$BudgetTableTableFilterComposer f) f,
+  ) {
+    final $$BudgetTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.budgetTable,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetTableTableFilterComposer(
+            $db: $db,
+            $table: $db.budgetTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6110,6 +7700,31 @@ class $$ProfileTableTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> budgetTableRefs<T extends Object>(
+    Expression<T> Function($$BudgetTableTableAnnotationComposer a) f,
+  ) {
+    final $$BudgetTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.budgetTable,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.budgetTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ProfileTableTableTableManager
@@ -6130,6 +7745,7 @@ class $$ProfileTableTableTableManager
             bool accountTableRefs,
             bool transactionTableRefs,
             bool categoryTableRefs,
+            bool budgetTableRefs,
           })
         > {
   $$ProfileTableTableTableManager(_$CentsyDatabase db, $ProfileTableTable table)
@@ -6209,6 +7825,7 @@ class $$ProfileTableTableTableManager
                 accountTableRefs = false,
                 transactionTableRefs = false,
                 categoryTableRefs = false,
+                budgetTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -6216,6 +7833,7 @@ class $$ProfileTableTableTableManager
                     if (accountTableRefs) db.accountTable,
                     if (transactionTableRefs) db.transactionTable,
                     if (categoryTableRefs) db.categoryTable,
+                    if (budgetTableRefs) db.budgetTable,
                   ],
                   addJoins:
                       <
@@ -6316,6 +7934,27 @@ class $$ProfileTableTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (budgetTableRefs)
+                        await $_getPrefetchedData<
+                          ProfileRow,
+                          $ProfileTableTable,
+                          BudgetRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ProfileTableTableReferences
+                              ._budgetTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ProfileTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).budgetTableRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.profileId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -6341,6 +7980,7 @@ typedef $$ProfileTableTableProcessedTableManager =
         bool accountTableRefs,
         bool transactionTableRefs,
         bool categoryTableRefs,
+        bool budgetTableRefs,
       })
     >;
 typedef $$AccountTableTableCreateCompanionBuilder =
@@ -8007,6 +9647,27 @@ final class $$CategoryTableTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$BudgetLineTableTable, List<BudgetLineRow>>
+  _budgetLineTableRefsTable(_$CentsyDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.budgetLineTable,
+        aliasName: 'categories__id__budget_lines__category_id',
+      );
+
+  $$BudgetLineTableTableProcessedTableManager get budgetLineTableRefs {
+    final manager = $$BudgetLineTableTableTableManager(
+      $_db,
+      $_db.budgetLineTable,
+    ).filter((f) => f.categoryId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _budgetLineTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$CategoryTableTableFilterComposer
@@ -8147,6 +9808,31 @@ class $$CategoryTableTableFilterComposer
           }) => $$LedgerEntryTableTableFilterComposer(
             $db: $db,
             $table: $db.ledgerEntryTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> budgetLineTableRefs(
+    Expression<bool> Function($$BudgetLineTableTableFilterComposer f) f,
+  ) {
+    final $$BudgetLineTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.budgetLineTable,
+      getReferencedColumn: (t) => t.categoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetLineTableTableFilterComposer(
+            $db: $db,
+            $table: $db.budgetLineTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8400,6 +10086,31 @@ class $$CategoryTableTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> budgetLineTableRefs<T extends Object>(
+    Expression<T> Function($$BudgetLineTableTableAnnotationComposer a) f,
+  ) {
+    final $$BudgetLineTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.budgetLineTable,
+      getReferencedColumn: (t) => t.categoryId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetLineTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.budgetLineTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$CategoryTableTableTableManager
@@ -8419,6 +10130,7 @@ class $$CategoryTableTableTableManager
             bool profileId,
             bool parentId,
             bool ledgerEntryTableRefs,
+            bool budgetLineTableRefs,
           })
         > {
   $$CategoryTableTableTableManager(
@@ -8519,11 +10231,13 @@ class $$CategoryTableTableTableManager
                 profileId = false,
                 parentId = false,
                 ledgerEntryTableRefs = false,
+                budgetLineTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (ledgerEntryTableRefs) db.ledgerEntryTable,
+                    if (budgetLineTableRefs) db.budgetLineTable,
                   ],
                   addJoins:
                       <
@@ -8597,6 +10311,27 @@ class $$CategoryTableTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (budgetLineTableRefs)
+                        await $_getPrefetchedData<
+                          CategoryRow,
+                          $CategoryTableTable,
+                          BudgetLineRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CategoryTableTableReferences
+                              ._budgetLineTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CategoryTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).budgetLineTableRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.categoryId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -8621,6 +10356,7 @@ typedef $$CategoryTableTableProcessedTableManager =
         bool profileId,
         bool parentId,
         bool ledgerEntryTableRefs,
+        bool budgetLineTableRefs,
       })
     >;
 typedef $$LedgerEntryTableTableCreateCompanionBuilder =
@@ -9358,6 +11094,1175 @@ typedef $$LedgerEntryTableTableProcessedTableManager =
         bool currencyCode,
       })
     >;
+typedef $$BudgetTableTableCreateCompanionBuilder =
+    BudgetTableCompanion Function({
+      required String id,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
+      Value<int> version,
+      Value<int?> serverVersion,
+      required String profileId,
+      required String name,
+      required BudgetPeriodType periodType,
+      required String startsOn,
+      required String currencyCode,
+      Value<bool> rollover,
+      Value<bool> isArchived,
+      Value<int> rowid,
+    });
+typedef $$BudgetTableTableUpdateCompanionBuilder =
+    BudgetTableCompanion Function({
+      Value<String> id,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<int> version,
+      Value<int?> serverVersion,
+      Value<String> profileId,
+      Value<String> name,
+      Value<BudgetPeriodType> periodType,
+      Value<String> startsOn,
+      Value<String> currencyCode,
+      Value<bool> rollover,
+      Value<bool> isArchived,
+      Value<int> rowid,
+    });
+
+final class $$BudgetTableTableReferences
+    extends BaseReferences<_$CentsyDatabase, $BudgetTableTable, BudgetRow> {
+  $$BudgetTableTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ProfileTableTable _profileIdTable(_$CentsyDatabase db) =>
+      db.profileTable.createAlias('budgets__profile_id__profiles__id');
+
+  $$ProfileTableTableProcessedTableManager get profileId {
+    final $_column = $_itemColumn<String>('profile_id')!;
+
+    final manager = $$ProfileTableTableTableManager(
+      $_db,
+      $_db.profileTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_profileIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CurrencyTableTable _currencyCodeTable(_$CentsyDatabase db) =>
+      db.currencyTable.createAlias('budgets__currency_code__currencies__code');
+
+  $$CurrencyTableTableProcessedTableManager get currencyCode {
+    final $_column = $_itemColumn<String>('currency_code')!;
+
+    final manager = $$CurrencyTableTableTableManager(
+      $_db,
+      $_db.currencyTable,
+    ).filter((f) => f.code.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_currencyCodeTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$BudgetLineTableTable, List<BudgetLineRow>>
+  _budgetLineTableRefsTable(_$CentsyDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.budgetLineTable,
+        aliasName: 'budgets__id__budget_lines__budget_id',
+      );
+
+  $$BudgetLineTableTableProcessedTableManager get budgetLineTableRefs {
+    final manager = $$BudgetLineTableTableTableManager(
+      $_db,
+      $_db.budgetLineTable,
+    ).filter((f) => f.budgetId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _budgetLineTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$BudgetTableTableFilterComposer
+    extends Composer<_$CentsyDatabase, $BudgetTableTable> {
+  $$BudgetTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<BudgetPeriodType, BudgetPeriodType, String>
+  get periodType => $composableBuilder(
+    column: $table.periodType,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get startsOn => $composableBuilder(
+    column: $table.startsOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get rollover => $composableBuilder(
+    column: $table.rollover,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isArchived => $composableBuilder(
+    column: $table.isArchived,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ProfileTableTableFilterComposer get profileId {
+    final $$ProfileTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profileTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfileTableTableFilterComposer(
+            $db: $db,
+            $table: $db.profileTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CurrencyTableTableFilterComposer get currencyCode {
+    final $$CurrencyTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.currencyCode,
+      referencedTable: $db.currencyTable,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CurrencyTableTableFilterComposer(
+            $db: $db,
+            $table: $db.currencyTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> budgetLineTableRefs(
+    Expression<bool> Function($$BudgetLineTableTableFilterComposer f) f,
+  ) {
+    final $$BudgetLineTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.budgetLineTable,
+      getReferencedColumn: (t) => t.budgetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetLineTableTableFilterComposer(
+            $db: $db,
+            $table: $db.budgetLineTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$BudgetTableTableOrderingComposer
+    extends Composer<_$CentsyDatabase, $BudgetTableTable> {
+  $$BudgetTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get periodType => $composableBuilder(
+    column: $table.periodType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startsOn => $composableBuilder(
+    column: $table.startsOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get rollover => $composableBuilder(
+    column: $table.rollover,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isArchived => $composableBuilder(
+    column: $table.isArchived,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ProfileTableTableOrderingComposer get profileId {
+    final $$ProfileTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profileTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfileTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.profileTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CurrencyTableTableOrderingComposer get currencyCode {
+    final $$CurrencyTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.currencyCode,
+      referencedTable: $db.currencyTable,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CurrencyTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.currencyTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BudgetTableTableAnnotationComposer
+    extends Composer<_$CentsyDatabase, $BudgetTableTable> {
+  $$BudgetTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<BudgetPeriodType, String> get periodType =>
+      $composableBuilder(
+        column: $table.periodType,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<String> get startsOn =>
+      $composableBuilder(column: $table.startsOn, builder: (column) => column);
+
+  GeneratedColumn<bool> get rollover =>
+      $composableBuilder(column: $table.rollover, builder: (column) => column);
+
+  GeneratedColumn<bool> get isArchived => $composableBuilder(
+    column: $table.isArchived,
+    builder: (column) => column,
+  );
+
+  $$ProfileTableTableAnnotationComposer get profileId {
+    final $$ProfileTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profileTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfileTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.profileTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CurrencyTableTableAnnotationComposer get currencyCode {
+    final $$CurrencyTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.currencyCode,
+      referencedTable: $db.currencyTable,
+      getReferencedColumn: (t) => t.code,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CurrencyTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.currencyTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> budgetLineTableRefs<T extends Object>(
+    Expression<T> Function($$BudgetLineTableTableAnnotationComposer a) f,
+  ) {
+    final $$BudgetLineTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.budgetLineTable,
+      getReferencedColumn: (t) => t.budgetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetLineTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.budgetLineTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$BudgetTableTableTableManager
+    extends
+        RootTableManager<
+          _$CentsyDatabase,
+          $BudgetTableTable,
+          BudgetRow,
+          $$BudgetTableTableFilterComposer,
+          $$BudgetTableTableOrderingComposer,
+          $$BudgetTableTableAnnotationComposer,
+          $$BudgetTableTableCreateCompanionBuilder,
+          $$BudgetTableTableUpdateCompanionBuilder,
+          (BudgetRow, $$BudgetTableTableReferences),
+          BudgetRow,
+          PrefetchHooks Function({
+            bool profileId,
+            bool currencyCode,
+            bool budgetLineTableRefs,
+          })
+        > {
+  $$BudgetTableTableTableManager(_$CentsyDatabase db, $BudgetTableTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BudgetTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BudgetTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BudgetTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<int?> serverVersion = const Value.absent(),
+                Value<String> profileId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<BudgetPeriodType> periodType = const Value.absent(),
+                Value<String> startsOn = const Value.absent(),
+                Value<String> currencyCode = const Value.absent(),
+                Value<bool> rollover = const Value.absent(),
+                Value<bool> isArchived = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BudgetTableCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+                serverVersion: serverVersion,
+                profileId: profileId,
+                name: name,
+                periodType: periodType,
+                startsOn: startsOn,
+                currencyCode: currencyCode,
+                rollover: rollover,
+                isArchived: isArchived,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<int?> serverVersion = const Value.absent(),
+                required String profileId,
+                required String name,
+                required BudgetPeriodType periodType,
+                required String startsOn,
+                required String currencyCode,
+                Value<bool> rollover = const Value.absent(),
+                Value<bool> isArchived = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BudgetTableCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+                serverVersion: serverVersion,
+                profileId: profileId,
+                name: name,
+                periodType: periodType,
+                startsOn: startsOn,
+                currencyCode: currencyCode,
+                rollover: rollover,
+                isArchived: isArchived,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$BudgetTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                profileId = false,
+                currencyCode = false,
+                budgetLineTableRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (budgetLineTableRefs) db.budgetLineTable,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (profileId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.profileId,
+                                    referencedTable:
+                                        $$BudgetTableTableReferences
+                                            ._profileIdTable(db),
+                                    referencedColumn:
+                                        $$BudgetTableTableReferences
+                                            ._profileIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (currencyCode) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.currencyCode,
+                                    referencedTable:
+                                        $$BudgetTableTableReferences
+                                            ._currencyCodeTable(db),
+                                    referencedColumn:
+                                        $$BudgetTableTableReferences
+                                            ._currencyCodeTable(db)
+                                            .code,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (budgetLineTableRefs)
+                        await $_getPrefetchedData<
+                          BudgetRow,
+                          $BudgetTableTable,
+                          BudgetLineRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$BudgetTableTableReferences
+                              ._budgetLineTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$BudgetTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).budgetLineTableRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.budgetId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$BudgetTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$CentsyDatabase,
+      $BudgetTableTable,
+      BudgetRow,
+      $$BudgetTableTableFilterComposer,
+      $$BudgetTableTableOrderingComposer,
+      $$BudgetTableTableAnnotationComposer,
+      $$BudgetTableTableCreateCompanionBuilder,
+      $$BudgetTableTableUpdateCompanionBuilder,
+      (BudgetRow, $$BudgetTableTableReferences),
+      BudgetRow,
+      PrefetchHooks Function({
+        bool profileId,
+        bool currencyCode,
+        bool budgetLineTableRefs,
+      })
+    >;
+typedef $$BudgetLineTableTableCreateCompanionBuilder =
+    BudgetLineTableCompanion Function({
+      required String id,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
+      Value<int> version,
+      Value<int?> serverVersion,
+      required String budgetId,
+      required String categoryId,
+      required int limitMinor,
+      Value<int> rowid,
+    });
+typedef $$BudgetLineTableTableUpdateCompanionBuilder =
+    BudgetLineTableCompanion Function({
+      Value<String> id,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<int> version,
+      Value<int?> serverVersion,
+      Value<String> budgetId,
+      Value<String> categoryId,
+      Value<int> limitMinor,
+      Value<int> rowid,
+    });
+
+final class $$BudgetLineTableTableReferences
+    extends
+        BaseReferences<_$CentsyDatabase, $BudgetLineTableTable, BudgetLineRow> {
+  $$BudgetLineTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $BudgetTableTable _budgetIdTable(_$CentsyDatabase db) =>
+      db.budgetTable.createAlias('budget_lines__budget_id__budgets__id');
+
+  $$BudgetTableTableProcessedTableManager get budgetId {
+    final $_column = $_itemColumn<String>('budget_id')!;
+
+    final manager = $$BudgetTableTableTableManager(
+      $_db,
+      $_db.budgetTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_budgetIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CategoryTableTable _categoryIdTable(_$CentsyDatabase db) =>
+      db.categoryTable.createAlias('budget_lines__category_id__categories__id');
+
+  $$CategoryTableTableProcessedTableManager get categoryId {
+    final $_column = $_itemColumn<String>('category_id')!;
+
+    final manager = $$CategoryTableTableTableManager(
+      $_db,
+      $_db.categoryTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_categoryIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$BudgetLineTableTableFilterComposer
+    extends Composer<_$CentsyDatabase, $BudgetLineTableTable> {
+  $$BudgetLineTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get limitMinor => $composableBuilder(
+    column: $table.limitMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$BudgetTableTableFilterComposer get budgetId {
+    final $$BudgetTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.budgetId,
+      referencedTable: $db.budgetTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetTableTableFilterComposer(
+            $db: $db,
+            $table: $db.budgetTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CategoryTableTableFilterComposer get categoryId {
+    final $$CategoryTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categoryTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoryTableTableFilterComposer(
+            $db: $db,
+            $table: $db.categoryTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BudgetLineTableTableOrderingComposer
+    extends Composer<_$CentsyDatabase, $BudgetLineTableTable> {
+  $$BudgetLineTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get limitMinor => $composableBuilder(
+    column: $table.limitMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$BudgetTableTableOrderingComposer get budgetId {
+    final $$BudgetTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.budgetId,
+      referencedTable: $db.budgetTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.budgetTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CategoryTableTableOrderingComposer get categoryId {
+    final $$CategoryTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categoryTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoryTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.categoryTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BudgetLineTableTableAnnotationComposer
+    extends Composer<_$CentsyDatabase, $BudgetLineTableTable> {
+  $$BudgetLineTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get limitMinor => $composableBuilder(
+    column: $table.limitMinor,
+    builder: (column) => column,
+  );
+
+  $$BudgetTableTableAnnotationComposer get budgetId {
+    final $$BudgetTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.budgetId,
+      referencedTable: $db.budgetTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BudgetTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.budgetTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CategoryTableTableAnnotationComposer get categoryId {
+    final $$CategoryTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.categoryId,
+      referencedTable: $db.categoryTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CategoryTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.categoryTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$BudgetLineTableTableTableManager
+    extends
+        RootTableManager<
+          _$CentsyDatabase,
+          $BudgetLineTableTable,
+          BudgetLineRow,
+          $$BudgetLineTableTableFilterComposer,
+          $$BudgetLineTableTableOrderingComposer,
+          $$BudgetLineTableTableAnnotationComposer,
+          $$BudgetLineTableTableCreateCompanionBuilder,
+          $$BudgetLineTableTableUpdateCompanionBuilder,
+          (BudgetLineRow, $$BudgetLineTableTableReferences),
+          BudgetLineRow,
+          PrefetchHooks Function({bool budgetId, bool categoryId})
+        > {
+  $$BudgetLineTableTableTableManager(
+    _$CentsyDatabase db,
+    $BudgetLineTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BudgetLineTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BudgetLineTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BudgetLineTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<int?> serverVersion = const Value.absent(),
+                Value<String> budgetId = const Value.absent(),
+                Value<String> categoryId = const Value.absent(),
+                Value<int> limitMinor = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BudgetLineTableCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+                serverVersion: serverVersion,
+                budgetId: budgetId,
+                categoryId: categoryId,
+                limitMinor: limitMinor,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<int?> serverVersion = const Value.absent(),
+                required String budgetId,
+                required String categoryId,
+                required int limitMinor,
+                Value<int> rowid = const Value.absent(),
+              }) => BudgetLineTableCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+                serverVersion: serverVersion,
+                budgetId: budgetId,
+                categoryId: categoryId,
+                limitMinor: limitMinor,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$BudgetLineTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({budgetId = false, categoryId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (budgetId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.budgetId,
+                                referencedTable:
+                                    $$BudgetLineTableTableReferences
+                                        ._budgetIdTable(db),
+                                referencedColumn:
+                                    $$BudgetLineTableTableReferences
+                                        ._budgetIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (categoryId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.categoryId,
+                                referencedTable:
+                                    $$BudgetLineTableTableReferences
+                                        ._categoryIdTable(db),
+                                referencedColumn:
+                                    $$BudgetLineTableTableReferences
+                                        ._categoryIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$BudgetLineTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$CentsyDatabase,
+      $BudgetLineTableTable,
+      BudgetLineRow,
+      $$BudgetLineTableTableFilterComposer,
+      $$BudgetLineTableTableOrderingComposer,
+      $$BudgetLineTableTableAnnotationComposer,
+      $$BudgetLineTableTableCreateCompanionBuilder,
+      $$BudgetLineTableTableUpdateCompanionBuilder,
+      (BudgetLineRow, $$BudgetLineTableTableReferences),
+      BudgetLineRow,
+      PrefetchHooks Function({bool budgetId, bool categoryId})
+    >;
 typedef $$AppSettingTableTableCreateCompanionBuilder =
     AppSettingTableCompanion Function({
       required String key,
@@ -9561,6 +12466,10 @@ class $CentsyDatabaseManager {
       $$CategoryTableTableTableManager(_db, _db.categoryTable);
   $$LedgerEntryTableTableTableManager get ledgerEntryTable =>
       $$LedgerEntryTableTableTableManager(_db, _db.ledgerEntryTable);
+  $$BudgetTableTableTableManager get budgetTable =>
+      $$BudgetTableTableTableManager(_db, _db.budgetTable);
+  $$BudgetLineTableTableTableManager get budgetLineTable =>
+      $$BudgetLineTableTableTableManager(_db, _db.budgetLineTable);
   $$AppSettingTableTableTableManager get appSettingTable =>
       $$AppSettingTableTableTableManager(_db, _db.appSettingTable);
 }

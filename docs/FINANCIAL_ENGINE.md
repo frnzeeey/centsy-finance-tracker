@@ -94,7 +94,7 @@ Consequences:
 | `income(period)` | −Σ income-category entries in period |
 | `expenses(period)` | Σ expense-category entries in period (net of refunds) |
 | `netCashFlow(period)` | `income − expenses`. Transfers and equity excluded by construction |
-| `budgetUtilization(line, period)` | Σ expense entries in the line's category subtree in period ÷ limit |
+| `budgetUtilization(line, period)` | Σ expense entries in the line's category subtree in period (net of refunds) ÷ limit. `BudgetCalculator` (engine). Lines never overlap, so a budget's total spent counts each posting once. Status: **over** only when spent > limit (exactly at the limit is not a problem), **near the limit** from 80 %, otherwise on track (`BudgetCalculator.statusOf`, also used by the design system's bars and rings). Spending in other currencies is reported per line, not converted, not counted against the limit |
 | `savingsProgress(goal)` | linked account balance, or Σ goal contributions (see §8) |
 | `creditCardStatus(card)` | owed = −balance. Available credit = limit − owed. Statement balance = owed as of last statement date. Due date from `due_day` |
 | `debtBalance(debt)` | Balance of the debt's backing account (receivable or loan) |

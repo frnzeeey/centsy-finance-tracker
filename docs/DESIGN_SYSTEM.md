@@ -17,7 +17,7 @@ Tokens are implemented as a `ThemeExtension<CentsyTokens>` plus a Material 3 `Co
 
 ## 2. Core components
 
-`MoneyText` (formatting, sign, tabular, semantic colour, screen-reader string "minus five hundred pesos") · `AmountInput` (integer-safe keypad/field, currency aware) · `AccountTile` · `TransactionTile` / `TransactionRow` (desktop table) · `CategoryChip` · `BudgetProgressBar` (with text %, colour shift at 80% / 100%) · `GoalRing` · `SectionCard` · `StatTile` · `EmptyState` · `ProBadge` + `UpgradeSheet` · `ConfirmDestructiveDialog` · `DateRangePicker` · `FilterBar`.
+`MoneyText` (formatting, sign, tabular, semantic colour, screen-reader string "minus five hundred pesos") · `AmountInput` (integer-safe keypad/field, currency aware) · `AccountTile` · `TransactionTile` / `TransactionRow` (desktop table) · `CategoryChip` · `BudgetProgressBar` (with text %, colour shift at 80% and above the limit) · `GoalRing` · `SectionCard` · `StatTile` · `EmptyState` · `ProBadge` + `UpgradeSheet` · `ConfirmDestructiveDialog` · `DateRangePicker` · `FilterBar`.
 
 ## 3. Information architecture
 
@@ -79,7 +79,7 @@ Dashboard (compact + expanded), Add Transaction sheet, Transactions list/table, 
 | WCAG contrast utility | `lib/design_system/contrast.dart` |
 | `MoneyText` (roles: balance, income "+", expense "−" not red, problem, muted; spoken label) | `components/money_text.dart` |
 | `AmountInput` + `AmountInputFormatter` (exact `Money`, currency decimals, 13 integer digits max, comma accepted as decimal point) | `components/amount_input.dart` |
-| `BudgetProgressBar` (integer %, bands at 80 % / 100 %, "left"/"over", spoken status) | `components/budget_progress_bar.dart` |
+| `BudgetProgressBar` (integer %, bands from the engine rule: near the limit from 80 %, over only above the limit; "left"/"over", spoken status) | `components/budget_progress_bar.dart` |
 | `SectionCard`, `StatTile`, `EmptyState`, `ProBadge` | `components/cards.dart` |
 | Design gallery (debug builds: Settings → "Design system (debug)", route `/settings/design-system`) | `gallery/design_gallery_page.dart` |
 

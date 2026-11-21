@@ -125,13 +125,18 @@ void main() {
   tearDown(() => db.close());
 
   group('schema', () {
-    test('code matches the committed v1 snapshot', () async {
+    test('code matches the latest committed snapshot', () async {
       final verifier = SchemaVerifier(GeneratedHelper());
-      final connection = await verifier.schemaAt(1);
+      final connection = await verifier.schemaAt(
+        CentsyDatabase.latestSchemaVersion,
+      );
       connection.rawDatabase.execute('PRAGMA foreign_keys = ON');
       final fromSnapshot = CentsyDatabase(connection.newConnection());
       addTearDown(fromSnapshot.close);
-      await verifier.migrateAndValidate(fromSnapshot, 1);
+      await verifier.migrateAndValidate(
+        fromSnapshot,
+        CentsyDatabase.latestSchemaVersion,
+      );
     });
 
     // Drift's validator compares columns but not CHECK constraints or
@@ -158,7 +163,9 @@ void main() {
         }
 
         final verifier = SchemaVerifier(GeneratedHelper());
-        final connection = await verifier.schemaAt(1);
+        final connection = await verifier.schemaAt(
+          CentsyDatabase.latestSchemaVersion,
+        );
         connection.rawDatabase.execute('PRAGMA foreign_keys = ON');
         final fromSnapshot = CentsyDatabase(connection.newConnection());
         addTearDown(fromSnapshot.close);
@@ -171,7 +178,7 @@ void main() {
         }
         expect(
           actual.keys.where((k) => k.startsWith('trigger:')),
-          hasLength(11),
+          hasLength(16),
         );
       },
     );
@@ -724,6 +731,144 @@ void main() {
         db.ledgerEntryTable,
       )..orderBy([(e) => OrderingTerm(expression: e.lineNo)])).get();
       expect(rows.map((r) => r.amountMinor), [max, min]);
+    });
+  });
+
+  group('budgets (v2)', () {
+    const budget = 30;
+    Future<void> addBudget({
+      String period = 'monthly',
+      String startsOn = '2026-11-01',
+      String currency = 'PHP',
+      String name = 'Monthly',
+    }) => db.put('budgets', {
+      'id': uid(budget),
+      'profile_id': profileId,
+      'name': name,
+      'period_type': period,
+      'starts_on': startsOn,
+      'currency_code': currency,
+      'created_at': t0,
+      'updated_at': t0,
+    });
+    Future<void> line(int n, int category, {int limit = 1000}) =>
+        db.put('budget_lines', {
+          'id': uid(n),
+          'budget_id': uid(budget),
+          'category_id': uid(category),
+          'limit_minor': limit,
+          'created_at': t0,
+          'updated_at': t0,
+        });
+
+    setUp(() async {
+      await db.category(1); // Food
+      await db.category(2, parent: 1); // Dining
+      await db.category(3, parent: 1); // Groceries
+      await db.category(4); // Transport
+      await db.category(5, kind: 'income');
+      await db.category(6, kind: 'equity', systemKey: 'opening_balance');
+    });
+
+    test('period, start date and name are checked', () async {
+      await expectLater(addBudget(period: 'yearly'), rejects());
+      await expectLater(addBudget(startsOn: '2026-02-30'), rejects());
+      await expectLater(addBudget(startsOn: 'soon'), rejects());
+      await expectLater(addBudget(name: '  '), rejects());
+      await expectLater(addBudget(currency: 'XXX'), rejects());
+      await addBudget();
+      final row = await db.select(db.budgetTable).getSingle();
+      expect(row.periodType, BudgetPeriodType.monthly);
+      expect((row.rollover, row.isArchived), (false, false));
+    });
+
+    test('lines: positive limits, expense categories of the same profile, '
+        'live only', () async {
+      await addBudget();
+      await expectLater(line(40, 4, limit: 0), rejects());
+      await expectLater(line(40, 4, limit: -5), rejects());
+      await expectLater(line(40, 5), rejects('expense category'));
+      await expectLater(line(40, 6), rejects('expense category'));
+      await expectLater(line(40, 99), rejects());
+      await db.customStatement(
+        'UPDATE categories SET deleted_at = ? WHERE id = ?',
+        [t0, uid(4)],
+      );
+      await expectLater(line(40, 4), rejects('expense category'));
+
+      const other = '00000000-0000-7000-8000-000000000999';
+      await db.put('profiles', {
+        'id': other,
+        'created_at': t0,
+        'updated_at': t0,
+        'base_currency': 'PHP',
+      });
+      await db.put('categories', {
+        'id': uid(7),
+        'profile_id': other,
+        'name': 'Theirs',
+        'kind': 'expense',
+        'created_at': t0,
+        'updated_at': t0,
+      });
+      await expectLater(line(40, 7), rejects('expense category'));
+      await line(40, 1);
+      await expectLater(
+        db.customStatement(
+          'UPDATE budget_lines SET category_id = ? WHERE id = ?',
+          [uid(5), uid(40)],
+        ),
+        rejects('expense category'),
+      );
+    });
+
+    test('lines never overlap: same category, parent or child', () async {
+      await addBudget();
+      await line(40, 2); // Dining
+      await line(41, 3); // Groceries: a sibling is fine
+      await expectLater(line(42, 2), rejects()); // UNIQUE
+      await expectLater(line(42, 1), rejects('overlap')); // their parent
+      await db.customStatement(
+        'UPDATE budget_lines SET deleted_at = ? WHERE id IN (?, ?)',
+        [t0, uid(40), uid(41)],
+      );
+      await line(42, 1); // children removed: the parent may have a line
+      await expectLater(
+        db.customStatement(
+          'UPDATE budget_lines SET deleted_at = NULL WHERE id = ?',
+          [uid(40)],
+        ),
+        rejects('overlap'),
+        reason: 'reviving a child line under a budgeted parent',
+      );
+      await expectLater(
+        db.customStatement(
+          'UPDATE budget_lines SET category_id = ? WHERE id = ?',
+          [uid(4), uid(40)],
+        ),
+        completes,
+        reason: 'a deleted line may be repointed',
+      );
+    });
+
+    test('currency fixed once the budget has lines', () async {
+      await addBudget();
+      await db.customStatement(
+        "UPDATE budgets SET currency_code = 'USD' WHERE id = ?",
+        [uid(budget)],
+      );
+      await db.customStatement(
+        "UPDATE budgets SET currency_code = 'PHP' WHERE id = ?",
+        [uid(budget)],
+      );
+      await line(40, 4);
+      await expectLater(
+        db.customStatement(
+          "UPDATE budgets SET currency_code = 'USD' WHERE id = ?",
+          [uid(budget)],
+        ),
+        rejects('immutable'),
+      );
     });
   });
 }

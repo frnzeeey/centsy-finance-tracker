@@ -28,12 +28,13 @@ if ($pct -lt 95) { Write-Host 'FAILED: engine coverage below 95%' -ForegroundCol
 
 Invoke-Step 'test (app) + coverage' { flutter test --coverage }
 
-# App line coverage must stay >= 85%: lib/ only, excluding generated code,
+# App line coverage must stay >= 85%: lib/ only, excluding generated code
+# (*.g.dart and Drift's generated migration steps, *.steps.dart),
 # the Drift table DSL (read by the code generator, never executed),
 # main.dart, and the engine (measured above).
 $lf = 0; $lh = 0; $skip = $false
 Get-Content coverage/lcov.info | ForEach-Object {
-    if ($_ -match '^SF:(.*)') { $skip = ($Matches[1] -match '\.g\.dart$|main\.dart$|tables\.dart$|packages') }
+    if ($_ -match '^SF:(.*)') { $skip = ($Matches[1] -match '\.g\.dart$|\.steps\.dart$|main\.dart$|tables\.dart$|packages') }
     elseif (-not $skip -and $_ -match '^LF:(\d+)') { $lf += [int]$Matches[1] }
     elseif (-not $skip -and $_ -match '^LH:(\d+)') { $lh += [int]$Matches[1] }
 }

@@ -1,7 +1,7 @@
 // Drift column checks reference their own getter by design.
 // ignore_for_file: recursive_getters
 
-// Centsy schema v1 tables. See docs/DATABASE_SCHEMA.md.
+// Centsy schema tables (v1; budgets added in v2). See docs/DATABASE_SCHEMA.md.
 //
 // Rules:
 // * Enum columns store CodedEnum codes and carry a literal CHECK listing the
@@ -284,5 +284,65 @@ class AppSettingTable extends Table {
   @override
   List<String> get customConstraints => [
     "CHECK (scope IN ('device','profile'))",
+  ];
+}
+
+/// A spending plan (schema v2, M3.4). Free: one monthly budget per profile;
+/// weekly/custom periods and rollover are Pro and not offered yet.
+@DataClassName('BudgetRow')
+@TableIndex(name: 'budgets_profile', columns: {#profileId, #isArchived})
+class BudgetTable extends Table with SyncRowColumns {
+  @override
+  String get tableName => 'budgets';
+
+  TextColumn get profileId => text().references(ProfileTable, #id)();
+  TextColumn get name =>
+      text().check(name.trim().length.isBetweenValues(1, 100))();
+  TextColumn get periodType =>
+      text().map(const CodedEnumConverter(BudgetPeriodType.values))();
+
+  /// First day the budget applies (`YYYY-MM-DD`); earlier periods show no
+  /// budget.
+  TextColumn get startsOn => text()();
+
+  /// Limits are in this currency; fixed once the budget has lines (trigger).
+  TextColumn get currencyCode => text().references(CurrencyTable, #code)();
+  BoolColumn get rollover => boolean().withDefault(const Constant(false))();
+  BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (period_type IN ('monthly','weekly','custom'))",
+    'CHECK (length(starts_on) = 10 AND date(starts_on) IS starts_on)',
+  ];
+}
+
+/// A budget's limit for one expense category (with its subcategories).
+/// Lines of one budget never overlap: not the same category twice, nor a
+/// category and its subcategory (trigger), so spending counts once.
+/// Removing a line soft-deletes it; setting it again revives the row (the
+/// UNIQUE pair includes deleted lines).
+@DataClassName('BudgetLineRow')
+@TableIndex(name: 'budget_lines_category', columns: {#categoryId})
+class BudgetLineTable extends Table with SyncRowColumns {
+  @override
+  String get tableName => 'budget_lines';
+
+  TextColumn get budgetId => text().references(BudgetTable, #id)();
+  TextColumn get categoryId => text().references(CategoryTable, #id)();
+
+  /// Per period, in the budget's currency.
+  IntColumn get limitMinor => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (limit_minor > 0)',
+    'UNIQUE (budget_id, category_id)',
   ];
 }
