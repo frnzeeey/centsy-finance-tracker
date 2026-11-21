@@ -1,0 +1,165 @@
+import 'package:centsy_engine/centsy_engine.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Presentation models consumed by screens. Screens never see database
+/// rows or postings; in M1.4 these come from [SampleData], in Phase 3 from
+/// the ledger services (same shapes).
+///
+/// All amounts are **display amounts** (positive spent/earned/owed).
+
+enum TxKind { expense, income, transfer, refund }
+
+@immutable
+class AccountSummary {
+  const AccountSummary({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.balance,
+    this.institution,
+    this.creditLimit,
+    this.dueOn,
+  });
+
+  final String id;
+  final String name;
+  final AccountKind kind;
+
+  /// Display balance: money held, or amount owed for liabilities.
+  final Money balance;
+  final String? institution;
+  final Money? creditLimit;
+  final CalendarDate? dueOn;
+
+  bool get isLiability => kind.accountClass == AccountClass.liability;
+}
+
+@immutable
+class TransactionListItem {
+  const TransactionListItem({
+    required this.id,
+    required this.date,
+    required this.title,
+    required this.category,
+    required this.categoryIcon,
+    required this.account,
+    required this.amount,
+    required this.kind,
+    this.note,
+  });
+
+  final String id;
+  final CalendarDate date;
+
+  /// Payee, or a description like "BPI → GCash".
+  final String title;
+  final String category;
+  final String categoryIcon;
+  final String account;
+
+  /// Positive display amount.
+  final Money amount;
+  final TxKind kind;
+  final String? note;
+}
+
+@immutable
+class BudgetLine {
+  const BudgetLine({
+    required this.category,
+    required this.icon,
+    required this.spent,
+    required this.limit,
+  });
+
+  final String category;
+  final String icon;
+  final Money spent;
+  final Money limit;
+}
+
+@immutable
+class UpcomingBill {
+  const UpcomingBill({
+    required this.title,
+    required this.dueOn,
+    required this.amount,
+    required this.icon,
+  });
+
+  final String title;
+  final CalendarDate dueOn;
+  final Money amount;
+  final String icon;
+}
+
+@immutable
+class CategorySlice {
+  const CategorySlice(this.category, this.amount);
+  final String category;
+  final Money amount;
+}
+
+@immutable
+class DashboardViewModel {
+  const DashboardViewModel({
+    required this.today,
+    required this.availableToSpend,
+    required this.netWorth,
+    required this.owed,
+    required this.monthIncome,
+    required this.monthExpenses,
+    required this.spendingByCategory,
+    required this.accounts,
+    required this.budgets,
+    required this.upcoming,
+    required this.recent,
+  });
+
+  final CalendarDate today;
+  final Money availableToSpend;
+  final Money netWorth;
+  final Money owed;
+  final Money monthIncome;
+  final Money monthExpenses;
+  final List<CategorySlice> spendingByCategory;
+  final List<AccountSummary> accounts;
+  final List<BudgetLine> budgets;
+  final List<UpcomingBill> upcoming;
+  final List<TransactionListItem> recent;
+
+  Money get monthNet => monthIncome - monthExpenses;
+}
+
+@immutable
+class RegisterRow {
+  const RegisterRow(this.transaction, this.balanceAfter);
+  final TransactionListItem transaction;
+
+  /// Display balance of the account after this transaction.
+  final Money balanceAfter;
+}
+
+@immutable
+class AccountDetailViewModel {
+  const AccountDetailViewModel(this.account, this.register);
+  final AccountSummary account;
+
+  /// Newest first.
+  final List<RegisterRow> register;
+}
+
+@immutable
+class BudgetsViewModel {
+  const BudgetsViewModel({
+    required this.year,
+    required this.month,
+    required this.lines,
+  });
+  final int year;
+  final int month;
+  final List<BudgetLine> lines;
+
+  Money get totalLimit => Money.sum(lines.map((l) => l.limit), Currencies.php);
+  Money get totalSpent => Money.sum(lines.map((l) => l.spent), Currencies.php);
+}

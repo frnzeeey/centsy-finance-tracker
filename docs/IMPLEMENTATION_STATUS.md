@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** Phase 2 complete; Phase 1 in progress (**M1.0–M1.3 done**). Next: M1.4 prototypes (Dashboard, Add sheet, Transactions, Account detail, Budgets on fake data) for review.
+**Current phase:** Phase 2 complete; Phase 1 **built** (M1.0–M1.4). M1.4 prototypes **await product-owner review sign-off**; then Phase 3 (core application on the real ledger).
 
 ## Completed
 
@@ -111,11 +111,21 @@ Verified 2026-11-21:
 - Iconography decision: Material Icons, not Material Symbols (ADR-027).
 - Gate: engine 206 + app 222 tests; app coverage 95.4%.
 
+### M1.4 — Prototype screens (built; awaiting sign-off)
+Verified 2026-11-21:
+- Real screens on sample data, via providers (ADR-028): Dashboard, Transactions (+ details sheet/pane), Accounts + Account detail, Budgets, Add transaction. Remaining sections stay placeholders (Analytics M3.7, Goals M3.5, Recurring M3.6, Settings M3.9).
+- New components: `TransactionTile`, `CategoryBreakdownBar` (stacked bar + legend with integer % that sum to 100), `StatGroup`, category icon map.
+- Review of 8 goldens at 390 px found 6 defects (truncated amounts ×2, wrapping nav label, non-scrollable-looking strip, misaligned titles, truncated register subtitles). All fixed; see DESIGN_SYSTEM §11.
+- **Accessibility bug found and fixed:** `SectionCard` merged whole sections into one screen-reader label. Regression test confirmed to fail without the fix.
+- Tests: 17 prototype screen tests (navigation, search/filters, master–detail, validation, hand-checked register balances), StatGroup and semantics regressions, 8 goldens. Gate: engine 206 + app 250 tests; app coverage 94.8%.
+- On device: Android emulator dashboard renders as in the goldens. A black screen seen first was the emulator's state (hours of uptime, heavy swapping, crashing system services); after a reboot the same build rendered correctly.
+
 ## In progress
 - None.
 
 ## Pending (next up)
-- M1.4 prototypes on fake data for review, then Phase 3 (core application).
+- Product-owner review of M1.4 (goldens in `test/features/prototype/goldens/`, or run the app).
+- Phase 3: M3.1 onboarding + accounts on the real database (replace sample providers), then M3.2–M3.9.
 
 ## Code reality check
 | Item | State |
@@ -139,6 +149,7 @@ Verified 2026-11-21:
 | D-8 | Windows Pro via account first, MS Store IAP later | Approved |
 
 ## Known issues
+- Long-running Android emulators can show a black Flutter surface with no errors (seen in M1.4). Reboot the emulator before investigating.
 - Golden images are Windows baselines; regenerate per OS for CI (`flutter test --update-goldens test/design_system/gallery_golden_test.dart`).
 - When launching with `--route` from Git Bash, set `MSYS_NO_PATHCONV=1`: Git Bash rewrites `/settings/...` into a Windows path.
 - **Nothing is committed to git yet.** The roadmap's "v1 snapshot committed" criterion is met on disk only until the first commit.

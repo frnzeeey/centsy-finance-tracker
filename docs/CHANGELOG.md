@@ -5,6 +5,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-21 M1.4: prototype screens on sample data (Dashboard, Transactions with details, Accounts + detail, Budgets, Add transaction), `TransactionTile`, `CategoryBreakdownBar`, `StatGroup`, category icon map, 8 golden images.
 - 2026-11-21 M1.3: Centsy logo (concept B "Two-tone C + cent" on Sage), generated Android adaptive/monochrome/legacy icons, Windows icon, SVG/PNG brand files, `CentsyMark` and `CentsyLogo` widgets, asset drift tests.
 - 2026-11-21 M1.2: design system: brand tokens (light/dark), explicit contrast-tested colour scheme, Inter 4.1 bundled, `MoneyText`, `AmountInput`, `BudgetProgressBar`, cards, empty state, Pro badge, debug design gallery, golden tests.
 - 2026-11-21 M1.1: app shell: Riverpod + go_router, adaptive navigation (bottom bar / rail / sidebar by window width), More sheet, add-transaction route, Android back handling, Ctrl+N and Ctrl+1..8 shortcuts, Windows minimum window size. Uses `material_ui` (ADR-022).
@@ -19,6 +20,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 - 2026-11-21: Phase 0 planning documentation (`docs/`).
 
 ### Changed
+- 2026-11-21 M1.4: phone nav label "Activity" for Transactions; `SectionCard` no longer merges content into one screen-reader node.
 - 2026-11-21 M1.3: Flutter default launcher and window icons replaced by the Centsy icon.
 - 2026-11-21 M1.2: app uses the Centsy theme (light/dark follow the system). Five palette values adjusted for WCAG AA (BRAND_IDENTITY §4b).
 - 2026-11-21 M2.4 (schema v1, unreleased): `ledger_entries` gains trigger-maintained `occurred_on`/`is_live` copies and two partial covering indexes; page cache 8 MB (ADR-020). v1 snapshot regenerated.

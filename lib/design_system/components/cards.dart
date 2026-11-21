@@ -21,6 +21,10 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
+    // Card merges all descendants into one screen-reader node by default;
+    // sections hold lists and controls that must stay separate (found in
+    // M1.4: a whole budget/history section was read as one label).
+    semanticContainer: false,
     child: Padding(
       padding: padding,
       child: Column(
@@ -189,4 +193,62 @@ class ProBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One labelled figure in a [StatGroup].
+@immutable
+class StatItem {
+  const StatItem(this.label, this.value, {this.role = MoneyRole.balance});
+  final String label;
+  final Money value;
+  final MoneyRole role;
+}
+
+/// Several figures side by side when there is room (≥ [minItemWidth] each),
+/// otherwise as label/amount rows, so amounts are never cut off on narrow
+/// phones (found in the M1.4 review at 390 px).
+class StatGroup extends StatelessWidget {
+  const StatGroup({required this.items, this.minItemWidth = 156, super.key});
+
+  final List<StatItem> items;
+  final double minItemWidth;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      if (box.maxWidth / items.length >= minItemWidth) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final i in items)
+              Expanded(
+                child: StatTile(label: i.label, value: i.value, role: i.role),
+              ),
+          ],
+        );
+      }
+      final theme = Theme.of(context);
+      return Column(
+        children: [
+          for (final (n, i) in items.indexed)
+            Padding(
+              padding: EdgeInsets.only(top: n == 0 ? 0 : Space.sm),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      i.label,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: context.centsy.textSecondary,
+                      ),
+                    ),
+                  ),
+                  MoneyText(i.value, role: i.role, size: MoneySize.title),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }

@@ -86,3 +86,14 @@ Dashboard (compact + expanded), Add Transaction sheet, Transactions list/table, 
 Inter 4.1 (Regular/Medium/SemiBold, SIL OFL) is bundled in `assets/fonts/inter/`. Read colours through `context.centsy` and money styles through `context.centsyText`; never use hex literals in widgets.
 
 **Verification:** 53 contrast checks (every text token on background/surface/muted, "on" pairs, input borders, all 8 chart colours, both themes); component tests (formatting, spoken labels, colours, tabular figures, input rules for PHP/JPY/KWD, budget maths and bands); golden images of the gallery (phone and desktop × light and dark, rendered with the real fonts, `test/design_system/goldens/`); a layout regression test at widths 0–840.
+
+## 11. Prototype screens (M1.4, 2026-11-21)
+
+Built as the real screens on sample data (ADR-028): Dashboard, Transactions (search, filters, day groups; details sheet on phones, details pane on wide windows), Accounts and Account detail (register with running balance; credit card used/available/limit/due), Budgets (month switcher, totals, per-category bars), Add transaction (Expense/Income/Transfer, amount, category grid, account, date, note; validation). Goldens: `test/features/prototype/goldens/`.
+
+Changes from the review of the goldens at 390 px:
+- **`StatGroup`**: three figures side by side only when each gets ≥ 156 px; otherwise stacked label/amount rows (amounts were cut off).
+- **Phone nav label "Activity"** for Transactions ("Transactions" wrapped in a 5-slot bar at 360–390 dp). Desktop keeps "Transactions".
+- **Horizontal card strips** use widths that let the next card peek, so they read as scrollable.
+- **Account registers** omit the account name in row subtitles (it is implied), so categories are not truncated.
+- **`SectionCard` no longer merges its content into one screen-reader node** (Material `Card` default). Rows inside sections are announced individually (regression test).

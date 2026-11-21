@@ -1,0 +1,294 @@
+import 'package:centsy_engine/centsy_engine.dart';
+import 'package:centsy_finance_tracker/app/centsy_app.dart';
+import 'package:centsy_finance_tracker/app/router.dart';
+import 'package:centsy_finance_tracker/design_system/design_system.dart';
+import 'package:centsy_finance_tracker/features/budgets/presentation/budgets_screen.dart';
+import 'package:centsy_finance_tracker/features/categories/domain/default_categories.dart';
+import 'package:centsy_finance_tracker/features/shared/presentation/sample_data.dart';
+import 'package:centsy_finance_tracker/features/shared/presentation/view_models.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+Money php(int minor) => Money(minor, Currencies.php);
+const phone = Size(390, 1600);
+const desktop = Size(1280, 900);
+
+Future<void> pumpAt(WidgetTester tester, String location, Size size) async {
+  tester.view
+    ..physicalSize = size
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  EditableText.debugDeterministicCursor = true;
+  addTearDown(() => EditableText.debugDeterministicCursor = false);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        routerProvider.overrideWithValue(
+          buildRouter(initialLocation: location),
+        ),
+      ],
+      child: const CentsyApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Finder appBarTitled(String t) => find.widgetWithText(AppBar, t);
+
+void main() {
+  group('sample data is internally consistent', () {
+    test('dashboard figures', () {
+      final vm = SampleData.dashboard();
+      expect(vm.availableToSpend, php(5200000));
+      expect(vm.owed, php(874000));
+      expect(vm.netWorth, php(4326000));
+      expect(vm.monthNet, php(1772400));
+      expect(
+        Money.sum(vm.spendingByCategory.map((s) => s.amount), Currencies.php),
+        vm.monthExpenses,
+        reason: 'breakdown adds up to the month total',
+      );
+      expect(
+        vm.budgets.first.category,
+        'Shopping',
+        reason: 'most used budget first',
+      );
+    });
+
+    test('account register running balances (hand-checked)', () {
+      final bpi = SampleData.accountDetail('bpi')!;
+      expect(bpi.register.map((r) => r.transaction.id), [
+        't04',
+        't05',
+        't08',
+        't10',
+        't11',
+      ]);
+      expect(bpi.register.map((r) => r.balanceAfter), [
+        php(4362950), // now, after the 2,000 transfer out
+        php(4562950), // after Meralco
+        php(4803950), // after freelance income
+        php(4153950), // after salary
+        php(1153950), // after the 5,000 card payment
+      ]);
+
+      final card = SampleData.accountDetail('bdo-card')!;
+      expect(card.register.map((r) => r.balanceAfter), [
+        php(874000), // owed now, after SM groceries
+        php(639325), // after the refund
+        php(689225), // after Shopee (the refund then cut what was owed)
+      ]);
+      expect(SampleData.accountDetail('nope'), isNull);
+    });
+
+    test('display effect per kind', () {
+      final cash = SampleData.accounts.first;
+      final card = SampleData.accounts.last;
+      TransactionListItem t(TxKind k) => TransactionListItem(
+        id: 'x',
+        date: SampleData.today,
+        title: 'x',
+        category: 'x',
+        categoryIcon: 'x',
+        account: 'x',
+        amount: php(100),
+        kind: k,
+      );
+      expect(SampleData.displayEffect(t(TxKind.expense), cash), php(-100));
+      expect(SampleData.displayEffect(t(TxKind.income), cash), php(100));
+      expect(SampleData.displayEffect(t(TxKind.refund), cash), php(100));
+      expect(SampleData.displayEffect(t(TxKind.transfer), cash), php(-100));
+      expect(SampleData.displayEffect(t(TxKind.expense), card), php(100));
+      expect(SampleData.displayEffect(t(TxKind.refund), card), php(-100));
+      expect(SampleData.displayEffect(t(TxKind.transfer), card), php(-100));
+    });
+
+    test('every stored category icon name has a glyph', () {
+      final names = {
+        for (final c in [
+          ...DefaultCategories.expense,
+          ...DefaultCategories.income,
+        ]) ...[c.icon, ...c.children.map((x) => x.icon)],
+        for (final t in SampleData.transactions) t.categoryIcon,
+        for (final b in SampleData.budgets) b.icon,
+      };
+      expect(
+        knownCategoryIconNames.toSet().containsAll(names),
+        isTrue,
+        reason: '${names.difference(knownCategoryIconNames.toSet())}',
+      );
+      expect(categoryIcon('unknown'), Icons.label_outline);
+    });
+
+    test('shiftMonth crosses year boundaries', () {
+      expect(shiftMonth(2026, 1, -1), (2025, 12));
+      expect(shiftMonth(2026, 12, 1), (2027, 1));
+      expect(shiftMonth(2026, 11, -23), (2024, 12));
+      expect(shiftMonth(2026, 11, 0), (2026, 11));
+    });
+  });
+
+  group('dashboard', () {
+    testWidgets('labelled figures; accounts open their detail', (tester) async {
+      await pumpAt(tester, '/', phone);
+      expect(find.text('Available to spend'), findsOneWidget);
+      expect(find.text('₱52,000.00'), findsOneWidget);
+      expect(find.text('Net worth'), findsOneWidget);
+      expect(find.text('₱43,260.00'), findsOneWidget);
+      expect(find.text('Owed on cards & loans'), findsOneWidget);
+      expect(find.text('+₱36,500.00'), findsOneWidget);
+      expect(find.text('Sample data'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(Card, 'GCash'));
+      await tester.pumpAndSettle();
+      expect(appBarTitled('GCash'), findsOneWidget);
+    });
+
+    testWidgets(
+      'desktop: recent transaction opens Transactions with it selected',
+      (tester) async {
+        await pumpAt(tester, '/', desktop);
+        await tester.tap(find.text('Jollibee'));
+        await tester.pumpAndSettle();
+        expect(appBarTitled('Transactions'), findsOneWidget);
+        expect(
+          find.text('Dining Out'),
+          findsWidgets,
+          reason: 'details pane shows the category',
+        );
+        expect(find.text('No transaction selected'), findsNothing);
+      },
+    );
+  });
+
+  group('transactions', () {
+    testWidgets('search and filters', (tester) async {
+      await pumpAt(tester, '/transactions', phone);
+      int rows() => find.byType(TransactionTile).evaluate().length;
+      expect(rows(), SampleData.transactions.length);
+
+      await tester.enterText(find.byType(TextField), 'grab');
+      await tester.pump();
+      expect(rows(), 1);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Income'));
+      await tester.pump();
+      expect(rows(), 2);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Transfers'));
+      await tester.pump();
+      expect(rows(), 2);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Expenses'));
+      await tester.pump();
+      expect(rows(), 8, reason: 'expenses include refunds');
+
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pump();
+      expect(find.text('Nothing found'), findsOneWidget);
+    });
+
+    testWidgets('groups by day with Today / Yesterday labels', (tester) async {
+      await pumpAt(tester, '/transactions', phone);
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Yesterday'), findsOneWidget);
+      expect(find.text('Thu, Nov 19'), findsOneWidget);
+    });
+
+    testWidgets(
+      'phone: tapping a transfer opens details; transfers are not spending',
+      (tester) async {
+        await pumpAt(tester, '/transactions', phone);
+        await tester.tap(find.text('BPI → GCash'));
+        await tester.pumpAndSettle();
+        expect(find.text('Transfer (not spending)'), findsOneWidget);
+      },
+    );
+
+    testWidgets('desktop: details pane beside the list', (tester) async {
+      await pumpAt(tester, '/transactions', desktop);
+      expect(find.text('No transaction selected'), findsOneWidget);
+      await tester.tap(find.text('Meralco'));
+      await tester.pumpAndSettle();
+      expect(find.text('Electricity'), findsWidgets);
+      expect(find.widgetWithText(OutlinedButton, 'Edit'), findsOneWidget);
+    });
+  });
+
+  group('accounts', () {
+    testWidgets('groups with totals; credit card detail', (tester) async {
+      await pumpAt(tester, '/accounts', phone);
+      expect(find.text('What you have'), findsOneWidget);
+      expect(find.text('What you owe'), findsOneWidget);
+      await tester.tap(find.text('BDO Credit Card'));
+      await tester.pumpAndSettle();
+      expect(find.text('Amount owed'), findsOneWidget);
+      expect(find.text('Available credit'), findsOneWidget);
+      expect(find.text('₱41,260.00'), findsOneWidget);
+      expect(find.textContaining('Payment due Dec 5'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Credit used: 17 percent of limit'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('unknown account shows a friendly empty state', (tester) async {
+      await pumpAt(tester, '/accounts/nope', phone);
+      expect(find.text('Account not found'), findsOneWidget);
+    });
+  });
+
+  group('budgets', () {
+    testWidgets('totals and month navigation', (tester) async {
+      await pumpAt(tester, '/budgets', phone);
+      expect(find.text('November 2026'), findsOneWidget);
+      expect(find.text('₱24,000.00'), findsOneWidget);
+      expect(find.text('₱5,580.00'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.pumpAndSettle();
+      expect(find.text('No budget for October 2026'), findsOneWidget);
+    });
+  });
+
+  group('add transaction', () {
+    testWidgets('validates before saving', (tester) async {
+      await pumpAt(tester, '/add', phone);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pump();
+      expect(find.text('Enter an amount'), findsOneWidget);
+      expect(find.text('Choose a category'), findsOneWidget);
+    });
+
+    testWidgets('transfer needs a different destination account', (
+      tester,
+    ) async {
+      await pumpAt(tester, '/add', phone);
+      await tester.tap(find.text('Transfer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Category'), findsNothing);
+      expect(find.textContaining('never counted as spending'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, '500');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pump();
+      expect(find.text('Choose where the money goes'), findsOneWidget);
+    });
+
+    testWidgets('a valid expense closes with a prototype notice', (
+      tester,
+    ) async {
+      // Opened the way users do: from the shell, so there is a screen
+      // underneath to return to.
+      await pumpAt(tester, '/', phone);
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '289');
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Food'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('New transaction'), findsNothing);
+      expect(find.textContaining('not saved yet'), findsOneWidget);
+    });
+  });
+}

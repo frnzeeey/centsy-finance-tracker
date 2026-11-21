@@ -1,0 +1,313 @@
+import 'package:centsy_engine/centsy_engine.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../design_system/design_system.dart';
+import '../../shared/presentation/providers.dart';
+import '../../shared/presentation/view_models.dart';
+import '../../shared/presentation/widgets.dart';
+
+enum TxFilter { all, expenses, income, transfers }
+
+extension on TxFilter {
+  String get label => switch (this) {
+    TxFilter.all => 'All',
+    TxFilter.expenses => 'Expenses',
+    TxFilter.income => 'Income',
+    TxFilter.transfers => 'Transfers',
+  };
+
+  bool matches(TxKind k) => switch (this) {
+    TxFilter.all => true,
+    TxFilter.expenses => k == TxKind.expense || k == TxKind.refund,
+    TxFilter.income => k == TxKind.income,
+    TxFilter.transfers => k == TxKind.transfer,
+  };
+}
+
+/// Search + filters + day-grouped list. Wide windows show a details pane
+/// beside the list (master–detail, DESIGN_SYSTEM §5); phones open a sheet.
+class TransactionsScreen extends ConsumerStatefulWidget {
+  const TransactionsScreen({this.initialSelectedId, super.key});
+
+  final String? initialSelectedId;
+
+  @override
+  ConsumerState<TransactionsScreen> createState() => _TransactionsScreenState();
+}
+
+class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
+  String _query = '';
+  TxFilter _filter = TxFilter.all;
+  late String? _selectedId = widget.initialSelectedId;
+
+  @override
+  void didUpdateWidget(TransactionsScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.initialSelectedId != old.initialSelectedId &&
+        widget.initialSelectedId != null) {
+      _selectedId = widget.initialSelectedId;
+    }
+  }
+
+  List<TransactionListItem> _visible(List<TransactionListItem> all) {
+    final q = _query.trim().toLowerCase();
+    return [
+      for (final t in all)
+        if (_filter.matches(t.kind) &&
+            (q.isEmpty ||
+                t.title.toLowerCase().contains(q) ||
+                t.category.toLowerCase().contains(q) ||
+                t.account.toLowerCase().contains(q)))
+          t,
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final all = ref.watch(transactionsProvider);
+    final today = ref.watch(dashboardProvider).today;
+    final items = _visible(all);
+    final selected = all.where((t) => t.id == _selectedId).firstOrNull;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Transactions'),
+        actions: const [SampleDataTag()],
+      ),
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final wide = box.maxWidth >= 900;
+          final list = _List(
+            items: items,
+            today: today,
+            selectedId: wide ? _selectedId : null,
+            query: _query,
+            filter: _filter,
+            onQuery: (q) => setState(() => _query = q),
+            onFilter: (f) => setState(() => _filter = f),
+            onTap: (t) {
+              if (wide) {
+                setState(() => _selectedId = t.id);
+              } else {
+                showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.xl,
+                        0,
+                        Space.xl,
+                        Space.xl,
+                      ),
+                      child: TransactionDetails(item: t, today: today),
+                    ),
+                  ),
+                );
+              }
+            },
+          );
+          if (!wide) return list;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: list),
+              const VerticalDivider(width: 1),
+              SizedBox(
+                width: 380,
+                child: selected == null
+                    ? const Center(
+                        child: EmptyState(
+                          icon: Icons.receipt_long_outlined,
+                          title: 'No transaction selected',
+                          message:
+                              'Choose one from the list to see its details.',
+                        ),
+                      )
+                    : SingleChildScrollView(
+                        padding: const EdgeInsets.all(Space.xl),
+                        child: TransactionDetails(item: selected, today: today),
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _List extends StatelessWidget {
+  const _List({
+    required this.items,
+    required this.today,
+    required this.selectedId,
+    required this.query,
+    required this.filter,
+    required this.onQuery,
+    required this.onFilter,
+    required this.onTap,
+  });
+
+  final List<TransactionListItem> items;
+  final CalendarDate today;
+  final String? selectedId;
+  final String query;
+  final TxFilter filter;
+  final ValueChanged<String> onQuery;
+  final ValueChanged<TxFilter> onFilter;
+  final ValueChanged<TransactionListItem> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final rows = <Widget>[];
+    CalendarDate? day;
+    for (final t in items) {
+      if (t.date != day) {
+        day = t.date;
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.sm,
+              Space.lg,
+              Space.sm,
+              Space.xs,
+            ),
+            child: Semantics(
+              header: true,
+              child: Text(
+                dayLabel(t.date, today),
+                style: theme.textTheme.labelMedium,
+              ),
+            ),
+          ),
+        );
+      }
+      rows.add(
+        TransactionRow(
+          item: t,
+          selected: t.id == selectedId,
+          onTap: () => onTap(t),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        Space.lg,
+        Space.sm,
+        Space.lg,
+        Space.xxl,
+      ),
+      children: [
+        TextField(
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.search),
+            hintText: 'Search payee, category or account',
+          ),
+          onChanged: onQuery,
+        ),
+        const SizedBox(height: Space.md),
+        Wrap(
+          spacing: Space.sm,
+          children: [
+            for (final f in TxFilter.values)
+              ChoiceChip(
+                label: Text(f.label),
+                selected: f == filter,
+                onSelected: (_) => onFilter(f),
+              ),
+          ],
+        ),
+        if (items.isEmpty)
+          const EmptyState(
+            icon: Icons.search_off,
+            title: 'Nothing found',
+            message: 'Try another word or filter.',
+          )
+        else
+          ...rows,
+      ],
+    );
+  }
+}
+
+/// Details of one transaction (pane on desktop, sheet on phones).
+class TransactionDetails extends StatelessWidget {
+  const TransactionDetails({
+    required this.item,
+    required this.today,
+    super.key,
+  });
+
+  final TransactionListItem item;
+  final CalendarDate today;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final role = switch (item.kind) {
+      TxKind.expense => MoneyRole.expense,
+      TxKind.income || TxKind.refund => MoneyRole.income,
+      TxKind.transfer => MoneyRole.balance,
+    };
+    final type = switch (item.kind) {
+      TxKind.expense => 'Expense',
+      TxKind.income => 'Income',
+      TxKind.transfer => 'Transfer (not spending)',
+      TxKind.refund => 'Refund',
+    };
+    Widget row(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 96,
+            child: Text(label, style: theme.textTheme.bodySmall),
+          ),
+          Expanded(child: Text(value, style: theme.textTheme.bodyMedium)),
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(item.title, style: theme.textTheme.titleLarge),
+        const SizedBox(height: Space.xs),
+        MoneyText(item.amount, role: role, size: MoneySize.display),
+        const SizedBox(height: Space.md),
+        const Divider(),
+        row('Date', dayLabel(item.date, today)),
+        row('Category', item.category),
+        row('Account', item.account),
+        row('Type', type),
+        if (item.note != null) row('Note', item.note!),
+        const SizedBox(height: Space.lg),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => showPrototypeNotice(context, 'Editing'),
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Edit'),
+              ),
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => showPrototypeNotice(context, 'Deleting'),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Delete'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

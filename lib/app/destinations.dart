@@ -14,6 +14,8 @@ enum AppDestination {
   transactions(
     path: '/transactions',
     label: 'Transactions',
+    // "Transactions" wraps onto two lines in a 5-slot bar at 360–390 dp.
+    compactLabel: 'Activity',
     icon: Icons.receipt_long_outlined,
     selectedIcon: Icons.receipt_long,
   ),

@@ -1,5 +1,6 @@
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/app/layout/window_size.dart';
+import 'package:centsy_finance_tracker/features/dashboard/presentation/dashboard_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +23,10 @@ void setSize(WidgetTester tester, Size size) {
   addTearDown(tester.view.reset);
 }
 
-Finder page(String title) => find.widgetWithText(AppBar, title);
+/// A section's screen: Dashboard shows the logo, others their title.
+Finder page(String title) => title == 'Dashboard'
+    ? find.byType(DashboardScreen)
+    : find.widgetWithText(AppBar, title);
 Finder extendedRail() =>
     find.byWidgetPredicate((w) => w is NavigationRail && w.extended);
 Finder compactRail() =>
@@ -50,14 +54,14 @@ void main() {
   });
 
   group('compact (phone)', () {
-    testWidgets('bottom bar with Home, Transactions, Add, Reports, More', (
+    testWidgets('bottom bar with Home, Activity, Add, Reports, More', (
       tester,
     ) async {
       await pumpApp(tester, phone);
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
       expect(page('Dashboard'), findsOneWidget);
-      for (final label in ['Home', 'Transactions', 'Add', 'Reports', 'More']) {
+      for (final label in ['Home', 'Activity', 'Add', 'Reports', 'More']) {
         expect(
           find.descendant(
             of: find.byType(NavigationBar),
@@ -68,7 +72,7 @@ void main() {
         );
       }
 
-      await tester.tap(find.text('Transactions'));
+      await tester.tap(find.text('Activity'));
       await tester.pumpAndSettle();
       expect(page('Transactions'), findsOneWidget);
 
@@ -129,7 +133,7 @@ void main() {
         },
       );
       await pumpApp(tester, phone);
-      await tester.tap(find.text('Transactions'));
+      await tester.tap(find.text('Activity'));
       await tester.pumpAndSettle();
 
       await tester.binding.handlePopRoute();
@@ -207,7 +211,12 @@ void main() {
     'resizing a running window switches layout and keeps the section',
     (tester) async {
       await pumpApp(tester, desktop);
-      await tester.tap(find.text('Budgets'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Budgets'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(extendedRail(), findsOneWidget);
 

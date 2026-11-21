@@ -4,16 +4,18 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design_system/gallery/design_gallery_page.dart';
+import '../features/accounts/presentation/accounts_screens.dart';
+import '../features/budgets/presentation/budgets_screen.dart';
+import '../features/dashboard/presentation/dashboard_screen.dart';
+import '../features/transactions/presentation/add_transaction_screen.dart';
+import '../features/transactions/presentation/transactions_screen.dart';
 import 'destinations.dart';
 import 'shell/adaptive_shell.dart';
 import 'shell/placeholder_page.dart';
 
-/// Milestone that replaces each placeholder (docs/MASTER_ROADMAP.md).
+/// Milestone that replaces each remaining placeholder
+/// (docs/MASTER_ROADMAP.md).
 const _milestones = {
-  AppDestination.dashboard: 'M3.3',
-  AppDestination.transactions: 'M3.2',
-  AppDestination.accounts: 'M3.1',
-  AppDestination.budgets: 'M3.4',
   AppDestination.analytics: 'M3.7',
   AppDestination.goals: 'M3.5',
   AppDestination.recurring: 'M3.6',
@@ -24,6 +26,28 @@ const _milestones = {
 const designGalleryPath = '/settings/design-system';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
+Widget _sectionRoot(AppDestination d, GoRouterState state) => switch (d) {
+  AppDestination.dashboard => const DashboardScreen(),
+  AppDestination.transactions => TransactionsScreen(
+    initialSelectedId: state.uri.queryParameters['selected'],
+  ),
+  AppDestination.accounts => const AccountsScreen(),
+  AppDestination.budgets => const BudgetsScreen(),
+  _ => Builder(
+    builder: (context) => PlaceholderPage(
+      destination: d,
+      milestone: _milestones[d]!,
+      action: d == AppDestination.settings && kDebugMode
+          ? OutlinedButton.icon(
+              onPressed: () => context.go(designGalleryPath),
+              icon: const Icon(Icons.palette_outlined),
+              label: const Text('Design system (debug)'),
+            )
+          : null,
+    ),
+  ),
+};
 
 /// Builds the app router. One shell branch per [AppDestination] (state
 /// kept per branch); the add flow opens above the shell.
@@ -39,18 +63,15 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
             routes: [
               GoRoute(
                 path: d.path,
-                builder: (context, state) => PlaceholderPage(
-                  destination: d,
-                  milestone: _milestones[d]!,
-                  action: d == AppDestination.settings && kDebugMode
-                      ? OutlinedButton.icon(
-                          onPressed: () => context.go(designGalleryPath),
-                          icon: const Icon(Icons.palette_outlined),
-                          label: const Text('Design system (debug)'),
-                        )
-                      : null,
-                ),
+                builder: (context, state) => _sectionRoot(d, state),
                 routes: [
+                  if (d == AppDestination.accounts)
+                    GoRoute(
+                      path: ':id',
+                      builder: (context, state) => AccountDetailScreen(
+                        accountId: state.pathParameters['id']!,
+                      ),
+                    ),
                   if (d == AppDestination.settings)
                     GoRoute(
                       path: 'design-system',
@@ -67,7 +88,7 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => const MaterialPage(
         fullscreenDialog: true,
-        child: AddTransactionPlaceholder(),
+        child: AddTransactionScreen(),
       ),
     ),
   ],

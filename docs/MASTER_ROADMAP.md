@@ -18,7 +18,7 @@ Audit, PRD, architecture, schema, engine design, sync, auth, entitlement, brand,
 | M1.1 ✅ | Core deps (Riverpod, go_router, intl) + app bootstrap + adaptive shell (bottom nav / rail / sidebar) | M1.0 | Resizing a Windows window switches compact↔expanded correctly; Android back behaves | Widget tests per breakpoint |
 | M1.2 ✅ | Design tokens, light/dark themes, Inter bundled, `MoneyText`, `AmountInput`, core components | M1.1 | Contrast test passes AA for all text tokens; tabular figures | Goldens (2 themes × 2 widths); contrast unit test |
 | M1.3 ✅ | Logo direction chosen → icon + logo assets (Android adaptive + monochrome, Windows .ico) | Approval of direction | Icons render on both platforms | Visual check |
-| M1.4 | Clickable prototypes on fake data: Dashboard, Add sheet, Transactions, Account detail, Budgets | M1.2 | Product owner review sign-off | Goldens |
+| M1.4 ✅ (built; sign-off pending) | Clickable prototypes on fake data: Dashboard, Add sheet, Transactions, Account detail, Budgets | M1.2 | Product owner review sign-off | Goldens |
 
 ---
 ## Phase 2 — Financial Foundation (most critical) ✅ complete 2026-11-21

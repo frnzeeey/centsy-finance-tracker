@@ -3,10 +3,13 @@
 library;
 
 export 'brand/centsy_mark.dart';
+export 'category_icons.dart';
 export 'components/amount_input.dart';
 export 'components/budget_progress_bar.dart';
 export 'components/cards.dart';
+export 'components/category_breakdown_bar.dart';
 export 'components/money_text.dart';
+export 'components/transaction_tile.dart';
 export 'contrast.dart';
 export 'theme.dart';
 export 'tokens.dart';

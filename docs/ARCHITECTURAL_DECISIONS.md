@@ -128,6 +128,11 @@ The mark is defined once (`CentsyMarkGeometry`, round-/butt-capped arcs and dots
 **Status:** Accepted (2026-11-21; amends BRAND_IDENTITY §7)
 Material Icons ship with Flutter (`uses-material-design`), work with `material_ui`, and cost nothing extra. Material Symbols Rounded would add a third-party package and a multi-megabyte variable font for a marginal visual difference. Use outlined icons, filled for the selected state.
 
+
+### ADR-028 Screens read view models from providers; prototypes ship as the real screens
+**Status:** Accepted (2026-11-21)
+Screens consume presentation view models (`features/shared/presentation/view_models.dart`) from Riverpod providers and never see database rows or postings. In M1.4 the providers serve `SampleData`; Phase 3 overrides them with ledger-backed implementations (`FinancialSummaryService` etc.). The prototype screens become the product screens, nothing is thrown away, and tests can inject any state. A "Sample data" tag is shown while `usingSampleDataProvider` is true.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
@@ -146,3 +151,4 @@ Material Icons ship with Flutter (`uses-material-design`), work with `material_u
 | `go_router` | ^18.1.4 | BSD-3 | M1.1 | Declarative routing, `StatefulShellRoute` keeps per-section state |
 | `material_ui` | ^1.2.0 | BSD-3 | M1.1 | Material library, decoupled from the SDK (ADR-022) |
 | Inter font (asset) | 4.1 | SIL OFL 1.1 | M1.2 | Brand typeface, bundled (ADR-013). Downloaded from the official rsms/inter GitHub release (zip sha256 `9883fdd4…b11e`) |
+| `intl` | ^0.20.2 | BSD-3 | M1.4 | Date labels now (planned for M1.1, needed from M1.4); ARB localisation later. Was already a transitive dependency |
