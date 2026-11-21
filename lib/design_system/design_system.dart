@@ -2,6 +2,7 @@
 /// (docs/DESIGN_SYSTEM.md, docs/BRAND_IDENTITY.md).
 library;
 
+export 'brand/centsy_mark.dart';
 export 'components/amount_input.dart';
 export 'components/budget_progress_bar.dart';
 export 'components/cards.dart';

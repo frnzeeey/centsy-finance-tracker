@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from lib/design_system/brand/centsy_mark.dart by
+     test/brand/brand_assets_test.dart. Do not edit by hand. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M70.087,67.499 A21,21 0 0,1 33,54"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="9.5"
+        android:strokeLineCap="butt" />
+    <path
+        android:pathData="M33,54 A21,21 0 0,1 70.087,40.501"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="9.5"
+        android:strokeLineCap="butt" />
+    <path
+        android:pathData="M65.337,67.499 a4.75,4.75 0 1,0 9.5,0 a4.75,4.75 0 1,0 -9.5,0 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M65.337,40.501 a4.75,4.75 0 1,0 9.5,0 a4.75,4.75 0 1,0 -9.5,0 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M51.5,54 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

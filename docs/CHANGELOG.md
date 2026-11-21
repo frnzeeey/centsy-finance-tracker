@@ -5,6 +5,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-21 M1.3: Centsy logo (concept B "Two-tone C + cent" on Sage), generated Android adaptive/monochrome/legacy icons, Windows icon, SVG/PNG brand files, `CentsyMark` and `CentsyLogo` widgets, asset drift tests.
 - 2026-11-21 M1.2: design system: brand tokens (light/dark), explicit contrast-tested colour scheme, Inter 4.1 bundled, `MoneyText`, `AmountInput`, `BudgetProgressBar`, cards, empty state, Pro badge, debug design gallery, golden tests.
 - 2026-11-21 M1.1: app shell: Riverpod + go_router, adaptive navigation (bottom bar / rail / sidebar by window width), More sheet, add-transaction route, Android back handling, Ctrl+N and Ctrl+1..8 shortcuts, Windows minimum window size. Uses `material_ui` (ADR-022).
 - 2026-11-21 M2.5: `LedgerIntegrityService` (12 checks, ledger-only and full depths) and category management (`CategoryRepository`, Philippine starter categories). App coverage gate (>= 85%, currently 95.6%). **Phase 2 complete.**
@@ -18,6 +19,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 - 2026-11-21: Phase 0 planning documentation (`docs/`).
 
 ### Changed
+- 2026-11-21 M1.3: Flutter default launcher and window icons replaced by the Centsy icon.
 - 2026-11-21 M1.2: app uses the Centsy theme (light/dark follow the system). Five palette values adjusted for WCAG AA (BRAND_IDENTITY §4b).
 - 2026-11-21 M2.4 (schema v1, unreleased): `ledger_entries` gains trigger-maintained `occurred_on`/`is_live` copies and two partial covering indexes; page cache 8 MB (ADR-020). v1 snapshot regenerated.
 - 2026-11-21 M2.2: drift/drift_dev pinned to 2.34.0 (ADR-017). `openEncryptedDatabase` now verifies the key and schema version in a preflight isolate, so open failures throw typed exceptions immediately.

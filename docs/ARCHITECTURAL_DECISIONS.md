@@ -119,6 +119,15 @@ Shortcuts (`Ctrl+N`, `Ctrl+1…8`) are installed through `MaterialApp.builder` (
 **Status:** Accepted (2026-11-21)
 The Material `ColorScheme` is assembled from brand tokens rather than generated from a seed. Every colour is a reviewed value, and a test enforces WCAG AA for every pairing the UI uses. That test changed five proposal colours (BRAND_IDENTITY §4b). Golden tests load the bundled Inter and Material Icons fonts (`test/flutter_test_config.dart`) so images show real text. Goldens are rendered on Windows; another OS needs its own baseline.
 
+
+### ADR-026 Logo geometry in code; every icon file generated and drift-checked
+**Status:** Accepted (2026-11-21)
+The mark is defined once (`CentsyMarkGeometry`, round-/butt-capped arcs and dots on the 108 grid). A generator test emits the Android adaptive foreground and monochrome vectors, legacy launcher PNGs, the Windows `.ico` (PNG entries 16–256), SVGs, lockups and the store icon. Always-on tests fail if any committed file differs from what the geometry produces, or if the mark leaves the adaptive-icon safe zone. No external design tools or icon-generator packages are needed.
+
+### ADR-027 Material Icons instead of Material Symbols
+**Status:** Accepted (2026-11-21; amends BRAND_IDENTITY §7)
+Material Icons ship with Flutter (`uses-material-design`), work with `material_ui`, and cost nothing extra. Material Symbols Rounded would add a third-party package and a multi-megabyte variable font for a marginal visual difference. Use outlined icons, filled for the selected state.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |

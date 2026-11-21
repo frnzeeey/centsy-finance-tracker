@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** Phase 2 complete; Phase 1 in progress (**M1.0, M1.1, M1.2 done**). Next: M1.3 logo and app icons, then M1.4 prototypes.
+**Current phase:** Phase 2 complete; Phase 1 in progress (**M1.0–M1.3 done**). Next: M1.4 prototypes (Dashboard, Add sheet, Transactions, Account detail, Budgets on fake data) for review.
 
 ## Completed
 
@@ -100,11 +100,22 @@ Verified 2026-11-21:
 - Verified on the Android emulator (screenshot: gallery, themed bottom bar).
 - Gate: engine 206 + app 209 tests; app coverage 95.1%.
 
+### M1.3 — Logo and app icons ✅
+Verified 2026-11-21:
+- Three "Balanced C" concepts rendered and compared at launcher sizes and real 16–48 px (`docs/brand/logo_concepts.png`). **Product owner chose B, "Two-tone C + cent", on Sage 700.**
+- Mark geometry in code (`lib/design_system/brand/centsy_mark.dart`) with `CentsyMark`, `CentsyLogo` (mark + wordmark) and theme-aware colours.
+- Generated assets: Android adaptive icon (vector foreground + monochrome for Android 13 themed icons + Sage background), legacy PNGs for Android 7, Windows `app_icon.ico` (16–256), SVGs, light/dark lockups, Play Store 512 px icon (`docs/brand/`).
+- A 512 px render showed a lopsided bulge at the colour joint. Fixed with a butt joint plus round mouth caps.
+- Drift check: 9 always-on tests compare committed asset files with the geometry and check the safe zone.
+- **On device:** Android app drawer shows the new icon (circle mask). The icon extracted from the Windows release `centsy.exe` is the Centsy mark.
+- Iconography decision: Material Icons, not Material Symbols (ADR-027).
+- Gate: engine 206 + app 222 tests; app coverage 95.4%.
+
 ## In progress
 - None.
 
 ## Pending (next up)
-- M1.3 logo assets, M1.4 prototypes, then Phase 3 (core application).
+- M1.4 prototypes on fake data for review, then Phase 3 (core application).
 
 ## Code reality check
 | Item | State |
@@ -123,20 +134,18 @@ Verified 2026-11-21:
 | D-3 | Lifetime ₱1,299–1,499 (intro ₱999), local-Pro only | Approved (final number before Phase 6) |
 | D-4 | Remove unused platforms | Approved, **done** |
 | D-5 | Final application ID | **Open.** Placeholder `app.centsy`. Must be confirmed against an owned domain before first store upload |
-| D-6 | Logo direction B "Balanced C" | Approved (assets in M1.3) |
+| D-6 | Logo direction B "Balanced C" | **Done.** Concept B "Two-tone C + cent" on Sage 700 (BRAND_IDENTITY §6a) |
 | D-7 | Initialize git | Approved, **done** (no commits yet) |
 | D-8 | Windows Pro via account first, MS Store IAP later | Approved |
 
 ## Known issues
 - Golden images are Windows baselines; regenerate per OS for CI (`flutter test --update-goldens test/design_system/gallery_golden_test.dart`).
-- Icons are Material Icons (bundled with Flutter), not Material Symbols Rounded as BRAND_IDENTITY §7 proposes. Evaluate the Symbols font (size cost) in M1.3.
 - When launching with `--route` from Git Bash, set `MSYS_NO_PATHCONV=1`: Git Bash rewrites `/settings/...` into a Windows path.
 - **Nothing is committed to git yet.** The roadmap's "v1 snapshot committed" criterion is met on disk only until the first commit.
 - `test/support/spike_database.dart` (M2.1 spike schema) is still used by `encrypted_database_test.dart`. Remove when those tests move to `CentsyDatabase`.
 - First build needs network: the sqlite3 hook downloads the sqlite3mc binary from GitHub releases (sha256-verified, cached in `.dart_tool/`).
 - Key-missing / key-mismatch errors currently surface as exceptions only. The recovery UI (restore from backup) is planned for M3.1/M3.8.
 - Release build still signed with the debug key (by design until Phase 7; release blocker).
-- App/Windows icons are still Flutter defaults (M1.3).
 - `flutter pub get` reports 14 packages with newer major versions held back by Flutter SDK pins. This is informational.
 
 ## Outstanding tests

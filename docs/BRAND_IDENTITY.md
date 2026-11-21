@@ -103,6 +103,17 @@ The automated contrast test (`test/design_system/contrast_test.dart`) replaced t
 
 Deliverables after selection: primary logo, app icon (Android adaptive foreground/background + monochrome themed icon, Windows `.ico` 16–256), monochrome mark, light/dark variants, clear-space and minimum-size rules.
 
+### 6a. Decision (M1.3, 2026-11-21): concept B "Two-tone C + cent" on Sage
+
+Three "Balanced C" concepts were rendered and compared at launcher sizes and at real 16–48 px (`docs/brand/logo_concepts.png`). The product owner chose **B**: a continuous C split into two equal halves at 9 o'clock (upper ivory / Sage 700, lower Sage 300), the two sides of every transaction, with a "cent" dot in the middle. It has the strongest silhouette at small sizes. The launcher background is **Sage 700**.
+
+- **Geometry** (108-unit adaptive-icon grid): ring radius 21, stroke 9.5, mouth ±40° on the right, butt joint at 9 o'clock (a round-capped overlap left a visible bulge at 512 px), round ends at the mouth, cent radius 5.5 offset 3 right. All within the 66-unit safe zone (tested).
+- **Colours:** icon = ivory + Sage 300 + sand cent on Sage 700. In-app light = Sage 700 + Sage 300 + dusty-rose cent. In-app dark = ivory + Sage 300 + sand cent. Monochrome = one colour (Android 13+ themed icons, `currentColor` SVG).
+- **Wordmark:** "centsy" in lowercase Inter SemiBold, tracking −3 %, set to the right of the mark with its mouth facing the text.
+- **Minimum sizes:** app icon 16 px (verified render). Lockup at least 24 px wordmark height. Clear space around the lockup = the cent's diameter × 2.
+- **Files** (generated, never hand-edited): `docs/brand/centsy_mark.svg`, `centsy_mark_monochrome.svg`, `centsy_app_icon.svg`, `centsy_lockup_light.png` / `_dark.png`, `play_store_icon_512.png`. Android adaptive + monochrome vectors and legacy PNGs (`android/app/src/main/res`). Windows `app_icon.ico` (16–256 px). Source: `lib/design_system/brand/centsy_mark.dart`. Regenerate with `flutter test test/brand/brand_assets_test.dart --dart-define=RENDER_BRAND=true`.
+- **Pending before public launch:** trademark search for name and mark (§1).
+
 ## 7. Iconography
 
-Material Symbols **Rounded**, weight 400, optical size 24, outlined by default (filled = selected state only). Category icons come from the same set for consistency. No emoji in the core UI.
+**Decision (M1.3):** Material Icons (bundled with Flutter, zero extra download), outlined by default, filled for the selected state, `_rounded` variants where a softer form exists. Material Symbols Rounded (the original proposal) needs an extra variable font of several MB and a third-party package; it was not adopted (ADR-027). Category icons come from the same set for consistency. No emoji in the core UI.
