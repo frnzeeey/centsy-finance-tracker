@@ -380,6 +380,55 @@ void main() {
     });
   });
 
+  group('CategoryTile', () {
+    testWidgets('long single words shrink instead of breaking mid-word', (
+      tester,
+    ) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        app(
+          Scaffold(
+            body: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final label in ['Food', 'Transportation', 'Entertainment'])
+                  SizedBox(
+                    width: 88,
+                    child: CategoryTile(
+                      icon: Symbols.label_rounded,
+                      label: label,
+                      selected: label == 'Food',
+                      onTap: () => taps++,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final oneLine = tester.getSize(find.text('Food')).height;
+      for (final word in ['Transportation', 'Entertainment']) {
+        expect(
+          tester.getSize(find.text(word)).height,
+          lessThan(oneLine * 1.5),
+          reason: '$word stays on one line',
+        );
+      }
+      await tester.tap(find.text('Transportation'));
+      expect(taps, 1);
+      expect(
+        tester.getSemantics(find.byType(CategoryTile).first),
+        isSemantics(label: 'Food', isButton: true, isSelected: true),
+      );
+    });
+
+    test('columns: about 84 px each, 3 to 6', () {
+      expect(CategoryTile.columnsFor(200), 3);
+      expect(CategoryTile.columnsFor(358), 4);
+      expect(CategoryTile.columnsFor(2000), 6);
+    });
+  });
+
   group('CategoryIcon', () {
     testWidgets('tinted glyph on a soft container; sage by default', (
       tester,

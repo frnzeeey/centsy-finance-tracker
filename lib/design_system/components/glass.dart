@@ -221,15 +221,18 @@ class FloatingGlassBar extends StatelessWidget {
 /// A floating glass pill holding a few actions (e.g. the Add screen's
 /// save bar). Prefer filled buttons and icon buttons on it.
 class GlassToolbar extends StatelessWidget {
-  const GlassToolbar({required this.children, super.key});
+  const GlassToolbar({required this.children, this.expand = false, super.key});
 
   final List<Widget> children;
+
+  /// True fills the available width (e.g. a bottom action bar).
+  final bool expand;
 
   @override
   Widget build(BuildContext context) => GlassSurface(
     padding: const EdgeInsets.all(Space.sm),
     child: Row(
-      mainAxisSize: MainAxisSize.min,
+      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       spacing: Space.sm,
       children: children,
     ),

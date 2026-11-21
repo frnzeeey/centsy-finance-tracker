@@ -2,6 +2,7 @@ import 'package:centsy_engine/centsy_engine.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
+import 'category_icon.dart';
 import 'money_text.dart';
 
 /// How a list row's amount reads.
@@ -49,9 +50,9 @@ class TransactionTile extends StatelessWidget {
     };
     return Material(
       color: selected ? c.primaryContainer : Colors.transparent,
-      borderRadius: Radii.smAll,
+      borderRadius: Radii.mdAll,
       child: InkWell(
-        borderRadius: Radii.smAll,
+        borderRadius: Radii.mdAll,
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: TouchTarget.min + 8),
@@ -62,16 +63,15 @@ class TransactionTile extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: kind == TileAmountKind.transfer
-                        ? c.surfaceMuted
-                        : c.primaryContainer,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, size: 20, color: c.onPrimaryContainer),
+                // Tint shows the type: neutral spending, green money in,
+                // grey transfers (the amount's sign says it too).
+                CategoryIcon(
+                  icon,
+                  tint: switch (kind) {
+                    TileAmountKind.expense => c.primary,
+                    TileAmountKind.income || TileAmountKind.refund => c.success,
+                    TileAmountKind.transfer => c.textSecondary,
+                  },
                 ),
                 const SizedBox(width: Space.md),
                 Expanded(

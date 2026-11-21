@@ -141,3 +141,11 @@ All pairings are in `contrast_test.dart`: text on glass ≥ 4.5:1 and status ico
 - **Rhythm:** 24 px between sections, 12 px inside a group (balance + quick actions).
 - **Quick actions:** three equal tiles with a `CategoryIcon` and a short label; screen readers hear "Add expense", "Add income", "Add transfer". Income is the only coloured one (success); the others stay neutral (primary).
 - **Month result:** the cash-flow line pairs an icon (trending up/down), words and colour, never colour alone.
+
+## 15. Transactions and Add (redesign R4, 2026-11-21)
+
+- **Rows:** `CategoryIcon` tinted by type: `primary` for spending, `success` for income and refunds, `textSecondary` for transfers. The amount sign carries the same meaning, so colour is never the only cue.
+- **Day headers:** `titleSmall` w600 with the day's spending on the right (muted, small).
+- **`FilterPills<T>`:** single choice, pill-shaped; active = `primary` fill, `onPrimary` w600 label.
+- **`CategoryTile` / `CategoryGrid`:** about 84 px columns (3–6). Selected = `primaryContainer` fill plus a 1.5 px `primary` outline. Names wrap at spaces only; long single words shrink (min 10 px).
+- **Add screen:** two rows of most-used categories with "All categories" last (opens a glass sheet). The save button lives in a full-width `GlassToolbar` floating above the keyboard; the form adds the bar's height to its bottom padding.

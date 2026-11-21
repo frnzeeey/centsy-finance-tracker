@@ -7,6 +7,7 @@ import 'package:centsy_finance_tracker/features/categories/domain/default_catego
 import 'package:centsy_finance_tracker/features/shared/presentation/sample_data.dart';
 import 'package:centsy_finance_tracker/features/shared/presentation/view_models.dart';
 import 'package:centsy_finance_tracker/features/transactions/presentation/add_transaction_screen.dart';
+import 'package:centsy_finance_tracker/features/transactions/presentation/transactions_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -245,6 +246,30 @@ void main() {
       expect(find.text('Nothing found'), findsOneWidget);
     });
 
+    test('spent per day: expenses less refunds; no transfers or income', () {
+      final items = SampleData.transactions;
+      CalendarDate d(int day) => CalendarDate(2026, 11, day);
+      Money expected(int day) {
+        var m = php(0);
+        for (final t in items.where((t) => t.date == d(day))) {
+          if (t.kind == TxKind.expense) m += t.amount;
+          if (t.kind == TxKind.refund) m -= t.amount;
+        }
+        return m;
+      }
+
+      for (final day in {for (final t in items) t.date.day}) {
+        final want = expected(day);
+        expect(
+          spentOn(d(day), items),
+          want.isPositive ? want : isNull,
+          reason: 'Nov $day',
+        );
+      }
+      // Nov 21: Jollibee 289.00 + Grab 214.00.
+      expect(spentOn(d(21), items), php(50300));
+    });
+
     testWidgets('groups by day with Today / Yesterday labels', (tester) async {
       await pumpAt(tester, '/transactions', phone);
       expect(find.text('Today'), findsOneWidget);
@@ -330,6 +355,47 @@ void main() {
       expect(find.text('Choose where the money goes'), findsOneWidget);
     });
 
+    test('categories ordered by use; children count for their parent', () {
+      final ordered = categoriesByUse(
+        SampleData.transactions,
+        DefaultCategories.expense,
+      );
+      expect(ordered, hasLength(DefaultCategories.expense.length));
+      expect(ordered.toSet(), DefaultCategories.expense.toSet());
+      // Sample: Dining Out + Groceries (+ more) → Food leads.
+      expect(ordered.first.key, 'food');
+      // Unused categories keep the starter order at the end.
+      final unused = ordered.skipWhile((c) => c.key != 'education').toList();
+      expect(
+        unused.map((c) => c.key),
+        containsAllInOrder(['education', 'insurance', 'travel']),
+      );
+    });
+
+    testWidgets('frequent categories first; the rest in a sheet', (
+      tester,
+    ) async {
+      await pumpAt(tester, '/add', phone);
+      final shown = find.byType(CategoryTile).evaluate().length;
+      // Two rows (one slot for "All categories"), not all 16.
+      expect(shown, lessThan(DefaultCategories.expense.length));
+      expect(find.widgetWithText(CategoryTile, 'Travel'), findsNothing);
+
+      await tester.tap(find.widgetWithText(CategoryTile, 'All categories'));
+      await tester.pumpAndSettle();
+      expect(find.text('All categories'), findsWidgets);
+      await tester.tap(find.widgetWithText(CategoryTile, 'Travel'));
+      await tester.pumpAndSettle();
+
+      // The sheet closed and Travel is visible and selected in the grid.
+      final travel = find.widgetWithText(CategoryTile, 'Travel');
+      expect(travel, findsOneWidget);
+      expect(tester.widget<CategoryTile>(travel).selected, isTrue);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pump();
+      expect(find.text('Choose a category'), findsNothing);
+    });
+
     testWidgets('a valid expense closes with a prototype notice', (
       tester,
     ) async {
@@ -339,7 +405,7 @@ void main() {
       await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, '289');
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Food'));
+      await tester.tap(find.widgetWithText(CategoryTile, 'Food'));
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await tester.pumpAndSettle();

@@ -135,9 +135,17 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         actions: const [SampleDataTag()],
       ),
       body: SafeArea(
-        child: Column(
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            Expanded(
+            // The form scrolls under the floating save bar; its end
+            // clears the bar.
+            MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                padding: MediaQuery.paddingOf(
+                  context,
+                ).copyWith(bottom: _saveBarClearance),
+              ),
               child: PageBody(
                 maxWidth: 560,
                 child: Column(
@@ -197,22 +205,16 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                     ] else ...[
                       Text('Category', style: theme.textTheme.labelMedium),
                       const SizedBox(height: Space.sm),
-                      Wrap(
-                        spacing: Space.sm,
-                        runSpacing: Space.sm,
-                        children: [
-                          for (final cat in _categories)
-                            ChoiceChip(
-                              avatar: Icon(categoryIcon(cat.icon), size: 18),
-                              label: Text(cat.name),
-                              selected: _categoryKey == cat.key,
-                              showCheckmark: false,
-                              onSelected: (_) => setState(() {
-                                _categoryKey = cat.key;
-                                _errors.remove('category');
-                              }),
-                            ),
-                        ],
+                      _CategoryPicker(
+                        categories: categoriesByUse(
+                          ref.watch(transactionsProvider),
+                          _categories,
+                        ),
+                        selectedKey: _categoryKey,
+                        onSelected: (key) => setState(() {
+                          _categoryKey = key;
+                          _errors.remove('category');
+                        }),
                       ),
                       if (_errors['category'] != null)
                         _ErrorText(_errors['category']!),
@@ -262,20 +264,33 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.lg,
-                Space.sm,
-                Space.lg,
-                Space.lg,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _save,
-                    child: const Text('Save'),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: 560 + Space.lg * 2,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.lg,
+                      0,
+                      Space.lg,
+                      Space.lg,
+                    ),
+                    child: GlassToolbar(
+                      expand: true,
+                      children: [
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: _save,
+                            child: const Text('Save'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -285,6 +300,112 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       ),
     );
   }
+}
+
+/// Height the floating save bar takes at the bottom of the form.
+const _saveBarClearance = Heights.button + Space.sm * 2 + Space.lg;
+
+/// [categories] ordered by how often [transactions] used them (a child
+/// category counts for its parent); ties keep the starter order.
+List<DefaultCategory> categoriesByUse(
+  List<TransactionListItem> transactions,
+  List<DefaultCategory> categories,
+) {
+  final uses = <String, int>{};
+  for (final t in transactions) {
+    for (final cat in categories) {
+      if (cat.name == t.category ||
+          cat.children.any((child) => child.name == t.category)) {
+        uses[cat.key] = (uses[cat.key] ?? 0) + 1;
+        break;
+      }
+    }
+  }
+  final ranked = categories.indexed.toList()
+    ..sort((a, b) {
+      final byUse = (uses[b.$2.key] ?? 0) - (uses[a.$2.key] ?? 0);
+      return byUse != 0 ? byUse : a.$1 - b.$1;
+    });
+  return [for (final (_, cat) in ranked) cat];
+}
+
+/// Two rows of the most-used categories plus "All categories", which
+/// opens the full list in a sheet. A category picked from the sheet
+/// takes the last visible slot so the choice stays in view.
+class _CategoryPicker extends StatelessWidget {
+  const _CategoryPicker({
+    required this.categories,
+    required this.selectedKey,
+    required this.onSelected,
+  });
+
+  final List<DefaultCategory> categories;
+  final String? selectedKey;
+  final ValueChanged<String> onSelected;
+
+  CategoryTile _tile(DefaultCategory cat, VoidCallback onTap) => CategoryTile(
+    icon: categoryIcon(cat.icon),
+    label: cat.name,
+    selected: cat.key == selectedKey,
+    onTap: onTap,
+  );
+
+  Future<void> _showAll(BuildContext context) => showCentsySheet<void>(
+    context: context,
+    glass: true,
+    isScrollControlled: true,
+    builder: (sheetContext) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                'All categories',
+                style: Theme.of(sheetContext).textTheme.titleMedium,
+              ),
+            ),
+            const SizedBox(height: Space.md),
+            CategoryGrid(
+              children: [
+                for (final cat in categories)
+                  _tile(cat, () {
+                    Navigator.of(sheetContext).pop();
+                    onSelected(cat.key);
+                  }),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final slots = CategoryTile.columnsFor(box.maxWidth) * 2 - 1;
+      final shown = categories.take(slots).toList();
+      final picked = categories.where((c) => c.key == selectedKey).firstOrNull;
+      if (picked != null && !shown.contains(picked)) {
+        shown[shown.length - 1] = picked;
+      }
+      return CategoryGrid(
+        children: [
+          for (final cat in shown) _tile(cat, () => onSelected(cat.key)),
+          if (categories.length > shown.length)
+            CategoryTile(
+              icon: Symbols.apps_rounded,
+              label: 'All categories',
+              tint: context.centsy.textSecondary,
+              onTap: () => _showAll(context),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 class _ErrorText extends StatelessWidget {

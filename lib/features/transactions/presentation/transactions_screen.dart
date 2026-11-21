@@ -162,27 +162,15 @@ class _List extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final rows = <Widget>[];
     CalendarDate? day;
     for (final t in items) {
       if (t.date != day) {
         day = t.date;
         rows.add(
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.sm,
-              Space.lg,
-              Space.sm,
-              Space.xs,
-            ),
-            child: Semantics(
-              header: true,
-              child: Text(
-                dayLabel(t.date, today),
-                style: theme.textTheme.labelMedium,
-              ),
-            ),
+          _DayHeader(
+            label: dayLabel(t.date, today),
+            spent: spentOn(t.date, items),
           ),
         );
       }
@@ -211,16 +199,11 @@ class _List extends StatelessWidget {
           onChanged: onQuery,
         ),
         const SizedBox(height: Space.md),
-        Wrap(
-          spacing: Space.sm,
-          children: [
-            for (final f in TxFilter.values)
-              ChoiceChip(
-                label: Text(f.label),
-                selected: f == filter,
-                onSelected: (_) => onFilter(f),
-              ),
-          ],
+        FilterPills<TxFilter>(
+          values: TxFilter.values,
+          selected: filter,
+          labelOf: (f) => f.label,
+          onSelected: onFilter,
         ),
         if (items.isEmpty)
           const EmptyState(
@@ -231,6 +214,69 @@ class _List extends StatelessWidget {
         else
           ...rows,
       ],
+    );
+  }
+}
+
+/// Total spent on [date] among [items]: expenses less refunds; transfers
+/// and income are not spending. Null when nothing was spent.
+Money? spentOn(CalendarDate date, List<TransactionListItem> items) {
+  var total = Money.zero(Currencies.php);
+  var any = false;
+  for (final t in items) {
+    if (t.date != date) continue;
+    if (t.kind == TxKind.expense) {
+      total += t.amount;
+      any = true;
+    } else if (t.kind == TxKind.refund) {
+      total -= t.amount;
+      any = true;
+    }
+  }
+  return any && total.isPositive ? total : null;
+}
+
+/// Day group header: the day, and what was spent that day.
+class _DayHeader extends StatelessWidget {
+  const _DayHeader({required this.label, required this.spent});
+
+  final String label;
+  final Money? spent;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Space.sm,
+        Space.xl,
+        Space.sm,
+        Space.xs,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                label,
+                style: t.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+          if (spent != null)
+            Semantics(
+              label: 'Spent that day',
+              child: MoneyText(
+                spent!,
+                size: MoneySize.small,
+                role: MoneyRole.expense,
+                style: TextStyle(color: c.textSecondary),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

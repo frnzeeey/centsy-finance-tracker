@@ -122,6 +122,13 @@ void main() {
           Brightness.light,
           (t) => tapAndSettle(t, 'Reconcile'),
         ),
+        (
+          'add_all_categories_phone_light',
+          '/add',
+          const Size(390, 844),
+          Brightness.light,
+          (t) => tapAndSettle(t, 'All categories'),
+        ),
       ];
 
   for (final (name, location, size, brightness, action) in cases) {

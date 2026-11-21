@@ -5,6 +5,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-21 Redesign R4: transaction rows with type-tinted category icons, day headers with daily spending, filter pills; Add screen with most-used categories first, an "All categories" glass sheet and a floating glass save bar.
 - 2026-11-21 Redesign R3: dashboard with a dominant balance (`MoneySize.hero`), quick actions that open Add preset to expense/income/transfer, cash-flow summary line, three-zone layout on wide windows.
 - 2026-11-21 Redesign R2: Liquid Glass components (`GlassSurface` with reduce-transparency/high-contrast fallback, floating glass navigation bar, glass sheets, `GlassDialog`, `GlassToolbar`, glass toasts), `CategoryIcon`, skeleton loaders, `ErrorState`; glass goldens.
 - 2026-11-21 Redesign Phase 1 audit (`docs/REDESIGN_AUDIT.md`); tabular-figure and glass-contrast tests; 360 px goldens.

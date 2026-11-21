@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** UI/UX redesign in progress (docs/REDESIGN_AUDIT.md). **R1–R3 done** (tokens v2, Montserrat, Material Symbols; glass and feedback components; dashboard). Next: R4 transactions and Add. Phase 3 follows the redesign.
+**Current phase:** UI/UX redesign in progress (docs/REDESIGN_AUDIT.md). **R1–R4 done** (tokens v2, Montserrat, Material Symbols; glass and feedback components; dashboard; transactions and Add). Next: R5 accounts and budgets. Phase 3 follows the redesign.
 
 ## Completed
 
@@ -152,6 +152,17 @@ Verified 2026-11-21:
 - Tests: quick actions preset each type, query parsing, hero shrink-to-fit; desktop test now scrolls Recent into view (pushed down by quick actions, behaviour unchanged). New golden: three-zone desktop at 1600 px.
 - On device: dashboard as in the goldens; Income quick action opens Add with Income selected.
 - Gate: engine 206 + app 303 tests; app coverage 94.8%.
+
+### Redesign R4 — Transactions and Add ✅
+Verified 2026-11-21:
+- Transaction rows use `CategoryIcon`; the tint shows the type (neutral spending, green money in, grey transfers), alongside the amount's sign.
+- Day headers are stronger (title weight) and show what was spent that day (`spentOn`: expenses less refunds; income and transfers excluded).
+- Filters are `FilterPills` (filled primary when active, bolder label; scroll sideways if needed) instead of input-like chips.
+- Add: category grid (`CategoryTile`, `CategoryGrid`) shows two rows of the most-used categories (`categoriesByUse`, children count for their parent) plus "All categories", which opens a glass sheet with the full list. A category picked there takes the last visible slot. Save sits in a floating glass bar (`GlassToolbar(expand: true)`) that rides above the keyboard; the form scrolls under it.
+- Tile names never break inside a word: the font shrinks for long single words (min 10 px). Found in golden review ("Transportatio/n").
+- Tests: usage ordering, sheet pick-and-save, daily totals against a hand computation, tile label and selection semantics, transfer tint contrast. New golden: All categories sheet.
+- On device: Add screen with keyboard open shows the save bar above it.
+- Gate: engine 206 + app 309 tests; app coverage 95.0%.
 
 ## In progress
 - None.

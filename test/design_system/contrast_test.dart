@@ -119,6 +119,7 @@ void main() {
       test('tinted icons ≥ 3 on their tint container (CategoryIcon)', () {
         for (final (i, tint) in [
           t.primary,
+          t.textSecondary,
           t.savings,
           t.success,
           t.warning,
