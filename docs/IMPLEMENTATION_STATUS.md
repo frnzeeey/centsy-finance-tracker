@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-21
-**Current phase:** UI/UX redesign in progress (docs/REDESIGN_AUDIT.md). **R1–R6 done** (tokens v2, Montserrat, Material Symbols; glass and feedback components; dashboard; transactions and Add; accounts and budgets; motion and accessibility). Next: R7 QA report. Phase 3 follows the redesign.
+**Current phase:** UI/UX redesign **complete** (R1–R7, 2026-11-21; docs/REDESIGN_AUDIT.md; QA report below). Next: Phase 3, M3.1 onboarding and accounts on the real database.
 
 ## Completed
 
@@ -188,12 +188,48 @@ Verified 2026-11-21:
 - Not done: a full TalkBack session by a person and blur frame-time profiling (R7).
 - Gate: engine 206 + app 370 tests; app coverage 96.7%.
 
+### Redesign R7 — QA and functionality preservation report ✅
+Verified 2026-11-21. Scope: R1–R6 (`9c76ec4` … `6e15035`) plus R7 fixes, against the M1.4 baseline `d6e1cff`.
+
+**Functionality preserved**
+- **No non-UI code changed.** `git diff d6e1cff..HEAD` is empty for `packages/centsy_engine`, `lib/core`, `drift_schemas` and every `lib/features/*/{data,application,domain}`. The money engine, encrypted database, ledger write path, integrity checker and categories are byte-for-byte the baseline.
+- **Every baseline test still runs and passes.** Engine 206 → 206; app 250 → 370. Of the 23 lines removed from existing tests, all are like-for-like replacements: Material Icons → Symbols, Inter → Montserrat, `ChoiceChip` → `CategoryTile` finder for the new category grid, larger gallery golden sizes, and " left"/" over" fragments → full-phrase checks ("₱550.00 left"). No assertion was dropped; one desktop test scrolls Recent into view (moved down by quick actions).
+- Behaviour still covered by those tests: adaptive navigation and resizing, Android back, Ctrl+N / Ctrl+1–8, search and filters, day grouping, master–detail, Add validation and transfer rules, account register running balances, credit summary, budget month navigation, sample-data consistency.
+
+**Added behaviour (all tested):** quick actions preset Add's type; most-used categories first with an "All categories" sheet; daily spending in day headers; budget ring and status counts; glass toasts with actions; skeleton and error states (ready for Phase 3 data loading).
+
+**Visual review:** 23 goldens (12 at baseline), each reviewed when changed: phone 360/390 and desktop 1280/1600, light and dark, glass overlays (More sheet, toast, All categories), gallery with blurred and reduced-transparency glass.
+
+**Accessibility**
+- Automated sweep on every implemented screen (phone and desktop): labelled 48 px tap targets; 200 % text with no overflow and no amount cut off, under linear and Android 14-style non-linear scaling (including the emulator's 488 dp width); screen-reader walk-through (headings in order, labels before amounts, paired figures and legend rows as single units); text and icon contrast on every token pairing, glass and tint container in both themes; reduced motion.
+- **Android accessibility tree checked on the emulator** (`uiautomator dump`): labels reach TalkBack's layer; amounts are spoken in words ("minus 18,776.00 Philippine Peso").
+- **Found in R7 and fixed:** side-by-side figures were read as "Net worth, Owed on cards & loans, 43,260.00, 8,740.00" (labels first, then amounts). Each `StatGroup` item and each breakdown legend row is now one merged unit ("Net worth, 43,260.00 Philippine Peso"); confirmed in the device dump; regression test fails without the fix.
+
+**Performance (Android emulator, profile build, `integration_test/scroll_perf_test.dart`)**
+
+| Dashboard scroll, 831–835 frames | Build avg / p90 | Raster avg / p90 / p99 |
+|---|---|---|
+| Glass bar (blur) | 1.5 / 2.2 ms | 13.2 / 17.2 / 18.9 ms |
+| Opaque bar (reduce transparency) | 1.3 / 2.2 ms | 13.6 / 17.3 / 19.3 ms |
+
+The blur adds no measurable cost on the emulator. The emulator's GPU is itself slow (about 42 % of frames over 16 ms in both modes), so absolute numbers say nothing about real phones. Release APK 56.5 MB (fat, 3 ABIs; 56.2 MB before the redesign); icon fonts tree-shaken to about 203 KB.
+
+**Platforms:** Android emulator (release build: dashboard, Add with keyboard, More sheet, Accounts, 200 % text) and Windows (release build, 1500 × 950: three-zone dashboard, follows system dark mode).
+
+**Not done / known limitations**
+- Frame times on a real mid-range Android phone (needs hardware).
+- A hands-on TalkBack and Windows Narrator session by a person; the automated checks and the Android tree dump do not replace it.
+- Flutter's pixel-sampling contrast check is not usable with Montserrat (measures anti-aliased edges); exact token pairs are tested instead.
+- An account named after its type shows the word twice on its wallet card ("Cash · Cash").
+- Screens still show labelled sample data; real data arrives in Phase 3 (M3.1–M3.3), where the skeleton and error states get used.
+- Gate: engine 206 + app 370 tests; engine coverage 99.6 %, app coverage 96.7 %.
+
 ## In progress
 - None.
 
 ## Pending (next up)
-- Redesign R2–R7 (docs/REDESIGN_AUDIT.md §9).
-- Product-owner review of M1.4 (goldens in `test/features/prototype/goldens/`, or run the app).
+- Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
+- Real-device checks the emulator cannot replace: scroll frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`), and a TalkBack / Narrator session.
 - Phase 3: M3.1 onboarding + accounts on the real database (replace sample providers), then M3.2–M3.9.
 
 ## Code reality check

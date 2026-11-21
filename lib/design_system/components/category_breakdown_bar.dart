@@ -66,22 +66,27 @@ class CategoryBreakdownBar extends StatelessWidget {
         for (final (i, s) in positive.indexed)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(
-              children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: c.chart[i],
-                    shape: BoxShape.circle,
+            // Each legend row is read as one: "Food, 36%, 6,850.00 …".
+            child: MergeSemantics(
+              child: Row(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: c.chart[i],
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                ),
-                const SizedBox(width: Space.sm),
-                Expanded(child: Text(s.$1, style: theme.textTheme.bodyMedium)),
-                Text('${percents[i]}%', style: theme.textTheme.bodySmall),
-                const SizedBox(width: Space.md),
-                MoneyText(s.$2, size: MoneySize.small),
-              ],
+                  const SizedBox(width: Space.sm),
+                  Expanded(
+                    child: Text(s.$1, style: theme.textTheme.bodyMedium),
+                  ),
+                  Text('${percents[i]}%', style: theme.textTheme.bodySmall),
+                  const SizedBox(width: Space.md),
+                  MoneyText(s.$2, size: MoneySize.small),
+                ],
+              ),
             ),
           ),
       ],

@@ -172,8 +172,13 @@ class StatGroup extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final i in items)
+              // One spoken unit per figure ("Net worth, 43,260.00 …"): side by
+              // side, Android would otherwise read both labels, then both
+              // amounts (found in the R7 accessibility dump).
               Expanded(
-                child: StatTile(label: i.label, value: i.value, role: i.role),
+                child: MergeSemantics(
+                  child: StatTile(label: i.label, value: i.value, role: i.role),
+                ),
               ),
           ],
         );
@@ -184,18 +189,20 @@ class StatGroup extends StatelessWidget {
           for (final (n, i) in items.indexed)
             Padding(
               padding: EdgeInsets.only(top: n == 0 ? 0 : Space.sm),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      i.label,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: context.centsy.textSecondary,
+              child: MergeSemantics(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        i.label,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: context.centsy.textSecondary,
+                        ),
                       ),
                     ),
-                  ),
-                  MoneyText(i.value, role: i.role, size: MoneySize.title),
-                ],
+                    MoneyText(i.value, role: i.role, size: MoneySize.title),
+                  ],
+                ),
               ),
             ),
         ],

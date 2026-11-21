@@ -5,6 +5,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-21 Redesign R7: QA and functionality preservation report; scroll performance test (glass vs opaque, profile mode).
 - 2026-11-21 Redesign R6: 260 ms page transitions, dashboard entrance, crossfading headline figures and animated budget ring (all instant under reduced motion); accessibility sweep tests (tap targets, 200 % text linear and non-linear, screen-reader order).
 - 2026-11-21 Redesign R5: wallet cards tinted by account type, account detail with tinted header, budget ring with status counts, two-column desktop layouts for Accounts, account detail and Budgets.
 - 2026-11-21 Redesign R4: transaction rows with type-tinted category icons, day headers with daily spending, filter pills; Add screen with most-used categories first, an "All categories" glass sheet and a floating glass save bar.
@@ -26,6 +27,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 - 2026-11-21: Phase 0 planning documentation (`docs/`).
 
 ### Fixed
+- 2026-11-21 Screen readers read side-by-side figures as one unit each ("Net worth, 43,260.00 Philippine Peso"); before, both labels were read before both amounts.
 - 2026-11-21 200 % text: budget bar amounts, dashboard hero label and wallet strip overflowed; paired figures were cut off on Android 14 (non-linear text scaling).
 
 ### Changed

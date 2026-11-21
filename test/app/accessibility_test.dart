@@ -133,7 +133,8 @@ void walkthroughTests() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    await pumpRoute(tester, '/', const Size(390, 3000));
+    // The emulator's width: paired figures sit side by side here.
+    await pumpRoute(tester, '/', const Size(488, 3000));
     final headers = <String>[];
     final labels = <String>[];
     void visit(SemanticsNode node) {
@@ -174,6 +175,16 @@ void walkthroughTests() {
       '52,000.00 Philippine Peso',
       reason: 'the amount follows its label',
     );
+    // Side-by-side figures and legend rows are each one spoken unit.
+    for (final unit in [
+      'Net worth\n43,260.00 Philippine Peso',
+      'Owed on cards & loans\n8,740.00 Philippine Peso',
+      'Money in\nplus 36,500.00 Philippine Peso',
+      'Spent\nminus 18,776.00 Philippine Peso',
+      'Food\n36%\n6,850.00 Philippine Peso',
+    ]) {
+      expect(labels, contains(unit));
+    }
     semantics.dispose();
   });
 }
