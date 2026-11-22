@@ -22,6 +22,8 @@ import '../features/ledger/data/ledger_query_repository.dart';
 import '../features/ledger/data/ledger_repository.dart';
 import '../features/onboarding/application/onboarding_service.dart';
 import '../features/profile/data/profile_repository.dart';
+import '../features/recurring/application/recurring_service.dart';
+import '../features/recurring/data/recurring_repository.dart';
 import '../features/settings/data/settings_repository.dart';
 
 /// App-wide data wiring (ADR-023: Riverpod without code generation).
@@ -150,6 +152,24 @@ final goalRepositoryProvider = Provider<GoalRepository>(
     clock: ref.watch(clockProvider),
     ids: ref.watch(idGeneratorProvider),
     entitlements: ref.watch(entitlementServiceProvider),
+  ),
+);
+
+final recurringRepositoryProvider = Provider<RecurringRepository>(
+  (ref) => RecurringRepository(
+    ref.watch(dbProvider),
+    ref.watch(ledgerRepositoryProvider),
+    clock: ref.watch(clockProvider),
+    ids: ref.watch(idGeneratorProvider),
+    entitlements: ref.watch(entitlementServiceProvider),
+  ),
+);
+
+final recurringServiceProvider = Provider<RecurringService>(
+  (ref) => RecurringService(
+    ref.watch(recurringRepositoryProvider),
+    ref.watch(ledgerServiceProvider),
+    ref.watch(ledgerRepositoryProvider),
   ),
 );
 

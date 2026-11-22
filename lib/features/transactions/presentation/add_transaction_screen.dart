@@ -680,7 +680,7 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                       if (_lines case final lines?)
                         _splitEditor(context, lines, currency)
                       else
-                        _CategoryPicker(
+                        CategoryPicker(
                           categories: categoriesByUse(
                             ref.watch(categoryUseProvider).value ?? const {},
                             _withCurrent(
@@ -812,11 +812,12 @@ List<CategoryChoice> categoriesByUse(
 /// Two rows of the most-used categories plus "All categories", which
 /// opens the full list in a sheet. A category picked from the sheet
 /// takes the last visible slot so the choice stays in view.
-class _CategoryPicker extends StatelessWidget {
-  const _CategoryPicker({
+class CategoryPicker extends StatelessWidget {
+  const CategoryPicker({
     required this.categories,
     required this.selectedId,
     required this.onSelected,
+    super.key,
   });
 
   final List<CategoryChoice> categories;

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design_system/theme.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
+import '../features/recurring/presentation/recurring_runner.dart';
 import 'data_providers.dart';
 import 'destinations.dart';
 import 'router.dart';
@@ -68,8 +69,13 @@ class _RouterApp extends ConsumerWidget {
       darkTheme: CentsyApp._dark,
       themeMode: ThemeMode.system,
       routerConfig: router,
-      builder: (context, child) =>
-          AppShortcuts(router: router, child: child ?? const SizedBox()),
+      builder: (context, child) => AppShortcuts(
+        router: router,
+        child: RecurringRunner(
+          router: router,
+          child: child ?? const SizedBox(),
+        ),
+      ),
     );
   }
 }

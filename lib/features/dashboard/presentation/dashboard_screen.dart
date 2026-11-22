@@ -488,24 +488,54 @@ class _UpcomingCard extends StatelessWidget {
   final DashboardViewModel vm;
 
   @override
-  Widget build(BuildContext context) => SectionCard(
-    title: 'Coming up',
-    padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.sm),
-    child: Column(
-      children: [
-        for (final b in vm.upcoming)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: CategoryIcon(categoryIcon(b.icon)),
-            title: Text(b.title),
-            subtitle: Text(
-              '${shortDate(b.dueOn)} · ${relativeDays(b.dueOn, vm.today)}',
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    // Recurring templates exist only with real data (not the prototype).
+    final live = vm.upcoming.any((b) => b.templateId != null);
+    return SectionCard(
+      title: 'Coming up',
+      trailing: live
+          ? TextButton(
+              onPressed: () => context.go('/recurring'),
+              child: const Text('See all'),
+            )
+          : null,
+      padding: const EdgeInsets.fromLTRB(
+        Space.lg,
+        Space.lg,
+        Space.lg,
+        Space.sm,
+      ),
+      child: Column(
+        children: [
+          for (final b in vm.upcoming)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: CategoryIcon(categoryIcon(b.icon)),
+              title: Text(b.title),
+              subtitle: Text(
+                b.caption ??
+                    '${shortDate(b.dueOn)} · ${relativeDays(b.dueOn, vm.today)}',
+                style: b.needsAction
+                    ? TextStyle(color: c.primary, fontWeight: FontWeight.w600)
+                    : null,
+              ),
+              trailing: MoneyText(
+                b.amount,
+                role: switch (b.kind) {
+                  TxKind.income => MoneyRole.income,
+                  TxKind.expense => MoneyRole.expense,
+                  _ => MoneyRole.balance,
+                },
+              ),
+              onTap: b.templateId == null
+                  ? null
+                  : () => context.go('/recurring/${b.templateId}'),
             ),
-            trailing: MoneyText(b.amount, role: MoneyRole.expense),
-          ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _RecentCard extends StatelessWidget {

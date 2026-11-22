@@ -116,10 +116,12 @@ class ActivityQueryRepository {
       );
 
   /// Live transactions, newest first (by date, then entry time), optionally
-  /// only those touching [accountId], at most [limit].
+  /// only those touching [accountId] or recorded by recurring template
+  /// [recurringTemplateId], at most [limit].
   Stream<List<Activity>> watchActivity(
     String profileId, {
     String? accountId,
+    String? recurringTemplateId,
     int? limit,
   }) => _db
       .customSelect(
@@ -128,11 +130,14 @@ class ActivityQueryRepository {
         "AND t.status = 'posted' "
         '${accountId == null ? '' : 'AND EXISTS (SELECT 1 FROM ledger_entries e '
                   'WHERE e.transaction_id = t.id AND e.account_id = ?) '}'
+        '${recurringTemplateId == null ? '' : 'AND t.recurring_template_id = ? '}'
         'ORDER BY t.occurred_on DESC, t.occurred_time DESC, t.created_at DESC '
         '${limit == null ? '' : 'LIMIT $limit'}',
         variables: [
           Variable.withString(profileId),
           if (accountId != null) Variable.withString(accountId),
+          if (recurringTemplateId != null)
+            Variable.withString(recurringTemplateId),
         ],
         readsFrom: _all,
       )

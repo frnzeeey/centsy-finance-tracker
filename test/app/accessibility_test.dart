@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart'
 
 import '../support/app_harness.dart';
 import '../support/sample_goals.dart';
+import '../support/sample_recurring.dart';
 
 /// Accessibility sweep over every implemented screen (redesign R6):
 /// labelled, large-enough tap targets, and 200 % text without overflow.
@@ -25,6 +26,9 @@ const routes = [
   '/budgets',
   '/goals',
   '/goals/{goal}',
+  '/recurring',
+  '/recurring/{rent}',
+  '/recurring/new',
   '/add',
 ];
 
@@ -45,13 +49,17 @@ Future<void> pumpRoute(
   final app = await SeededApp.create();
   // {goal}: the sample "Emergency fund" (set aside by hand, with history).
   final goals = await seedSampleGoals(app);
+  // {rent}: the sample Rent (due, confirmed by hand).
+  final recurring = await seedSampleRecurring(app);
   addTearDown(app.db.close);
   await tester.pumpWidget(
     ProviderScope(
       overrides: appOverrides(
         app.db,
         location: app.location(
-          location.replaceAll('{goal}', goals['Emergency fund']!),
+          location
+              .replaceAll('{goal}', goals['Emergency fund']!)
+              .replaceAll('{rent}', recurring['Rent']!),
         ),
       ),
       child: textScaler == null
@@ -174,6 +182,8 @@ void main() {
         ['Set aside'],
         'Set aside for Emergency fund',
       ),
+      // The record sheet (M3.6).
+      ('record', '/recurring/{rent}', ['Record'], 'Record Rent'),
     ]) {
       testWidgets('$device $sheet sheet: 200 % text, targets', (tester) async {
         final semantics = tester.ensureSemantics();
@@ -228,9 +238,17 @@ void walkthroughTests() {
           .semanticsOwner!
           .rootSemanticsNode!,
     );
-    expect(headers, containsAllInOrder(['This month', 'Accounts', 'Recent']));
-    // Budgets and bills have no data yet: their sections are hidden.
-    expect(headers, isNot(contains('Coming up')));
+    // Budgets and Coming up (sample recurring items, M3.6) come last.
+    expect(
+      headers,
+      containsAllInOrder([
+        'This month',
+        'Accounts',
+        'Recent',
+        'Budgets',
+        'Coming up',
+      ]),
+    );
     final label = labels.indexOf('Available to spend');
     expect(label, isNonNegative);
     expect(

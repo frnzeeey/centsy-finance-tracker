@@ -10,6 +10,8 @@ import '../features/accounts/presentation/accounts_screens.dart';
 import '../features/budgets/presentation/budgets_screen.dart';
 import '../features/dashboard/presentation/dashboard_screen.dart';
 import '../features/goals/presentation/goals_screen.dart';
+import '../features/recurring/presentation/recurring_form_screen.dart';
+import '../features/recurring/presentation/recurring_screen.dart';
 import '../features/settings/presentation/data_check_screen.dart';
 import '../features/transactions/presentation/add_transaction_screen.dart';
 import '../features/transactions/presentation/transactions_screen.dart';
@@ -21,7 +23,6 @@ import 'shell/placeholder_page.dart';
 /// (docs/MASTER_ROADMAP.md).
 const _milestones = {
   AppDestination.analytics: 'M3.7',
-  AppDestination.recurring: 'M3.6',
   AppDestination.settings: 'M3.9',
 };
 
@@ -38,6 +39,7 @@ Widget _sectionRoot(AppDestination d, GoRouterState state) => switch (d) {
   AppDestination.accounts => const AccountsScreen(),
   AppDestination.budgets => const BudgetsScreen(),
   AppDestination.goals => const GoalsScreen(),
+  AppDestination.recurring => const RecurringScreen(),
   _ => Builder(
     builder: (context) => PlaceholderPage(
       destination: d,
@@ -73,6 +75,20 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
       pageBuilder: (context, state) => MaterialPage(
         fullscreenDialog: true,
         child: AccountFormScreen(accountId: state.pathParameters['id']),
+      ),
+    ),
+    GoRoute(
+      path: newRecurringPath,
+      pageBuilder: (context, state) => const MaterialPage(
+        fullscreenDialog: true,
+        child: RecurringFormScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/recurring/:id/edit',
+      pageBuilder: (context, state) => MaterialPage(
+        fullscreenDialog: true,
+        child: RecurringFormScreen(templateId: state.pathParameters['id']),
       ),
     ),
     GoRoute(
@@ -115,6 +131,13 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
                       path: ':id',
                       builder: (context, state) =>
                           GoalDetailScreen(goalId: state.pathParameters['id']!),
+                    ),
+                  if (d == AppDestination.recurring)
+                    GoRoute(
+                      path: ':id',
+                      builder: (context, state) => RecurringDetailScreen(
+                        templateId: state.pathParameters['id']!,
+                      ),
                     ),
                   if (d == AppDestination.settings)
                     GoRoute(

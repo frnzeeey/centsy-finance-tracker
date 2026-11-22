@@ -109,12 +109,28 @@ class UpcomingBill {
     required this.dueOn,
     required this.amount,
     required this.icon,
+    this.templateId,
+    this.kind = TxKind.expense,
+    this.caption,
+    this.needsAction = false,
   });
 
   final String title;
   final CalendarDate dueOn;
   final Money amount;
   final String icon;
+
+  /// The recurring template it comes from (null in the prototype data).
+  final String? templateId;
+
+  /// Expense, income or transfer (the amount's sign and colour).
+  final TxKind kind;
+
+  /// When it is due, in words; null shows the date and days to go.
+  final String? caption;
+
+  /// Due and waiting to be recorded or skipped.
+  final bool needsAction;
 }
 
 @immutable

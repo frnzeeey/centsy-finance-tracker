@@ -8,6 +8,8 @@ import '../../entitlements/entitlement_service.dart';
 import '../../goals/data/goal_repository.dart';
 import '../../goals/presentation/goals_view_model.dart';
 import '../../ledger/data/activity_query_repository.dart';
+import '../../recurring/data/recurring_repository.dart';
+import '../../recurring/presentation/recurring_view_model.dart';
 import 'live_view_models.dart';
 import 'view_models.dart';
 
@@ -144,6 +146,34 @@ final goalAllocationsProvider =
           ref.watch(goalRepositoryProvider).watchAllocations(goalId),
     );
 
+/// Every live recurring template of the profile, next due first.
+final recurringTemplatesProvider = StreamProvider<List<RecurringTemplate>>(
+  (ref) => ref
+      .watch(recurringRepositoryProvider)
+      .watch(ref.watch(profileIdProvider)),
+);
+
+/// The Recurring screen: templates grouped by what they need today.
+final recurringViewModelProvider = FutureProvider<RecurringViewModel>(
+  (ref) async => recurringViewModelOf(
+    await ref.watch(recurringTemplatesProvider.future),
+    today: ref.watch(todayProvider),
+    freeLimit: ref
+        .watch(entitlementServiceProvider)
+        .limit(Feature.activeRecurring),
+  ),
+);
+
+/// Transactions one template recorded, newest first.
+final recurringHistoryProvider = StreamProvider.family<List<Activity>, String>(
+  (ref, templateId) => ref
+      .watch(activityQueryProvider)
+      .watchActivity(
+        ref.watch(profileIdProvider),
+        recurringTemplateId: templateId,
+      ),
+);
+
 /// Dashboard figures from the engine's balance sheet and cash flow
 /// (FinancialSummaryService), recomputed whenever the ledger changes.
 final dashboardLiveProvider = FutureProvider<DashboardViewModel>((ref) async {
@@ -154,6 +184,7 @@ final dashboardLiveProvider = FutureProvider<DashboardViewModel>((ref) async {
   final recent = await ref.watch(recentActivityProvider.future);
   final categories = await ref.watch(categoriesByIdProvider.future);
   final currency = await ref.watch(baseCurrencyProvider.future);
+  final templates = await ref.watch(recurringTemplatesProvider.future);
   final budgets = await ref.watch(
     budgetMonthProvider((today.year, today.month)).future,
   );
@@ -181,9 +212,7 @@ final dashboardLiveProvider = FutureProvider<DashboardViewModel>((ref) async {
         if (!a.isArchived) a,
     ],
     budgets: dashboardBudgetLines(budgets),
-
-    // Bills (M3.6) have no data source yet: the section stays hidden.
-    upcoming: const [],
+    upcoming: upcomingBillsOf(templates, today),
     recent: [for (final a in recent) listItemOf(a)],
     otherCurrencies: [
       for (final e in sheet.netWorth.parts.entries)

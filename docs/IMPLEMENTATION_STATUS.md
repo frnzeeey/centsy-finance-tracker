@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-22
-**Current phase:** Phase 3. **M3.1–M3.5 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine; monthly budgets with overspend alerts; savings goals, linked or set aside). M3.6 in progress: recurring transactions (M3.6a data layer done). The UI/UX redesign is complete (R1–R7).
+**Current phase:** Phase 3. **M3.1–M3.5 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine; monthly budgets with overspend alerts; savings goals, linked or set aside). M3.6 in progress: recurring transactions (M3.6a data layer and M3.6b screens done; reminders next). The UI/UX redesign is complete (R1–R7).
 
 ## Completed
 
@@ -466,8 +466,33 @@ Verified 2026-11-22.
 - Gate: engine 251 + app 531 tests; app coverage 95.3%.
 - **First launch after this update:** existing installs upgrade to v4 automatically, after an encrypted backup.
 
+### M3.6b — Recurring screen, generation on start and resume, dashboard "Coming up" ✅
+Verified 2026-11-22.
+- **Recurring list** (`/recurring`, replaces the placeholder):
+  - free-plan counter ("2 of 3 free recurring items"; when full, "Pause or delete one to free a slot."; above the limit, "Extra ones keep working for now"), not enforced;
+  - grouped by what each one needs: **Due** (due today or earlier and waiting: Record and Skip right in the row), **Coming up**, **Paused**, **Ended**;
+  - each row: icon, name, the schedule in words with the account ("Monthly on the 20th · BPI Savings", "Every 2 weeks on Mon, Sat", "Monthly on the 31st (last day in shorter months)"), when it is next due ("Due Nov 20 · yesterday", "Records Nov 25 · in 4 days" for automatic ones), and the amount. One whose account or category was deleted says "Needs a fix" in the error colour and offers no Record button.
+- **Details** (`/recurring/:id`): amount, schedule, next due; Record (or "Record early") and Skip; type, accounts, category, payee, how it records, start and end; the next five dates; what it has recorded (taps through to Transactions); edit, and a menu with Pause / Resume / Delete.
+- **Record sheet:** the amount and date can differ for this one (a bill that varies); the next ones keep the template's amount. Dated on the due day, or today when recorded early.
+- **Form** (`/recurring/new`, `/recurring/:id/edit`, full screen like the account form): expense / income / transfer, name, amount in the account's currency, category (most used first, the Add screen's picker), accounts, payee, repeats (daily / weekly on chosen days / monthly on a day / yearly, every 1–99), start, optional end, "Record automatically" (off by default: it shows as due and you confirm), note. Shows the schedule in words and the next three dates as you change it. Editing the amount or details keeps the next due date; changing the schedule restarts it from today.
+- **Every change offers undo:** add, edit, record, skip, pause, resume and delete. Deleting keeps what it recorded.
+- **Generation runs on app start and each time the app comes back to the foreground** (`RecurringRunner`, no OS background jobs). It says what happened: "1 recurring transaction recorded" (See → Transactions), or "Couldn't record Netflix: an account or category was deleted" (Open → Recurring). A failed run changes nothing and logs the error; the next start or resume tries again. **On resume, "today" is refreshed**, so a date change while the app was in the background (overnight) now updates every screen; before, "today" stayed as it was at launch.
+- **Dashboard "Coming up"** now has real data: the next occurrence of each active template due within 14 days (overdue ones included, highlighted), next first, at most five; tap one for its details, "See all" for the list. Hidden when nothing is coming up.
+- **Small changes elsewhere:** the Add screen's category picker is now shared (`CategoryPicker`); the activity query can filter by recurring template; `UpcomingBill` gained optional fields (the prototype data and its goldens are unchanged).
+- **Tests:**
+  - widget: 12 (grouped list and counter; record a due one for another amount, undo, record again; skip and undo; a new user adds a weekly transfer, with the missing destination reported first; automatic ones recorded at start; one with a deleted category reports and others still record; resume records what came due meanwhile; details, next dates past February, pause / delete with undo; resume starts from today; record early; edit keeps the next date, with undo; dashboard "Coming up" opens the details);
+  - unit: 10 (ordinals, schedule in words for each frequency, next-due wording, grouping and limit, "Coming up" window edge / order / limit / kind / icon, start-up messages).
+  - accessibility: the list, details and form joined the sweep (labelled 48 dp tap targets; 200 % text, linear and non-linear, phone and desktop), plus the record sheet at 200 % text. The dashboard walk-through now expects "Coming up" after Budgets (sample recurring items are seeded).
+
+  Mutation checks: not running generation on resume, and not filtering a template's history, each fail a test.
+- **Not done here:**
+  - an automatic one that is due today when you create it (or edit its schedule) records at the next start or resume, not instantly; until then it shows "Records today" with Record and Skip;
+  - no reminder setting yet: reminders and notifications come with M3.6c (stored values are kept when editing);
+  - no Recurring goldens yet (planned with M3.6c).
+- Gate: engine 251 + app 576 tests; app coverage 94.7%.
+
 ## In progress
-- M3.6b: Recurring screen, generation on app start/resume, dashboard "Coming up". Then M3.6c: reminders (local notifications, Android and Windows).
+- M3.6c: reminders (local notifications, Android and Windows), a reminder setting on the form, Recurring goldens.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
