@@ -33,6 +33,8 @@ Gate for every change: `dart format --set-exit-if-changed`, `flutter analyze` (z
 
 Foreign keys enforced. Rollback on mid-write exception leaves no partial transaction. Unique constraints (occurrence key). Soft-delete exclusion. Each migration path vN→latest on fixtures, with integrity check afterwards. Backup→restore round-trip equality (row-by-row). Corrupted/newer-version backup rejected with the current DB intact.
 
+Widget tests that drive file I/O or open a database on a background isolate (backup, restore) must start that work outside the fake clock: tap inside `tester.runAsync` and poll with short real delays between pumps (`your_data_screen_test.dart`). Opening a Drift background connection from inside the fake-async zone spins microtasks forever, so `pump` never returns.
+
 ## 4. Guest-mode tests
 
 Integration test with **networking disabled**: onboarding → accounts → transactions → budget → backup → wipe → restore → restart preserves everything. Assert zero network sockets opened (test HTTP override throws on any call).

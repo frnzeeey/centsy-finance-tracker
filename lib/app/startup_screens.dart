@@ -26,11 +26,23 @@ class StartupErrorScreen extends StatelessWidget {
   const StartupErrorScreen({
     required this.error,
     required this.onRetry,
+    this.onRestore,
     super.key,
   });
 
   final Object error;
   final VoidCallback onRetry;
+
+  /// Starts restoring a backup (runRestoreFlow). Offered only for failures
+  /// a backup can recover from: a lost or wrong key, or a damaged file.
+  final void Function(BuildContext context)? onRestore;
+
+  /// Whether restoring a backup is a way out of [error]. Not for a newer
+  /// database: updating the app opens it with nothing lost.
+  static bool canRestoreFrom(Object error) =>
+      error is DatabaseKeyMissingException ||
+      error is DatabaseKeyMismatchException ||
+      error is DatabaseCorruptException;
 
   @override
   Widget build(BuildContext context) {
@@ -40,11 +52,25 @@ class StartupErrorScreen extends StatelessWidget {
         child: SingleChildScrollView(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: ErrorState(
-              icon: icon,
-              title: title,
-              message: message,
-              onRetry: onRetry,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ErrorState(
+                  icon: icon,
+                  title: title,
+                  message: message,
+                  onRetry: onRetry,
+                ),
+                if (onRestore != null && canRestoreFrom(error))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Space.xl),
+                    child: TextButton.icon(
+                      onPressed: () => onRestore!(context),
+                      icon: const Icon(Symbols.settings_backup_restore_rounded),
+                      label: const Text('Restore from a backup'),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -59,7 +85,7 @@ class StartupErrorScreen extends StatelessWidget {
       'Your data is locked',
       "Centsy can't find the key that protects your data on this device. "
           'This can happen after a system reset. Your data has not been '
-          'deleted. Restoring from a backup will be possible in an update.',
+          'deleted. If you have a backup, you can restore it.',
     ),
     DatabaseKeyMismatchException() => (
       Symbols.lock_rounded,

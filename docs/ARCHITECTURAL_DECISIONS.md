@@ -206,6 +206,14 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 
   Amounts are signed from the account's side and written as plain numbers in the currency's decimals. The file starts with a byte order mark for Excel. Text starting with `= + - @`, a tab or CR is prefixed with `'`. Each account's rows add up to its balance (tested).
 
+### ADR-034 The system's file dialogs through `file_picker`; restore reopens the database behind the splash
+**Status:** Accepted (2026-11-22, M3.8b)
+- **`file_picker`, not `file_selector`.** The official `file_selector` has no save dialog on Android, and backups must be saved somewhere the user chooses (SECURITY_REQUIREMENTS §4). `file_picker` (MIT, maintained, federated) opens the Storage Access Framework on Android and the common file dialogs on Windows. It needs **no storage permission**: the merged Android manifest gains only `<queries>` for the picker intents (verified).
+- **Behind an interface.** Screens use `DataFileDialogs` (`dataFileDialogsProvider`); tests stand in a fake. `DataTransferService` makes each file in the app's own folder first and hands it to the save dialog only once it is complete and has been read back; a picked backup is copied in (on Android it is a content URI, not a path) with the 1 GiB limit enforced while copying. Working copies are removed afterwards.
+- **The cost:** the plugin's save API takes the file's bytes, so a backup passes through memory once. Fine for a personal ledger (tens of MB at most). Revisit with a streaming save if backups ever grow large, e.g. with attachments.
+- **Restoring in a running app** closes the database before the swap: `DatabaseReopening.reopen` shows the splash (so no screen reads a closed connection), waits a frame, invalidates `databaseProvider`, whose next build awaits the old connection's close before `applyPendingRestore` (Windows cannot rename an open file), then opens the restored copy. A one-shot `appNoticeProvider` says "Backup restored" once the app is back. The same flow runs from the start-up error screen when the key is lost or wrong or the file is damaged (not for a newer database: updating the app opens it with nothing lost).
+- **Android build:** `kotlin.incremental=false` (`android/gradle.properties`). The plugin is the first Kotlin source in the build, and Kotlin's incremental caches fail when it lives on another drive than the project ("different roots": pub cache on C:, project on D:).
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
@@ -229,6 +237,7 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 | `intl` | ^0.20.2 | BSD-3 | M1.4 | Date labels now (planned for M1.1, needed from M1.4); ARB localisation later. Was already a transitive dependency |
 | `archive` | ^4.7.1 | MIT | M3.8 | Reads and writes the ZIP container of backups (streams large files). Pure Dart (ADR-033) |
 | `crypto` | ^3.0.8 | BSD-3 | M3.8 | SHA-256 of the database in a backup. Official Dart package; was already a transitive dependency |
+| `file_picker` | ^13.4.1 | MIT | M3.8b | System open/save dialogs for backups and CSV exports (SAF on Android, no storage permission; common dialogs on Windows). Brings its federated platform packages and `cross_file` (ADR-034) |
 | `crypto` (engine) | ^3.0.6 | BSD-3 | M3.6a | SHA-1 for UUIDv5 recurring occurrence ids (ADR-008, ADR-030). Official dart-lang package, pure Dart; was already a transitive dependency |
 | `flutter_local_notifications` | ^22.3.3 | BSD-3 | M3.6c | Local notifications for recurring reminders on Android and Windows (ADR-031). Pinned below 23, which needs AGP 9.1.1, Gradle 9.3.1, compileSdk 37 |
 | `timezone` | ^0.11.2 | BSD-2 | M3.6c | `TZDateTime` required by the plugin's scheduling API; only its built-in UTC is used (no time zone database) |

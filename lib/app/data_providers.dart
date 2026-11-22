@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -13,6 +14,8 @@ import '../features/accounts/data/account_repository.dart';
 import '../features/analytics/application/report_service.dart';
 import '../features/backup/application/backup_service.dart';
 import '../features/backup/application/csv_export_service.dart';
+import '../features/backup/application/data_transfer_service.dart';
+import '../features/backup/data/data_file_dialogs.dart';
 import '../features/budgets/application/budget_progress_service.dart';
 import '../features/budgets/data/budget_repository.dart';
 import '../features/categories/data/category_repository.dart';
@@ -63,12 +66,16 @@ final databaseKeyStoreProvider = Provider<DatabaseKeyStore>(
 final databaseProvider = FutureProvider<CentsyDatabase>(
   (ref) async {
     final file = await ref.watch(databaseFileProvider.future);
+    // The previous connection must be closed before its file is replaced
+    // (Windows cannot rename an open file).
+    final closing = ref.read(_databaseClosingProvider);
+    await closing.pending;
     BackupService.applyPendingRestore(file);
     final db = await CentsyDatabase.open(
       file,
       ref.watch(databaseKeyStoreProvider),
     );
-    ref.onDispose(db.close);
+    ref.onDispose(() => closing.pending = db.close());
     return db;
   },
   // No automatic retries: these failures (missing key, newer version,
@@ -78,6 +85,62 @@ final databaseProvider = FutureProvider<CentsyDatabase>(
 );
 
 Duration? _noRetry(int retryCount, Object error) => null;
+
+/// The close of the last connection, awaited before the next one opens.
+final class _DatabaseClosing {
+  Future<void>? pending;
+}
+
+final _databaseClosingProvider = Provider<_DatabaseClosing>(
+  (ref) => _DatabaseClosing(),
+);
+
+/// True while the database is closed and opened again (after a restore).
+/// The app shows the splash meanwhile, so no screen reads a closed
+/// connection.
+final databaseReopeningProvider = NotifierProvider<DatabaseReopening, bool>(
+  DatabaseReopening.new,
+);
+
+class DatabaseReopening extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  /// Unmounts the app, closes the database, swaps in a restored copy if one
+  /// is ready (BackupService.applyPendingRestore) and opens it again. An
+  /// open failure shows the start-up error screen as usual.
+  Future<void> reopen() async {
+    state = true;
+    try {
+      // Let the splash replace the screens before the connection closes.
+      await SchedulerBinding.instance.endOfFrame;
+      ref.invalidate(databaseProvider);
+      await ref.read(databaseProvider.future);
+    } on Object {
+      // Shown by the start-up gate (sessionProvider fails too).
+    } finally {
+      state = false;
+    }
+  }
+}
+
+/// A message to show once, as a toast, when the app is next on screen
+/// (e.g. "Backup restored" after the app was reopened).
+final appNoticeProvider = NotifierProvider<AppNotice, String?>(AppNotice.new);
+
+class AppNotice extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void post(String message) => state = message;
+
+  /// The message, cleared.
+  String? take() {
+    final m = state;
+    state = null;
+    return m;
+  }
+}
 
 /// The open database. Only read below the startup gate (CentsyApp), where
 /// [databaseProvider] has a value.
@@ -157,6 +220,20 @@ final backupServiceProvider = Provider<BackupService>(
   (ref) => BackupService(
     databaseFile: ref.watch(databaseFileProvider).requireValue,
     keyStore: ref.watch(databaseKeyStoreProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// The system's open and save dialogs. Tests override it with a fake.
+final dataFileDialogsProvider = Provider<DataFileDialogs>(
+  (ref) => const FilePickerDataFileDialogs(),
+);
+
+/// Backups and exports through the file dialogs.
+final dataTransferServiceProvider = Provider<DataTransferService>(
+  (ref) => DataTransferService(
+    backups: ref.watch(backupServiceProvider),
+    dialogs: ref.watch(dataFileDialogsProvider),
     clock: ref.watch(clockProvider),
   ),
 );

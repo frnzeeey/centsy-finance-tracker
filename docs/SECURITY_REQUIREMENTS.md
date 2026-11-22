@@ -44,6 +44,8 @@ Restore: validate manifest → verify hash → copy into a temp file → migrate
 
 As implemented (M3.8a, ADR-033): the database inside is plain SQLite or encrypted with the passphrase by sqlite3mc (never the device key). Restore is staged beside the current database (size limits, manifest, hash, passphrase, `integrity_check`, row counts, re-key with the device key, migrate forward, schema identical to the app's, data check), then swapped in the next time the database opens. The current file is moved to `backups/centsy.replaced.<time>.db` (newest 3 kept): that move is the pre-restore backup.
 
+On screen (M3.8b, ADR-034): Settings → Your data, and "Restore from a backup" on the start-up error screen when the key is lost or wrong or the file is damaged. Files go only where the user picks with the system dialog (Storage Access Framework on Android, no storage permission). A passphrase is the default; backing up without one needs a deliberate switch and shows a warning that anyone with the file can read it. Passphrases are never stored, logged or shown after typing. Before replacing anything, the user sees when the backup was made and what it holds and confirms. Failures name the cause in plain words and say nothing was changed; file contents and paths are never shown.
+
 ## 5. Assumptions
 
 - The OS sandbox is intact (non-rooted device or uncompromised Windows account) for baseline protection. Encryption raises the bar but does not defend against a compromised OS while the app is unlocked.

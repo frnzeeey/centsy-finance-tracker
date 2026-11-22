@@ -243,15 +243,20 @@ class GlassToolbar extends StatelessWidget {
 ///
 /// [glass] sheets (navigation, choices) are frosted; content sheets that
 /// show amounts must stay opaque (`glass: false`, the default).
+///
+/// [useRootNavigator] shows it above the app shell (navigation and its
+/// floating actions), for sheets whose own buttons sit near the bottom.
 Future<T?> showCentsySheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool glass = false,
   bool isScrollControlled = false,
+  bool useRootNavigator = false,
 }) {
   if (!glass) {
     return showModalBottomSheet<T>(
       context: context,
+      useRootNavigator: useRootNavigator,
       isScrollControlled: isScrollControlled,
       showDragHandle: true,
       builder: builder,
@@ -259,6 +264,7 @@ Future<T?> showCentsySheet<T>({
   }
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: useRootNavigator,
     isScrollControlled: isScrollControlled,
     // The sheet's own Material is invisible; the glass draws everything,
     // including the drag handle, so the blur covers the whole sheet.
@@ -383,8 +389,10 @@ class GlassDialog extends StatelessWidget {
 Future<T?> showGlassDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
+  bool barrierDismissible = true,
 }) => showDialog<T>(
   context: context,
+  barrierDismissible: barrierDismissible,
   barrierColor: context.centsy.glassShadow.withValues(alpha: 0.32),
   builder: builder,
 );

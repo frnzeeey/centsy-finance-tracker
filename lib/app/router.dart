@@ -8,6 +8,7 @@ import '../design_system/gallery/design_gallery_page.dart';
 import '../features/accounts/presentation/account_form_screen.dart';
 import '../features/accounts/presentation/accounts_screens.dart';
 import '../features/analytics/presentation/analytics_screen.dart';
+import '../features/backup/presentation/your_data_screen.dart';
 import '../features/budgets/presentation/budgets_screen.dart';
 import '../features/dashboard/presentation/dashboard_screen.dart';
 import '../features/goals/presentation/goals_screen.dart';
@@ -43,11 +44,24 @@ Widget _sectionRoot(AppDestination d, GoRouterState state) => switch (d) {
     builder: (context) => PlaceholderPage(
       destination: d,
       milestone: _milestones[d]!,
-      action: d == AppDestination.settings && kDebugMode
-          ? OutlinedButton.icon(
-              onPressed: () => context.go(designGalleryPath),
-              icon: const Icon(Symbols.palette_rounded),
-              label: const Text('Design system (debug)'),
+      action: d == AppDestination.settings
+          ? Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: () => context.go(yourDataPath),
+                  icon: const Icon(Symbols.database_rounded),
+                  label: const Text('Your data'),
+                ),
+                if (kDebugMode)
+                  OutlinedButton.icon(
+                    onPressed: () => context.go(designGalleryPath),
+                    icon: const Icon(Symbols.palette_rounded),
+                    label: const Text('Design system (debug)'),
+                  ),
+              ],
             )
           : null,
     ),
@@ -142,6 +156,11 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
                     GoRoute(
                       path: 'design-system',
                       builder: (context, state) => const DesignGalleryPage(),
+                    ),
+                  if (d == AppDestination.settings)
+                    GoRoute(
+                      path: 'data',
+                      builder: (context, state) => const YourDataScreen(),
                     ),
                 ],
               ),

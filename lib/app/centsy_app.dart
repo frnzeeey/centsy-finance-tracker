@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../design_system/theme.dart';
+import '../design_system/design_system.dart';
+import '../features/backup/presentation/restore_flow.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/recurring/presentation/recurring_runner.dart';
 import 'data_providers.dart';
@@ -21,6 +22,10 @@ class CentsyApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A restore closes and reopens the database behind the splash.
+    if (ref.watch(databaseReopeningProvider)) {
+      return _plain(const StartupSplash());
+    }
     final session = ref.watch(sessionProvider);
     return session.when(
       data: (s) => s.onboarded
@@ -40,6 +45,10 @@ class CentsyApp extends ConsumerWidget {
         StartupErrorScreen(
           error: error,
           onRetry: () => ref.invalidate(databaseProvider),
+          // Restoring needs only the file's location, not an open database.
+          onRestore: ref.watch(databaseFileProvider).hasValue
+              ? (context) => runRestoreFlow(context, ref)
+              : null,
         ),
       ),
       loading: () => _plain(const StartupSplash()),
@@ -73,9 +82,35 @@ class _RouterApp extends ConsumerWidget {
         router: router,
         child: RecurringRunner(
           router: router,
-          child: child ?? const SizedBox(),
+          child: _NoticeToast(child: child ?? const SizedBox()),
         ),
       ),
     );
   }
+}
+
+/// Shows the pending app notice (appNoticeProvider) once the app is on
+/// screen, e.g. "Backup restored" after a restore reopened it.
+class _NoticeToast extends ConsumerStatefulWidget {
+  const _NoticeToast({required this.child});
+  final Widget child;
+
+  @override
+  ConsumerState<_NoticeToast> createState() => _NoticeToastState();
+}
+
+class _NoticeToastState extends ConsumerState<_NoticeToast> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final message = ref.read(appNoticeProvider.notifier).take();
+      if (message != null && mounted) {
+        showToast(context, message, tone: ToastTone.success);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

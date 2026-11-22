@@ -590,23 +590,56 @@ Verified 2026-11-22. Nothing new on screen yet: the screens are M3.8b.
 - **Measured:** re-keying with 600,000 iterations takes about 0.2 s on the Windows host. Not yet measured on a phone.
 - Gate: engine 282 + app 645 tests; engine coverage 99.6%, app 95%.
 
+### M3.8b — Settings → Your data; restore from the start-up error screen ✅
+Verified 2026-11-22 on Windows. **M3.8 complete**, except the Android device pass (no device or emulator was available).
+- **Your data** (`/settings/data`, linked from the Settings placeholder):
+  - *Back up now*: a sheet asks for a passphrase (twice, 8+ characters) or, with the switch off, warns that anyone with the file can read it. The backup is made and read back behind a progress dialog, then the system save dialog opens. If the data check finds problems: Back up anyway, Details (the data check page) or Cancel.
+  - *Restore from a backup*: system file dialog → passphrase if needed (a wrong one says so and asks again) → full check → "Replace your data with this backup?" with when it was made and how many accounts and transactions it holds (counts include deleted records, so worded "up to"), and a warning if the backup's data check found problems → the app shows the splash, closes the database, swaps the copy in, reopens and says "Backup restored".
+  - *Export transactions*: all, this month, last month, this year or last year; nothing to export says so without opening a dialog.
+  - Failures are explained in plain words (`backupFailureMessage`) and always say nothing was changed.
+- **Start-up error screen:** "Restore from a backup" for a lost or wrong key or a damaged file, using the same flow. Not offered for a newer database (updating the app is the fix).
+- **Plumbing** (ADR-034):
+  - `DataFileDialogs` over `file_picker`: SAF on Android (no storage permission; verified in the merged manifest), common dialogs on Windows. A picked backup is copied into the app's folder, with the 1 GiB limit enforced while copying.
+  - `DataTransferService`: makes files in the app's folder, hands them to the dialog, removes the working copies.
+  - `DatabaseReopening` (splash while the database closes and reopens; the next open waits for the old connection to close) and `appNoticeProvider` (a toast once the app is back).
+  - `CsvExportService.transactionsExport` also returns the row count.
+  - `showCentsySheet(useRootNavigator:)`: the backup and export sheets open above the shell. Found by the integration test: on a wide window the floating "New transaction" button covered the sheet's Back up button.
+  - Android: `kotlin.incremental=false`, because the plugin's Kotlin sources are on another drive than the project.
+- **Tests:**
+  - `data_transfer_service_test.dart`: 5. Saved backups verify; cancelled or failed backups leave nothing behind; picked copies are cleared; CSV rows are counted and an empty period opens no dialog.
+  - `your_data_screen_test.dart`: 11, on real encrypted files with fake dialogs:
+    - back up with a passphrase (validation, then the saved file verifies);
+    - back up without protection (warning; a cancelled save leaves nothing);
+    - data-check problems then Back up anyway;
+    - export with rows and an empty period;
+    - restore with a wrong then the right passphrase replaces the data (the expense recorded after the backup is gone, the replaced file is kept, the notice is posted);
+    - a non-backup file and a cancelled confirmation change nothing;
+    - the error screen's restore button (offered or not);
+    - wording;
+    - export periods (January, leap February).
+  - `integration_test/backup_restore_test.dart` (Windows, real app, real 600,000-iteration key derivation): data locked (key gone) → restore from the error screen → dashboard with "Backup restored", a new key saved, the backup's transaction count, the locked file kept → a new backup from Your data.
+- **Measured on Windows:** backup with a passphrase 1.1 s, full restore check 0.4 s.
+- Android: `flutter build apk --debug` succeeds; not run on a device.
+- Gate: engine 282 + app 661 tests; engine coverage 99.6%, app 94.9%.
+
 ## In progress
-- Nothing. Next: M3.8b (Settings → Your data: back up, restore, export to CSV; file dialogs; "Restore from a backup" on the start-up error screen).
+- Nothing. Next: M3.9 (Settings: currency, date format, theme, notifications switch, app lock, privacy).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
 - Real-device checks the emulator cannot replace: scroll frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`), and a TalkBack / Narrator session.
-- Phase 3: M3.8b–M3.9.
+- Phase 3: M3.9.
+- Backup and restore on a real Android device or emulator (none was available for M3.8b): the system save and open dialogs, a restore, and the time of the 600,000-iteration key derivation on a mid-range phone. Run `integration_test/backup_restore_test.dart -d <device>` and try the dialogs by hand.
 - Recurring reminders on a real Android device or emulator: the permission prompt, delivery at 9:00, tapping one, and after a reboot.
 
 ## Code reality check
 | Item | State |
 |---|---|
 | `lib/main.dart` | App shell with placeholder sections (M1.1) |
-| App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui`, `intl`, `material_symbols_icons`, `flutter_local_notifications`, `timezone`, `archive`, `crypto` |
+| App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui`, `intl`, `material_symbols_icons`, `flutter_local_notifications`, `timezone`, `archive`, `crypto`, `file_picker` |
 | Engine | Money, dates, ids, drafts, posting builder, calculation services |
 | Database | Schema v4 (v1 + budgets, savings goals, recurring templates) + migration guard + ledger write path (L1 enforced) |
-| UI | Every section on the encrypted database except Settings (placeholder until M3.9). Sync / billing not started |
+| UI | Every section on the encrypted database except Settings (placeholder until M3.9, with Settings → Your data). Sync / billing not started |
 
 ## Decisions
 | ID | Decision | Status |
@@ -628,7 +661,6 @@ Verified 2026-11-22. Nothing new on screen yet: the screens are M3.8b.
 - **Nothing is committed to git yet.** The roadmap's "v1 snapshot committed" criterion is met on disk only until the first commit.
 - `test/support/spike_database.dart` (M2.1 spike schema) is still used by `encrypted_database_test.dart`. Remove when those tests move to `CentsyDatabase`.
 - First build needs network: the sqlite3 hook downloads the sqlite3mc binary from GitHub releases (sha256-verified, cached in `.dart_tool/`).
-- Key-missing / key-mismatch errors still surface as an error screen only. Restoring without the old key works in the service (M3.8a); the button is M3.8b.
 - Release build still signed with the debug key (by design until Phase 7; release blocker).
 - `flutter pub get` reports 14 packages with newer major versions held back by Flutter SDK pins. This is informational.
 
@@ -636,7 +668,7 @@ Verified 2026-11-22. Nothing new on screen yet: the screens are M3.8b.
 - Performance is measured on an emulator on a fast PC only. **Re-measure on a physical mid-range Android phone** before release (PRD §7).
 - The v1 → v2 migration is tested on in-memory and encrypted-file databases, but has not yet run on a real installed app. It will on the next launch on Windows and the emulator; check that the app opens with its data.
 - Automatic restore from a pre-migration backup is not implemented (backup is created). Restoring a Centsy backup is implemented (M3.8a); a screen to pick a pre-migration copy is not planned yet.
-- Backup and restore are tested on Windows only (host tests on real encrypted files). Run them on Android with the M3.8b device pass, and time the 600,000-iteration key derivation on a mid-range phone.
+- Backup and restore are tested on Windows only (host tests on real encrypted files, and `integration_test/backup_restore_test.dart` in the real app). Not yet on Android: the APK builds and the manifest gains no permission, but no device or emulator was available.
 - Device integration tests are run manually (`flutter test integration_test/... -d windows` and `-d <emulator> --no-uninstall`). There is no CI device runner yet.
 - Encrypted DB not yet exercised on a **physical** Android device or a real ARM build at runtime (APK packaging verified only).
 - Reminders are verified on Windows through the real plugin (`integration_test/reminders_test.dart`), not yet on Android, and a delivered toast was not observed on either.

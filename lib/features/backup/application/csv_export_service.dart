@@ -46,6 +46,13 @@ class CsvExportService {
     String profileId, {
     CalendarDate? from,
     CalendarDate? to,
+  }) async => (await transactionsExport(profileId, from: from, to: to)).text;
+
+  /// [transactionsCsv] with the number of rows under the header.
+  Future<({String text, int rows})> transactionsExport(
+    String profileId, {
+    CalendarDate? from,
+    CalendarDate? to,
   }) async {
     final accounts = {
       for (final a in await (_db.select(
@@ -96,6 +103,7 @@ class CsvExportService {
     }
 
     final out = StringBuffer(CsvWriter.bom)..write(_writer.row(header));
+    var count = 0;
     for (final t in transactions) {
       final lines = entries[t.id] ?? const <LedgerEntryRow>[];
       final accountLines = [
@@ -118,6 +126,7 @@ class CsvExportService {
         final category = categories[categoryId];
         final parent = categories[category?.parentId];
         final money = Money(amountMinor, Currencies.byCode(currency));
+        count++;
         out.write(
           _writer.row([
             t.occurredOn,
@@ -169,7 +178,7 @@ class CsvExportService {
         }
       }
     }
-    return out.toString();
+    return (text: out.toString(), rows: count);
   }
 
   /// The word a person would use for [type].
