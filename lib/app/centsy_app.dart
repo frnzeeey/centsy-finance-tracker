@@ -5,6 +5,7 @@ import '../design_system/design_system.dart';
 import '../features/backup/presentation/restore_flow.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/recurring/presentation/recurring_runner.dart';
+import '../features/settings/application/preferences.dart';
 import 'data_providers.dart';
 import 'destinations.dart';
 import 'router.dart';
@@ -14,6 +15,10 @@ import 'startup_screens.dart';
 /// Startup gate: open the database, then onboarding on first run, then the
 /// app. The router (and every screen reading data) exists only once the
 /// database is open and a profile is set up.
+///
+/// The user's preferences (theme, reduce transparency, date format) apply
+/// from here. Before the database is open they are unknown, so the splash
+/// and the start-up error screen follow the device.
 class CentsyApp extends ConsumerWidget {
   const CentsyApp({super.key});
 
@@ -27,9 +32,17 @@ class CentsyApp extends ConsumerWidget {
       return _plain(const StartupSplash());
     }
     final session = ref.watch(sessionProvider);
+    final preferences = ref.watch(preferencesProvider);
+    // Wait for the preferences too, so the app does not open in the
+    // device's theme and switch a moment later. A failed read uses the
+    // defaults rather than blocking the app.
+    if (session.hasValue && preferences.isLoading && !preferences.hasValue) {
+      return _plain(const StartupSplash());
+    }
+    final prefs = preferences.value ?? const AppPreferences();
     return session.when(
       data: (s) => s.onboarded
-          ? const _RouterApp()
+          ? _RouterApp(prefs)
           : _plain(
               OnboardingScreen(
                 onFinished: (exit) {
@@ -40,6 +53,7 @@ class CentsyApp extends ConsumerWidget {
                   );
                 },
               ),
+              prefs,
             ),
       error: (error, _) => _plain(
         StartupErrorScreen(
@@ -55,34 +69,76 @@ class CentsyApp extends ConsumerWidget {
     );
   }
 
-  static Widget _plain(Widget home) => MaterialApp(
+  static Widget _plain(
+    Widget home, [
+    AppPreferences prefs = const AppPreferences(),
+  ]) => MaterialApp(
     title: 'Centsy',
     debugShowCheckedModeBanner: false,
     theme: _light,
     darkTheme: _dark,
-    themeMode: ThemeMode.system,
+    themeMode: themeModeOf(prefs.theme),
+    builder: (context, child) => GlassScope(
+      reduceTransparency: prefs.reduceTransparency,
+      child: child ?? const SizedBox(),
+    ),
     home: home,
   );
 }
 
-class _RouterApp extends ConsumerWidget {
-  const _RouterApp();
+/// The Flutter theme mode for [choice].
+ThemeMode themeModeOf(ThemeChoice choice) => switch (choice) {
+  ThemeChoice.system => ThemeMode.system,
+  ThemeChoice.light => ThemeMode.light,
+  ThemeChoice.dark => ThemeMode.dark,
+};
+
+class _RouterApp extends ConsumerStatefulWidget {
+  const _RouterApp(this.prefs);
+
+  final AppPreferences prefs;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_RouterApp> createState() => _RouterAppState();
+}
+
+class _RouterAppState extends ConsumerState<_RouterApp> {
+  @override
+  void didUpdateWidget(_RouterApp old) {
+    super.didUpdateWidget(old);
+    if (widget.prefs.dateStyle == old.prefs.dateStyle) return;
+    // Dates are written by plain functions (shortDate, longDate…) reading
+    // DateStyle.current (set by PreferencesNotifier), so nothing tells the
+    // screens to rebuild: mark every element dirty once this frame is done.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      void rebuild(Element element) {
+        element.markNeedsBuild();
+        element.visitChildren(rebuild);
+      }
+
+      (context as Element).visitChildren(rebuild);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
       title: 'Centsy',
       debugShowCheckedModeBanner: false,
       theme: CentsyApp._light,
       darkTheme: CentsyApp._dark,
-      themeMode: ThemeMode.system,
+      themeMode: themeModeOf(widget.prefs.theme),
       routerConfig: router,
-      builder: (context, child) => AppShortcuts(
-        router: router,
-        child: RecurringRunner(
+      builder: (context, child) => GlassScope(
+        reduceTransparency: widget.prefs.reduceTransparency,
+        child: AppShortcuts(
           router: router,
-          child: _NoticeToast(child: child ?? const SizedBox()),
+          child: RecurringRunner(
+            router: router,
+            child: _NoticeToast(child: child ?? const SizedBox()),
+          ),
         ),
       ),
     );

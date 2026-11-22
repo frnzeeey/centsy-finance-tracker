@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
+import '../../settings/application/preferences.dart';
 import '../../shared/presentation/providers.dart';
 import '../application/recurring_service.dart';
 import '../application/reminders.dart';
@@ -72,6 +73,21 @@ class _RecurringRunnerState extends ConsumerState<RecurringRunner> {
         if (next case AsyncData(:final value)) _replan(value);
       },
     );
+    // So does turning reminders on or off in Settings, or a new date format
+    // (reminders say "due on Mon, Nov 30").
+    ref.listenManual<AppPreferences?>(
+      preferencesProvider.select((p) => p.value),
+      (previous, next) {
+        final templates = ref.read(recurringTemplatesProvider).value;
+        if (previous != null &&
+            next != null &&
+            templates != null &&
+            (previous.remindersOn != next.remindersOn ||
+                previous.dateStyle != next.dateStyle)) {
+          _replan(templates);
+        }
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_openLaunchReminder());
       unawaited(_run());
@@ -102,7 +118,11 @@ class _RecurringRunnerState extends ConsumerState<RecurringRunner> {
     final now = DateTime.fromMillisecondsSinceEpoch(
       ref.read(clockProvider).nowMillis(),
     );
-    final plan = remindersFor(templates, today: today, now: now);
+    // Reminders turned off in Settings: cancel everything scheduled.
+    final on = ref.read(preferencesProvider).value?.remindersOn ?? true;
+    final plan = on
+        ? remindersFor(templates, today: today, now: now)
+        : const <ReminderNotification>[];
     _reminders = _reminders
         .then((_) => scheduler.schedule(plan))
         .catchError((Object e) => debugPrint('Reminders failed: $e'));

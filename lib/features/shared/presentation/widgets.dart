@@ -4,9 +4,13 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
+import 'date_style.dart';
 import 'view_models.dart';
 
 DateTime _dt(CalendarDate d) => DateTime(d.year, d.month, d.day);
+
+// Dates follow the user's date format (DateStyle.current); the examples
+// below are in the default style.
 
 /// "Today", "Yesterday", else "Wed, Nov 19" (adds the year when different).
 String dayLabel(CalendarDate date, CalendarDate today) {
@@ -15,15 +19,21 @@ String dayLabel(CalendarDate date, CalendarDate today) {
   if (diff == 1) return 'Yesterday';
   if (diff == -1) return 'Tomorrow';
   return date.year == today.year
-      ? DateFormat('EEE, MMM d').format(_dt(date))
-      : DateFormat('MMM d, y').format(_dt(date));
+      ? DateFormat(DateStyle.current.weekday).format(_dt(date))
+      : longDate(date);
 }
 
 /// "Nov 25" style short date.
-String shortDate(CalendarDate date) => DateFormat('MMM d').format(_dt(date));
+String shortDate(CalendarDate date) =>
+    DateFormat(DateStyle.current.short).format(_dt(date));
 
 /// "Mar 31, 2027".
-String longDate(CalendarDate date) => DateFormat('MMM d, y').format(_dt(date));
+String longDate(CalendarDate date) =>
+    DateFormat(DateStyle.current.long).format(_dt(date));
+
+/// "Nov 25": a day of the year, without the year.
+String monthDayLabel(int month, int day) =>
+    DateFormat(DateStyle.current.monthDay).format(DateTime(2000, month, day));
 
 /// "November 2026".
 String monthLabel(int year, int month) =>

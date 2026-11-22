@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../../core/database/database_exceptions.dart';
+import '../../shared/presentation/date_style.dart';
 import '../data/backup_exceptions.dart';
 import '../data/backup_format.dart';
 
@@ -46,7 +47,7 @@ import '../data/backup_format.dart';
 /// "Made Nov 22, 2026 at 9:30 AM" in local time.
 String backupMadeLabel(BackupManifest manifest) {
   final local = manifest.createdAt.toLocal();
-  return 'Made ${DateFormat('MMM d, y').format(local)} at '
+  return 'Made ${DateFormat(DateStyle.current.long).format(local)} at '
       '${DateFormat('h:mm a').format(local)}';
 }
 

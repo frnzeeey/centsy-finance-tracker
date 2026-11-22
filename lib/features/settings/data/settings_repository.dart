@@ -12,6 +12,18 @@ enum SettingScope { device, profile }
 abstract final class SettingKeys {
   /// "true" once onboarding was finished or skipped on this device.
   static const onboardingComplete = 'onboarding.complete';
+
+  /// `system`, `light` or `dark` (ThemeChoice).
+  static const theme = 'appearance.theme';
+
+  /// "true" to draw glass surfaces opaque.
+  static const reduceTransparency = 'appearance.reduce_transparency';
+
+  /// `monthFirst`, `dayFirst` or `iso` (DateStyle). Profile scope.
+  static const dateFormat = 'format.date';
+
+  /// "false" when reminders for recurring items are turned off.
+  static const reminders = 'notifications.reminders';
 }
 
 /// Key/value settings in `app_settings`.

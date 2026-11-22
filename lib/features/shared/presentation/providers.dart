@@ -11,6 +11,7 @@ import '../../goals/presentation/goals_view_model.dart';
 import '../../ledger/data/activity_query_repository.dart';
 import '../../recurring/data/recurring_repository.dart';
 import '../../recurring/presentation/recurring_view_model.dart';
+import '../../settings/application/preferences.dart';
 import 'live_view_models.dart';
 import 'view_models.dart';
 
@@ -211,6 +212,8 @@ final recurringHistoryProvider = StreamProvider.family<List<Activity>, String>(
 /// (FinancialSummaryService), recomputed whenever the ledger changes.
 final dashboardLiveProvider = FutureProvider<DashboardViewModel>((ref) async {
   final today = ref.watch(todayProvider);
+  // Captions hold formatted dates ("Due Nov 30"): redo them in a new format.
+  ref.watch(preferencesProvider.select((p) => p.value?.dateStyle));
   final profile = ref.watch(profileIdProvider);
   // Watching these re-runs the figures after any change to the data.
   final accounts = await ref.watch(accountListProvider.future);

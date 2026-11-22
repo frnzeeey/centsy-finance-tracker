@@ -1,6 +1,7 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:intl/intl.dart';
 
+import '../../shared/presentation/date_style.dart';
 import '../data/recurring_repository.dart';
 
 /// Reminders for recurring transactions (ADR-031): local notifications
@@ -71,7 +72,7 @@ String reminderBody(RecurringTemplate t, PlannedReminder r) {
   final when = switch (ahead) {
     0 => 'today',
     1 => 'tomorrow',
-    _ => 'on ${DateFormat('EEE, MMM d').format(_noon(r.dueOn))}',
+    _ => 'on ${DateFormat(DateStyle.current.weekday).format(_noon(r.dueOn))}',
   };
   final amount = const MoneyFormatter().format(t.amount);
   if (t.autoPost && !t.missingReference) {

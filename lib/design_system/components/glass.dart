@@ -19,8 +19,8 @@ import '../tokens.dart';
 /// Turns glass into plain opaque surfaces below it ("Reduce transparency").
 ///
 /// Glass is also reduced automatically when the platform asks for high
-/// contrast. Settings (M3.9) will provide the in-app switch through this
-/// widget.
+/// contrast. The in-app switch (Settings → Reduce transparency, M3.9a)
+/// sets this widget at the app's root (CentsyApp).
 class GlassScope extends InheritedWidget {
   const GlassScope({
     required this.reduceTransparency,

@@ -48,6 +48,21 @@ class ProfileRepository {
     )..where((p) => p.id.equals(profileId))).getSingle()).baseCurrency,
   );
 
+  /// Makes [currency] the base currency of [profileId]. Nothing is
+  /// converted: accounts, budgets and goals keep their own currencies.
+  Future<void> setBaseCurrency(String profileId, Currency currency) async {
+    final updated =
+        await (_db.update(
+          _db.profileTable,
+        )..where((p) => p.id.equals(profileId))).write(
+          ProfileTableCompanion(
+            baseCurrency: Value(currency.code),
+            updatedAt: Value(_clock.nowMillis()),
+          ),
+        );
+    if (updated != 1) throw StateError('No profile $profileId');
+  }
+
   /// The profile this device works with: the oldest live one, or null
   /// before onboarding created it. (One profile per device until cloud
   /// accounts arrive.)

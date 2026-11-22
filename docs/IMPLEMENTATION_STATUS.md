@@ -132,7 +132,7 @@ Verified 2026-11-21:
 
 ### Redesign R2 — Glass and feedback components ✅
 Verified 2026-11-21:
-- `GlassSurface` (blur σ 18, 86 % tint, edge highlight, shadow painted only outside the shape so the glass never looks grey). Opaque fallback under `GlassScope(reduceTransparency: true)` or platform high contrast; the in-app switch arrives with Settings (M3.9).
+- `GlassSurface` (blur σ 18, 86 % tint, edge highlight, shadow painted only outside the shape so the glass never looks grey). Opaque fallback under `GlassScope(reduceTransparency: true)` or platform high contrast; the in-app switch arrived with Settings (M3.9a).
 - Phone navigation is now a **floating glass bar** (`FloatingGlassBar` around the unchanged Material `NavigationBar`, 64 px, inset 12 px, above the gesture area). The shell uses `extendBody`; `PageBody` and the transactions list add the bar's height to their bottom padding (shell test proves the last card ends above the bar).
 - `showCentsySheet` (glass for navigation/choices, opaque for content with amounts), `GlassDialog` + `showGlassDialog`, `GlassToolbar`, glass toasts (`showToast`, tones info/success/problem, optional action) replacing snack bars; More sheet is glass, transaction details stay opaque.
 - `CategoryIcon` (tinted rounded container), `Skeleton`/`SkeletonBox`/`SkeletonRows` (one "Loading" for screen readers, still under reduced motion), `ErrorState` (live region, optional retry). `EmptyState` moved to `feedback.dart` (same API).
@@ -622,20 +622,38 @@ Verified 2026-11-22 on Windows. **M3.8 complete**, except the Android device pas
 - Android: `flutter build apk --debug` succeeds; not run on a device.
 - Gate: engine 282 + app 661 tests; engine coverage 99.6%, app 94.9%.
 
+### M3.9a — Settings: appearance, currency, date format, reminders ✅
+Verified 2026-11-22. M3.9 is split: the app lock and privacy screen (PIN/biometrics via `local_auth`, auto-lock, hiding the app in the app switcher) are M3.9b.
+- **The Settings section is real** (it was the last placeholder; `PlaceholderPage` is removed). Every change is saved at once, with no Save button:
+  - **Appearance:** theme Device / Light / Dark; **Reduce transparency** (glass becomes opaque everywhere, through `GlassScope`).
+  - **Money and dates:** **Main currency** from a list, then a confirmation that says nothing is converted (accounts, budgets and goals keep their currency; other currencies stay listed apart). **Date format:** "Nov 21, 2026", "21 Nov 2026" or "2026-11-21", shown as today's date in each.
+  - **Notifications:** **Reminders for recurring items** on/off. Off cancels every scheduled reminder; items keep their own setting. Turning it on asks for notification permission and, if blocked, says how to allow it. The recurring form says when reminders are off.
+  - **Your data:** Back up, restore and export (M3.8b); Check your data.
+  - **Privacy:** what Centsy does not do (no account, ads or analytics) and where data goes. No app lock row until it works (M3.9b).
+  - Version, and the design system in debug builds.
+- **How (ADR-035):** preferences are rows in `app_settings` (no schema change; the date format has profile scope, the rest device scope); `PreferencesNotifier` reads them once the database is open, and unknown values mean the defaults. `CentsyApp` waits for them at start-up, so the app never opens in the device's theme and then switches, and applies theme and glass. Dates go through `DateStyle.current` (process-wide, set by the notifier); on a change every element is rebuilt once, and the dashboard's cached captions recompute. `ProfileRepository.setBaseCurrency`.
+- **Tests:**
+  - `preferences_test.dart` (9): every helper in each date style (this year, another year, month-day; Today/Yesterday stay words); defaults; every change saved and read back; scopes; damaged values; the currency change (and an unknown profile is an error).
+  - `settings_screen_test.dart` (13), in the running app: sections and current values; dark theme at once and saved, back to Device; saved theme from the start; reduce transparency; day-first dates rewritten on screens already built (Transactions day headers, dashboard Coming up); saved ISO format from the start; currency change after confirming (accounts still PHP) and cancel; reminders off cancels the plan and on restores it (permission asked); saved off schedules nothing; blocked notifications explained; recurring form note; opening Your data and Data check.
+  - The date-format test fails without the element rebuild and without the dashboard's watch (both checked).
+  - Goldens: Settings phone light, 360 dp dark, desktop light. The first render found two defects, both fixed: two cards had their titles flush against the edge, and "Device" wrapped to "Devic/e" at 360 dp (segment icons dropped).
+- Not run on a device: the screen has no platform code (the permission request is M3.6c's, already in use).
+- Gate: engine 282 + app 686 tests; app coverage 95.2%.
+
 ## In progress
-- Nothing. Next: M3.9 (Settings: currency, date format, theme, notifications switch, app lock, privacy).
+- Nothing. Next: M3.9b (app lock: PIN and biometrics via `local_auth`, auto-lock timeout, hide the app in the app switcher; privacy).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
 - Real-device checks the emulator cannot replace: scroll frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`), and a TalkBack / Narrator session.
-- Phase 3: M3.9.
+- Phase 3: M3.9b.
 - Backup and restore on a real Android device or emulator (none was available for M3.8b): the system save and open dialogs, a restore, and the time of the 600,000-iteration key derivation on a mid-range phone. Run `integration_test/backup_restore_test.dart -d <device>` and try the dialogs by hand.
 - Recurring reminders on a real Android device or emulator: the permission prompt, delivery at 9:00, tapping one, and after a reboot.
 
 ## Code reality check
 | Item | State |
 |---|---|
-| `lib/main.dart` | App shell with placeholder sections (M1.1) |
+| `lib/main.dart` | Starts `CentsyApp`; every section is real (Settings since M3.9a) |
 | App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui`, `intl`, `material_symbols_icons`, `flutter_local_notifications`, `timezone`, `archive`, `crypto`, `file_picker` |
 | Engine | Money, dates, ids, drafts, posting builder, calculation services |
 | Database | Schema v4 (v1 + budgets, savings goals, recurring templates) + migration guard + ledger write path (L1 enforced) |

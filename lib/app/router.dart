@@ -1,7 +1,5 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design_system/gallery/design_gallery_page.dart';
@@ -15,18 +13,11 @@ import '../features/goals/presentation/goals_screen.dart';
 import '../features/recurring/presentation/recurring_form_screen.dart';
 import '../features/recurring/presentation/recurring_screen.dart';
 import '../features/settings/presentation/data_check_screen.dart';
+import '../features/settings/presentation/settings_screen.dart';
 import '../features/transactions/presentation/add_transaction_screen.dart';
 import '../features/transactions/presentation/transactions_screen.dart';
 import 'destinations.dart';
 import 'shell/adaptive_shell.dart';
-import 'shell/placeholder_page.dart';
-
-/// Milestone that replaces each remaining placeholder
-/// (docs/MASTER_ROADMAP.md).
-const _milestones = {AppDestination.settings: 'M3.9'};
-
-/// Debug-only reference of tokens and components (M1.2).
-const designGalleryPath = '/settings/design-system';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
@@ -40,32 +31,7 @@ Widget _sectionRoot(AppDestination d, GoRouterState state) => switch (d) {
   AppDestination.analytics => const AnalyticsScreen(),
   AppDestination.goals => const GoalsScreen(),
   AppDestination.recurring => const RecurringScreen(),
-  _ => Builder(
-    builder: (context) => PlaceholderPage(
-      destination: d,
-      milestone: _milestones[d]!,
-      action: d == AppDestination.settings
-          ? Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: () => context.go(yourDataPath),
-                  icon: const Icon(Symbols.database_rounded),
-                  label: const Text('Your data'),
-                ),
-                if (kDebugMode)
-                  OutlinedButton.icon(
-                    onPressed: () => context.go(designGalleryPath),
-                    icon: const Icon(Symbols.palette_rounded),
-                    label: const Text('Design system (debug)'),
-                  ),
-              ],
-            )
-          : null,
-    ),
-  ),
+  AppDestination.settings => const SettingsScreen(),
 };
 
 /// Builds the app router. One shell branch per [AppDestination] (state

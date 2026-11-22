@@ -10,6 +10,7 @@ import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../entitlements/entitlement_service.dart';
 import '../../ledger/data/activity_query_repository.dart';
+import '../../settings/application/preferences.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/view_models.dart';
 import '../../shared/presentation/widgets.dart';
@@ -244,6 +245,7 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
     // Asked when a reminder is set, where it makes sense to the user.
     final remindersOff =
         input.remindDaysBefore != null &&
+        (ref.read(preferencesProvider).value?.remindersOn ?? true) &&
         !await ref.read(reminderSchedulerProvider).requestPermission();
     if (!mounted) return;
     String saved(String message) => remindersOff
@@ -678,7 +680,10 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
         if (_remindDaysBefore != null) ...[
           const SizedBox(height: Space.xs),
           Text(
-            'A notification at 9:00 AM that day.',
+            ref.watch(preferencesProvider).value?.remindersOn ?? true
+                ? 'A notification at 9:00 AM that day.'
+                : 'Reminders are turned off in Settings, so none will '
+                      'show until you turn them on.',
             style: t.bodySmall?.copyWith(color: c.textSecondary),
           ),
         ],

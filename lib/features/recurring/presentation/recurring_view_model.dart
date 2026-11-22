@@ -1,5 +1,4 @@
 import 'package:centsy_engine/centsy_engine.dart';
-import 'package:intl/intl.dart';
 
 import '../../shared/presentation/view_models.dart';
 import '../../shared/presentation/widgets.dart';
@@ -39,9 +38,7 @@ String scheduleText(RecurrenceRule rule, CalendarDate startsOn) {
           ? 'Monthly on the ${ordinal(day)}$short'
           : 'Every $n months on the ${ordinal(day)}$short';
     case RecurrenceFrequency.yearly:
-      final date = DateFormat(
-        'MMM d',
-      ).format(DateTime(2000, startsOn.month, startsOn.day));
+      final date = monthDayLabel(startsOn.month, startsOn.day);
       return n == 1 ? 'Every year on $date' : 'Every $n years on $date';
   }
 }
