@@ -164,6 +164,48 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - **Other currencies** are listed as "Also spent $50.00 (other currency, not in these totals)", never converted or dropped (as on the dashboard, until user rates exist in M4.4).
 - **Free scope only** (PRD §5): one month, the five before it, category breakdowns, cash flow. Year-over-year, custom periods, insights and PDF export are Pro and not built.
 
+### ADR-033 Backups are checked SQLite snapshots in a ZIP; passphrases use the database's own cipher; restore swaps on open
+**Status:** Accepted (2026-11-22, M3.8a). Deviates from SECURITY_REQUIREMENTS §2 as first written (AES-256-GCM + Argon2id); see "Encryption".
+- **Format** (SECURITY_REQUIREMENTS §4): `centsy-backup-YYYYMMDD-HHMM.centsy`, a ZIP holding two entries:
+  - `manifest.json`: format and schema version, app version, UTC time, rows per table, the database's size and SHA-256, and encryption parameters;
+  - `centsy.db`: a `VACUUM INTO` snapshot (consistent, no WAL).
+
+  Unknown entries are ignored and never extracted. Attachments are not included yet, because there are none.
+- **Encryption.**
+  - *With a passphrase*, SQLite3MultipleCiphers re-keys the snapshot itself (`PRAGMA hexrekey`): ChaCha20-Poly1305 per page with a random salt. The key is derived by PBKDF2-HMAC-SHA256 with **600,000 iterations**, stored in the manifest.
+  - *Without one*, the snapshot is decrypted to plain SQLite (`PRAGMA rekey = ''`). The user must choose that explicitly.
+  - The device key never leaves the device.
+  - *Why not AES-256-GCM + Argon2id, as first planned:* it would add a crypto dependency and a second, home-made layer of file encryption around a database that already has an audited authenticated cipher.
+  - *The cost:* PBKDF2 resists GPU guessing less well than Argon2id, so a short passphrase is easier to brute-force. Mitigated with a high iteration count and an 8-character minimum. Revisit if `sqlite3mc` gains a memory-hard KDF or if an audit asks for it.
+- **Making a backup** (each step must pass before the next):
+  1. A full data check. Problems stop the backup unless the user chooses to go ahead.
+  2. `VACUUM INTO` a work folder.
+  3. Quick check, row counts, re-key.
+  4. Reopen with the passphrase and recount.
+  5. Write the ZIP as `.partial`, then rename it.
+  6. Read the finished file back (manifest, size, hash, passphrase, integrity) before reporting success (RISK_ASSESSMENT R-07).
+- **Restoring is staged, then swapped on open.**
+  - `stage` checks everything before the current database is touched:
+    1. Size limits: 1 GiB file, 2 GiB database, 64 KiB manifest.
+    2. The manifest: a newer format or schema is refused. Table names must be plain identifiers, because they go into SQL.
+    3. The ZIP's declared size must equal the manifest's before anything is decompressed.
+    4. SHA-256.
+    5. The passphrase.
+    6. `integrity_check`, `user_version` and row counts.
+    7. Re-key with the device key.
+    8. Open it in the app; older backups migrate forward here.
+    9. The schema must be **identical to this app's** (`schemaFingerprint`): no extra or missing table, index, trigger or view, so a crafted file cannot bring its own triggers.
+    10. The data check. Problems are reported, not refused, because it may be the only copy.
+  - `commit` renames the checked copy to `centsy.restore-ready.db`.
+  - The next time the database opens, `applyPendingRestore` moves the current file and its `-wal`/`-shm` into `backups/centsy.replaced.<time>.db` (the newest 3 are kept), then renames the ready copy into place.
+  - So the swap never happens while the database is open, a crash leaves either the old database or the complete new one, and nothing is deleted.
+- **A locked device** (key missing after a system reset) can still restore. A new key is generated for the copy, then saved and read back at `commit`, before the swap. The locked file is kept.
+- **CSV export** writes one row per money movement as the user sees it:
+  - single-account transactions: one row per category line, so splits share a transaction id;
+  - transfers: one row per account line, naming the other account.
+
+  Amounts are signed from the account's side and written as plain numbers in the currency's decimals. The file starts with a byte order mark for Excel. Text starting with `= + - @`, a tab or CR is prefixed with `'`. Each account's rows add up to its balance (tested).
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
@@ -185,6 +227,8 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 | Montserrat font (asset) | 7.222 | SIL OFL 1.1 | R1 | Brand typeface (product-owner decision). From the official JulietaUla/Montserrat repository, tag v7.222; Regular/Medium/SemiBold sha256 `6eabd0fb…`, `7ce96811…`, `49fbfce0…` |
 | `material_symbols_icons` | ^4.2960.0 | Apache 2.0 | R1 | Material Symbols Rounded (ADR-029). Release builds tree-shake the 34 MB of fonts to about 203 KB |
 | `intl` | ^0.20.2 | BSD-3 | M1.4 | Date labels now (planned for M1.1, needed from M1.4); ARB localisation later. Was already a transitive dependency |
+| `archive` | ^4.7.1 | MIT | M3.8 | Reads and writes the ZIP container of backups (streams large files). Pure Dart (ADR-033) |
+| `crypto` | ^3.0.8 | BSD-3 | M3.8 | SHA-256 of the database in a backup. Official Dart package; was already a transitive dependency |
 | `crypto` (engine) | ^3.0.6 | BSD-3 | M3.6a | SHA-1 for UUIDv5 recurring occurrence ids (ADR-008, ADR-030). Official dart-lang package, pure Dart; was already a transitive dependency |
 | `flutter_local_notifications` | ^22.3.3 | BSD-3 | M3.6c | Local notifications for recurring reminders on Android and Windows (ADR-031). Pinned below 23, which needs AGP 9.1.1, Gradle 9.3.1, compileSdk 37 |
 | `timezone` | ^0.11.2 | BSD-2 | M3.6c | `TZDateTime` required by the plugin's scheduling API; only its built-in UTC is used (no time zone database) |

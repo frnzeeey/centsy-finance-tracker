@@ -99,6 +99,7 @@ Consequences:
 | `creditCardStatus(card)` | owed = −balance. Available credit = limit − owed. Statement balance = owed as of last statement date. Due date from `due_day` |
 | `debtBalance(debt)` | Balance of the debt's backing account (receivable or loan) |
 | `monthlyReport(month)` | `ReportCalculator` (engine) over `cashFlow` of the month and the five before it (top-level categories). Per month: income, expenses, net. For the month: category shares in basis points (largest remainder, they add up to 10000; zero or negative categories get 0), each with last month's amount; savings rate (income − expenses) ÷ income in basis points (null without income); spending per day over the days so far (the whole month once over, none before it starts), rounded half away from zero. Other currencies listed, not converted. ADR-032 |
+| `transactionsCsv` | `CsvExportService` (app) writes rows with the engine's `CsvWriter`: one per category line of a single-account transaction (amount = − the category posting), one per account line otherwise (amount = the posting). So each account's rows sum to its balance. Plain amounts (`CsvWriter.amount`, no floating point), formula guard. ADR-033 |
 
 Multi-currency: totals convert at the most recent user-stored rate on or before the as-of date. **If no rate exists, the total is shown per currency, never silently omitted or assumed 1:1.**
 

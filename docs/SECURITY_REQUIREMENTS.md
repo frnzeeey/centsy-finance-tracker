@@ -14,13 +14,13 @@
 | Lost/stolen unlocked phone | Physical access | Optional **app lock** (PIN/biometric via `local_auth`), auto-lock timeout, hide amounts in app switcher (Android `FLAG_SECURE` optional) |
 | Device file extraction / malware reading app storage | Rooted device, shared Windows user | App-private storage + **database encrypted at rest** (sqlite3mc, ChaCha20-Poly1305, key in Keystore/Credential Manager). Implemented M2.1 (ADR-014) |
 | OS auto-backup leaking DB | Android Auto Backup to Google Drive | **Disabled** (`allowBackup=false` + data extraction rules exclude everything). Implemented M2.1 |
-| Backup file intercepted | Shared via chat/email | Backups optionally encrypted with a user passphrase (AES-256-GCM, Argon2id KDF). Strong nudge to encrypt. Unencrypted export needs an explicit choice |
-| Malicious/corrupt backup restore | Crafted file | Manifest + SHA-256 check, schema version check, open in a temp copy, integrity check, never execute content, size limits |
+| Backup file intercepted | Shared via chat/email | Backups optionally encrypted with a user passphrase: SQLite3MultipleCiphers ChaCha20-Poly1305, PBKDF2-HMAC-SHA256 600,000 iterations, 8+ characters (ADR-033; replaces the AES-256-GCM + Argon2id first planned). Strong nudge to encrypt. Unencrypted export needs an explicit choice. Implemented M3.8a (service; screens M3.8b) |
+| Malicious/corrupt backup restore | Crafted file | Manifest + SHA-256 check, schema version check, open in a temp copy, integrity check, schema must equal the app's (no foreign triggers/views), never execute content, size limits. Implemented M3.8a (ADR-033) |
 | Cross-user data access in cloud | API abuse | Postgres **RLS** on all tables. Edge functions re-check `auth.uid()`. No client-side service role |
 | Forged Pro entitlement | Patched client, edited cache | Server-verified purchases, Ed25519-signed tokens. Server-side gating for cloud features (the server refuses sync without a valid entitlement, whatever the client claims) |
 | Token theft | Malware, logs | Refresh token in secure storage. Never logged. TLS only. Short-lived access tokens |
 | Sensitive data in logs/crash reports | Diagnostics | Redacting logger: no amounts, payees, memos, account names in release logs. Crash reporting opt-in only |
-| CSV injection | Exported CSV opened in Excel | Prefix cells starting with `= + - @` with `'` (except signed numeric amount columns, which are written as plain numbers) |
+| CSV injection | Exported CSV opened in Excel | Prefix cells starting with `= + - @` with `'` (except signed numeric amount columns, which are written as plain numbers). Also tab and CR. Implemented M3.8a (`CsvWriter`) |
 | Supply chain | Dependencies | Dependency review per ADR. Pinned lockfile. Minimal plugins |
 
 ## 3. Requirements checklist
@@ -41,6 +41,8 @@
 - `attachments/` (optional).
 
 Restore: validate manifest → verify hash → copy into a temp file → migrate forward if older (refuse if newer than the app) → integrity check → **back up current DB** → atomic swap → reopen. Any failure leaves the current DB untouched.
+
+As implemented (M3.8a, ADR-033): the database inside is plain SQLite or encrypted with the passphrase by sqlite3mc (never the device key). Restore is staged beside the current database (size limits, manifest, hash, passphrase, `integrity_check`, row counts, re-key with the device key, migrate forward, schema identical to the app's, data check), then swapped in the next time the database opens. The current file is moved to `backups/centsy.replaced.<time>.db` (newest 3 kept): that move is the pre-restore backup.
 
 ## 5. Assumptions
 

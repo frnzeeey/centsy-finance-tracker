@@ -11,6 +11,8 @@ import '../core/database/database_key_store.dart';
 import '../features/accounts/application/account_service.dart';
 import '../features/accounts/data/account_repository.dart';
 import '../features/analytics/application/report_service.dart';
+import '../features/backup/application/backup_service.dart';
+import '../features/backup/application/csv_export_service.dart';
 import '../features/budgets/application/budget_progress_service.dart';
 import '../features/budgets/data/budget_repository.dart';
 import '../features/categories/data/category_repository.dart';
@@ -43,15 +45,28 @@ final idGeneratorProvider = Provider<IdGenerator>(
 /// The user's local calendar date (financial dates are local dates).
 final todayProvider = Provider<CalendarDate>((ref) => CalendarDate.today());
 
+/// Where the database lives: `centsy.db` in the app support folder.
+final databaseFileProvider = FutureProvider<File>((ref) async {
+  final dir = await getApplicationSupportDirectory();
+  return File(p.join(dir.path, 'centsy.db'));
+});
+
+/// Platform secure storage for the database key.
+final databaseKeyStoreProvider = Provider<DatabaseKeyStore>(
+  (ref) => SecureStorageDatabaseKeyStore(),
+);
+
 /// The encrypted local database, opened once at startup. Open failures
 /// (missing key, newer version, corruption) surface as errors and never
-/// delete or recreate the file (DatabaseOpenException).
+/// delete or recreate the file (DatabaseOpenException). A restored backup
+/// waiting to replace it is swapped in first (BackupService).
 final databaseProvider = FutureProvider<CentsyDatabase>(
   (ref) async {
-    final dir = await getApplicationSupportDirectory();
+    final file = await ref.watch(databaseFileProvider.future);
+    BackupService.applyPendingRestore(file);
     final db = await CentsyDatabase.open(
-      File(p.join(dir.path, 'centsy.db')),
-      SecureStorageDatabaseKeyStore(),
+      file,
+      ref.watch(databaseKeyStoreProvider),
     );
     ref.onDispose(db.close);
     return db;
@@ -134,6 +149,21 @@ final financialSummaryProvider = Provider<FinancialSummaryService>(
 /// dashboard.
 final reportServiceProvider = Provider<ReportService>(
   (ref) => ReportService(ref.watch(financialSummaryProvider)),
+);
+
+/// Local backup and restore. Only read once the database file is known
+/// (below the startup gate, or on the start-up error screen).
+final backupServiceProvider = Provider<BackupService>(
+  (ref) => BackupService(
+    databaseFile: ref.watch(databaseFileProvider).requireValue,
+    keyStore: ref.watch(databaseKeyStoreProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// CSV export of transactions.
+final csvExportServiceProvider = Provider<CsvExportService>(
+  (ref) => CsvExportService(ref.watch(dbProvider)),
 );
 
 final budgetRepositoryProvider = Provider<BudgetRepository>(

@@ -67,8 +67,9 @@ final class SeededApp {
     (m) => accountIds[m[1]] ?? transactionIds[m[1]]!,
   );
 
-  static Future<SeededApp> create() async {
-    final db = emptyDatabase();
+  /// On [into] when given (e.g. an encrypted file), else in memory.
+  static Future<SeededApp> create({CentsyDatabase? into}) async {
+    final db = into ?? emptyDatabase();
     final clock = FixedClock(1763700000000);
     final ids = UuidV7Generator(clock: clock);
     final ledgerRepo = LedgerRepository(db, clock: clock, ids: ids);

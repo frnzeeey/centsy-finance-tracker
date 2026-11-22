@@ -551,20 +551,59 @@ Verified 2026-11-22.
 - **Not built (Pro, PRD §5):** year-over-year, custom periods, insights, advanced reports and PDF export. CSV export is M3.8.
 - Gate: engine 276 + app 620 tests; engine coverage 99.6%, app 95.0%.
 
+### M3.8a — Backup, restore and CSV export (service layer) ✅
+Verified 2026-11-22. Nothing new on screen yet: the screens are M3.8b.
+- **Backups** (`BackupService.create`, ADR-033): a `.centsy` file (ZIP: `manifest.json` + `centsy.db`).
+  - Before: a full data check; problems stop the backup unless the user chooses to go ahead.
+  - The database inside is either encrypted with a passphrase (sqlite3mc ChaCha20-Poly1305, PBKDF2-SHA256 at 600,000 iterations, 8+ characters) or plain SQLite by explicit choice. Never with the device key.
+  - The finished file is read back and checked before success is reported.
+- **Restore** is checked completely before the current database is touched (`stage`):
+  - size limits;
+  - manifest (newer backups refused);
+  - SHA-256;
+  - passphrase;
+  - SQLite integrity, version and row counts;
+  - migrated forward if older;
+  - structure identical to the app's (no extra triggers, tables or views);
+  - data check (problems reported, not refused).
+
+  After that, `commit` marks the copy ready. It is swapped in the next time the database opens (`applyPendingRestore`, now called by `databaseProvider`). The replaced file is kept in `backups/` (the newest 3), so a crash leaves the old database or the complete new one.
+- **A locked device** (key lost after a system reset) can restore: a new key is saved for the restored copy, and the locked file is kept.
+- **CSV export** (`CsvExportService`):
+  - one row per money movement: splits are separate rows; transfers are two rows naming the other account;
+  - amounts are signed from the account's side and written as plain numbers;
+  - a byte order mark for Excel, and protection against spreadsheet formulas (engine `CsvWriter`).
+- **Other changes:** `schemaFingerprint` moved from the migration test to `lib/` and is shared by both; `app_info.dart` holds the app version, which is checked against pubspec; `SeededApp.create(into:)`.
+- **Dependencies:** `archive` (ZIP) and `crypto` (SHA-256); `crypto` was already transitive.
+- **Tests:**
+  - engine `CsvWriter`: 6;
+  - backup: 19, on real encrypted files:
+    - round trips plain and with a passphrase restore the backed-up state exactly, table by table;
+    - an encrypted backup contains no readable names;
+    - a v1 backup migrates forward;
+    - refused before anything changes: not a ZIP, a missing file, no manifest or database, 10 malformed manifests (including SQL in a table name and a path in the file name), newer schema or format, a changed byte, size, counts or table, damaged pages with a matching hash (found a raw `SqliteException` escaping; fixed), an extra trigger, table or view, a dropped trigger, a wrong `user_version`, and an encrypted file whose manifest says plain;
+    - data-check problems;
+    - a locked device, and a key that cannot be saved;
+    - `-wal` moved with the replaced file, and pruning;
+  - CSV: 5, the key one being that each account's rows add up to its ledger balance (with a split and a deleted transaction);
+  - app version: 1.
+- **Measured:** re-keying with 600,000 iterations takes about 0.2 s on the Windows host. Not yet measured on a phone.
+- Gate: engine 282 + app 645 tests; engine coverage 99.6%, app 95%.
+
 ## In progress
-- Nothing. Next: M3.8 (CSV export, local backup and restore).
+- Nothing. Next: M3.8b (Settings → Your data: back up, restore, export to CSV; file dialogs; "Restore from a backup" on the start-up error screen).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
 - Real-device checks the emulator cannot replace: scroll frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`), and a TalkBack / Narrator session.
-- Phase 3: M3.8–M3.9.
+- Phase 3: M3.8b–M3.9.
 - Recurring reminders on a real Android device or emulator: the permission prompt, delivery at 9:00, tapping one, and after a reboot.
 
 ## Code reality check
 | Item | State |
 |---|---|
 | `lib/main.dart` | App shell with placeholder sections (M1.1) |
-| App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui`, `intl`, `material_symbols_icons`, `flutter_local_notifications`, `timezone` |
+| App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui`, `intl`, `material_symbols_icons`, `flutter_local_notifications`, `timezone`, `archive`, `crypto` |
 | Engine | Money, dates, ids, drafts, posting builder, calculation services |
 | Database | Schema v4 (v1 + budgets, savings goals, recurring templates) + migration guard + ledger write path (L1 enforced) |
 | UI | Every section on the encrypted database except Settings (placeholder until M3.9). Sync / billing not started |
@@ -589,14 +628,15 @@ Verified 2026-11-22.
 - **Nothing is committed to git yet.** The roadmap's "v1 snapshot committed" criterion is met on disk only until the first commit.
 - `test/support/spike_database.dart` (M2.1 spike schema) is still used by `encrypted_database_test.dart`. Remove when those tests move to `CentsyDatabase`.
 - First build needs network: the sqlite3 hook downloads the sqlite3mc binary from GitHub releases (sha256-verified, cached in `.dart_tool/`).
-- Key-missing / key-mismatch errors currently surface as exceptions only. The recovery UI (restore from backup) is planned for M3.1/M3.8.
+- Key-missing / key-mismatch errors still surface as an error screen only. Restoring without the old key works in the service (M3.8a); the button is M3.8b.
 - Release build still signed with the debug key (by design until Phase 7; release blocker).
 - `flutter pub get` reports 14 packages with newer major versions held back by Flutter SDK pins. This is informational.
 
 ## Outstanding tests
 - Performance is measured on an emulator on a fast PC only. **Re-measure on a physical mid-range Android phone** before release (PRD §7).
 - The v1 → v2 migration is tested on in-memory and encrypted-file databases, but has not yet run on a real installed app. It will on the next launch on Windows and the emulator; check that the app opens with its data.
-- Automatic restore from a pre-migration backup is not implemented (backup is created; recovery UI is M3.8).
+- Automatic restore from a pre-migration backup is not implemented (backup is created). Restoring a Centsy backup is implemented (M3.8a); a screen to pick a pre-migration copy is not planned yet.
+- Backup and restore are tested on Windows only (host tests on real encrypted files). Run them on Android with the M3.8b device pass, and time the 600,000-iteration key derivation on a mid-range phone.
 - Device integration tests are run manually (`flutter test integration_test/... -d windows` and `-d <emulator> --no-uninstall`). There is no CI device runner yet.
 - Encrypted DB not yet exercised on a **physical** Android device or a real ARM build at runtime (APK packaging verified only).
 - Reminders are verified on Windows through the real plugin (`integration_test/reminders_test.dart`), not yet on Android, and a delivered toast was not observed on either.
@@ -606,7 +646,7 @@ Verified 2026-11-22.
 - **Accounts can still be soft-deleted while they have live postings** at the SQL level (no trigger). The account API (M3.1a) now deletes only accounts no posting refers to (live or restorable) and offers archive otherwise, so the app cannot cause this; the SQL level still allows it, and the integrity checker flags violations (`postingToDeletedAccount`).
 - **Cross-profile postings are blocked by the engine and detected by the checker, but not by a trigger.** Acceptable with one local profile; revisit before household sharing.
 - Category merge (reassign postings, then delete) is not built. Used categories can only be archived. Planned with the category UI.
-- The integrity checker is not yet wired into backup, restore or upload. Start-up is done (M3.2a: background check, banner and details, app stays usable). Backup/restore stay in M3.8 and upload in Phase 5.
+- The integrity checker runs at start-up (M3.2a) and before backups and after restores (M3.8a). Upload is Phase 5.
 - `Currencies` is a hard-coded list. Fine for now. Revisit if users need currencies outside it.
 
 ## Deferred decisions

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
 import 'package:centsy_finance_tracker/core/database/database_key_store.dart';
 import 'package:centsy_finance_tracker/core/database/encrypted_database.dart';
+import 'package:centsy_finance_tracker/core/database/schema_fingerprint.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
@@ -370,22 +371,7 @@ Map<String, List<Map<String, Object?>>> dumpTables(
     ],
 };
 
-Future<Map<String, String>> schemaSql(CentsyDatabase d) async {
-  final rows = await d
-      .customSelect(
-        'SELECT type, name, sql FROM sqlite_master '
-        "WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'",
-      )
-      .get();
-  return {
-    for (final r in rows)
-      // Drift's writers differ in quoting and whitespace only.
-      '${r.read<String>('type')}:${r.read<String>('name')}': r
-          .read<String>('sql')
-          .replaceAll(RegExp(r'[\s"]'), '')
-          .toLowerCase(),
-  };
-}
+Future<Map<String, String>> schemaSql(CentsyDatabase d) => schemaFingerprint(d);
 
 /// Every v1 row unchanged (columns added since are null). Currencies are re-synced from the engine on
 /// every open (rows only added or refreshed with identical values), so the

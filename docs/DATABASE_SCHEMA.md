@@ -173,7 +173,7 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
   Mutation check: leaving one trigger out of the step fails three of these tests.
 - **Before every migration (implemented):** a preflight on a short-lived isolate opens the file, verifies the key, and runs `guardSchemaVersion`: a file **newer** than the app → `DatabaseNewerThanAppException` (file untouched); an **older** file → `PRAGMA integrity_check` (failure → `DatabaseCorruptException`, no migration), then an encrypted `VACUUM INTO` snapshot in `backups/` (newest 3 kept). Verified the backup is encrypted with the same key and complete.
 - **After a migration (implemented):** `integrity_check` + `foreign_key_check` in `beforeOpen`. Failure throws at startup.
-- **Not yet implemented:** automatic restore from the pre-migration backup on failure. The backup is kept and the error surfaces; the recovery UI is M3.8.
+- **Not yet implemented:** automatic restore from the pre-migration backup on failure. The backup is kept and the error surfaces. Restoring a Centsy backup (M3.8a, ADR-033) replaces the file safely; the screens are M3.8b.
 - **Version pin:** drift 2.34.0 / drift_dev 2.34.0. Newer drift_dev needs `analyzer` ≥ 13, which conflicts with this Flutter SDK's pinned test packages. drift and drift_dev must be the same release (drift_dev 2.34.0 does not compile against drift 2.34.4).
 - Destructive migrations (dropping columns or data) require explicit approval (rule 20) and a documented data-preservation path.
 - The remote Postgres schema carries a `schema_version`. Clients refuse to sync if `client_schema < server_min_supported` (they prompt to update) and never write fields they don't understand.
@@ -196,7 +196,7 @@ No full card numbers (optional last-4 only), no bank credentials, no government 
 |---|---|---|
 | yes | any | Use key. Wrong key → `DatabaseKeyMismatchException`, file untouched |
 | no | no | First run: generate, write, **read back and compare**, then create DB. Read-back mismatch → `DatabaseKeyPersistenceException`, no DB created |
-| no | yes | `DatabaseKeyMissingException`. **File is never deleted or overwritten.** UI (M3.1) will offer restore-from-backup |
+| no | yes | `DatabaseKeyMissingException`. **File is never deleted or overwritten.** Restore from a Centsy backup works without the old key (a new key is saved for the restored copy; the locked file is kept, ADR-033). The button on the error screen is M3.8b |
 
-- **Android Auto Backup and device transfer are disabled** (`allowBackup=false` + exclusion rules). A transferred DB without its non-transferable Keystore key would be unreadable. Data moves via Centsy backups (M3.8), which must export decrypted content re-encrypted with the user's passphrase.
+- **Android Auto Backup and device transfer are disabled** (`allowBackup=false` + exclusion rules). A transferred DB without its non-transferable Keystore key would be unreadable. Data moves via Centsy backups (M3.8a): the snapshot is re-encrypted with the user's passphrase, or plain by explicit choice, never with the device key (ADR-033).
 - Uninstalling the app deletes the DB and key on Android. Centsy backups are the only recovery path, and onboarding/settings must say so.
