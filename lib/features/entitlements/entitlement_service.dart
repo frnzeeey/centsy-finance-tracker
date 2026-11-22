@@ -3,6 +3,9 @@
 enum Feature {
   /// Active (not achieved or archived) savings goals.
   activeGoals,
+
+  /// Active (not paused or ended) recurring templates.
+  activeRecurring,
 }
 
 enum Tier { free, pro }
@@ -22,7 +25,10 @@ class EntitlementService {
   final Tier tier;
   final bool enforcesLimits;
 
-  static const _freeLimits = {Feature.activeGoals: 3};
+  static const _freeLimits = {
+    Feature.activeGoals: 3,
+    Feature.activeRecurring: 3,
+  };
 
   /// How many [feature] items the tier includes; null when unlimited.
   int? limit(Feature feature) => tier == Tier.pro ? null : _freeLimits[feature];

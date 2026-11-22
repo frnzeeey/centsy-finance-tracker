@@ -52,10 +52,10 @@ System equity categories are seeded per profile, hidden from pickers, and undele
 | `type` | `income, expense, transfer, refund, adjustment, opening_balance, card_payment, debt_lend, debt_collect, debt_borrow, debt_repay, fx` |
 | `occurred_on`, `occurred_time NULL` | financial date / optional local time |
 | `payee NULL`, `memo NULL` | |
-| `status` | `posted, pending` (pending = recurring awaiting confirmation) |
+| `status` | `posted, pending`. Only `posted` is written: balances count every live posting, so occurrences awaiting confirmation are not stored as transactions (ADR-030) |
 | `refund_of_id NULL` | FK transactions |
-| `recurring_template_id NULL` | FK recurring_templates (_later_, with recurring_templates) |
-| `recurring_occurrence_key NULL` | UNIQUE. `template_id:YYYY-MM-DD` (_later_) |
+| `recurring_template_id NULL` | FK recurring_templates (schema v4, added by ALTER TABLE; null on older rows) |
+| `recurring_occurrence_key NULL` | UNIQUE index `transactions_recurring_occurrence` (v4). `template_id:YYYY-MM-DD` of the due date; kept when the transaction's date is edited. Set together with the template id, of a template in the same profile (triggers) |
 | `import_hash NULL` | duplicate detection for future imports (_later_) |
 v1 indexes: `(profile_id, occurred_on)`, `(refund_of_id)`. v1 CHECKs: real calendar date (`date(x) IS x`), `HH:MM` time below `24:00`, payee ≤ 200, memo ≤ 1000, `refund_of_id` only on refunds and never to itself.
 
@@ -79,7 +79,7 @@ v1 indexes: `(account_id)`, `(category_id)`, and `UNIQUE (transaction_id, line_n
 
 > The master spec's `transaction_splits` table is intentionally replaced by multi-line category postings (ADR-005). `debt_payments` is replaced by ledger transactions against the debt's backing account (ADR-007).
 
-### Triggers and partial indexes (v1, `schema_triggers.drift`; 11 triggers, plus 5 budget triggers in v2 and 5 goal triggers in v3)
+### Triggers and partial indexes (v1, `schema_triggers.drift`; 11 triggers, plus 5 budget triggers in v2, 5 goal triggers in v3 and 4 recurring triggers in v4)
 | Trigger | Rule |
 |---|---|
 | `accounts_currency_class_immutable` | Account currency and class cannot change once it has entries |
@@ -122,9 +122,15 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
 | `savings_goals_mode_currency_immutable` | Mode and currency cannot change once money has been set aside |
 | `goal_allocations_insert` / `_update` | Set-asides only for allocations goals, and a goal's live total never goes below zero (including when one is removed or changed) |
 
-### recurring_templates [S] / recurring_template_lines [S]
-- `recurring_templates`: `id`, `profile_id`, `name`, `type`, `rule` (RRULE subset text: `FREQ`, `INTERVAL`, `BYMONTHDAY`, `BYDAY`), `starts_on`, `ends_on NULL`, `next_due_on`, `auto_post`, `remind_days_before`, `is_paused`.
-- `recurring_template_lines`: same shape as ledger_entries minus clearing fields.
+### recurring_templates [S] (implemented in schema v4, M3.6)
+- `recurring_templates`: `id`, `profile_id`, `name` (1–100), `type` (`expense, income, transfer`), `account_id`, `to_account_id NULL` (set iff transfer, never the same account), `category_id NULL` (set iff not a transfer), `amount_minor` (> 0), `currency_code`, `payee NULL` (≤ 200), `memo NULL` (≤ 1000), `rule` (RRULE subset text: `FREQ`, `INTERVAL`, `BYMONTHDAY`, `BYDAY`; engine `RecurrenceRule`), `starts_on`, `ends_on NULL` (≥ start), `next_due_on NULL` (the cursor: first occurrence not yet recorded or skipped; null once ended), `auto_post`, `remind_days_before NULL` (0–30), `is_paused`. Index `recurring_templates_profile`.
+- **No `recurring_template_lines`** (planned originally): a template is one line in user terms and each occurrence is built by the engine when recorded (ADR-030).
+- Only active templates (not paused, not ended) count towards the free limit (3).
+
+| Trigger (v4) | Rule |
+|---|---|
+| `recurring_templates_refs_insert` / `_update` | Accounts are live accounts of the template's profile in its currency; the category a live, non-system category of the profile whose kind equals the type. The update trigger fires only when a reference column is written, so a template whose account was deleted can still be paused or deleted |
+| `transactions_recurring_insert` / `_update` | Template id and occurrence key both set or both null; the key is `template_id:` plus a real date; the template belongs to the transaction's profile |
 
 ### reconciliations [S]
 `id`, `account_id`, `statement_on`, `statement_balance_minor`, `status` (`in_progress, completed`), `completed_at`.
@@ -157,6 +163,7 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
   - v1: base schema (M2.2).
   - v2: adds `budgets` and `budget_lines` with their indexes and triggers (M3.4). The step only adds; it never rewrites existing rows.
   - v3: adds `savings_goals` and `goal_allocations` with their indexes and triggers (M3.5). Also additive only; a v2 → v3 test keeps every v1 and budget row byte-for-byte.
+  - v4: adds `recurring_templates` (index, two triggers) and two nullable columns on `transactions` (`recurring_template_id`, `recurring_occurrence_key`) by `ALTER TABLE ADD COLUMN`, with a UNIQUE index and two triggers (M3.6). Existing rows keep every value; the new columns are null. A v3 → v4 test checks every earlier row and that the new rules are active.
 - **Migration tests** (`test/drift/centsy/migration_test.dart`):
   - every older version upgrades to the latest (Drift's check);
   - the upgraded schema SQL (CHECKs, triggers, indexes) equals a fresh install;

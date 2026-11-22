@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 
 import '../time/clock.dart';
 
@@ -43,4 +46,27 @@ final class UuidV7Generator implements IdGenerator {
   /// Extracts the embedded timestamp (ms) from a v7 UUID.
   static int timestampOf(String uuid) =>
       int.parse(uuid.replaceAll('-', '').substring(0, 12), radix: 16);
+}
+
+/// RFC 9562 UUID version 5: SHA-1 of a namespace UUID and a name. The same
+/// inputs always give the same id, on any device (ADR-008). Used for
+/// recurring occurrences: `uuidV5(templateId, '2026-12-01')`.
+String uuidV5(String namespace, String name) {
+  final hex = namespace.replaceAll('-', '');
+  if (namespace.length != 36 || !RegExp(r'^[0-9a-fA-F]{32}$').hasMatch(hex)) {
+    throw ArgumentError.value(namespace, 'namespace', 'Not a UUID');
+  }
+  final bytes = sha1
+      .convert([
+        for (var i = 0; i < 32; i += 2)
+          int.parse(hex.substring(i, i + 2), radix: 16),
+        ...utf8.encode(name),
+      ])
+      .bytes
+      .sublist(0, 16);
+  bytes[6] = 0x50 | (bytes[6] & 0x0f); // version 5
+  bytes[8] = 0x80 | (bytes[8] & 0x3f); // variant 10
+  final out = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  return '${out.substring(0, 8)}-${out.substring(8, 12)}-'
+      '${out.substring(12, 16)}-${out.substring(16, 20)}-${out.substring(20)}';
 }

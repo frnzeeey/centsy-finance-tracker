@@ -95,31 +95,40 @@ class LedgerRepository {
   }
 
   /// Inserts a new transaction and its postings. Returns the new id.
-  Future<String> insert(String profileId, JournalEntry entry) =>
-      _db.transaction(() async {
-        final id = _ids.newId();
-        final now = _clock.nowMillis();
-        await _db
-            .into(_db.transactionTable)
-            .insert(
-              TransactionTableCompanion.insert(
-                id: id,
-                createdAt: now,
-                updatedAt: now,
-                profileId: profileId,
-                type: entry.type,
-                occurredOn: entry.occurredOn.toIso(),
-                occurredTime: Value(entry.occurredTime?.toHm()),
-                payee: Value(entry.payee),
-                memo: Value(entry.memo),
-                status: Value(entry.status),
-                refundOfId: Value(entry.refundOfId),
-              ),
-            );
-        await _insertPostings(id, entry);
-        await _verifyBalanced(id);
-        return id;
-      });
+  ///
+  /// A recurring occurrence passes its deterministic [id] and its
+  /// [occurrence] (template id and key); the UNIQUE key stops a second copy.
+  Future<String> insert(
+    String profileId,
+    JournalEntry entry, {
+    String? id,
+    ({String templateId, String key})? occurrence,
+  }) => _db.transaction(() async {
+    final txId = id ?? _ids.newId();
+    final now = _clock.nowMillis();
+    await _db
+        .into(_db.transactionTable)
+        .insert(
+          TransactionTableCompanion.insert(
+            id: txId,
+            createdAt: now,
+            updatedAt: now,
+            profileId: profileId,
+            type: entry.type,
+            occurredOn: entry.occurredOn.toIso(),
+            occurredTime: Value(entry.occurredTime?.toHm()),
+            payee: Value(entry.payee),
+            memo: Value(entry.memo),
+            status: Value(entry.status),
+            refundOfId: Value(entry.refundOfId),
+            recurringTemplateId: Value(occurrence?.templateId),
+            recurringOccurrenceKey: Value(occurrence?.key),
+          ),
+        );
+    await _insertPostings(txId, entry);
+    await _verifyBalanced(txId);
+    return txId;
+  });
 
   /// Replaces a live transaction's fields and postings atomically and bumps
   /// its version. Postings come back `uncleared`.

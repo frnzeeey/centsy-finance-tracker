@@ -1,7 +1,8 @@
 // Drift column checks reference their own getter by design.
 // ignore_for_file: recursive_getters
 
-// Centsy schema tables (v1; budgets added in v2; savings goals in v3). See docs/DATABASE_SCHEMA.md.
+// Centsy schema tables (v1; budgets added in v2; savings goals in v3;
+// recurring templates in v4). See docs/DATABASE_SCHEMA.md.
 //
 // Rules:
 // * Enum columns store CodedEnum codes and carry a literal CHECK listing the
@@ -169,6 +170,12 @@ class CategoryTable extends Table with SyncRowColumns {
   columns: {#profileId, #occurredOn},
 )
 @TableIndex(name: 'transactions_refund_of', columns: {#refundOfId})
+// Schema v4 (M3.6): at most one transaction per recurring occurrence.
+@TableIndex(
+  name: 'transactions_recurring_occurrence',
+  columns: {#recurringOccurrenceKey},
+  unique: true,
+)
 class TransactionTable extends Table with SyncRowColumns {
   @override
   String get tableName => 'transactions';
@@ -189,6 +196,15 @@ class TransactionTable extends Table with SyncRowColumns {
       .withDefault(const Constant('posted'))();
   TextColumn get refundOfId =>
       text().nullable().references(TransactionTable, #id)();
+
+  /// The recurring template this occurrence came from (schema v4, M3.6).
+  TextColumn get recurringTemplateId =>
+      text().nullable().references(RecurringTemplateTable, #id)();
+
+  /// `template_id:YYYY-MM-DD` of the due date; UNIQUE, so an occurrence is
+  /// recorded once. Kept when the transaction's own date is edited.
+  /// Set together with [recurringTemplateId] (trigger).
+  TextColumn get recurringOccurrenceKey => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -412,5 +428,82 @@ class GoalAllocationTable extends Table with SyncRowColumns {
     'CHECK (amount_minor <> 0)',
     'CHECK (length(occurred_on) = 10 AND date(occurred_on) IS occurred_on)',
     'CHECK (note IS NULL OR length(note) <= 200)',
+  ];
+}
+
+/// A recurring transaction (schema v4, M3.6): what to record and when.
+///
+/// One line, in user terms (like the Add screen), not postings: each
+/// occurrence is built by the engine's JournalBuilder at the time it is
+/// recorded, so it is validated against the accounts and categories as
+/// they are then (ADR-030).
+///
+/// [nextDueOn] is the cursor: the first occurrence not yet generated (null
+/// once the schedule has ended). Occurrences get deterministic ids, so
+/// generating twice writes nothing new (FINANCIAL_ENGINE §3, recurring).
+@DataClassName('RecurringTemplateRow')
+@TableIndex(name: 'recurring_templates_profile', columns: {#profileId})
+class RecurringTemplateTable extends Table with SyncRowColumns {
+  @override
+  String get tableName => 'recurring_templates';
+
+  TextColumn get profileId => text().references(ProfileTable, #id)();
+  TextColumn get name =>
+      text().check(name.trim().length.isBetweenValues(1, 100))();
+
+  /// expense, income or transfer.
+  TextColumn get type =>
+      text().map(const CodedEnumConverter(TransactionType.values))();
+
+  /// The account money leaves (expense, transfer) or arrives in (income).
+  TextColumn get accountId => text().references(AccountTable, #id)();
+
+  /// Transfers only: where the money goes.
+  TextColumn get toAccountId =>
+      text().nullable().references(AccountTable, #id)();
+
+  /// Expense and income only: an expense or income category.
+  TextColumn get categoryId =>
+      text().nullable().references(CategoryTable, #id)();
+
+  /// Positive, in [currencyCode] (the accounts' currency, trigger).
+  IntColumn get amountMinor => integer()();
+  TextColumn get currencyCode => text().references(CurrencyTable, #code)();
+  TextColumn get payee => text().nullable()();
+  TextColumn get memo => text().nullable()();
+
+  /// RRULE subset text (engine `RecurrenceRule`).
+  TextColumn get rule => text()();
+  TextColumn get startsOn => text()();
+  TextColumn get endsOn => text().nullable()();
+  TextColumn get nextDueOn => text().nullable()();
+
+  /// Record each occurrence automatically on its date; otherwise it waits
+  /// for the user to record or skip it.
+  BoolColumn get autoPost => boolean().withDefault(const Constant(false))();
+
+  /// Days before the due date to remind (0 = on the day); null = none.
+  IntColumn get remindDaysBefore => integer().nullable()();
+  BoolColumn get isPaused => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (type IN ('expense','income','transfer'))",
+    "CHECK ((type = 'transfer') = (to_account_id IS NOT NULL))",
+    "CHECK ((type = 'transfer') = (category_id IS NULL))",
+    'CHECK (to_account_id IS NULL OR to_account_id <> account_id)',
+    'CHECK (amount_minor > 0)',
+    'CHECK (payee IS NULL OR length(payee) <= 200)',
+    'CHECK (memo IS NULL OR length(memo) <= 1000)',
+    "CHECK (length(rule) BETWEEN 6 AND 200 AND rule LIKE 'FREQ=%')",
+    'CHECK (length(starts_on) = 10 AND date(starts_on) IS starts_on)',
+    'CHECK (ends_on IS NULL OR (length(ends_on) = 10 AND '
+        'date(ends_on) IS ends_on AND ends_on >= starts_on))',
+    'CHECK (next_due_on IS NULL OR (length(next_due_on) = 10 AND '
+        'date(next_due_on) IS next_due_on AND next_due_on >= starts_on))',
+    'CHECK (remind_days_before IS NULL OR remind_days_before BETWEEN 0 AND 30)',
   ];
 }

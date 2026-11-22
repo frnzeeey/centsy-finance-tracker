@@ -29,6 +29,7 @@ part 'centsy_database.g.dart';
     BudgetLineTable,
     GoalTable,
     GoalAllocationTable,
+    RecurringTemplateTable,
   ],
   include: {'schema_triggers.drift'},
 )
@@ -58,7 +59,7 @@ class CentsyDatabase extends _$CentsyDatabase {
     return db;
   }
 
-  static const latestSchemaVersion = 3;
+  static const latestSchemaVersion = 4;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -98,6 +99,30 @@ class CentsyDatabase extends _$CentsyDatabase {
           schema.savingsGoalsModeCurrencyImmutable,
           schema.goalAllocationsInsert,
           schema.goalAllocationsUpdate,
+        ]) {
+          await m.createTrigger(trigger);
+        }
+      },
+      from3To4: (m, schema) async {
+        // Recurring templates (M3.6). The two transaction columns are
+        // added as nullable (ALTER TABLE ADD COLUMN), so every existing
+        // row is unchanged.
+        await m.createTable(schema.recurringTemplates);
+        await m.createIndex(schema.recurringTemplatesProfile);
+        await m.addColumn(
+          schema.transactions,
+          schema.transactions.recurringTemplateId,
+        );
+        await m.addColumn(
+          schema.transactions,
+          schema.transactions.recurringOccurrenceKey,
+        );
+        await m.createIndex(schema.transactionsRecurringOccurrence);
+        for (final trigger in [
+          schema.recurringTemplatesRefsInsert,
+          schema.recurringTemplatesRefsUpdate,
+          schema.transactionsRecurringInsert,
+          schema.transactionsRecurringUpdate,
         ]) {
           await m.createTrigger(trigger);
         }

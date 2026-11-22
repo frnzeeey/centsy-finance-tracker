@@ -54,6 +54,41 @@ final class CalendarDate implements Comparable<CalendarDate> {
       '${month.toString().padLeft(2, '0')}-'
       '${day.toString().padLeft(2, '0')}';
 
+  /// The date [epochDay] days after 1970-01-01 (negative: before).
+  /// Pure integer arithmetic (Hinnant's civil-from-days), so no time zone
+  /// or daylight-saving change can shift a day.
+  factory CalendarDate.fromEpochDay(int epochDay) {
+    final z = epochDay + 719468;
+    final era = (z >= 0 ? z : z - 146096) ~/ 146097;
+    final doe = z - era * 146097;
+    final yoe = (doe - doe ~/ 1460 + doe ~/ 36524 - doe ~/ 146096) ~/ 365;
+    final doy = doe - (365 * yoe + yoe ~/ 4 - yoe ~/ 100);
+    final mp = (5 * doy + 2) ~/ 153;
+    final day = doy - (153 * mp + 2) ~/ 5 + 1;
+    final month = mp < 10 ? mp + 3 : mp - 9;
+    final year = yoe + era * 400 + (month <= 2 ? 1 : 0);
+    return CalendarDate(year, month, day);
+  }
+
+  /// Days since 1970-01-01 (negative before it).
+  int get epochDay {
+    final y = month <= 2 ? year - 1 : year;
+    final era = (y >= 0 ? y : y - 399) ~/ 400;
+    final yoe = y - era * 400;
+    final doy = (153 * ((month + 9) % 12) + 2) ~/ 5 + day - 1;
+    final doe = yoe * 365 + yoe ~/ 4 - yoe ~/ 100 + doy;
+    return era * 146097 + doe - 719468;
+  }
+
+  /// ISO weekday: 1 = Monday … 7 = Sunday.
+  int get weekday => (epochDay + 3) % 7 + 1;
+
+  CalendarDate addDays(int days) =>
+      days == 0 ? this : CalendarDate.fromEpochDay(epochDay + days);
+
+  /// Whole days from this date to [other] (negative if [other] is earlier).
+  int daysUntil(CalendarDate other) => other.epochDay - epochDay;
+
   bool isAfter(CalendarDate other) => compareTo(other) > 0;
   bool isBefore(CalendarDate other) => compareTo(other) < 0;
 

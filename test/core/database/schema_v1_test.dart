@@ -178,7 +178,7 @@ void main() {
         }
         expect(
           actual.keys.where((k) => k.startsWith('trigger:')),
-          hasLength(21),
+          hasLength(25),
         );
       },
     );

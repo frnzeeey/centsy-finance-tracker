@@ -114,6 +114,74 @@ void main() {
     );
   });
 
+  test('v3 → v4 keeps every earlier row exactly; recurring rules work '
+      'afterwards', () async {
+    final schema = await verifier.schemaAt(3);
+    final raw = schema.rawDatabase..execute('PRAGMA foreign_keys = ON');
+    seedV1(raw);
+    seedBudgetV2(raw);
+    raw
+      ..execute(
+        'INSERT INTO savings_goals (id, profile_id, name, target_minor, '
+        'currency_code, mode, status, created_at, updated_at) VALUES (?, ?, '
+        "'Trip', 100000, 'PHP', 'allocations', 'active', 1, 1)",
+        [uid(50), uid(1)],
+      )
+      ..execute(
+        'INSERT INTO goal_allocations (id, goal_id, amount_minor, '
+        'occurred_on, created_at, updated_at) VALUES (?, ?, 500, '
+        "'2026-11-21', 1, 1)",
+        [uid(51), uid(50)],
+      );
+    const later = [
+      'budgets',
+      'budget_lines',
+      'savings_goals',
+      'goal_allocations',
+    ];
+    final before = dumpTables(raw, [...v1Tables, ...later]);
+
+    final db = CentsyDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 4);
+
+    expectSameV1Data(dumpTables(raw, v1Tables), before);
+    for (final t in later) {
+      expect(dumpTables(raw, [t])[t], before[t], reason: t);
+      expect(before[t], isNotEmpty, reason: '$t was seeded');
+    }
+    expect(raw.userVersion, 4);
+    // The new rules are active: a template on the seeded cash account and
+    // expense category, then its occurrence recorded once.
+    await db.customStatement(
+      'INSERT INTO recurring_templates (id, profile_id, name, type, '
+      'account_id, category_id, amount_minor, currency_code, rule, '
+      "starts_on, next_due_on, created_at, updated_at) VALUES (?, ?, 'Rent', "
+      "'expense', ?, ?, 1500000, 'PHP', 'FREQ=MONTHLY;INTERVAL=1', "
+      "'2026-11-01', '2026-12-01', 1, 1)",
+      [uid(60), uid(1), uid(2), uid(11)],
+    );
+    Future<void> occurrence(String id, String? key) => db.customStatement(
+      'INSERT INTO transactions (id, profile_id, type, occurred_on, '
+      'recurring_template_id, recurring_occurrence_key, created_at, '
+      "updated_at) VALUES (?, ?, 'expense', '2026-12-01', ?, ?, 1, 1)",
+      [id, uid(1), uid(60), key],
+    );
+    await occurrence(uid(61), '${uid(60)}:2026-12-01');
+    for (final (id, key) in [
+      (uid(62), '${uid(60)}:2026-12-01'), // the same occurrence again
+      (uid(63), null), // a template without its key
+      (uid(64), '${uid(60)}:2026-02-30'), // not a real date
+      (uid(65), '${uid(59)}:2026-12-01'), // another template's key
+    ]) {
+      await expectLater(
+        occurrence(id, key),
+        throwsA(isA<SqliteException>()),
+        reason: '$key',
+      );
+    }
+  });
+
   test('an encrypted v1 file opened by the app: backed up, then migrated '
       'with its data intact', () async {
     final dir = Directory.systemTemp.createTempSync('centsy_migrate_');
@@ -319,13 +387,30 @@ Future<Map<String, String>> schemaSql(CentsyDatabase d) async {
   };
 }
 
-/// Every v1 row unchanged. Currencies are re-synced from the engine on
+/// Every v1 row unchanged (columns added since are null). Currencies are re-synced from the engine on
 /// every open (rows only added or refreshed with identical values), so the
 /// seeded currency row must still be there rather than the table be equal.
+/// Columns later versions added to v1 tables (nullable; null on old rows).
+const addedColumns = {
+  'transactions': ['recurring_template_id', 'recurring_occurrence_key'],
+};
+
 void expectSameV1Data(
   Map<String, List<Map<String, Object?>>> after,
   Map<String, List<Map<String, Object?>>> before,
 ) {
+  after = {
+    for (final MapEntry(key: t, value: rows) in after.entries)
+      t: [
+        for (final r in rows)
+          {
+            for (final MapEntry(:key, :value) in r.entries)
+              // Added columns are dropped when null, so a value fails.
+              if (!(addedColumns[t] ?? const []).contains(key) || value != null)
+                key: value,
+          },
+      ],
+  };
   for (final t in v1Tables.where((t) => t != 'currencies')) {
     expect(after[t], before[t], reason: t);
     expect(after[t], isNotEmpty, reason: '$t was seeded');

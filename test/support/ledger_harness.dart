@@ -12,6 +12,8 @@ import 'package:centsy_finance_tracker/features/ledger/data/activity_query_repos
 import 'package:centsy_finance_tracker/features/ledger/data/ledger_query_repository.dart';
 import 'package:centsy_finance_tracker/features/ledger/data/ledger_repository.dart';
 import 'package:centsy_finance_tracker/features/profile/data/profile_repository.dart';
+import 'package:centsy_finance_tracker/features/recurring/application/recurring_service.dart';
+import 'package:centsy_finance_tracker/features/recurring/data/recurring_repository.dart';
 import 'package:centsy_finance_tracker/features/settings/data/settings_repository.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -51,6 +53,8 @@ class LedgerHarness {
   late final budgets = BudgetRepository(db, clock: clock, ids: ids);
   late final budgetProgress = BudgetProgressService(queries, budgets);
   late final goals = GoalRepository(db, clock: clock, ids: ids);
+  late final recurring = RecurringRepository(db, repo, clock: clock, ids: ids);
+  late final recurringService = RecurringService(recurring, service, repo);
 
   late final String profile;
   final acct = <String, String>{};

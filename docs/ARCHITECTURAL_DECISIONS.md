@@ -138,6 +138,13 @@ Screens consume presentation view models (`features/shared/presentation/view_mod
 **Status:** Accepted (2026-11-21, redesign R1; supersedes ADR-027)
 The redesign brief asks for Material Symbols Rounded. Measured in a release APK, icon tree-shaking reduces the package's three variable fonts (34 MB) to about 203 KB (Rounded 198 KB with the 59 icons in use; Outlined and Sharp about 2 KB each). Selected states use the same glyph with `fill: 1` (variable axis) instead of separate filled icons. Icons must be referenced as constants (`Symbols.x_rounded`); stored category icon names go through the `categoryIcon()` map, never `SymbolsGet.get()`, which would disable tree-shaking.
 
+### ADR-030 Recurring templates are one draft-shaped line; occurrences wait instead of posting as pending
+**Status:** Accepted (2026-11-22, M3.6a; refines DATABASE_SCHEMA and FINANCIAL_ENGINE §3 as first written)
+- **One line in user terms, no `recurring_template_lines`.** A template stores what the Add screen asks (type expense/income/transfer, account, to-account or category, positive amount, payee, memo). Each occurrence is built by `JournalBuilder` when it is recorded, so it is checked against the accounts and categories as they are then, and the template is checked the same way when saved. Postings stored in advance could go stale (a deleted category) and would duplicate the posting rules. Split templates can be added later as extra columns or a lines table without changing occurrences.
+- **No pending transactions.** Balances and the covering indexes count every live posting regardless of `status`, so a "pending" occurrence would change balances before it is confirmed. Templates that don't record automatically keep their next occurrence as **due** (the cursor, `next_due_on`) until the user records or skips it; only then is a transaction written. `status = pending` stays unused.
+- **Never backfilled.** A new, edited (schedule changed) or resumed template starts at the first occurrence on or after today: earlier ones may already be recorded by hand. A run catches up at most 100 occurrences per template; the rest follow next run.
+- **Idempotent by id, not by cursor.** Each occurrence is `uuidv5(template_id, due date)` with a UNIQUE `template_id:YYYY-MM-DD` key; an existing row (live or deleted) is never written again, so a stale cursor, a crash between writes, two overlapping runs or (later) two devices cannot duplicate. A deleted occurrence counts as skipped.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
@@ -159,3 +166,4 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 | Montserrat font (asset) | 7.222 | SIL OFL 1.1 | R1 | Brand typeface (product-owner decision). From the official JulietaUla/Montserrat repository, tag v7.222; Regular/Medium/SemiBold sha256 `6eabd0fb…`, `7ce96811…`, `49fbfce0…` |
 | `material_symbols_icons` | ^4.2960.0 | Apache 2.0 | R1 | Material Symbols Rounded (ADR-029). Release builds tree-shake the 34 MB of fonts to about 203 KB |
 | `intl` | ^0.20.2 | BSD-3 | M1.4 | Date labels now (planned for M1.1, needed from M1.4); ARB localisation later. Was already a transitive dependency |
+| `crypto` (engine) | ^3.0.6 | BSD-3 | M3.6a | SHA-1 for UUIDv5 recurring occurrence ids (ADR-008, ADR-030). Official dart-lang package, pure Dart; was already a transitive dependency |

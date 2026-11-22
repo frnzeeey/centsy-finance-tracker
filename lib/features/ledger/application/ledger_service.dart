@@ -21,6 +21,44 @@ class LedgerService {
         return _repo.insert(profileId, entry);
       });
 
+  /// Records the occurrence of recurring template [templateId] due on
+  /// [dueOn], under its deterministic id (FINANCIAL_ENGINE §3, recurring).
+  ///
+  /// Returns the id, or null when that occurrence already exists, live or
+  /// deleted (a deleted one was skipped by the user): nothing is written,
+  /// so generating twice is harmless. With [revive], a deleted occurrence
+  /// is restored with [draft] instead (recording again after an undo).
+  Future<String?> recordOccurrence(
+    String profileId,
+    TransactionDraft draft, {
+    required String templateId,
+    required CalendarDate dueOn,
+    bool revive = false,
+  }) => _repo.transaction(() async {
+    final id = RecurringCalculator.occurrenceId(templateId, dueOn);
+    final entry = await _build(profileId, draft);
+    final existing = await _repo.findTransaction(
+      profileId,
+      id,
+      includeDeleted: true,
+    );
+    if (existing != null) {
+      if (!revive || existing.deletedAt == null) return null;
+      await _repo.setDeleted(profileId, id, deleted: false);
+      await _repo.replace(profileId, id, entry);
+      return id;
+    }
+    return _repo.insert(
+      profileId,
+      entry,
+      id: id,
+      occurrence: (
+        templateId: templateId,
+        key: RecurringCalculator.occurrenceKey(templateId, dueOn),
+      ),
+    );
+  });
+
   /// Replaces transaction [id] with [draft] (type may change).
   Future<void> edit(String profileId, String id, TransactionDraft draft) =>
       _repo.transaction(() async {

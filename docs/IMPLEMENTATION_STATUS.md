@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
-**Last updated:** 2026-11-21
-**Current phase:** Phase 3. **M3.1–M3.5 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine; monthly budgets with overspend alerts; savings goals, linked or set aside). Next: M3.6 recurring transactions. The UI/UX redesign is complete (R1–R7).
+**Last updated:** 2026-11-22
+**Current phase:** Phase 3. **M3.1–M3.5 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine; monthly budgets with overspend alerts; savings goals, linked or set aside). M3.6 in progress: recurring transactions (M3.6a data layer done). The UI/UX redesign is complete (R1–R7).
 
 ## Completed
 
@@ -445,13 +445,34 @@ Verified 2026-11-22.
 - **Not done here:** no goals card on the dashboard (not in the roadmap; can be added later), and no icon picker (goals use the savings icon).
 - Gate: engine 231 + app 511 tests; app coverage 95.2%.
 
+### M3.6a — Recurring transactions: schema v4, engine, generation ✅
+Verified 2026-11-22.
+- **Engine:**
+  - `CalendarDate` date arithmetic (`epochDay`, `addDays`, `weekday`, `daysUntil`): pure integers, checked against `DateTime` for every day 1900–2100;
+  - `uuidV5` (RFC 9562), checked against reference vectors; uses the official `crypto` package (engine's first dependency, pure Dart);
+  - `RecurrenceRule`: the RRULE subset (`FREQ` daily/weekly/monthly/yearly, `INTERVAL`, `BYMONTHDAY`, `BYDAY`), canonical text round trip, strict parsing. The 31st falls on Feb 28 then Mar 31 again (no drift); Feb 29 yearly falls on Feb 28; dates only, so daylight saving cannot skip or repeat a day;
+  - `RecurringSchedule` and `RecurringCalculator`: occurrences due from the cursor up to today (at most 100 per run), first due (never fills in the past), reminder day, occurrence id and key.
+- **Schema v4** (additive): `recurring_templates` (one line in user terms: expense, income or transfer) and two nullable `transactions` columns with a UNIQUE occurrence key; four triggers. v3 → v4 migration test (every earlier row kept; the new rules active).
+- **Design change from the original docs (ADR-030):** no `recurring_template_lines` table, and no "pending" transactions. Balances count every live posting whatever its status, so a pending occurrence would change balances before being confirmed. Templates that don't record automatically keep their next occurrence as due until recorded or skipped.
+- **`RecurringRepository`:** live list with account/category names (and whether one was deleted), create, edit, pause/resume, delete, and one undo for all of them (`restore` a snapshot). Templates are validated the way they will be recorded: the engine builds the first occurrence. Free limit 3 active templates via the entitlement stub, reported but not enforced.
+- **`RecurringService`:** `generateDue` records due occurrences of automatic templates, one database transaction per template, so one with a deleted category is reported and keeps its due date while the others record. `recordNext` (another amount or date allowed, also early), `skipNext`, `undoRecord` (recording again restores the same row).
+- **`LedgerService.recordOccurrence`:** writes under the deterministic id and key; an existing occurrence, live or deleted, is never written again.
+- **Tests:**
+  - engine: 20 (dates, UUIDv5, rule text, clamping, weekly/daily/yearly, 400 random rules against brute force, calculator);
+  - migration: 1 new, plus the v1 data check now requires the new columns to be null;
+  - data: 16 (records once and again adds nothing; a stale cursor after a "crash" and two overlapping runs make no duplicates; a deleted occurrence stays deleted; transfers and income; a deleted category; record with another amount, undo and record again; skip; the last occurrence ends a template; edit keeps or restarts the cursor without duplicating a recorded day; pause and resume; delete/restore; the limit stub and enforced limit; database triggers).
+- **Mutation checks:** turning off "restore a deleted occurrence when recording again", and writing reference columns on every update (which blocked pausing a template whose category was deleted), each fail a test. Leaving out the re-read inside the generation transaction is not caught: the deterministic ids already prevent duplicates, so that re-read is only defence in depth.
+- **Not yet:** app start/resume doesn't run generation yet, and there is no screen (M3.6b). Reminders and notifications are M3.6c.
+- Gate: engine 251 + app 531 tests; app coverage 95.3%.
+- **First launch after this update:** existing installs upgrade to v4 automatically, after an encrypted backup.
+
 ## In progress
-- Nothing. Next: M3.6 recurring transactions and reminders.
+- M3.6b: Recurring screen, generation on app start/resume, dashboard "Coming up". Then M3.6c: reminders (local notifications, Android and Windows).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
 - Real-device checks the emulator cannot replace: scroll frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`), and a TalkBack / Narrator session.
-- Phase 3: M3.4–M3.9.
+- Phase 3: M3.6–M3.9.
 
 ## Code reality check
 | Item | State |
@@ -459,7 +480,7 @@ Verified 2026-11-22.
 | `lib/main.dart` | App shell with placeholder sections (M1.1) |
 | App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui` |
 | Engine | Money, dates, ids, drafts, posting builder, calculation services |
-| Database | Schema v2 (v1 + budgets) + migration guard + ledger write path (L1 enforced) |
+| Database | Schema v4 (v1 + budgets, savings goals, recurring templates) + migration guard + ledger write path (L1 enforced) |
 | UI | Adaptive shell + placeholders only. Sync / billing not started |
 
 ## Decisions

@@ -226,3 +226,72 @@ WHEN (SELECT COALESCE(SUM(amount_minor), 0) FROM goal_allocations
 BEGIN
   SELECT RAISE(ABORT, 'goal allocations must stay at or above zero');
 END;
+
+-- Recurring templates (schema v4). Accounts must be live accounts of the
+-- template's profile in its currency; the category a live, non-system
+-- category of the profile whose kind matches the type.
+CREATE TRIGGER recurring_templates_refs_insert
+BEFORE INSERT ON recurring_templates
+WHEN NOT EXISTS (
+    SELECT 1 FROM accounts a WHERE a.id = NEW.account_id
+      AND a.profile_id = NEW.profile_id AND a.currency_code = NEW.currency_code
+      AND a.deleted_at IS NULL)
+  OR (NEW.to_account_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM accounts a WHERE a.id = NEW.to_account_id
+      AND a.profile_id = NEW.profile_id AND a.currency_code = NEW.currency_code
+      AND a.deleted_at IS NULL))
+  OR (NEW.category_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM categories c WHERE c.id = NEW.category_id
+      AND c.profile_id = NEW.profile_id AND c.kind = NEW.type
+      AND c.system_key IS NULL AND c.deleted_at IS NULL))
+BEGIN
+  SELECT RAISE(ABORT, 'recurring template references must match its profile, currency and type');
+END;
+
+CREATE TRIGGER recurring_templates_refs_update
+BEFORE UPDATE OF profile_id, type, account_id, to_account_id, category_id,
+  currency_code ON recurring_templates
+WHEN NOT EXISTS (
+    SELECT 1 FROM accounts a WHERE a.id = NEW.account_id
+      AND a.profile_id = NEW.profile_id AND a.currency_code = NEW.currency_code
+      AND a.deleted_at IS NULL)
+  OR (NEW.to_account_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM accounts a WHERE a.id = NEW.to_account_id
+      AND a.profile_id = NEW.profile_id AND a.currency_code = NEW.currency_code
+      AND a.deleted_at IS NULL))
+  OR (NEW.category_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM categories c WHERE c.id = NEW.category_id
+      AND c.profile_id = NEW.profile_id AND c.kind = NEW.type
+      AND c.system_key IS NULL AND c.deleted_at IS NULL))
+BEGIN
+  SELECT RAISE(ABORT, 'recurring template references must match its profile, currency and type');
+END;
+
+-- A recurring transaction carries both its template and its occurrence key
+-- `template_id:YYYY-MM-DD`, or neither; the template is of the same profile.
+CREATE TRIGGER transactions_recurring_insert
+BEFORE INSERT ON transactions
+WHEN (NEW.recurring_template_id IS NULL) <> (NEW.recurring_occurrence_key IS NULL)
+  OR (NEW.recurring_template_id IS NOT NULL AND (
+    length(NEW.recurring_occurrence_key) <> 47
+    OR substr(NEW.recurring_occurrence_key, 1, 37) <> NEW.recurring_template_id || ':'
+    OR date(substr(NEW.recurring_occurrence_key, 38)) IS NOT substr(NEW.recurring_occurrence_key, 38)
+    OR NOT EXISTS (SELECT 1 FROM recurring_templates r
+      WHERE r.id = NEW.recurring_template_id AND r.profile_id = NEW.profile_id)))
+BEGIN
+  SELECT RAISE(ABORT, 'invalid recurring occurrence');
+END;
+
+CREATE TRIGGER transactions_recurring_update
+BEFORE UPDATE OF recurring_template_id, recurring_occurrence_key, profile_id
+  ON transactions
+WHEN (NEW.recurring_template_id IS NULL) <> (NEW.recurring_occurrence_key IS NULL)
+  OR (NEW.recurring_template_id IS NOT NULL AND (
+    length(NEW.recurring_occurrence_key) <> 47
+    OR substr(NEW.recurring_occurrence_key, 1, 37) <> NEW.recurring_template_id || ':'
+    OR date(substr(NEW.recurring_occurrence_key, 38)) IS NOT substr(NEW.recurring_occurrence_key, 38)
+    OR NOT EXISTS (SELECT 1 FROM recurring_templates r
+      WHERE r.id = NEW.recurring_template_id AND r.profile_id = NEW.profile_id)))
+BEGIN
+  SELECT RAISE(ABORT, 'invalid recurring occurrence');
+END;

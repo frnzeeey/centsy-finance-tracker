@@ -7,6 +7,10 @@ resolution: workspace
 environment:
   sdk: ^3.12.2
 
+# Pure Dart only: no Flutter, database or network code.
+dependencies:
+  crypto: ^3.0.6
+
 dev_dependencies:
   coverage: ^1.15.1
   lints: ^6.0.0
