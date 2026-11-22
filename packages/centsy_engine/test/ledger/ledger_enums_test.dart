@@ -73,6 +73,12 @@ void main() {
       'reconciled',
     ]);
     expect(TransactionStatus.values.map((v) => v.code), ['posted', 'pending']);
+    expect(DebtDirection.values.map((v) => v.code), ['owed_to_me', 'i_owe']);
+  });
+
+  test('a debt is held by a receivable or a loan', () {
+    expect(DebtDirection.owedToMe.accountKind, AccountKind.receivable);
+    expect(DebtDirection.iOwe.accountKind, AccountKind.loan);
   });
 
   test('account classes', () {

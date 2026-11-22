@@ -295,3 +295,28 @@ WHEN (NEW.recurring_template_id IS NULL) <> (NEW.recurring_occurrence_key IS NUL
 BEGIN
   SELECT RAISE(ABORT, 'invalid recurring occurrence');
 END;
+
+-- Debts (schema v5). A debt sits on a live account of its profile: a
+-- receivable when owed to me, a loan when I owe.
+CREATE TRIGGER debts_account_insert
+BEFORE INSERT ON debts
+WHEN NOT EXISTS (
+  SELECT 1 FROM accounts a
+  WHERE a.id = NEW.account_id AND a.profile_id = NEW.profile_id
+    AND a.deleted_at IS NULL
+    AND a.kind = CASE NEW.direction WHEN 'owed_to_me' THEN 'receivable'
+                                    ELSE 'loan' END)
+BEGIN
+  SELECT RAISE(ABORT, 'debt account must be a receivable (owed to me) or a loan (I owe) of the profile');
+END;
+
+CREATE TRIGGER debts_account_update
+BEFORE UPDATE OF account_id, direction, profile_id ON debts
+WHEN NOT EXISTS (
+  SELECT 1 FROM accounts a
+  WHERE a.id = NEW.account_id AND a.profile_id = NEW.profile_id
+    AND a.kind = CASE NEW.direction WHEN 'owed_to_me' THEN 'receivable'
+                                    ELSE 'loan' END)
+BEGIN
+  SELECT RAISE(ABORT, 'debt account must be a receivable (owed to me) or a loan (I owe) of the profile');
+END;

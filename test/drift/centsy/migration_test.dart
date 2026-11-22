@@ -183,6 +183,75 @@ void main() {
     }
   });
 
+  test('v4 → v5 keeps every earlier row exactly; loans stay plain accounts '
+      'and debts work afterwards', () async {
+    final schema = await verifier.schemaAt(4);
+    final raw = schema.rawDatabase..execute('PRAGMA foreign_keys = ON');
+    seedV1(raw);
+    seedBudgetV2(raw);
+    raw
+      ..execute(
+        'INSERT INTO accounts (id, profile_id, name, kind, account_class, '
+        "currency_code, created_at, updated_at) VALUES (?, ?, 'Car loan', "
+        "'loan', 'liability', 'PHP', 1, 1)",
+        [uid(4), uid(1)],
+      )
+      ..execute(
+        'INSERT INTO savings_goals (id, profile_id, name, target_minor, '
+        'currency_code, mode, status, created_at, updated_at) VALUES (?, ?, '
+        "'Trip', 100000, 'PHP', 'allocations', 'active', 1, 1)",
+        [uid(50), uid(1)],
+      )
+      ..execute(
+        'INSERT INTO recurring_templates (id, profile_id, name, type, '
+        'account_id, category_id, amount_minor, currency_code, rule, '
+        'starts_on, next_due_on, created_at, updated_at) VALUES (?, ?, '
+        "'Rent', 'expense', ?, ?, 1500000, 'PHP', "
+        "'FREQ=MONTHLY;INTERVAL=1', '2026-11-01', '2026-12-01', 1, 1)",
+        [uid(60), uid(1), uid(2), uid(11)],
+      );
+    const later = [
+      'budgets',
+      'budget_lines',
+      'savings_goals',
+      'recurring_templates',
+    ];
+    final before = dumpTables(raw, [...v1Tables, ...later]);
+
+    final db = CentsyDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 5);
+
+    // v4 already had every column of these tables: compare them whole
+    // (currencies are re-synced on open, so only kept).
+    final after = dumpTables(raw, v1Tables);
+    for (final t in v1Tables.where((t) => t != 'currencies')) {
+      expect(after[t], before[t], reason: t);
+      expect(before[t], isNotEmpty, reason: '$t was seeded');
+    }
+    expect(after['currencies'], containsAll(before['currencies']!));
+    for (final t in later) {
+      expect(dumpTables(raw, [t])[t], before[t], reason: t);
+      expect(before[t], isNotEmpty, reason: '$t was seeded');
+    }
+    expect(raw.userVersion, 5);
+    expect(await db.select(db.debtTable).get(), isEmpty);
+    // The new rules are active: the old loan can become a debt (I owe),
+    // the cash account cannot.
+    Future<void> debt(int n, int account, String direction) =>
+        db.customStatement(
+          'INSERT INTO debts (id, profile_id, account_id, direction, '
+          "counterparty, created_at, updated_at) VALUES (?, ?, ?, ?, 'Bank', "
+          '1, 1)',
+          [uid(n), uid(1), uid(account), direction],
+        );
+    await debt(70, 4, 'i_owe');
+    await expectLater(
+      debt(71, 2, 'owed_to_me'),
+      throwsA(isA<SqliteException>()),
+    );
+  });
+
   test('an encrypted v1 file opened by the app: backed up, then migrated '
       'with its data intact', () async {
     final dir = Directory.systemTemp.createTempSync('centsy_migrate_');

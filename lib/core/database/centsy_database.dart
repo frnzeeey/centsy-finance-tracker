@@ -30,6 +30,7 @@ part 'centsy_database.g.dart';
     GoalTable,
     GoalAllocationTable,
     RecurringTemplateTable,
+    DebtTable,
   ],
   include: {'schema_triggers.drift'},
 )
@@ -59,7 +60,7 @@ class CentsyDatabase extends _$CentsyDatabase {
     return db;
   }
 
-  static const latestSchemaVersion = 4;
+  static const latestSchemaVersion = 5;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -123,6 +124,18 @@ class CentsyDatabase extends _$CentsyDatabase {
           schema.recurringTemplatesRefsUpdate,
           schema.transactionsRecurringInsert,
           schema.transactionsRecurringUpdate,
+        ]) {
+          await m.createTrigger(trigger);
+        }
+      },
+      from4To5: (m, schema) async {
+        // Debts (M4.1): metadata on existing receivable and loan accounts.
+        // Nothing existing changes; older loans simply have no debt row.
+        await m.createTable(schema.debts);
+        await m.createIndex(schema.debtsProfile);
+        for (final trigger in [
+          schema.debtsAccountInsert,
+          schema.debtsAccountUpdate,
         ]) {
           await m.createTrigger(trigger);
         }

@@ -79,7 +79,7 @@ v1 indexes: `(account_id)`, `(category_id)`, and `UNIQUE (transaction_id, line_n
 
 > The master spec's `transaction_splits` table is intentionally replaced by multi-line category postings (ADR-005). `debt_payments` is replaced by ledger transactions against the debt's backing account (ADR-007).
 
-### Triggers and partial indexes (v1, `schema_triggers.drift`; 11 triggers, plus 5 budget triggers in v2, 5 goal triggers in v3 and 4 recurring triggers in v4)
+### Triggers and partial indexes (v1, `schema_triggers.drift`; 11 triggers, plus 5 budget triggers in v2, 5 goal triggers in v3, 4 recurring triggers in v4 and 2 debt triggers in v5)
 | Trigger | Rule |
 |---|---|
 | `accounts_currency_class_immutable` | Account currency and class cannot change once it has entries |
@@ -92,9 +92,15 @@ v1 indexes: `(account_id)`, `(category_id)`, and `UNIQUE (transaction_id, line_n
 
 Enum columns store stable codes (`CodedEnum.code` in the engine, e.g. `credit_card`), never Dart names. A CHECK on each column lists the allowed codes, and tests assert they match the enums.
 
-### debts [S]
-`id`, `profile_id`, `account_id` (UNIQUE FK; the receivable or loan account), `direction` (`owed_to_me, i_owe`), `counterparty`, `original_principal_minor`, `interest_rate_bps NULL`, `due_on NULL`, `notes`.
-Repayment history = ledger transactions on `account_id`.
+### debts [S] (implemented in schema v5, M4.1a, ADR-037)
+- `debts`: `id`, `profile_id`, `account_id` (UNIQUE FK, **including deleted rows**: one debt per account, ever; the receivable or loan account), `direction` (`owed_to_me, i_owe`), `counterparty` (1–100, also the account's name), `interest_rate_bps NULL` (0–100000; yearly, for reference), `due_on NULL` (valid date), `notes NULL` (≤ 1000). Index `debts_profile`.
+- **No `original_principal_minor`** (planned originally). Every amount comes from the account's live postings: lent or borrowed = increases, repaid = decreases, interest = category postings of `debt_repay` / `debt_collect` transactions on the account. Repayment history is the ledger transactions on `account_id`.
+- The currency is the account's.
+- Deleting an unused account soft-deletes its debt in the same transaction.
+
+| Trigger (v5) | Rule |
+|---|---|
+| `debts_account_insert` / `_update` | The account is a live account of the debt's profile: a `receivable` for `owed_to_me`, a `loan` for `i_owe`. The update trigger fires only when the account, direction or profile is written, so a debt whose account was archived or deleted can still be soft-deleted |
 
 ### budgets [S] / budget_lines [S] (implemented in schema v2, M3.4)
 - `budgets`: `id`, `profile_id`, `name`, `period_type` (`monthly`; `weekly`/`custom` Pro), `starts_on` (valid `YYYY-MM-DD`; the first day of the month the budget was created, so earlier months show no budget), `currency_code`, `rollover` (Pro), `is_archived`. Index `budgets_profile (profile_id, is_archived)`.
@@ -164,6 +170,7 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
   - v2: adds `budgets` and `budget_lines` with their indexes and triggers (M3.4). The step only adds; it never rewrites existing rows.
   - v3: adds `savings_goals` and `goal_allocations` with their indexes and triggers (M3.5). Also additive only; a v2 → v3 test keeps every v1 and budget row byte-for-byte.
   - v4: adds `recurring_templates` (index, two triggers) and two nullable columns on `transactions` (`recurring_template_id`, `recurring_occurrence_key`) by `ALTER TABLE ADD COLUMN`, with a UNIQUE index and two triggers (M3.6). Existing rows keep every value; the new columns are null. A v3 → v4 test checks every earlier row and that the new rules are active.
+  - v5: adds `debts` (index `debts_profile`, two triggers) for M4.1 (ADR-037). Additive only: existing loan and receivable accounts stay plain accounts without a debt row. A v4 → v5 test checks every earlier row whole and that the new rules are active.
 - **Migration tests** (`test/drift/centsy/migration_test.dart`):
   - every older version upgrades to the latest (Drift's check);
   - the upgraded schema SQL (CHECKs, triggers, indexes) equals a fresh install;

@@ -2,7 +2,7 @@
 // ignore_for_file: recursive_getters
 
 // Centsy schema tables (v1; budgets added in v2; savings goals in v3;
-// recurring templates in v4). See docs/DATABASE_SCHEMA.md.
+// recurring templates in v4; debts in v5). See docs/DATABASE_SCHEMA.md.
 //
 // Rules:
 // * Enum columns store CodedEnum codes and carry a literal CHECK listing the
@@ -505,5 +505,47 @@ class RecurringTemplateTable extends Table with SyncRowColumns {
     'CHECK (next_due_on IS NULL OR (length(next_due_on) = 10 AND '
         'date(next_due_on) IS next_due_on AND next_due_on >= starts_on))',
     'CHECK (remind_days_before IS NULL OR remind_days_before BETWEEN 0 AND 30)',
+  ];
+}
+
+/// A debt (schema v5, M4.1): who owes whom, on top of the account that
+/// holds it (ADR-007). Money owed to you is a receivable, money you owe a
+/// loan (trigger). The amounts lent, borrowed and repaid are never stored
+/// here: they are the account's postings (ADR-037).
+@DataClassName('DebtRow')
+@TableIndex(name: 'debts_profile', columns: {#profileId})
+class DebtTable extends Table with SyncRowColumns {
+  @override
+  String get tableName => 'debts';
+
+  TextColumn get profileId => text().references(ProfileTable, #id)();
+
+  /// The receivable or loan account; one debt per account, ever.
+  TextColumn get accountId => text().unique().references(AccountTable, #id)();
+  TextColumn get direction =>
+      text().map(const CodedEnumConverter(DebtDirection.values))();
+
+  /// The person or lender; also the account's name.
+  TextColumn get counterparty =>
+      text().check(counterparty.trim().length.isBetweenValues(1, 100))();
+
+  /// Yearly rate for reference, in basis points (1250 = 12.5 %).
+  IntColumn get interestRateBps => integer().nullable()();
+
+  /// Optional `YYYY-MM-DD` the money should be back by.
+  TextColumn get dueOn => text().nullable()();
+  TextColumn get notes => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (direction IN ('owed_to_me','i_owe'))",
+    'CHECK (interest_rate_bps IS NULL OR '
+        'interest_rate_bps BETWEEN 0 AND 100000)',
+    'CHECK (due_on IS NULL OR (length(due_on) = 10 AND '
+        'date(due_on) IS due_on))',
+    'CHECK (notes IS NULL OR length(notes) <= 1000)',
   ];
 }

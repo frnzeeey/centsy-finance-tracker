@@ -94,6 +94,19 @@ void main() {
             {},
           ),
           (
+            DebtCollectionDraft(
+              debtAccountId: 'juan',
+              toAccountId: 'cash',
+              principal: php(1),
+              interest: php(1),
+              interestCategoryId: 'rewards',
+              occurredOn: day,
+            ),
+            {'juan', 'cash'},
+            {'rewards'},
+            {},
+          ),
+          (
             FxTransferDraft(
               fromAccountId: 'usd',
               fromAmount: usd(1),

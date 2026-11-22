@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-22
-**Current phase:** Phase 3. **M3.1–M3.7 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine; monthly budgets with overspend alerts; savings goals, linked or set aside). **M3.6 complete:** recurring transactions with duplicate-proof generation and reminders (local notifications on Android and Windows). **M3.7:** analytics and the monthly report, proven equal to the engine. The UI/UX redesign is complete (R1–R7).
+**Current phase:** Phase 4. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1a:** debts as data (schema v5, engine, services); the screens are M4.1b.
 
 ## Completed
 
@@ -696,8 +696,48 @@ Verified 2026-11-22. **M3.9 complete; Phase 3 is feature-complete offline** (And
 - `flutter build apk --debug` succeeds with the new activity, themes and plugin. **Not run on a device:** BiometricPrompt, Windows Hello, `FLAG_SECURE` and the auto-lock timing on real lifecycle events need a device pass.
 - Gate: engine 282 + app 739 tests; app coverage 95.1%.
 
+### M4.1a — Debts: schema v5, engine, data layer ✅
+Verified 2026-11-22. Not on screen yet (M4.1b).
+- **Schema v5:** `debts` (index `debts_profile`, triggers `debts_account_insert` / `_update`). Additive. Existing loan and receivable accounts stay plain accounts. The planned `original_principal_minor` is dropped: every amount comes from the ledger (ADR-037).
+- **Engine:**
+  - `DebtDirection` (`owed_to_me` → receivable, `i_owe` → loan).
+  - `DebtCollectionDraft`: collecting on a receivable, interest as income (the new FINANCIAL_ENGINE §3 row).
+  - `DebtCalculator`: outstanding, share paid, settled, overpaid, days to due, overdue, and `overpayment` for the warning before saving.
+- **`DebtRepository`:**
+  - `watch`, `find`, `findByAccount`, each giving lent or borrowed, repaid and interest from live postings;
+  - `findPayment`, to prefill an edit;
+  - `create`, `update`, `delete`.
+- **`DebtService`** (each call one database transaction):
+  - `create`: the account (named after the person, not spendable), the row and the first transaction, either a transfer through an account or an opening balance for a debt from before Centsy;
+  - `addMore`;
+  - `recordPayment` and `editPayment`, with optional interest;
+  - `update` (renames the account);
+  - `setArchived`;
+  - `delete`, refused with history.
+  - Also new: `AccountRepository.rename`. `AccountRepository.delete` now takes the account's debt with it.
+- **Tests:**
+  - `debt_calculations_test.dart` (10): partial, rounding, settled, overpaid, due dates, invalid input, overpayment.
+  - Journal builder: 2 new §3 rows and 9 validation cases. The property test now also draws collections. Draft references; frozen `DebtDirection` codes.
+  - `debt_data_test.dart` (16):
+    - every §3 debt row through the service, with balances, types, income/expense and net worth;
+    - a debt from before Centsy;
+    - lend or borrow more, then settled exactly;
+    - overpayment;
+    - edit, and editing someone else's transaction refused;
+    - deleted and restored payments;
+    - a fee is not interest;
+    - live updates and profile isolation;
+    - update and its validation;
+    - archive;
+    - delete rules;
+    - all-or-nothing creation;
+    - payment validation.
+  - Schema: 3 debts tests (checks, the receivable/loan pairing, one debt per account ever); the trigger count is now 27.
+  - Migration: v4 → v5 keeps every earlier row whole, and the new rules are active.
+- Gate: engine 305 + app 763 tests; app coverage 95%.
+
 ## In progress
-- Nothing. Phase 3 is feature-complete offline. Next: Phase 4, starting with M4.1 (debts: lend, borrow, repay with interest).
+- M4.1b: the debt screens (inside Accounts, ADR-037): list, new debt, details with progress and history, record a payment (with interest and the overpayment warning), edit, archive.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
@@ -712,7 +752,7 @@ Verified 2026-11-22. **M3.9 complete; Phase 3 is feature-complete offline** (And
 | `lib/main.dart` | Starts `CentsyApp`; every section is real (Settings since M3.9a), behind the optional app lock (M3.9b) |
 | App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui`, `intl`, `material_symbols_icons`, `flutter_local_notifications`, `timezone`, `archive`, `crypto`, `file_picker`, `local_auth` |
 | Engine | Money, dates, ids, drafts, posting builder, calculation services |
-| Database | Schema v4 (v1 + budgets, savings goals, recurring templates) + migration guard + ledger write path (L1 enforced) |
+| Database | Schema v5 (v1 + budgets, savings goals, recurring templates, debts) + migration guard + ledger write path (L1 enforced) |
 | UI | Every section on the encrypted database, including Settings and the app lock. Sync / billing not started |
 
 ## Decisions

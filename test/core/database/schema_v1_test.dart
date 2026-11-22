@@ -178,7 +178,7 @@ void main() {
         }
         expect(
           actual.keys.where((k) => k.startsWith('trigger:')),
-          hasLength(25),
+          hasLength(27),
         );
       },
     );
@@ -997,6 +997,97 @@ void main() {
         ),
         rejects('immutable'),
       );
+    });
+  });
+
+  group('debts (v5)', () {
+    Future<void> debt(
+      int n, {
+      int account = 1,
+      String direction = 'owed_to_me',
+      String counterparty = 'Juan',
+      int? rate,
+      String? dueOn,
+      String? notes,
+    }) => db.put('debts', {
+      'id': uid(n),
+      'profile_id': profileId,
+      'account_id': uid(account),
+      'direction': direction,
+      'counterparty': counterparty,
+      'interest_rate_bps': rate,
+      'due_on': dueOn,
+      'notes': notes,
+      'created_at': t0,
+      'updated_at': t0,
+    });
+
+    setUp(() async {
+      await db.account(1, kind: 'receivable');
+      await db.account(2, kind: 'loan', cls: 'liability');
+      await db.account(3); // cash
+      await db.account(4, kind: 'credit_card', cls: 'liability');
+    });
+
+    test('direction, name, rate, due date and notes are checked', () async {
+      await expectLater(debt(10, direction: 'both'), rejects());
+      await expectLater(debt(10, counterparty: '  '), rejects());
+      await expectLater(debt(10, counterparty: 'x' * 101), rejects());
+      await expectLater(debt(10, rate: -1), rejects());
+      await expectLater(debt(10, rate: 100001), rejects());
+      await expectLater(debt(10, dueOn: '2026-02-30'), rejects());
+      await expectLater(debt(10, notes: 'n' * 1001), rejects());
+      await debt(10, rate: 100000, dueOn: '2027-01-31', notes: 'ok');
+      final row = await db.select(db.debtTable).getSingle();
+      expect(row.direction, DebtDirection.owedToMe);
+      expect((row.interestRateBps, row.dueOn), (100000, '2027-01-31'));
+    });
+
+    test('owed to me sits on a receivable, I owe on a loan', () async {
+      await expectLater(
+        debt(10, account: 2),
+        rejects('receivable'),
+        reason: 'owed to me on a loan',
+      );
+      await expectLater(debt(10, account: 3), rejects('receivable'));
+      await expectLater(
+        debt(10, account: 4, direction: 'i_owe'),
+        rejects('receivable'),
+        reason: 'a credit card is not a debt',
+      );
+      await expectLater(
+        debt(10, direction: 'i_owe'),
+        rejects('receivable'),
+        reason: 'I owe on a receivable',
+      );
+      await debt(10);
+      await debt(11, account: 2, direction: 'i_owe');
+      await expectLater(
+        db.customStatement(
+          "UPDATE debts SET direction = 'i_owe' WHERE id = ?",
+          [uid(10)],
+        ),
+        rejects('receivable'),
+      );
+      await expectLater(
+        db.customStatement('UPDATE debts SET account_id = ? WHERE id = ?', [
+          uid(3),
+          uid(11),
+        ]),
+        rejects('receivable'),
+      );
+    });
+
+    test('one debt per account, ever; a live account of the profile', () async {
+      await debt(10);
+      await db.customStatement('UPDATE debts SET deleted_at = ? WHERE id = ?', [
+        t0,
+        uid(10),
+      ]);
+      await expectLater(debt(11), rejects('UNIQUE'));
+      await db.account(5, kind: 'receivable', extra: {'deleted_at': t0});
+      await expectLater(debt(12, account: 5), rejects('receivable'));
+      await expectLater(debt(13, account: 99), rejects());
     });
   });
 }

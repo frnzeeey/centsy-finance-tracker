@@ -115,6 +115,15 @@ class AccountRepository {
     );
   });
 
+  /// Renames account [id] (a debt's account follows its counterparty).
+  Future<void> rename(String profileId, String id, String name) =>
+      _db.transaction(() async {
+        final row = await _require(profileId, id);
+        final trimmed = _validName(name);
+        if (trimmed == row.name) return;
+        await _write(row, AccountTableCompanion(name: Value(trimmed)));
+      });
+
   /// Archived accounts keep their history and balance but leave pickers
   /// and the main lists.
   Future<void> setArchived(
@@ -128,15 +137,24 @@ class AccountRepository {
 
   /// Soft-deletes an account nothing refers to. Accounts with any postings
   /// (including deleted transactions that could be restored) must be
-  /// archived instead ([AccountViolation.inUse]).
+  /// archived instead ([AccountViolation.inUse]). A debt on the account
+  /// goes with it.
   Future<void> delete(String profileId, String id) => _db.transaction(() async {
     final row = await _require(profileId, id);
     if (await isUsed(id)) {
       throw const AccountValidationException(AccountViolation.inUse);
     }
-    await _write(
-      row,
-      AccountTableCompanion(deletedAt: Value(_clock.nowMillis())),
+    final now = _clock.nowMillis();
+    await _write(row, AccountTableCompanion(deletedAt: Value(now)));
+    await _db.customUpdate(
+      'UPDATE debts SET deleted_at = ?, updated_at = max(updated_at, ?), '
+      'version = version + 1 WHERE account_id = ? AND deleted_at IS NULL',
+      variables: [
+        Variable.withInt(now),
+        Variable.withInt(now),
+        Variable.withString(id),
+      ],
+      updates: {_db.debtTable},
     );
   });
 

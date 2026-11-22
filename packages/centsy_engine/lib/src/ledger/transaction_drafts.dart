@@ -185,6 +185,33 @@ final class DebtRepaymentDraft extends TransactionDraft {
   Set<String> get categoryIds => {?interestCategoryId};
 }
 
+/// Money collected on a receivable (a loan you gave) into [toAccountId],
+/// with an optional interest part booked as income.
+final class DebtCollectionDraft extends TransactionDraft {
+  const DebtCollectionDraft({
+    required this.debtAccountId,
+    required this.toAccountId,
+    required this.principal,
+    required super.occurredOn,
+    this.interestCategoryId,
+    this.interest,
+    super.payee,
+    super.memo,
+  });
+  final String debtAccountId;
+  final String toAccountId;
+
+  /// The part that reduces what is owed to you.
+  final Money principal;
+  final String? interestCategoryId;
+  final Money? interest;
+
+  @override
+  Set<String> get accountIds => {debtAccountId, toAccountId};
+  @override
+  Set<String> get categoryIds => {?interestCategoryId};
+}
+
 /// Currency exchange between accounts in different currencies, balanced per
 /// currency through the system "Currency Exchange" equity category.
 final class FxTransferDraft extends TransactionDraft {

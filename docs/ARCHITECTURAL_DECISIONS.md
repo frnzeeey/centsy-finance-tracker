@@ -241,6 +241,28 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
   - deriving the database key from the PIN: a forgotten PIN would lose the data, and every start would need the PIN before anything (including reminders) could run;
   - replacing the app with the lock screen: it would lose navigation and form state on every auto-lock.
 
+### ADR-037 Debts: a `debts` row on a receivable or loan account; every amount comes from the ledger
+**Status:** Accepted (2026-11-22, M4.1a). Builds on ADR-007.
+- **Shape.** A debt is one receivable (owed to me) or loan (I owe) account plus a `debts` row: direction, counterparty, an optional yearly rate in basis points (for reference only), an optional due date and notes. A trigger keeps the pairing (owed to me ↔ receivable, I owe ↔ loan; a live account of the same profile), and `account_id` is unique, so an account holds at most one debt. The account is named after the counterparty and follows renames.
+- **No stored amounts.** The schema plan had `original_principal_minor`; it is **dropped**. A stored amount could disagree with the ledger as soon as the first transaction was edited or deleted, which ADR-006 avoids for balances. Instead, from live postings on the account:
+  - **lent or borrowed** = the account's increases (the first amount, an amount already owed when the debt was added, and any lent or borrowed later);
+  - **repaid** = its decreases;
+  - **outstanding** = lent or borrowed − repaid (= the account's display balance);
+  - **interest** = the category postings of repayment transactions (`debt_repay`, `debt_collect`) that touch the account. A fee charged straight to the loan is an increase, not interest.
+- **Money moves only through `LedgerService`** (`DebtService`):
+  - **New debt through an account:** a transfer (`debt_lend` / `debt_borrow`).
+  - **A debt from before Centsy:** an opening balance, so it changes net worth but never income or spending.
+  - **Repayment of a loan:** `DebtRepaymentDraft`, with interest as an expense.
+  - **Collection on a receivable:** a new `DebtCollectionDraft`, with interest as **income** (FINANCIAL_ENGINE §3).
+  - Each use case is one database transaction: the account, the row and the first transaction exist together or not at all.
+- **Overpayment** is recorded as asked: the balance flips sign and the debt shows as overpaid by the excess. The engine's `DebtCalculator.overpayment` gives that excess, so the screen can warn before saving.
+- **Lifecycle.** A settled debt is filed away by archiving its account. A debt with any history, even deleted transactions, cannot be deleted, the same rule as accounts. Deleting an unused account deletes its debt.
+- **Navigation.** Debts stay inside Accounts (DESIGN_SYSTEM §5). They are not a ninth top-level section, so the `Ctrl+1…8` order is unchanged.
+- **Not in M4.1:**
+  - interest computed from the rate (amortisation and payoff projections are Pro, PRD §4);
+  - reminders before a debt's due date;
+  - turning an existing plain loan or receivable account into a debt (the schema allows it).
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |

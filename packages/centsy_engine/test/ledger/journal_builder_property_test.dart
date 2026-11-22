@@ -71,6 +71,22 @@ void main() {
                     occurredOn: day,
                   );
             add(acc, liabilities.contains(acc) ? -x : x);
+          case 5 when rng.nextBool():
+            // Collecting on the receivable, interest as income.
+            final to = pick(['cash', 'gcash', 'bpi']);
+            final p = amt();
+            final withInterest = rng.nextBool();
+            final interest = withInterest ? amt() : 0;
+            draft = DebtCollectionDraft(
+              debtAccountId: 'juan',
+              toAccountId: to,
+              principal: php(p),
+              interest: withInterest ? php(interest) : null,
+              interestCategoryId: withInterest ? 'rewards' : null,
+              occurredOn: day,
+            );
+            add('juan', -p);
+            add(to, p + interest);
           case 5:
             final from = pick(['cash', 'gcash', 'bpi']);
             final debt = pick(liabilities.toList());

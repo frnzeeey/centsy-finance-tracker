@@ -20,6 +20,8 @@ import '../features/backup/data/data_file_dialogs.dart';
 import '../features/budgets/application/budget_progress_service.dart';
 import '../features/budgets/data/budget_repository.dart';
 import '../features/categories/data/category_repository.dart';
+import '../features/debts/application/debt_service.dart';
+import '../features/debts/data/debt_repository.dart';
 import '../features/entitlements/entitlement_service.dart';
 import '../features/goals/data/goal_repository.dart';
 import '../features/ledger/application/financial_summary_service.dart';
@@ -194,6 +196,23 @@ final ledgerServiceProvider = Provider<LedgerService>(
 
 final accountServiceProvider = Provider<AccountService>(
   (ref) => AccountService(
+    ref.watch(accountRepositoryProvider),
+    ref.watch(ledgerServiceProvider),
+    ref.watch(ledgerRepositoryProvider),
+  ),
+);
+
+final debtRepositoryProvider = Provider<DebtRepository>(
+  (ref) => DebtRepository(
+    ref.watch(dbProvider),
+    clock: ref.watch(clockProvider),
+    ids: ref.watch(idGeneratorProvider),
+  ),
+);
+
+final debtServiceProvider = Provider<DebtService>(
+  (ref) => DebtService(
+    ref.watch(debtRepositoryProvider),
     ref.watch(accountRepositoryProvider),
     ref.watch(ledgerServiceProvider),
     ref.watch(ledgerRepositoryProvider),

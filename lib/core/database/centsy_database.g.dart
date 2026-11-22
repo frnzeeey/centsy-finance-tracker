@@ -9010,6 +9010,802 @@ class GoalAllocationTableCompanion extends UpdateCompanion<GoalAllocationRow> {
   }
 }
 
+class $DebtTableTable extends DebtTable
+    with TableInfo<$DebtTableTable, DebtRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DebtTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    check: () => id.length.equals(36),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(updatedAt).isBiggerOrEqual(createdAt),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(version).isBiggerOrEqualValue(1),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _serverVersionMeta = const VerificationMeta(
+    'serverVersion',
+  );
+  @override
+  late final GeneratedColumn<int> serverVersion = GeneratedColumn<int>(
+    'server_version',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _profileIdMeta = const VerificationMeta(
+    'profileId',
+  );
+  @override
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+    'profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES profiles (id)',
+    ),
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'UNIQUE REFERENCES accounts (id)',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DebtDirection, String> direction =
+      GeneratedColumn<String>(
+        'direction',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<DebtDirection>($DebtTableTable.$converterdirection);
+  static const VerificationMeta _counterpartyMeta = const VerificationMeta(
+    'counterparty',
+  );
+  @override
+  late final GeneratedColumn<String> counterparty = GeneratedColumn<String>(
+    'counterparty',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(
+      StringExpressionOperators(counterparty).trim().length,
+    ).isBetweenValues(1, 100),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _interestRateBpsMeta = const VerificationMeta(
+    'interestRateBps',
+  );
+  @override
+  late final GeneratedColumn<int> interestRateBps = GeneratedColumn<int>(
+    'interest_rate_bps',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dueOnMeta = const VerificationMeta('dueOn');
+  @override
+  late final GeneratedColumn<String> dueOn = GeneratedColumn<String>(
+    'due_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+    serverVersion,
+    profileId,
+    accountId,
+    direction,
+    counterparty,
+    interestRateBps,
+    dueOn,
+    notes,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'debts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DebtRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('server_version')) {
+      context.handle(
+        _serverVersionMeta,
+        serverVersion.isAcceptableOrUnknown(
+          data['server_version']!,
+          _serverVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('profile_id')) {
+      context.handle(
+        _profileIdMeta,
+        profileId.isAcceptableOrUnknown(data['profile_id']!, _profileIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_profileIdMeta);
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('counterparty')) {
+      context.handle(
+        _counterpartyMeta,
+        counterparty.isAcceptableOrUnknown(
+          data['counterparty']!,
+          _counterpartyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_counterpartyMeta);
+    }
+    if (data.containsKey('interest_rate_bps')) {
+      context.handle(
+        _interestRateBpsMeta,
+        interestRateBps.isAcceptableOrUnknown(
+          data['interest_rate_bps']!,
+          _interestRateBpsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('due_on')) {
+      context.handle(
+        _dueOnMeta,
+        dueOn.isAcceptableOrUnknown(data['due_on']!, _dueOnMeta),
+      );
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DebtRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DebtRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      serverVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}server_version'],
+      ),
+      profileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_id'],
+      )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      )!,
+      direction: $DebtTableTable.$converterdirection.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}direction'],
+        )!,
+      ),
+      counterparty: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}counterparty'],
+      )!,
+      interestRateBps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}interest_rate_bps'],
+      ),
+      dueOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}due_on'],
+      ),
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
+    );
+  }
+
+  @override
+  $DebtTableTable createAlias(String alias) {
+    return $DebtTableTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DebtDirection, String> $converterdirection =
+      const CodedEnumConverter(DebtDirection.values);
+}
+
+class DebtRow extends DataClass implements Insertable<DebtRow> {
+  /// UUIDv7, lowercase canonical form.
+  final String id;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
+
+  /// Local edit counter, bumped on every change.
+  final int version;
+
+  /// Last version acknowledged by the server; null until synced.
+  final int? serverVersion;
+  final String profileId;
+
+  /// The receivable or loan account; one debt per account, ever.
+  final String accountId;
+  final DebtDirection direction;
+
+  /// The person or lender; also the account's name.
+  final String counterparty;
+
+  /// Yearly rate for reference, in basis points (1250 = 12.5 %).
+  final int? interestRateBps;
+
+  /// Optional `YYYY-MM-DD` the money should be back by.
+  final String? dueOn;
+  final String? notes;
+  const DebtRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.version,
+    this.serverVersion,
+    required this.profileId,
+    required this.accountId,
+    required this.direction,
+    required this.counterparty,
+    this.interestRateBps,
+    this.dueOn,
+    this.notes,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['version'] = Variable<int>(version);
+    if (!nullToAbsent || serverVersion != null) {
+      map['server_version'] = Variable<int>(serverVersion);
+    }
+    map['profile_id'] = Variable<String>(profileId);
+    map['account_id'] = Variable<String>(accountId);
+    {
+      map['direction'] = Variable<String>(
+        $DebtTableTable.$converterdirection.toSql(direction),
+      );
+    }
+    map['counterparty'] = Variable<String>(counterparty);
+    if (!nullToAbsent || interestRateBps != null) {
+      map['interest_rate_bps'] = Variable<int>(interestRateBps);
+    }
+    if (!nullToAbsent || dueOn != null) {
+      map['due_on'] = Variable<String>(dueOn);
+    }
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    return map;
+  }
+
+  DebtTableCompanion toCompanion(bool nullToAbsent) {
+    return DebtTableCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      version: Value(version),
+      serverVersion: serverVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serverVersion),
+      profileId: Value(profileId),
+      accountId: Value(accountId),
+      direction: Value(direction),
+      counterparty: Value(counterparty),
+      interestRateBps: interestRateBps == null && nullToAbsent
+          ? const Value.absent()
+          : Value(interestRateBps),
+      dueOn: dueOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dueOn),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
+    );
+  }
+
+  factory DebtRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DebtRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      version: serializer.fromJson<int>(json['version']),
+      serverVersion: serializer.fromJson<int?>(json['serverVersion']),
+      profileId: serializer.fromJson<String>(json['profileId']),
+      accountId: serializer.fromJson<String>(json['accountId']),
+      direction: serializer.fromJson<DebtDirection>(json['direction']),
+      counterparty: serializer.fromJson<String>(json['counterparty']),
+      interestRateBps: serializer.fromJson<int?>(json['interestRateBps']),
+      dueOn: serializer.fromJson<String?>(json['dueOn']),
+      notes: serializer.fromJson<String?>(json['notes']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'version': serializer.toJson<int>(version),
+      'serverVersion': serializer.toJson<int?>(serverVersion),
+      'profileId': serializer.toJson<String>(profileId),
+      'accountId': serializer.toJson<String>(accountId),
+      'direction': serializer.toJson<DebtDirection>(direction),
+      'counterparty': serializer.toJson<String>(counterparty),
+      'interestRateBps': serializer.toJson<int?>(interestRateBps),
+      'dueOn': serializer.toJson<String?>(dueOn),
+      'notes': serializer.toJson<String?>(notes),
+    };
+  }
+
+  DebtRow copyWith({
+    String? id,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    int? version,
+    Value<int?> serverVersion = const Value.absent(),
+    String? profileId,
+    String? accountId,
+    DebtDirection? direction,
+    String? counterparty,
+    Value<int?> interestRateBps = const Value.absent(),
+    Value<String?> dueOn = const Value.absent(),
+    Value<String?> notes = const Value.absent(),
+  }) => DebtRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    version: version ?? this.version,
+    serverVersion: serverVersion.present
+        ? serverVersion.value
+        : this.serverVersion,
+    profileId: profileId ?? this.profileId,
+    accountId: accountId ?? this.accountId,
+    direction: direction ?? this.direction,
+    counterparty: counterparty ?? this.counterparty,
+    interestRateBps: interestRateBps.present
+        ? interestRateBps.value
+        : this.interestRateBps,
+    dueOn: dueOn.present ? dueOn.value : this.dueOn,
+    notes: notes.present ? notes.value : this.notes,
+  );
+  DebtRow copyWithCompanion(DebtTableCompanion data) {
+    return DebtRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      version: data.version.present ? data.version.value : this.version,
+      serverVersion: data.serverVersion.present
+          ? data.serverVersion.value
+          : this.serverVersion,
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      direction: data.direction.present ? data.direction.value : this.direction,
+      counterparty: data.counterparty.present
+          ? data.counterparty.value
+          : this.counterparty,
+      interestRateBps: data.interestRateBps.present
+          ? data.interestRateBps.value
+          : this.interestRateBps,
+      dueOn: data.dueOn.present ? data.dueOn.value : this.dueOn,
+      notes: data.notes.present ? data.notes.value : this.notes,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DebtRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version, ')
+          ..write('serverVersion: $serverVersion, ')
+          ..write('profileId: $profileId, ')
+          ..write('accountId: $accountId, ')
+          ..write('direction: $direction, ')
+          ..write('counterparty: $counterparty, ')
+          ..write('interestRateBps: $interestRateBps, ')
+          ..write('dueOn: $dueOn, ')
+          ..write('notes: $notes')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+    serverVersion,
+    profileId,
+    accountId,
+    direction,
+    counterparty,
+    interestRateBps,
+    dueOn,
+    notes,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DebtRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.version == this.version &&
+          other.serverVersion == this.serverVersion &&
+          other.profileId == this.profileId &&
+          other.accountId == this.accountId &&
+          other.direction == this.direction &&
+          other.counterparty == this.counterparty &&
+          other.interestRateBps == this.interestRateBps &&
+          other.dueOn == this.dueOn &&
+          other.notes == this.notes);
+}
+
+class DebtTableCompanion extends UpdateCompanion<DebtRow> {
+  final Value<String> id;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<int> version;
+  final Value<int?> serverVersion;
+  final Value<String> profileId;
+  final Value<String> accountId;
+  final Value<DebtDirection> direction;
+  final Value<String> counterparty;
+  final Value<int?> interestRateBps;
+  final Value<String?> dueOn;
+  final Value<String?> notes;
+  final Value<int> rowid;
+  const DebtTableCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.serverVersion = const Value.absent(),
+    this.profileId = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.direction = const Value.absent(),
+    this.counterparty = const Value.absent(),
+    this.interestRateBps = const Value.absent(),
+    this.dueOn = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DebtTableCompanion.insert({
+    required String id,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.serverVersion = const Value.absent(),
+    required String profileId,
+    required String accountId,
+    required DebtDirection direction,
+    required String counterparty,
+    this.interestRateBps = const Value.absent(),
+    this.dueOn = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       profileId = Value(profileId),
+       accountId = Value(accountId),
+       direction = Value(direction),
+       counterparty = Value(counterparty);
+  static Insertable<DebtRow> custom({
+    Expression<String>? id,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? version,
+    Expression<int>? serverVersion,
+    Expression<String>? profileId,
+    Expression<String>? accountId,
+    Expression<String>? direction,
+    Expression<String>? counterparty,
+    Expression<int>? interestRateBps,
+    Expression<String>? dueOn,
+    Expression<String>? notes,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (version != null) 'version': version,
+      if (serverVersion != null) 'server_version': serverVersion,
+      if (profileId != null) 'profile_id': profileId,
+      if (accountId != null) 'account_id': accountId,
+      if (direction != null) 'direction': direction,
+      if (counterparty != null) 'counterparty': counterparty,
+      if (interestRateBps != null) 'interest_rate_bps': interestRateBps,
+      if (dueOn != null) 'due_on': dueOn,
+      if (notes != null) 'notes': notes,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DebtTableCompanion copyWith({
+    Value<String>? id,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<int>? version,
+    Value<int?>? serverVersion,
+    Value<String>? profileId,
+    Value<String>? accountId,
+    Value<DebtDirection>? direction,
+    Value<String>? counterparty,
+    Value<int?>? interestRateBps,
+    Value<String?>? dueOn,
+    Value<String?>? notes,
+    Value<int>? rowid,
+  }) {
+    return DebtTableCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      version: version ?? this.version,
+      serverVersion: serverVersion ?? this.serverVersion,
+      profileId: profileId ?? this.profileId,
+      accountId: accountId ?? this.accountId,
+      direction: direction ?? this.direction,
+      counterparty: counterparty ?? this.counterparty,
+      interestRateBps: interestRateBps ?? this.interestRateBps,
+      dueOn: dueOn ?? this.dueOn,
+      notes: notes ?? this.notes,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (serverVersion.present) {
+      map['server_version'] = Variable<int>(serverVersion.value);
+    }
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (direction.present) {
+      map['direction'] = Variable<String>(
+        $DebtTableTable.$converterdirection.toSql(direction.value),
+      );
+    }
+    if (counterparty.present) {
+      map['counterparty'] = Variable<String>(counterparty.value);
+    }
+    if (interestRateBps.present) {
+      map['interest_rate_bps'] = Variable<int>(interestRateBps.value);
+    }
+    if (dueOn.present) {
+      map['due_on'] = Variable<String>(dueOn.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DebtTableCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version, ')
+          ..write('serverVersion: $serverVersion, ')
+          ..write('profileId: $profileId, ')
+          ..write('accountId: $accountId, ')
+          ..write('direction: $direction, ')
+          ..write('counterparty: $counterparty, ')
+          ..write('interestRateBps: $interestRateBps, ')
+          ..write('dueOn: $dueOn, ')
+          ..write('notes: $notes, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AppSettingTableTable extends AppSettingTable
     with TableInfo<$AppSettingTableTable, AppSettingRow> {
   @override
@@ -9452,6 +10248,15 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     'CREATE TRIGGER transactions_recurring_update BEFORE UPDATE OF recurring_template_id, recurring_occurrence_key, profile_id ON transactions WHEN(NEW.recurring_template_id IS NULL)<>(NEW.recurring_occurrence_key IS NULL)OR(NEW.recurring_template_id IS NOT NULL AND(length(NEW.recurring_occurrence_key) <> 47 OR substr(NEW.recurring_occurrence_key, 1, 37) <> NEW.recurring_template_id || \':\' OR date(substr(NEW.recurring_occurrence_key, 38)) IS NOT substr(NEW.recurring_occurrence_key, 38) OR NOT EXISTS (SELECT 1 FROM recurring_templates AS r WHERE r.id = NEW.recurring_template_id AND r.profile_id = NEW.profile_id)))BEGIN SELECT RAISE (ABORT, \'invalid recurring occurrence\');END',
     'transactions_recurring_update',
   );
+  late final $DebtTableTable debtTable = $DebtTableTable(this);
+  late final Trigger debtsAccountInsert = Trigger(
+    'CREATE TRIGGER debts_account_insert BEFORE INSERT ON debts WHEN NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.account_id AND a.profile_id = NEW.profile_id AND a.deleted_at IS NULL AND a.kind = CASE NEW.direction WHEN \'owed_to_me\' THEN \'receivable\' ELSE \'loan\' END) BEGIN SELECT RAISE (ABORT, \'debt account must be a receivable (owed to me) or a loan (I owe) of the profile\');END',
+    'debts_account_insert',
+  );
+  late final Trigger debtsAccountUpdate = Trigger(
+    'CREATE TRIGGER debts_account_update BEFORE UPDATE OF account_id, direction, profile_id ON debts WHEN NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.account_id AND a.profile_id = NEW.profile_id AND a.kind = CASE NEW.direction WHEN \'owed_to_me\' THEN \'receivable\' ELSE \'loan\' END) BEGIN SELECT RAISE (ABORT, \'debt account must be a receivable (owed to me) or a loan (I owe) of the profile\');END',
+    'debts_account_update',
+  );
   late final $AppSettingTableTable appSettingTable = $AppSettingTableTable(
     this,
   );
@@ -9503,6 +10308,10 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     'recurring_templates_profile',
     'CREATE INDEX recurring_templates_profile ON recurring_templates (profile_id)',
   );
+  late final Index debtsProfile = Index(
+    'debts_profile',
+    'CREATE INDEX debts_profile ON debts (profile_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -9546,6 +10355,9 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     recurringTemplatesRefsUpdate,
     transactionsRecurringInsert,
     transactionsRecurringUpdate,
+    debtTable,
+    debtsAccountInsert,
+    debtsAccountUpdate,
     appSettingTable,
     accountsProfileOrder,
     categoriesProfileKind,
@@ -9559,6 +10371,7 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     savingsGoalsProfile,
     goalAllocationsGoal,
     recurringTemplatesProfile,
+    debtsProfile,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -9740,6 +10553,20 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'transactions',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'debts',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'debts',
         limitUpdateKind: UpdateKind.update,
       ),
       result: [],
@@ -10692,6 +11519,24 @@ final class $$ProfileTableTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$DebtTableTable, List<DebtRow>>
+  _debtTableRefsTable(_$CentsyDatabase db) => MultiTypedResultKey.fromTable(
+    db.debtTable,
+    aliasName: 'profiles__id__debts__profile_id',
+  );
+
+  $$DebtTableTableProcessedTableManager get debtTableRefs {
+    final manager = $$DebtTableTableTableManager(
+      $_db,
+      $_db.debtTable,
+    ).filter((f) => f.profileId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_debtTableRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ProfileTableTableFilterComposer
@@ -10913,6 +11758,31 @@ class $$ProfileTableTableFilterComposer
           }) => $$GoalTableTableFilterComposer(
             $db: $db,
             $table: $db.goalTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> debtTableRefs(
+    Expression<bool> Function($$DebtTableTableFilterComposer f) f,
+  ) {
+    final $$DebtTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.debtTable,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DebtTableTableFilterComposer(
+            $db: $db,
+            $table: $db.debtTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -11218,6 +12088,31 @@ class $$ProfileTableTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> debtTableRefs<T extends Object>(
+    Expression<T> Function($$DebtTableTableAnnotationComposer a) f,
+  ) {
+    final $$DebtTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.debtTable,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DebtTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.debtTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ProfileTableTableTableManager
@@ -11241,6 +12136,7 @@ class $$ProfileTableTableTableManager
             bool transactionTableRefs,
             bool budgetTableRefs,
             bool goalTableRefs,
+            bool debtTableRefs,
           })
         > {
   $$ProfileTableTableTableManager(_$CentsyDatabase db, $ProfileTableTable table)
@@ -11323,6 +12219,7 @@ class $$ProfileTableTableTableManager
                 transactionTableRefs = false,
                 budgetTableRefs = false,
                 goalTableRefs = false,
+                debtTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -11333,6 +12230,7 @@ class $$ProfileTableTableTableManager
                     if (transactionTableRefs) db.transactionTable,
                     if (budgetTableRefs) db.budgetTable,
                     if (goalTableRefs) db.goalTable,
+                    if (debtTableRefs) db.debtTable,
                   ],
                   addJoins:
                       <
@@ -11496,6 +12394,27 @@ class $$ProfileTableTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (debtTableRefs)
+                        await $_getPrefetchedData<
+                          ProfileRow,
+                          $ProfileTableTable,
+                          DebtRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ProfileTableTableReferences
+                              ._debtTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ProfileTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).debtTableRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.profileId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -11524,6 +12443,7 @@ typedef $$ProfileTableTableProcessedTableManager =
         bool transactionTableRefs,
         bool budgetTableRefs,
         bool goalTableRefs,
+        bool debtTableRefs,
       })
     >;
 typedef $$AccountTableTableCreateCompanionBuilder =
@@ -11650,6 +12570,24 @@ final class $$AccountTableTableReferences
     );
 
     final cache = $_typedResult.readTableOrNull(_goalTableRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$DebtTableTable, List<DebtRow>>
+  _debtTableRefsTable(_$CentsyDatabase db) => MultiTypedResultKey.fromTable(
+    db.debtTable,
+    aliasName: 'accounts__id__debts__account_id',
+  );
+
+  $$DebtTableTableProcessedTableManager get debtTableRefs {
+    final manager = $$DebtTableTableTableManager(
+      $_db,
+      $_db.debtTable,
+    ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_debtTableRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -11854,6 +12792,31 @@ class $$AccountTableTableFilterComposer
           }) => $$GoalTableTableFilterComposer(
             $db: $db,
             $table: $db.goalTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> debtTableRefs(
+    Expression<bool> Function($$DebtTableTableFilterComposer f) f,
+  ) {
+    final $$DebtTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.debtTable,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DebtTableTableFilterComposer(
+            $db: $db,
+            $table: $db.debtTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -12201,6 +13164,31 @@ class $$AccountTableTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> debtTableRefs<T extends Object>(
+    Expression<T> Function($$DebtTableTableAnnotationComposer a) f,
+  ) {
+    final $$DebtTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.debtTable,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DebtTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.debtTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$AccountTableTableTableManager
@@ -12221,6 +13209,7 @@ class $$AccountTableTableTableManager
             bool currencyCode,
             bool ledgerEntryTableRefs,
             bool goalTableRefs,
+            bool debtTableRefs,
           })
         > {
   $$AccountTableTableTableManager(_$CentsyDatabase db, $AccountTableTable table)
@@ -12348,12 +13337,14 @@ class $$AccountTableTableTableManager
                 currencyCode = false,
                 ledgerEntryTableRefs = false,
                 goalTableRefs = false,
+                debtTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (ledgerEntryTableRefs) db.ledgerEntryTable,
                     if (goalTableRefs) db.goalTable,
+                    if (debtTableRefs) db.debtTable,
                   ],
                   addJoins:
                       <
@@ -12448,6 +13439,27 @@ class $$AccountTableTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (debtTableRefs)
+                        await $_getPrefetchedData<
+                          AccountRow,
+                          $AccountTableTable,
+                          DebtRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountTableTableReferences
+                              ._debtTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).debtTableRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.accountId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -12473,6 +13485,7 @@ typedef $$AccountTableTableProcessedTableManager =
         bool currencyCode,
         bool ledgerEntryTableRefs,
         bool goalTableRefs,
+        bool debtTableRefs,
       })
     >;
 typedef $$CategoryTableTableCreateCompanionBuilder =
@@ -18557,6 +19570,568 @@ typedef $$GoalAllocationTableTableProcessedTableManager =
       GoalAllocationRow,
       PrefetchHooks Function({bool goalId})
     >;
+typedef $$DebtTableTableCreateCompanionBuilder =
+    DebtTableCompanion Function({
+      required String id,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
+      Value<int> version,
+      Value<int?> serverVersion,
+      required String profileId,
+      required String accountId,
+      required DebtDirection direction,
+      required String counterparty,
+      Value<int?> interestRateBps,
+      Value<String?> dueOn,
+      Value<String?> notes,
+      Value<int> rowid,
+    });
+typedef $$DebtTableTableUpdateCompanionBuilder =
+    DebtTableCompanion Function({
+      Value<String> id,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<int> version,
+      Value<int?> serverVersion,
+      Value<String> profileId,
+      Value<String> accountId,
+      Value<DebtDirection> direction,
+      Value<String> counterparty,
+      Value<int?> interestRateBps,
+      Value<String?> dueOn,
+      Value<String?> notes,
+      Value<int> rowid,
+    });
+
+final class $$DebtTableTableReferences
+    extends BaseReferences<_$CentsyDatabase, $DebtTableTable, DebtRow> {
+  $$DebtTableTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ProfileTableTable _profileIdTable(_$CentsyDatabase db) =>
+      db.profileTable.createAlias('debts__profile_id__profiles__id');
+
+  $$ProfileTableTableProcessedTableManager get profileId {
+    final $_column = $_itemColumn<String>('profile_id')!;
+
+    final manager = $$ProfileTableTableTableManager(
+      $_db,
+      $_db.profileTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_profileIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $AccountTableTable _accountIdTable(_$CentsyDatabase db) =>
+      db.accountTable.createAlias('debts__account_id__accounts__id');
+
+  $$AccountTableTableProcessedTableManager get accountId {
+    final $_column = $_itemColumn<String>('account_id')!;
+
+    final manager = $$AccountTableTableTableManager(
+      $_db,
+      $_db.accountTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_accountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$DebtTableTableFilterComposer
+    extends Composer<_$CentsyDatabase, $DebtTableTable> {
+  $$DebtTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DebtDirection, DebtDirection, String>
+  get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get counterparty => $composableBuilder(
+    column: $table.counterparty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get interestRateBps => $composableBuilder(
+    column: $table.interestRateBps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dueOn => $composableBuilder(
+    column: $table.dueOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ProfileTableTableFilterComposer get profileId {
+    final $$ProfileTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profileTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfileTableTableFilterComposer(
+            $db: $db,
+            $table: $db.profileTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountTableTableFilterComposer get accountId {
+    final $$AccountTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountTableTableFilterComposer(
+            $db: $db,
+            $table: $db.accountTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DebtTableTableOrderingComposer
+    extends Composer<_$CentsyDatabase, $DebtTableTable> {
+  $$DebtTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get counterparty => $composableBuilder(
+    column: $table.counterparty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get interestRateBps => $composableBuilder(
+    column: $table.interestRateBps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dueOn => $composableBuilder(
+    column: $table.dueOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ProfileTableTableOrderingComposer get profileId {
+    final $$ProfileTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profileTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfileTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.profileTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountTableTableOrderingComposer get accountId {
+    final $$AccountTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.accountTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DebtTableTableAnnotationComposer
+    extends Composer<_$CentsyDatabase, $DebtTableTable> {
+  $$DebtTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<DebtDirection, String> get direction =>
+      $composableBuilder(column: $table.direction, builder: (column) => column);
+
+  GeneratedColumn<String> get counterparty => $composableBuilder(
+    column: $table.counterparty,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get interestRateBps => $composableBuilder(
+    column: $table.interestRateBps,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get dueOn =>
+      $composableBuilder(column: $table.dueOn, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  $$ProfileTableTableAnnotationComposer get profileId {
+    final $$ProfileTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profileTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfileTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.profileTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountTableTableAnnotationComposer get accountId {
+    final $$AccountTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accountTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DebtTableTableTableManager
+    extends
+        RootTableManager<
+          _$CentsyDatabase,
+          $DebtTableTable,
+          DebtRow,
+          $$DebtTableTableFilterComposer,
+          $$DebtTableTableOrderingComposer,
+          $$DebtTableTableAnnotationComposer,
+          $$DebtTableTableCreateCompanionBuilder,
+          $$DebtTableTableUpdateCompanionBuilder,
+          (DebtRow, $$DebtTableTableReferences),
+          DebtRow,
+          PrefetchHooks Function({bool profileId, bool accountId})
+        > {
+  $$DebtTableTableTableManager(_$CentsyDatabase db, $DebtTableTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DebtTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DebtTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DebtTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<int?> serverVersion = const Value.absent(),
+                Value<String> profileId = const Value.absent(),
+                Value<String> accountId = const Value.absent(),
+                Value<DebtDirection> direction = const Value.absent(),
+                Value<String> counterparty = const Value.absent(),
+                Value<int?> interestRateBps = const Value.absent(),
+                Value<String?> dueOn = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DebtTableCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+                serverVersion: serverVersion,
+                profileId: profileId,
+                accountId: accountId,
+                direction: direction,
+                counterparty: counterparty,
+                interestRateBps: interestRateBps,
+                dueOn: dueOn,
+                notes: notes,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<int?> serverVersion = const Value.absent(),
+                required String profileId,
+                required String accountId,
+                required DebtDirection direction,
+                required String counterparty,
+                Value<int?> interestRateBps = const Value.absent(),
+                Value<String?> dueOn = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DebtTableCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+                serverVersion: serverVersion,
+                profileId: profileId,
+                accountId: accountId,
+                direction: direction,
+                counterparty: counterparty,
+                interestRateBps: interestRateBps,
+                dueOn: dueOn,
+                notes: notes,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$DebtTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({profileId = false, accountId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (profileId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.profileId,
+                                referencedTable: $$DebtTableTableReferences
+                                    ._profileIdTable(db),
+                                referencedColumn: $$DebtTableTableReferences
+                                    ._profileIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+                    if (accountId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.accountId,
+                                referencedTable: $$DebtTableTableReferences
+                                    ._accountIdTable(db),
+                                referencedColumn: $$DebtTableTableReferences
+                                    ._accountIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$DebtTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$CentsyDatabase,
+      $DebtTableTable,
+      DebtRow,
+      $$DebtTableTableFilterComposer,
+      $$DebtTableTableOrderingComposer,
+      $$DebtTableTableAnnotationComposer,
+      $$DebtTableTableCreateCompanionBuilder,
+      $$DebtTableTableUpdateCompanionBuilder,
+      (DebtRow, $$DebtTableTableReferences),
+      DebtRow,
+      PrefetchHooks Function({bool profileId, bool accountId})
+    >;
 typedef $$AppSettingTableTableCreateCompanionBuilder =
     AppSettingTableCompanion Function({
       required String key,
@@ -18773,6 +20348,8 @@ class $CentsyDatabaseManager {
       $$GoalTableTableTableManager(_db, _db.goalTable);
   $$GoalAllocationTableTableTableManager get goalAllocationTable =>
       $$GoalAllocationTableTableTableManager(_db, _db.goalAllocationTable);
+  $$DebtTableTableTableManager get debtTable =>
+      $$DebtTableTableTableManager(_db, _db.debtTable);
   $$AppSettingTableTableTableManager get appSettingTable =>
       $$AppSettingTableTableTableManager(_db, _db.appSettingTable);
 }

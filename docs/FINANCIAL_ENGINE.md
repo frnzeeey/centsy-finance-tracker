@@ -57,6 +57,7 @@ Why double-entry (ADR-004): transfers, card repayments, refunds, and opening bal
 | Grocery split ₱1,200 | expense | Cash −1,200 · Groceries +1,000 · Household +200 |
 | Lend ₱5,000 to Juan | transfer (debt_lend) | Cash −5,000 · Receivable:Juan +5,000 |
 | Juan repays ₱2,000 | transfer (debt_collect) | Cash +2,000 · Receivable:Juan −2,000 |
+| Juan repays ₱2,000 with ₱100 interest | debt_collect (`DebtCollectionDraft`) | Cash +2,100 · Receivable:Juan −2,000 · Interest income −100 |
 | Borrow ₱20,000 | transfer (debt_borrow) | BPI +20,000 · Loan −20,000 |
 | Loan payment ₱2,500 (₱500 interest) | expense (debt_repay) | BPI −2,500 · Loan +2,000 · Interest +500 |
 | Card annual fee | expense | Card −X · Bank Fees +X |
@@ -97,7 +98,7 @@ Consequences:
 | `budgetUtilization(line, period)` | Σ expense entries in the line's category subtree in period (net of refunds) ÷ limit. `BudgetCalculator` (engine). Lines never overlap, so a budget's total spent counts each posting once. Status: **over** only when spent > limit (exactly at the limit is not a problem), **near the limit** from 80 %, otherwise on track (`BudgetCalculator.statusOf`, also used by the design system's bars and rings). Spending in other currencies is reported per line, not converted, not counted against the limit |
 | `savingsProgress(goal)` | Linked account balance (all live postings, like its account card), or Σ live set-asides (see §8). `GoalCalculator` (engine): share saved in basis points, remaining (zero once reached), and with a target date the amount per month to get there: months from this month to the target month, both included, rounded **up** to the minor unit so it is never short. Overdue when the date has passed unreached |
 | `creditCardStatus(card)` | owed = −balance. Available credit = limit − owed. Statement balance = owed as of last statement date. Due date from `due_day` |
-| `debtBalance(debt)` | Balance of the debt's backing account (receivable or loan) |
+| `debtBalance(debt)` | Balance of the debt's backing account (receivable or loan). `DebtCalculator` (engine, M4.1a, ADR-037) over the account's live postings: lent or borrowed = its increases, repaid = its decreases, outstanding = the difference (negative = overpaid), interest = category postings of its repayment transactions (never part of what is owed). Share paid in basis points, rounded down and capped at 10000; days to the due date, overdue once past with something owed; `overpayment(outstanding, payment)` = the part of a payment beyond what is owed, for a warning before saving |
 | `monthlyReport(month)` | `ReportCalculator` (engine) over `cashFlow` of the month and the five before it (top-level categories). Per month: income, expenses, net. For the month: category shares in basis points (largest remainder, they add up to 10000; zero or negative categories get 0), each with last month's amount; savings rate (income − expenses) ÷ income in basis points (null without income); spending per day over the days so far (the whole month once over, none before it starts), rounded half away from zero. Other currencies listed, not converted. ADR-032 |
 | `transactionsCsv` | `CsvExportService` (app) writes rows with the engine's `CsvWriter`: one per category line of a single-account transaction (amount = − the category posting), one per account line otherwise (amount = the posting). So each account's rows sum to its balance. Plain amounts (`CsvWriter.amount`, no floating point), formula guard. ADR-033 |
 
@@ -121,6 +122,11 @@ On failure the app **does not auto-repair**. It reports the issue, blocks sync/u
 
 - **Savings goals**: a goal either (a) tracks a linked account's balance, or (b) tracks manual *allocations* (earmarks) that do not move money and do not touch the ledger. Mode (a) is recommended for accuracy. Mode (b) exists because many users save inside one bank account.
 - **Recurring** (implemented M3.6a, ADR-030): a template is one expense, income or transfer line plus a `RecurrenceRule` (daily, weekly on chosen weekdays, monthly on a day clamped to month end, yearly; every N; dates only, so daylight-saving changes cannot move an occurrence). Each occurrence has a deterministic ID `uuidv5(template_id, due_date)` and a unique `recurring_occurrence_key`; an existing row, live or deleted, is never written again, so generating twice, after a crash, or on two devices cannot duplicate. `RecurringCalculator` gives the occurrences due from the cursor (`next_due_on`) up to today, at most 100 per run. Automatic templates are recorded on app start/resume; the others stay **due** until the user records (optionally a different amount or date) or skips them. Nothing is stored as "pending" (balances would count it). New, re-scheduled and resumed templates start from today: past occurrences are never filled in.
+- **Debts** (implemented M4.1a, ADR-007, ADR-037): a debt is a receivable (owed to me) or loan (I owe) account plus a `debts` row (counterparty, optional yearly rate for reference, due date, notes).
+  - **Recording one:** lending or borrowing through an account is a transfer (`debt_lend` / `debt_borrow`). A debt from before Centsy is an opening balance on the debt's account: net worth changes, income and spending do not.
+  - **Repayments:** a repayment of a loan is `DebtRepaymentDraft` (interest = expense). A collection on a receivable is `DebtCollectionDraft` (interest = income). Interest is never part of what is owed.
+  - **Overpaying** flips the balance's sign. It is recorded as asked, with a warning first, and shown as overpaid.
+  - **Not done:** the rate is not used to compute interest (payoff projections are Pro).
 - **Reconciliation**: user enters statement date + statement balance. Centsy shows uncleared entries ≤ date. Completing marks the entries `reconciled` only when cleared total = statement balance, with any difference posted as an explicit adjustment the user approves.
 - **Budgets**: monthly by default. Limits are per category, and a parent category limit includes its children. Rollover (Pro) carries unused/overspent amounts into the next period as a computed figure. It is not a ledger entry.
 
@@ -144,7 +150,7 @@ UI / caller ──TransactionDraft──► LedgerService (app, one DB transacti
 
 | Piece | Location | Role |
 |---|---|---|
-| `TransactionDraft` (sealed) | `centsy_engine/lib/src/ledger/transaction_drafts.dart` | What the user asked for: Expense, Income, Refund, Transfer, OpeningBalance, Adjustment, DebtRepayment, FxTransfer |
+| `TransactionDraft` (sealed) | `centsy_engine/lib/src/ledger/transaction_drafts.dart` | What the user asked for: Expense, Income, Refund, Transfer, OpeningBalance, Adjustment, DebtRepayment, DebtCollection (M4.1a), FxTransfer |
 | `JournalBuilder` | `.../journal_builder.dart` | The only place posting signs are decided. Implements every row of §3 |
 | `JournalEntry` | `.../journal_entry.dart` | Its constructor rejects unbalanced, zero, < 2 postings and over-long text. **No unbalanced instance can exist** |
 | `LedgerRepository` | `lib/features/ledger/data/` | The only writer of `transactions`/`ledger_entries`. Accepts `JournalEntry` only. Re-checks L1 in SQL before commit |
@@ -153,7 +159,7 @@ UI / caller ──TransactionDraft──► LedgerService (app, one DB transacti
 Rules as implemented:
 - **Drafts use display amounts.** Spending, earning and moving money are positive numbers. For liabilities, opening balances and adjustments mean "amount owed" (`AccountRef.toLedger` negates). Users never see ledger signs.
 - **Transfer labels are inferred**, never chosen: to a receivable → `debt_lend`; from a receivable → `debt_collect`; from a loan → `debt_borrow`; to a loan → `debt_repay`; asset → credit card → `card_payment`; everything else (including card → card) → `transfer`.
-- **Validation** (`LedgerViolation`): wrong category kind, system category chosen by a user, duplicate category in a split, currency mismatch, same-account transfer, cross-currency transfer (use FX), interest without a category, repayment to an asset, other-profile or deleted references, refund pointing anywhere but a live expense (or to itself), text limits.
+- **Validation** (`LedgerViolation`): wrong category kind, system category chosen by a user, duplicate category in a split, currency mismatch, same-account transfer, cross-currency transfer (use FX), interest without a category (or a category without an amount), repayment to an asset, collection from anything but a receivable (M4.1a; its interest must be an income category), other-profile or deleted references, refund pointing anywhere but a live expense (or to itself), text limits.
 - **Edits** replace all postings atomically and bump `version`. Postings come back `uncleared`. **Transactions with reconciled postings cannot be edited or deleted** (`reconciledLocked`) until the reconciliation unlock flow exists (M4.3).
 - **Delete** is soft and undoable (`restore`). Deleting an already-deleted transaction is an error; restoring a live one is a no-op.
 - **Clock safety:** `updated_at` is `max(now, previous)`, so a device clock going backwards cannot violate the CHECK or reorder edits.

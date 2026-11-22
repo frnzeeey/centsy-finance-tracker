@@ -66,6 +66,7 @@ final class JournalBuilder {
         type: TransactionType.adjustment,
       ),
       final DebtRepaymentDraft d => _debtRepayment(d, r),
+      final DebtCollectionDraft d => _debtCollection(d, r),
       final FxTransferDraft d => _fx(d, r),
     };
   }
@@ -208,6 +209,53 @@ final class JournalBuilder {
       Posting.account(from.id, -(d.principal + interest)),
       Posting.account(debt.id, d.principal),
       Posting.category(interestCategoryId, interest),
+    ]);
+  }
+
+  // Juan repays ₱2,000 plus ₱100 interest: Cash +2,100 · Receivable −2,000
+  // · Interest income −100.
+  JournalEntry _debtCollection(DebtCollectionDraft d, _Resolver r) {
+    final debt = r.account(d.debtAccountId);
+    final to = r.account(d.toAccountId);
+    if (to.id == debt.id) {
+      throw const LedgerValidationException(LedgerViolation.sameAccount);
+    }
+    if (debt.kind != AccountKind.receivable) {
+      throw const LedgerValidationException(
+        LedgerViolation.accountClassNotAllowed,
+        'collection source must be a receivable',
+      );
+    }
+    if (to.currency != debt.currency) {
+      throw const LedgerValidationException(
+        LedgerViolation.wrongCurrencyPairing,
+      );
+    }
+    _positive(d.principal);
+    _sameCurrency(d.principal, debt);
+
+    final hasInterest = d.interest != null || d.interestCategoryId != null;
+    if (!hasInterest) {
+      return _entry(d, TransactionType.debtCollect, [
+        Posting.account(debt.id, -d.principal),
+        Posting.account(to.id, d.principal),
+      ]);
+    }
+    final interest = d.interest;
+    final interestCategoryId = d.interestCategoryId;
+    if (interest == null || interestCategoryId == null) {
+      throw const LedgerValidationException(
+        LedgerViolation.missingReference,
+        'interest needs both an amount and a category',
+      );
+    }
+    r.userCategory(interestCategoryId, CategoryKind.income);
+    _positive(interest);
+    _sameCurrency(interest, debt);
+    return _entry(d, TransactionType.debtCollect, [
+      Posting.account(debt.id, -d.principal),
+      Posting.account(to.id, d.principal + interest),
+      Posting.category(interestCategoryId, -interest),
     ]);
   }
 

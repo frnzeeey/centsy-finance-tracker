@@ -190,6 +190,34 @@ void main() {
       [a('bpi', php(-200000)), a('loan', php(200000))],
     ),
     (
+      'Juan repays ₱2,000 with ₱100 interest',
+      DebtCollectionDraft(
+        debtAccountId: 'juan',
+        toAccountId: 'cash',
+        principal: php(200000),
+        interestCategoryId: 'rewards',
+        interest: php(10000),
+        occurredOn: day,
+      ),
+      TransactionType.debtCollect,
+      [
+        a('juan', php(-200000)),
+        a('cash', php(210000)),
+        c('rewards', php(-10000)),
+      ],
+    ),
+    (
+      'Juan repays ₱2,000 (collection, no interest)',
+      DebtCollectionDraft(
+        debtAccountId: 'juan',
+        toAccountId: 'cash',
+        principal: php(200000),
+        occurredOn: day,
+      ),
+      TransactionType.debtCollect,
+      [a('juan', php(-200000)), a('cash', php(200000))],
+    ),
+    (
       'Card annual fee',
       ExpenseDraft(
         accountId: 'card',
@@ -511,6 +539,102 @@ void main() {
           occurredOn: day,
         ),
         LedgerViolation.wrongCurrencyPairing,
+      ),
+      (
+        'collect from a non-receivable',
+        DebtCollectionDraft(
+          debtAccountId: 'loan',
+          toAccountId: 'cash',
+          principal: php(1),
+          occurredOn: day,
+        ),
+        LedgerViolation.accountClassNotAllowed,
+      ),
+      (
+        'collect into the receivable itself',
+        DebtCollectionDraft(
+          debtAccountId: 'juan',
+          toAccountId: 'juan',
+          principal: php(1),
+          occurredOn: day,
+        ),
+        LedgerViolation.sameAccount,
+      ),
+      (
+        'collect interest without category',
+        DebtCollectionDraft(
+          debtAccountId: 'juan',
+          toAccountId: 'cash',
+          principal: php(1),
+          interest: php(1),
+          occurredOn: day,
+        ),
+        LedgerViolation.missingReference,
+      ),
+      (
+        'collect interest category without amount',
+        DebtCollectionDraft(
+          debtAccountId: 'juan',
+          toAccountId: 'cash',
+          principal: php(1),
+          interestCategoryId: 'rewards',
+          occurredOn: day,
+        ),
+        LedgerViolation.missingReference,
+      ),
+      (
+        'collect interest with expense category',
+        DebtCollectionDraft(
+          debtAccountId: 'juan',
+          toAccountId: 'cash',
+          principal: php(1),
+          interest: php(1),
+          interestCategoryId: 'interest',
+          occurredOn: day,
+        ),
+        LedgerViolation.wrongCategoryKind,
+      ),
+      (
+        'collect zero interest',
+        DebtCollectionDraft(
+          debtAccountId: 'juan',
+          toAccountId: 'cash',
+          principal: php(1),
+          interest: php(0),
+          interestCategoryId: 'rewards',
+          occurredOn: day,
+        ),
+        LedgerViolation.zeroAmount,
+      ),
+      (
+        'collect zero principal',
+        DebtCollectionDraft(
+          debtAccountId: 'juan',
+          toAccountId: 'cash',
+          principal: php(0),
+          occurredOn: day,
+        ),
+        LedgerViolation.zeroAmount,
+      ),
+      (
+        'collect across currencies',
+        DebtCollectionDraft(
+          debtAccountId: 'juan',
+          toAccountId: 'usd',
+          principal: php(1),
+          occurredOn: day,
+        ),
+        LedgerViolation.wrongCurrencyPairing,
+      ),
+      (
+        'collect principal in another currency',
+        DebtCollectionDraft(
+          debtAccountId: 'juan',
+          toAccountId: 'cash',
+          principal: usd(1),
+          occurredOn: day,
+        ),
+        LedgerViolation.currencyMismatch,
       ),
       (
         'fx same currency',

@@ -5,6 +5,8 @@ import 'package:centsy_finance_tracker/features/accounts/application/account_ser
 import 'package:centsy_finance_tracker/features/accounts/data/account_repository.dart';
 import 'package:centsy_finance_tracker/features/budgets/application/budget_progress_service.dart';
 import 'package:centsy_finance_tracker/features/budgets/data/budget_repository.dart';
+import 'package:centsy_finance_tracker/features/debts/application/debt_service.dart';
+import 'package:centsy_finance_tracker/features/debts/data/debt_repository.dart';
 import 'package:centsy_finance_tracker/features/goals/data/goal_repository.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/financial_summary_service.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
@@ -55,6 +57,8 @@ class LedgerHarness {
   late final goals = GoalRepository(db, clock: clock, ids: ids);
   late final recurring = RecurringRepository(db, repo, clock: clock, ids: ids);
   late final recurringService = RecurringService(recurring, service, repo);
+  late final debts = DebtRepository(db, clock: clock, ids: ids);
+  late final debtService = DebtService(debts, accountsRepo, service, repo);
 
   late final String profile;
   final acct = <String, String>{};
