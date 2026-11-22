@@ -26,7 +26,7 @@ $pct = [math]::Round(100 * $lh / $lf, 1)
 Write-Host "Engine coverage: $pct% ($lh/$lf lines)"
 if ($pct -lt 95) { Write-Host 'FAILED: engine coverage below 95%' -ForegroundColor Red; exit 1 }
 
-Invoke-Step 'test (app) + coverage' { flutter test --coverage }
+Invoke-Step 'test (app) + coverage' { flutter test --coverage --exclude-tags benchmark }
 
 # App line coverage must stay >= 85%: lib/ only, excluding generated code
 # (*.g.dart and Drift's generated migration steps, *.steps.dart),
@@ -42,6 +42,9 @@ if ($lf -eq 0) { Write-Host 'FAILED: no app coverage data' -ForegroundColor Red;
 $pct = [math]::Round(100 * $lh / $lf, 1)
 Write-Host "App coverage: $pct% ($lh/$lf lines)"
 if ($pct -lt 85) { Write-Host 'FAILED: app coverage below 85%' -ForegroundColor Red; exit 1 }
+
+# Timed tests run alone, so other tests sharing the CPU can't skew them.
+Invoke-Step 'benchmarks (app, alone)' { flutter test --tags benchmark --concurrency=1 }
 
 # The engine must never use floating point for money.
 $hits = Get-ChildItem packages/centsy_engine/lib -Recurse -Filter *.dart |

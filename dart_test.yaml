@@ -1,0 +1,6 @@
+# Test tags (package:test). `golden`: golden image comparisons.
+# `benchmark`: wall-clock timings; tool/check.ps1 runs them alone, after
+# the parallel suite, so other tests sharing the CPU can't skew them.
+tags:
+  golden:
+  benchmark:

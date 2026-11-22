@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-22
-**Current phase:** Phase 4. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2a:** credit card statements and payment reminders as data (schema v6); the screens are M4.2b.
+**Current phase:** Phase 4. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b).
 
 ## Completed
 
@@ -772,7 +772,7 @@ Verified 2026-11-22. **M4.1 complete.**
 - Gate: engine 305 + app 793 tests; app coverage 94.8%. One full gate run before the final one had a single failure that did not repeat; its name was not captured.
 
 ### M4.2a — Credit card statements and payment reminders: schema v6, engine, data ✅
-Verified 2026-11-22. Not on screen yet (M4.2b); reminders work already, but a card's reminder can't be set in the app yet.
+Verified 2026-11-22. On screen in M4.2b.
 - **Engine: `CardCalculator`** (ADR-038, FINANCIAL_ENGINE §6 `creditCardStatus`):
   - statement dates (last on or before today, next after it);
   - a statement's due date (the first due day after it), and the next due day for cards without a statement;
@@ -782,7 +782,7 @@ Verified 2026-11-22. Not on screen yet (M4.2b); reminders work already, but a ca
 - **Data:**
   - `ActivityQueryRepository.cardStatus` reads a card's statement from its live postings: owed at the end of the statement day and credits after it, in one index-only read.
   - `cardStatusesProvider`: every card's status today, live.
-  - `AccountRepository.create` / `update` and `AccountService.create` take `dueReminderDays`, refused on other accounts and outside 0–30. The account form keeps the stored value until M4.2b adds the picker.
+  - `AccountRepository.create` / `update` and `AccountService.create` take `dueReminderDays`, refused on other accounts and outside 0–30.
 - **Reminders:**
   - `cardRemindersFor`: one reminder per card with a reminder set and something due, at 9:00, `dueReminderDays` before the due date. It says what is due: "₱8,800.00 statement balance due tomorrow", "₱5,600.00 left to pay, due on Wed, Nov 25", or "₱4,500.00 owed, due today".
   - The runner plans card and recurring reminders together and replans on any card or ledger change.
@@ -798,8 +798,29 @@ Verified 2026-11-22. Not on screen yet (M4.2b); reminders work already, but a ca
   - The Settings goldens were regenerated for the new switch wording.
 - Gate: engine 328 + app 811 tests (2 skipped, as before); engine coverage 99.6%, app coverage 94.9%. All checks passed.
 
+### M4.2b — Credit cards on screen ✅
+Verified 2026-11-22. **M4.2 complete.**
+- **Card page** (`/accounts/<card id>`), in the tinted header under "Amount owed":
+  - **Credit:** the used bar, "Available credit" (in the error colour when negative) and "Credit limit"; "Over the limit by ₱…" when over.
+  - **Statement:** "Statement balance" and "Left to pay" (error colour when overdue).
+  - **Payment line:** "Payment due Nov 25 (in 4 days)", "Paid in full", "Nothing to pay" or "Payment overdue: was due Nov 25". It is statement-aware; a card without a statement shows the next due day, as before.
+  - **Caption:** "Statement of Nov 5 · next on Dec 5", or "First statement on Dec 5".
+  - Shown for every card with a statement or a limit; figures come from `cardStatusesProvider`.
+- **Pay** (any liability, previously a prototype notice) opens Add as a transfer to the account (`payIntoLocation`: `/add?kind=transfer&to=…&amount=…&currency=…`). For a card, what is due is filled in. Saving records a card payment, and the page updates to "Paid in full". The asset accounts' **Transfer** button is still a prototype notice: Add can't preselect the "From" account yet.
+- **Account form** (cards, new and edit):
+  - "Statement day (optional)", with what it is for, and "Payment due day (optional)". Both offer "None", and days 29–31 say "(or the last day)".
+  - "Payment reminder" (Off, on the due date, 1, 2, 3 or 7 days before), enabled once there is a due day. Clearing the due day turns the reminder off.
+  - The line under it says what will happen, including when reminders are off in Settings.
+  - Setting a new reminder asks for notification permission (Android 13+). If it is refused, the save toast says how to allow it.
+- `card_view_model.dart`: `cardPaymentText`, `cardStatementCaption`, `cardPayAmount`.
+- **Tests:**
+  - `card_screens_test.dart` (9): the wording rules, the pay location (including bad query values), the card page's figures, Pay → a saved card payment → "Paid in full", editing the statement day and reminder (permission asked once), a new card with all three, and clearing the due day.
+  - Goldens `cards_golden_test.dart` (4): card page on a phone (light), 360 dp (dark) and desktop, and the card form.
+  - Seed `test/support/sample_cards.dart`: Metrobank Visa, ₱8,800 statement, ₱5,800 left, due Nov 25.
+- Gate: engine 328 + app 823 tests (2 skipped, as before); engine coverage 99.6%, app coverage 95.0%. All checks passed. The dashboard benchmark (PRD §7, 150 ms) failed twice inside the parallel run (164 ms, 159 ms; 91–95 ms alone), so timed tests are now tagged `benchmark` and the gate runs them alone afterwards, with the same limit (49 ms there). See TESTING_STRATEGY §8.
+
 ## In progress
-- Nothing. Next up: M4.2b (card screens: statement and due date on the card page, statement day and reminder in the form, Pay with the amount due).
+- Nothing. Next up: M4.3 (reconciliation).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

@@ -186,27 +186,35 @@ void main() {
     }
   });
 
-  test('PRODUCT_REQUIREMENTS §7: dashboard in < 150 ms at 50,000 '
-      'transactions (host)', () async {
-    final db = emptyDatabase();
-    addTearDown(db.close);
-    await seedLargeLedger(db);
-    await SettingsRepository(
-      db,
-      clock: const SystemClock(),
-    ).write(SettingKeys.onboardingComplete, 'true');
-    final container = ProviderContainer(overrides: appOverrides(db));
-    addTearDown(container.dispose);
-    await container.read(sessionProvider.future);
-    // Cold: every query the dashboard needs, from nothing.
-    final cold = Stopwatch()..start();
-    final vm = await container
-        .listen(dashboardLiveProvider.future, (_, _) {})
-        .read();
-    cold.stop();
-    // ignore: avoid_print
-    print('BENCH dashboard cold at 50k: ${cold.elapsedMilliseconds} ms');
-    expect(vm.recent, hasLength(recentCount));
-    expect(cold.elapsed, lessThan(const Duration(milliseconds: 150)));
-  }, timeout: const Timeout(Duration(minutes: 5)));
+  // Timed: tagged `benchmark` so the gate runs it alone, after the
+  // parallel suite (tool/check.ps1); sharing the CPU with other tests
+  // measured load, not the dashboard.
+  test(
+    'PRODUCT_REQUIREMENTS §7: dashboard in < 150 ms at 50,000 '
+    'transactions (host)',
+    () async {
+      final db = emptyDatabase();
+      addTearDown(db.close);
+      await seedLargeLedger(db);
+      await SettingsRepository(
+        db,
+        clock: const SystemClock(),
+      ).write(SettingKeys.onboardingComplete, 'true');
+      final container = ProviderContainer(overrides: appOverrides(db));
+      addTearDown(container.dispose);
+      await container.read(sessionProvider.future);
+      // Cold: every query the dashboard needs, from nothing.
+      final cold = Stopwatch()..start();
+      final vm = await container
+          .listen(dashboardLiveProvider.future, (_, _) {})
+          .read();
+      cold.stop();
+      // ignore: avoid_print
+      print('BENCH dashboard cold at 50k: ${cold.elapsedMilliseconds} ms');
+      expect(vm.recent, hasLength(recentCount));
+      expect(cold.elapsed, lessThan(const Duration(milliseconds: 150)));
+    },
+    timeout: const Timeout(Duration(minutes: 5)),
+    tags: ['benchmark'],
+  );
 }

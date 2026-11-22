@@ -46,7 +46,7 @@ Persistent left sidebar (collapsible to rail at 840–1024):
 
 - **Dashboard**: multi-column grid (net worth, available, cash flow chart, budgets, upcoming, recent).
 - **Transactions**: data table with sortable columns, multi-select, inline filters (date, account, category, amount range, type, text), and a **detail pane** on the right (master–detail) instead of navigating away.
-- **Accounts**: list + detail with register view (running balance) and a **Reconcile** mode.
+- **Accounts**: list + detail with register view (running balance) and a **Reconcile** mode. A credit card's detail adds its credit (available, limit, used bar), its last statement ("Statement balance", "Left to pay"), the payment line ("Payment due Nov 25 (in 4 days)", "Paid in full", or "Payment overdue: was due …" in the error colour) and "Statement of Nov 5 · next on Dec 5" (M4.2b). **Pay** on any liability opens Add as a transfer to it, with what is due filled in for a card.
 - Keyboard: `Ctrl+N` new, `Ctrl+F` search, `Ctrl+1…8` sections, `Del` delete (with undo), `Enter` open, `Esc` close pane. Full focus traversal.
 - Mouse: hover reveals row actions, right-click context menu.
 - Medium width (600–1024): nav rail + single pane.

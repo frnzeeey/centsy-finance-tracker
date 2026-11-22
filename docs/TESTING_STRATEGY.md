@@ -54,3 +54,5 @@ Android and Windows each run the integration suite. Windows-specific: window res
 ## 8. Coverage targets
 
 Engine ≥ 95% lines (100% of posting builders), **enforced by `tool/check.ps1`** since M2.3 (currently 99.3%; `journal_builder.dart` 100%). Data layer ≥ 85%, **enforced by the gate** since M2.5 (lib/ excluding generated code, the Drift table DSL and main.dart; currently 95.6%). UI: goldens for every core component + key screens.
+
+**Timed tests** (wall-clock limits such as PRD §7's dashboard in < 150 ms at 50,000 transactions) are tagged `benchmark` (`dart_test.yaml`). The gate leaves them out of the parallel run and runs them alone afterwards (`flutter test --tags benchmark --concurrency=1`), with the same limits: inside the parallel run they measured CPU contention, not the code (M4.2b: 159–164 ms in the suite, 91–95 ms alone).

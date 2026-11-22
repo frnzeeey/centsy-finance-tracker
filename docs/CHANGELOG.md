@@ -5,6 +5,12 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-22 M4.2b: **Credit cards on screen.**
+  - **A card's page** shows available credit against the limit, and whether you are over it. It also shows the last statement's balance and what is left to pay of it, and when payment is due ("Payment due Nov 25 (in 4 days)", "Paid in full", or overdue in red), with the next statement date.
+  - **Pay** opens a transfer to the card with what is due already filled in. Pay on a loan works too.
+  - **The card form** sets the statement day, the payment due day and a payment reminder (on the due date, or 1, 2, 3 or 7 days before).
+  - The quality gate now runs timed tests (the dashboard's 150 ms limit) on their own, after the other tests, so a busy CPU can't fail them.
+  - **M4.2 complete.**
 - 2026-11-22 M4.2a: credit card statements and payment reminders, as services. The card screens follow in M4.2b.
   - **Statements:** with a statement day set, Centsy works out the statement balance (owed when the last statement closed) and what is left to pay of it after payments and refunds. It also gives the payment due date, available credit (negative when over the limit) and the share of the limit used. New purchases go on the next statement. Statement and due days past a month's end fall on its last day, including Feb 29. All of it comes from the ledger, never stored (ADR-038).
   - **Payment reminders:** schema v6 adds an optional reminder per card (days before the due date). It is additive, backed up first, and tested to keep every earlier row. Reminders are planned with the recurring ones and say what is still due, for example "₱5,600.00 left to pay, due tomorrow". A card paid in full gets none. Tapping one opens the card.

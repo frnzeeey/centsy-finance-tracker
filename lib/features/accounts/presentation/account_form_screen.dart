@@ -6,8 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
+import '../../app_lock/application/app_lock.dart';
 import '../../debts/presentation/debt_form_screen.dart' show newDebtPath;
 import '../../ledger/data/activity_query_repository.dart';
+import '../../recurring/application/reminders.dart';
+import '../../settings/application/preferences.dart';
 import '../../shared/presentation/account_style.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/widgets.dart' show PageBody;
@@ -94,7 +97,11 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
   );
   Money? _opening;
   late Money? _creditLimit = _existing?.creditLimit;
+  late int? _statementDay = _existing?.row.statementDay;
   late int? _dueDay = _existing?.row.dueDay;
+
+  /// Days before the due date to remind; null: off.
+  late int? _reminder = _existing?.row.dueReminderDays;
   String? _nameError;
   var _saving = false;
 
@@ -120,7 +127,9 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
     if (!_nameEdited) _name.text = accountKindLabel(k);
     if (k != AccountKind.creditCard) {
       _creditLimit = null;
+      _statementDay = null;
       _dueDay = null;
+      _reminder = null;
     }
   });
 
@@ -136,6 +145,19 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
     });
     final profile = ref.read(profileIdProvider);
     final isCard = _kind == AccountKind.creditCard;
+    // A reminder needs a due day.
+    final reminder = isCard && _dueDay != null ? _reminder : null;
+    // Asked when a reminder is set, where it makes sense to the user.
+    final blocked =
+        reminder != null &&
+        _reminder != _existing?.row.dueReminderDays &&
+        (ref.read(preferencesProvider).value?.remindersOn ?? true) &&
+        !await ref
+            .read(appLockProvider.notifier)
+            .whileOwnDialog(
+              ref.read(reminderSchedulerProvider).requestPermission,
+            );
+    if (!mounted) return;
     try {
       if (_isEdit) {
         await ref
@@ -148,9 +170,9 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
               isSpendable: _existing.row.isSpendable,
               includeInNetWorth: _existing.row.includeInNetWorth,
               creditLimit: isCard ? _creditLimit : null,
-              statementDay: isCard ? _existing.row.statementDay : null,
+              statementDay: isCard ? _statementDay : null,
               dueDay: isCard ? _dueDay : null,
-              dueReminderDays: isCard ? _existing.row.dueReminderDays : null,
+              dueReminderDays: reminder,
             );
       } else {
         await ref
@@ -164,13 +186,20 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
               openingBalance: _opening,
               institution: _institution.text,
               creditLimit: isCard ? _creditLimit : null,
+              statementDay: isCard ? _statementDay : null,
               dueDay: isCard ? _dueDay : null,
+              dueReminderDays: reminder,
             );
       }
       if (!mounted) return;
       showToast(
         context,
-        _isEdit ? '$name saved' : '$name added',
+        [
+          _isEdit ? '$name saved' : '$name added',
+          if (blocked)
+            "Reminders won't show until you allow notifications for "
+                'Centsy in system settings',
+        ].join('. '),
         tone: ToastTone.success,
       );
       context.pop();
@@ -180,7 +209,7 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
       showToast(context, switch (e.violation) {
         AccountViolation.invalidName => 'Names can be up to 100 characters.',
         AccountViolation.invalidCardDetails =>
-          'Check the credit limit and due day.',
+          'Check the credit limit, statement day and due day.',
         AccountViolation.notFound => 'This account no longer exists.',
         AccountViolation.inUse => 'This account is in use.',
       }, tone: ToastTone.problem);
@@ -315,15 +344,71 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
                         onChanged: (m) => _creditLimit = m,
                       ),
                       const SizedBox(height: Space.lg),
-                      DropdownMenu<int>(
-                        expandedInsets: EdgeInsets.zero,
-                        label: const Text('Payment due day (optional)'),
-                        initialSelection: _dueDay,
+                      _DayMenu(
+                        key: const ValueKey('statementDay'),
+                        label: 'Statement day (optional)',
+                        value: _statementDay,
+                        onSelected: (d) => setState(() => _statementDay = d),
+                      ),
+                      const SizedBox(height: Space.xs),
+                      Text(
+                        'The day your bank closes each statement. Centsy '
+                        'then shows the statement balance and what is left '
+                        'to pay of it.',
+                        style: t.bodySmall,
+                      ),
+                      const SizedBox(height: Space.lg),
+                      _DayMenu(
+                        key: const ValueKey('dueDay'),
+                        label: 'Payment due day (optional)',
+                        value: _dueDay,
                         onSelected: (d) => setState(() => _dueDay = d),
+                      ),
+                      const SizedBox(height: Space.lg),
+                      DropdownMenu<int>(
+                        key: const ValueKey('cardReminder'),
+                        enabled: _dueDay != null,
+                        expandedInsets: EdgeInsets.zero,
+                        label: const Text('Payment reminder'),
+                        // -1 stands for "Off" (no label is shown for null).
+                        initialSelection: _dueDay == null
+                            ? -1
+                            : _reminder ?? -1,
+                        onSelected: (d) => setState(
+                          () => _reminder = d == null || d < 0 ? null : d,
+                        ),
                         dropdownMenuEntries: [
-                          for (var d = 1; d <= 31; d++)
-                            DropdownMenuEntry(value: d, label: 'Day $d'),
+                          for (final d in [
+                            -1,
+                            ...reminderChoices,
+                            // A stored value the menu doesn't offer stays.
+                            if (_existing?.row.dueReminderDays
+                                case final stored?
+                                when !reminderChoices.contains(stored))
+                              stored,
+                          ])
+                            DropdownMenuEntry(
+                              value: d,
+                              label: reminderLabel(d < 0 ? null : d),
+                            ),
                         ],
+                      ),
+                      const SizedBox(height: Space.xs),
+                      Text(
+                        _dueDay == null
+                            ? 'Set a due day to get a reminder.'
+                            : _reminder == null
+                            ? 'No reminder.'
+                            : (ref
+                                      .watch(preferencesProvider)
+                                      .value
+                                      ?.remindersOn ??
+                                  true)
+                            ? 'A notification at 9:00 AM that day, while '
+                                  'something is still due.'
+                            : 'Reminders are turned off in Settings, so '
+                                  'none will show until you turn them on.',
+                        style: t.bodySmall?.copyWith(color: c.textSecondary),
                       ),
                     ],
                   ],
@@ -366,6 +451,37 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
       ),
     );
   }
+}
+
+/// A day of the month (1–31), or none.
+class _DayMenu extends StatelessWidget {
+  const _DayMenu({
+    required this.label,
+    required this.value,
+    required this.onSelected,
+    super.key,
+  });
+
+  final String label;
+  final int? value;
+  final ValueChanged<int?> onSelected;
+
+  @override
+  Widget build(BuildContext context) => DropdownMenu<int>(
+    expandedInsets: EdgeInsets.zero,
+    label: Text(label),
+    // 0 stands for "None" (no label is shown for null).
+    initialSelection: value ?? 0,
+    onSelected: (d) => onSelected(d == null || d == 0 ? null : d),
+    dropdownMenuEntries: [
+      const DropdownMenuEntry(value: 0, label: 'None'),
+      for (var d = 1; d <= 31; d++)
+        DropdownMenuEntry(
+          value: d,
+          label: d >= 29 ? 'Day $d (or the last day)' : 'Day $d',
+        ),
+    ],
+  );
 }
 
 /// Points loans and money owed to you to debts, which track the person,

@@ -163,6 +163,8 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
         fullscreenDialog: true,
         child: AddTransactionScreen(
           initialKind: addKindFromQuery(state.uri.queryParameters['kind']),
+          initialToAccountId: state.uri.queryParameters['to'],
+          initialAmount: amountFromQuery(state.uri.queryParameters),
         ),
       ),
     ),

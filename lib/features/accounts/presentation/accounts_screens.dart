@@ -12,6 +12,9 @@ import '../../shared/presentation/account_style.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/view_models.dart';
 import '../../shared/presentation/widgets.dart';
+import '../../transactions/presentation/add_transaction_screen.dart'
+    show payIntoLocation;
+import 'card_view_model.dart';
 
 /// Accounts grouped into what you have and what you owe, each account a
 /// wallet card. Groups sit side by side on wide windows.
@@ -375,8 +378,12 @@ class _AccountDetail extends ConsumerWidget {
     final a = vm.account;
     final theme = Theme.of(context);
     final c = context.centsy;
-    final today = ref.watch(todayProvider);
     final tint = accountKindTint(c, a.kind);
+    // A card's statement, due date and credit (M4.2b); null while it
+    // loads, or for other accounts.
+    final card = a.kind == AccountKind.creditCard
+        ? (ref.watch(cardStatusesProvider).value?[a.id])
+        : null;
 
     // Tinted like the account's wallet card; actions stay outside it on
     // the plain background.
@@ -409,9 +416,10 @@ class _AccountDetail extends ConsumerWidget {
             style: theme.textTheme.labelLarge,
           ),
           MoneyText(a.balance, size: MoneySize.display),
-          if (a.creditLimit != null) ...[
+          if (a.kind == AccountKind.creditCard &&
+              (card != null || a.creditLimit != null)) ...[
             const SizedBox(height: Space.lg),
-            _CreditCardSummary(account: a, today: today),
+            _CreditCardSummary(account: a, status: card),
           ],
         ],
       ),
@@ -427,7 +435,11 @@ class _AccountDetail extends ConsumerWidget {
           label: const Text('Add'),
         ),
         OutlinedButton.icon(
-          onPressed: () => showPrototypeNotice(context, 'Transfers'),
+          onPressed: a.isLiability
+              ? () => context.push(
+                  payIntoLocation(a.id, amount: cardPayAmount(card)),
+                )
+              : () => showPrototypeNotice(context, 'Transfers'),
           icon: const Icon(Symbols.swap_horiz_rounded),
           label: Text(a.isLiability ? 'Pay' : 'Transfer'),
         ),
@@ -545,47 +557,94 @@ class _AccountDetail extends ConsumerWidget {
   }
 }
 
+/// A credit card's credit, statement and payment (M4.2b, ADR-038):
+/// available credit against the limit, the last statement and what is left
+/// to pay of it, and when it is due. [status] is null while it loads.
 class _CreditCardSummary extends StatelessWidget {
-  const _CreditCardSummary({required this.account, required this.today});
+  const _CreditCardSummary({required this.account, required this.status});
 
   final AccountSummary account;
-  final CalendarDate today;
+  final CardStatus? status;
 
   @override
   Widget build(BuildContext context) {
-    final limit = account.creditLimit!;
-    final available = limit - account.balance;
-    final used = budgetPercent(account.balance, limit) ?? 0;
     final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    final s = status;
+    final limit = account.creditLimit;
+    final used = limit == null
+        ? null
+        : s?.usedBasisPoints == null
+        ? budgetPercent(account.balance, limit) ?? 0
+        : s!.usedBasisPoints! ~/ 100;
+    final available =
+        s?.availableCredit ?? (limit == null ? null : limit - account.balance);
+    final over = s?.overLimit;
+    final statement = s?.statement;
+    final payment = s == null ? null : cardPaymentText(s);
+    final caption = s == null ? null : cardStatementCaption(s);
+    final overdue = s?.overdue ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          label: 'Credit used: $used percent of limit',
-          excludeSemantics: true,
-          child: ClipRRect(
-            borderRadius: Radii.smAll,
-            child: LinearProgressIndicator(
-              value: (used.clamp(0, 100)) / 100,
-              minHeight: 8,
-              color: used >= 80 ? c.warning : c.primary,
-              backgroundColor: c.surface,
+        if (limit != null && used != null && available != null) ...[
+          Semantics(
+            label: 'Credit used: $used percent of limit',
+            excludeSemantics: true,
+            child: ClipRRect(
+              borderRadius: Radii.smAll,
+              child: LinearProgressIndicator(
+                value: (used.clamp(0, 100)) / 100,
+                minHeight: 8,
+                color: used >= 80 ? c.warning : c.primary,
+                backgroundColor: c.surface,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: Space.md),
-        StatGroup(
-          items: [
-            StatItem('Available credit', available),
-            StatItem('Credit limit', limit, role: MoneyRole.muted),
+          const SizedBox(height: Space.md),
+          StatGroup(
+            items: [
+              StatItem(
+                'Available credit',
+                available,
+                role: available.isNegative
+                    ? MoneyRole.problem
+                    : MoneyRole.balance,
+              ),
+              StatItem('Credit limit', limit, role: MoneyRole.muted),
+            ],
+          ),
+          if (over != null) ...[
+            const SizedBox(height: Space.xs),
+            Text(
+              'Over the limit by ${MoneyFormatter().format(over)}',
+              style: t.bodyMedium?.copyWith(color: c.error),
+            ),
           ],
-        ),
-        if (account.dueOn != null) ...[
+        ],
+        if (statement != null) ...[
+          if (limit != null) const SizedBox(height: Space.lg),
+          StatGroup(
+            items: [
+              StatItem('Statement balance', statement.balance),
+              StatItem(
+                'Left to pay',
+                statement.remaining,
+                role: overdue ? MoneyRole.problem : MoneyRole.balance,
+              ),
+            ],
+          ),
+        ],
+        if (payment != null) ...[
           const SizedBox(height: Space.md),
           Text(
-            'Payment due ${shortDate(account.dueOn!)} (${relativeDays(account.dueOn!, today)})',
-            style: Theme.of(context).textTheme.bodyMedium,
+            payment,
+            style: t.bodyMedium?.copyWith(color: overdue ? c.error : null),
           ),
+        ],
+        if (caption != null) ...[
+          const SizedBox(height: Space.xs),
+          Text(caption, style: t.bodySmall?.copyWith(color: c.textSecondary)),
         ],
       ],
     );

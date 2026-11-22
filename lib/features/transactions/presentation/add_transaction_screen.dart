@@ -29,6 +29,33 @@ TxKind addKindFromQuery(String? value) => switch (value) {
   _ => TxKind.expense,
 };
 
+/// The add screen as a transfer into [toAccountId] (paying a card), with
+/// [amount] filled in when given.
+String payIntoLocation(String toAccountId, {Money? amount}) => Uri(
+  path: '/add',
+  queryParameters: {
+    'kind': 'transfer',
+    'to': toAccountId,
+    if (amount != null && amount.isPositive) ...{
+      'amount': '${amount.minorUnits}',
+      'currency': amount.currency.code,
+    },
+  },
+).toString();
+
+/// The amount a location of [payIntoLocation] carries; null when absent
+/// or not valid.
+Money? amountFromQuery(Map<String, String> query) {
+  final minor = int.tryParse(query['amount'] ?? '');
+  final code = query['currency'];
+  if (minor == null || minor <= 0 || code == null) return null;
+  try {
+    return Money(minor, Currencies.byCode(code));
+  } on Object {
+    return null;
+  }
+}
+
 /// New transaction, editing an existing one ([transactionId]), or a
 /// refund of an expense ([refundOfId]).
 class AddTransactionScreen extends ConsumerWidget {
@@ -36,11 +63,17 @@ class AddTransactionScreen extends ConsumerWidget {
     this.initialKind = TxKind.expense,
     this.transactionId,
     this.refundOfId,
+    this.initialToAccountId,
+    this.initialAmount,
     super.key,
   });
 
   /// Preselected type (quick actions open it as income or transfer).
   final TxKind initialKind;
+
+  /// A new transfer's preselected destination (Pay on a card) and amount.
+  final String? initialToAccountId;
+  final Money? initialAmount;
 
   /// The transaction to edit; null for a new one.
   final String? transactionId;
@@ -51,7 +84,13 @@ class AddTransactionScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final id = transactionId ?? refundOfId;
-    if (id == null) return _TransactionForm(initialKind: initialKind);
+    if (id == null) {
+      return _TransactionForm(
+        initialKind: initialKind,
+        initialToAccountId: initialToAccountId,
+        initialAmount: initialAmount,
+      );
+    }
     final refund = refundOfId != null;
     return ref
         .watch(activityByIdProvider(id))
@@ -93,9 +132,13 @@ class _TransactionForm extends ConsumerStatefulWidget {
     required this.initialKind,
     this.existing,
     this.refundOf,
+    this.initialToAccountId,
+    this.initialAmount,
   });
 
   final TxKind initialKind;
+  final String? initialToAccountId;
+  final Money? initialAmount;
   final Activity? existing;
 
   /// For a new refund: the expense it refunds.
@@ -157,7 +200,11 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
     // Prefill from the stored postings (debit-positive ledger amounts): the
     // transaction being edited, or the expense being refunded.
     final a = widget.existing ?? widget.refundOf;
-    if (a == null) return;
+    if (a == null) {
+      _toAccountId = widget.initialToAccountId;
+      _amount = widget.initialAmount;
+      return;
+    }
     final accounts = [
       for (final e in a.entries)
         if (e.accountId != null) e,
