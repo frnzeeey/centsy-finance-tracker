@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../core/database/centsy_database.dart';
+import '../../analytics/presentation/analytics_view_model.dart';
 import '../../budgets/data/budget_repository.dart';
 import '../../entitlements/entitlement_service.dart';
 import '../../goals/data/goal_repository.dart';
@@ -121,6 +122,38 @@ final budgetMonthProvider = FutureProvider.family<BudgetsViewModel, (int, int)>(
     );
   },
 );
+
+/// One month's report for the Analytics screen, from the engine's
+/// [ReportCalculator] (ReportService), recomputed whenever the ledger
+/// changes.
+final analyticsMonthProvider =
+    FutureProvider.family<AnalyticsViewModel, (int, int)>((
+      ref,
+      yearMonth,
+    ) async {
+      final (year, month) = yearMonth;
+      final profile = ref.watch(profileIdProvider);
+      // Account balances change with every posting: re-run on ledger writes.
+      await ref.watch(accountStatesProvider.future);
+      final categories = await ref.watch(categoriesByIdProvider.future);
+      final base = await ref.watch(baseCurrencyProvider.future);
+      final report = await ref
+          .read(reportServiceProvider)
+          .monthly(
+            profile,
+            year: year,
+            month: month,
+            currency: base,
+            today: ref.watch(todayProvider),
+          );
+      return analyticsViewModelOf(
+        year: year,
+        month: month,
+        report: report,
+        categories: categories,
+        today: ref.watch(todayProvider),
+      );
+    });
 
 /// Every live goal of the profile with what is saved (live: goals,
 /// set-asides and the ledger).

@@ -155,6 +155,15 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - **`flutter_local_notifications` 22.x, not 23.** Version 23 requires AGP 9.1.1, Gradle 9.3.1 and compileSdk 37; pinned to 22.3.3 until the toolchain moves for another reason. The app builds with core library desugaring (required by the plugin).
 - **Windows without MSIX.** Scheduling, listing and cancelling scheduled toasts work unpackaged (verified on device, `integration_test/reminders_test.dart`); only removing toasts already shown needs package identity, which reminders don't need.
 
+### ADR-032 The monthly report is the engine's cash flow, month by month
+**Status:** Accepted (2026-11-22, M3.7)
+- **No second set of totals.** The report (`ReportCalculator`, pure engine) is built from the same `FinancialCalculator.cashFlow` the dashboard and budgets use, one month at a time (`ReportService`: six indexed range queries, run together). So a month's income, spending and cash flow cannot disagree between screens, and transfers, card repayments and opening balances never count (FINANCIAL_ENGINE §2). The acceptance test compares every month with the engine over raw postings on random data, and the current month with the dashboard.
+- **Top-level categories.** Subcategories are rolled up into their parent, like the dashboard's "Where it went". Drilling into subcategories is left for advanced reports (Pro).
+- **Whole percentages that add up.** Category shares split 10,000 basis points by the largest-remainder method (`Money.allocate`), so the shown percentages total 100 %. Savings rate and changes are integer basis points, rounded half away from zero; no floating point.
+- **Honest comparisons.** A month under way is compared with *all* of the month before ("Spending so far: ₱X less than all of October") with no percentage, and category rows show last month's amount rather than a difference. Finished months get the difference and the percentage. A change from nothing has no percentage.
+- **Other currencies** are listed as "Also spent $50.00 (other currency, not in these totals)", never converted or dropped (as on the dashboard, until user rates exist in M4.4).
+- **Free scope only** (PRD §5): one month, the five before it, category breakdowns, cash flow. Year-over-year, custom periods, insights and PDF export are Pro and not built.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |

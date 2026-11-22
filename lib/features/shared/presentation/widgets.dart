@@ -1,5 +1,6 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:intl/intl.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
@@ -119,3 +120,52 @@ abstract final class WindowSizeClassX {
 /// Prototype action feedback: nothing is saved yet.
 void showPrototypeNotice(BuildContext context, String what) =>
     showToast(context, '$what is not available in the prototype yet.');
+
+/// "‹ November 2026 ›": steps through months (Budgets, Analytics).
+class MonthSwitcher extends StatelessWidget {
+  const MonthSwitcher({
+    required this.year,
+    required this.month,
+    required this.onShift,
+    super.key,
+  });
+
+  final int year;
+  final int month;
+
+  /// Called with -1 (previous month) or 1 (next month).
+  final ValueChanged<int> onShift;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      IconButton(
+        onPressed: () => onShift(-1),
+        icon: const Icon(Symbols.chevron_left_rounded),
+        tooltip: 'Previous month',
+      ),
+      Flexible(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 180),
+          child: Text(
+            monthLabel(year, month),
+            style: Theme.of(context).textTheme.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
+      IconButton(
+        onPressed: () => onShift(1),
+        icon: const Icon(Symbols.chevron_right_rounded),
+        tooltip: 'Next month',
+      ),
+    ],
+  );
+}
+
+/// Moves (year, month) by [delta] months, across year boundaries.
+(int, int) shiftMonth(int year, int month, int delta) {
+  final total = year * 12 + (month - 1) + delta;
+  return (total ~/ 12, total % 12 + 1);
+}

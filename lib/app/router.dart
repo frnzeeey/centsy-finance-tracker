@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../design_system/gallery/design_gallery_page.dart';
 import '../features/accounts/presentation/account_form_screen.dart';
 import '../features/accounts/presentation/accounts_screens.dart';
+import '../features/analytics/presentation/analytics_screen.dart';
 import '../features/budgets/presentation/budgets_screen.dart';
 import '../features/dashboard/presentation/dashboard_screen.dart';
 import '../features/goals/presentation/goals_screen.dart';
@@ -21,10 +22,7 @@ import 'shell/placeholder_page.dart';
 
 /// Milestone that replaces each remaining placeholder
 /// (docs/MASTER_ROADMAP.md).
-const _milestones = {
-  AppDestination.analytics: 'M3.7',
-  AppDestination.settings: 'M3.9',
-};
+const _milestones = {AppDestination.settings: 'M3.9'};
 
 /// Debug-only reference of tokens and components (M1.2).
 const designGalleryPath = '/settings/design-system';
@@ -38,6 +36,7 @@ Widget _sectionRoot(AppDestination d, GoRouterState state) => switch (d) {
   ),
   AppDestination.accounts => const AccountsScreen(),
   AppDestination.budgets => const BudgetsScreen(),
+  AppDestination.analytics => const AnalyticsScreen(),
   AppDestination.goals => const GoalsScreen(),
   AppDestination.recurring => const RecurringScreen(),
   _ => Builder(

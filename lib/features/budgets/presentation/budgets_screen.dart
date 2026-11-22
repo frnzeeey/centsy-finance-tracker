@@ -31,7 +31,6 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final month = ref.watch(budgetMonthProvider((_year, _month)));
     return Scaffold(
       appBar: AppBar(title: const Text('Budgets')),
@@ -40,31 +39,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton(
-                  onPressed: () => _shift(-1),
-                  icon: const Icon(Symbols.chevron_left_rounded),
-                  tooltip: 'Previous month',
-                ),
-                Flexible(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 180),
-                    child: Text(
-                      monthLabel(_year, _month),
-                      style: theme.textTheme.titleMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => _shift(1),
-                  icon: const Icon(Symbols.chevron_right_rounded),
-                  tooltip: 'Next month',
-                ),
-              ],
-            ),
+            MonthSwitcher(year: _year, month: _month, onShift: _shift),
             const SizedBox(height: Space.md),
             month.when(
               skipLoadingOnReload: true,
@@ -343,10 +318,4 @@ class _BudgetCategories extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// Moves (year, month) by [delta] months, across year boundaries.
-(int, int) shiftMonth(int year, int month, int delta) {
-  final total = year * 12 + (month - 1) + delta;
-  return (total ~/ 12, total % 12 + 1);
 }

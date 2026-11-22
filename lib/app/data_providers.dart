@@ -10,6 +10,7 @@ import '../core/database/centsy_database.dart';
 import '../core/database/database_key_store.dart';
 import '../features/accounts/application/account_service.dart';
 import '../features/accounts/data/account_repository.dart';
+import '../features/analytics/application/report_service.dart';
 import '../features/budgets/application/budget_progress_service.dart';
 import '../features/budgets/data/budget_repository.dart';
 import '../features/categories/data/category_repository.dart';
@@ -127,6 +128,12 @@ final activityQueryProvider = Provider<ActivityQueryRepository>(
 final financialSummaryProvider = Provider<FinancialSummaryService>(
   (ref) =>
       FinancialSummaryService(LedgerQueryRepository(ref.watch(dbProvider))),
+);
+
+/// The monthly report (Analytics), from the same cash flow as the
+/// dashboard.
+final reportServiceProvider = Provider<ReportService>(
+  (ref) => ReportService(ref.watch(financialSummaryProvider)),
 );
 
 final budgetRepositoryProvider = Provider<BudgetRepository>(

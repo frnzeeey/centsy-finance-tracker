@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-22
-**Current phase:** Phase 3. **M3.1–M3.6 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine; monthly budgets with overspend alerts; savings goals, linked or set aside). **M3.6 complete:** recurring transactions with duplicate-proof generation and reminders (local notifications on Android and Windows). The UI/UX redesign is complete (R1–R7).
+**Current phase:** Phase 3. **M3.1–M3.7 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine; monthly budgets with overspend alerts; savings goals, linked or set aside). **M3.6 complete:** recurring transactions with duplicate-proof generation and reminders (local notifications on Android and Windows). **M3.7:** analytics and the monthly report, proven equal to the engine. The UI/UX redesign is complete (R1–R7).
 
 ## Completed
 
@@ -532,13 +532,32 @@ Verified 2026-11-22.
   - There is no global "notifications off" switch yet: that comes with Settings (M3.9).
 - Gate: engine 261 + app 605 tests; engine coverage 99.5%, app 94.9%.
 
+### M3.7 — Analytics and the monthly report ✅
+Verified 2026-11-22.
+- **The Analytics section is real** (it was a placeholder; "Reports" in the phone bar). For any month, with a month switcher:
+  - **Summary:** money in, spent and cash flow, then the month in a few sentences: "You kept 50% of what came in", "Average spending ₱588.39 a day" ("so far" while the month is under way), "Spending: ₱3,060.00 less than September (−14%)", "Income: the same as September", and amounts in other currencies (listed, not converted).
+  - **Last 6 months:** paired bars of money in and spent; tap a month to open it. Each month is read out with its figures, so the chart is not needed to get them.
+  - **Where it went / Where it came from:** top-level categories (subcategories rolled up), largest first, with their share ("37% of spending", adding up to 100 %) and last month ("₱710.00 less than Sep", "none in Oct").
+  - A month under way is compared with *all* of the month before, without a percentage ("Spending so far: ₱10,925.25 less than all of October"; category rows show "Oct: ₱3,300.00"), so part of a month is never presented as a drop.
+  - Empty states: a new user is shown how to start (leads to Add); an empty past month says "Nothing recorded in October 2026."; a month that hasn't started says so.
+  - Desktop: summary and trend on the left, categories on the right (two columns at 900 px).
+- **Engine:** `ReportCalculator` builds the report from the engine's `cashFlow`, so the totals are the dashboard's and budgets' by construction (ADR-032). Shares, savings rate and changes are integer basis points; the daily average is rounded half away from zero.
+- **App:** `ReportService` (the six months' cash flow, in parallel), `analyticsMonthProvider` (live: re-runs on any ledger change), `AnalyticsViewModel` (names, icons and sentences), `CashFlowChart` (design system), and `MonthSwitcher`, now shared with Budgets (its goldens are unchanged).
+- **Tests:**
+  - engine: 15 (totals and trend months; a year boundary; a single month; daily average for past, current and future months; other currencies; an empty month; shares adding up to 100 %, refunds larger than spending, ties; savings rate; change; days counted; and the acceptance property: on 50 random ledgers, every report's totals and category sums equal `FinancialCalculator` over the raw postings);
+  - app parity (acceptance, "month totals equal engine"): on 400 random transactions (expenses, income, refunds, transfers, a subcategory, a USD account, deletions), every month May–December and every trend month equals the engine over raw postings summed in Dart; categories equal the engine's rolled-up totals; November equals the dashboard's figures;
+  - widget: 7 (the sample month; October's totals, sentences, 31-day average and a refund rolled into Food; tapping a month in the chart; a future month; an empty past month; live update after recording; a new user's empty state leading to Add), plus 2 view-model tests for the wording and percentages;
+  - goldens: 5 (phone light, 360 dp dark, October on phone, desktop light, desktop dark), on five months of history added for tests (`test/support/sample_history.dart`).
+- **Not built (Pro, PRD §5):** year-over-year, custom periods, insights, advanced reports and PDF export. CSV export is M3.8.
+- Gate: engine 276 + app 620 tests; engine coverage 99.6%, app 95.0%.
+
 ## In progress
-- Nothing. Next: M3.7.
+- Nothing. Next: M3.8 (CSV export, local backup and restore).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
 - Real-device checks the emulator cannot replace: scroll frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`), and a TalkBack / Narrator session.
-- Phase 3: M3.7–M3.9.
+- Phase 3: M3.8–M3.9.
 - Recurring reminders on a real Android device or emulator: the permission prompt, delivery at 9:00, tapping one, and after a reboot.
 
 ## Code reality check
@@ -548,7 +567,7 @@ Verified 2026-11-22.
 | App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui`, `intl`, `material_symbols_icons`, `flutter_local_notifications`, `timezone` |
 | Engine | Money, dates, ids, drafts, posting builder, calculation services |
 | Database | Schema v4 (v1 + budgets, savings goals, recurring templates) + migration guard + ledger write path (L1 enforced) |
-| UI | Adaptive shell + placeholders only. Sync / billing not started |
+| UI | Every section on the encrypted database except Settings (placeholder until M3.9). Sync / billing not started |
 
 ## Decisions
 | ID | Decision | Status |
