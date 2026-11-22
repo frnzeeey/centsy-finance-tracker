@@ -5,6 +5,8 @@ import '../../../app/data_providers.dart';
 import '../../../core/database/centsy_database.dart';
 import '../../analytics/presentation/analytics_view_model.dart';
 import '../../budgets/data/budget_repository.dart';
+import '../../debts/data/debt_repository.dart';
+import '../../debts/presentation/debt_view_model.dart';
 import '../../entitlements/entitlement_service.dart';
 import '../../goals/data/goal_repository.dart';
 import '../../goals/presentation/goals_view_model.dart';
@@ -179,6 +181,44 @@ final goalAllocationsProvider =
       (ref, goalId) =>
           ref.watch(goalRepositoryProvider).watchAllocations(goalId),
     );
+
+/// Every live debt of the profile (archived too) with its figures from the
+/// ledger (live: debts, accounts and postings).
+final debtStatesProvider = StreamProvider<List<DebtState>>(
+  (ref) =>
+      ref.watch(debtRepositoryProvider).watch(ref.watch(profileIdProvider)),
+);
+
+/// Open debts for the Accounts screen, by direction, with today's figures.
+final debtsViewModelProvider = FutureProvider<DebtsViewModel>(
+  (ref) async => debtsViewModelOf(
+    await ref.watch(debtStatesProvider.future),
+    ref.watch(todayProvider),
+  ),
+);
+
+/// The debt held by account [accountId] with today's figures; null when
+/// the account holds none.
+final debtOfAccountProvider = FutureProvider.family<DebtItem?, String>((
+  ref,
+  accountId,
+) async {
+  final debts = await ref.watch(debtStatesProvider.future);
+  final debt = debts.where((d) => d.accountId == accountId).firstOrNull;
+  return debt == null ? null : debtItemOf(debt, ref.watch(todayProvider));
+});
+
+/// The history of the debt held by [accountId], newest first.
+final debtHistoryProvider = FutureProvider.family<List<DebtHistoryRow>, String>(
+  (ref, accountId) async {
+    final item = await ref.watch(debtOfAccountProvider(accountId).future);
+    if (item == null) return const [];
+    return debtHistoryOf(
+      item.debt,
+      await ref.watch(accountActivityProvider(accountId).future),
+    );
+  },
+);
 
 /// Every live recurring template of the profile, next due first.
 final recurringTemplatesProvider = StreamProvider<List<RecurringTemplate>>(

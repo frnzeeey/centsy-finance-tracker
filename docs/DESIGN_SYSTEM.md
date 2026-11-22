@@ -34,7 +34,7 @@ Bottom navigation, five slots:
 |---|---|---|---|---|
 
 - Home: available-to-spend header, account carousel, budget summary, recent transactions, upcoming bills.
-- "More" is a list: Accounts, Budgets, Goals, Recurring, Debts, Settings. Budgets also appear as a Home card.
+- "More" is a list: Accounts, Budgets, Goals, Recurring, Settings. Debts sit within Accounts (their own section there, ADR-037). Budgets also appear as a Home card.
 - **Add flow (target ≤ 3 taps + amount):** sheet opens with the keypad focused → amount → category grid (recent first) → Save. Account defaults to last used. Expense/Income/Transfer toggle sits at the top. Optional fields (date, note, split, payee) are collapsed.
 - One-handed: primary actions in the bottom 40% of the screen. Sheets instead of full-page forms where possible.
 

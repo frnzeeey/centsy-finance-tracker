@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-22
-**Current phase:** Phase 4. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1a:** debts as data (schema v5, engine, services); the screens are M4.1b.
+**Current phase:** Phase 4. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b).
 
 ## Completed
 
@@ -736,8 +736,43 @@ Verified 2026-11-22. Not on screen yet (M4.1b).
   - Migration: v4 → v5 keeps every earlier row whole, and the new rules are active.
 - Gate: engine 305 + app 763 tests; app coverage 95%.
 
+### M4.1b — Debts on screen ✅
+Verified 2026-11-22. **M4.1 complete.**
+- **Accounts screen:** a Debts section under the account groups. It shows "Owed to you" and "You owe", each with its total (one amount per currency, overpaid debts counting as nothing owed). Each debt card shows what is still owed, a paid-back bar and its status in words: "Due Dec 31, 2026 (in 40 days)", "Overdue since …", "Paid back" or "Overpaid by …". The accounts of open debts are no longer repeated as wallet cards. Archived debts sit with the archived accounts. With no debts, the section explains them and offers "New debt".
+- **Debt page:** `/accounts/<account id>` shows the debt when the account holds one, so links from anywhere (dashboard cards, archived list) land on it (ADR-037).
+  - Header: what is still owed (or overpaid), the bar, "₱2,000.00 of ₱5,000.00 paid back", and the status.
+  - Actions: Record payment / Record money received; Borrow more / Lend more.
+  - When it is paid back (or overpaid), a card offers to archive it.
+  - Details: lent or borrowed, paid back, interest paid or received, rate, due date, notes.
+  - History: every transaction touching the account, newest first, with what was owed after each (Already owed, Lent/Borrowed, Received/Paid back with interest, Adjusted, Added to / Taken off the debt). Payments open for editing.
+  - Menu: Edit, Archive / Unarchive, Delete. Delete with history explains why and offers Archive.
+- **New debt** (`/accounts/debts/new`, full screen):
+  - direction ("Owed to me" / "I owe");
+  - who;
+  - how it started: "I lent/borrowed it now" through an account (a transfer), or "Owed from before" (an opening balance, no account changes);
+  - amount (in the account's currency);
+  - date, yearly rate (typed as a percentage, up to 2 decimals, 0–1000 %), due date, notes.
+  
+  The new debt's page opens after saving.
+- **Edit debt** (`/accounts/debts/<id>/edit`): who (the account is renamed with it), rate, due date, notes. Amounts change only through payments and lending or borrowing more, so the history explains every figure.
+- **Payment sheet:**
+  - shows what is still owed, with a "Pay it all" button;
+  - the account the money was paid from or received into;
+  - "Includes interest", with an amount and category (the starter interest categories are picked by default; expense when you owe, income when you are owed);
+  - date and note.
+  
+  Paying more than is owed shows a warning with the excess, and the button says "Record anyway". Editing a payment counts the payment itself as owed. A payment can be deleted. New, edited and deleted payments, and lending or borrowing more, offer undo.
+- **Account form:** choosing Loan or Owed to you suggests "Add a debt instead".
+- **Lists:** debt transactions are named "Lent", "Borrowed", "Debt payment" and "Debt received" instead of "Transfer". A payment with interest shows all the money that moved, not just the principal. Fixed: a loan repayment with interest showed only the principal.
+- **Tests:**
+  - `debt_view_model_test.dart` (10): rate parsing and formatting (round trip), status words, list grouping and per-currency totals, history in both directions with running amounts, interest categories, debt labels in the lists.
+  - `debt_screens_test.dart` (15): the list, the empty state, new debts both ways (validation, rate error, due date, notes), the account form hint, figures and history, the account page as the debt page, payments with interest and undo, the overpayment warning and "Pay it all", editing and deleting a payment with undo, lend more, edit with rename, archive and unarchive, delete refused with history.
+  - Goldens: Accounts with debts (phone light, desktop dark) and the debt page (phone light, 360 dp dark, desktop). The two Accounts prototype goldens were regenerated for the new (empty) Debts section.
+  - The seed `test/support/sample_debts.dart`.
+- Gate: engine 305 + app 793 tests; app coverage 94.8%. One full gate run before the final one had a single failure that did not repeat; its name was not captured.
+
 ## In progress
-- M4.1b: the debt screens (inside Accounts, ADR-037): list, new debt, details with progress and history, record a payment (with interest and the overpayment warning), edit, archive.
+- Nothing. Next up: M4.2 (credit card statements, due reminders, available credit).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

@@ -258,6 +258,9 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - **Overpayment** is recorded as asked: the balance flips sign and the debt shows as overpaid by the excess. The engine's `DebtCalculator.overpayment` gives that excess, so the screen can warn before saving.
 - **Lifecycle.** A settled debt is filed away by archiving its account. A debt with any history, even deleted transactions, cannot be deleted, the same rule as accounts. Deleting an unused account deletes its debt.
 - **Navigation.** Debts stay inside Accounts (DESIGN_SYSTEM §5). They are not a ninth top-level section, so the `Ctrl+1…8` order is unchanged.
+  - The Accounts screen lists open debts in their own Debts section. Their accounts are left out of the "What you have" / "What you owe" groups, so they are not shown twice.
+  - A debt has no separate address: `/accounts/<account id>` shows the debt page when the account holds one, so every link to the account (dashboard cards, the archived list) lands there.
+  - New and edit open as full-screen forms (`/accounts/debts/new`, `/accounts/debts/<id>/edit`); payments open as sheets (M4.1b).
 - **Not in M4.1:**
   - interest computed from the rate (amortisation and payoff projections are Pro, PRD §4);
   - reminders before a debt's due date;

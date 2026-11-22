@@ -1,3 +1,4 @@
+import 'package:centsy_engine/centsy_engine.dart' show DebtDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import '../features/analytics/presentation/analytics_screen.dart';
 import '../features/backup/presentation/your_data_screen.dart';
 import '../features/budgets/presentation/budgets_screen.dart';
 import '../features/dashboard/presentation/dashboard_screen.dart';
+import '../features/debts/presentation/debt_form_screen.dart';
 import '../features/goals/presentation/goals_screen.dart';
 import '../features/recurring/presentation/recurring_form_screen.dart';
 import '../features/recurring/presentation/recurring_screen.dart';
@@ -47,6 +49,26 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
       pageBuilder: (context, state) => const MaterialPage(
         fullscreenDialog: true,
         child: AccountFormScreen(),
+      ),
+    ),
+    // Debts live inside Accounts (ADR-037); a debt's page is its account's.
+    GoRoute(
+      path: newDebtPath,
+      pageBuilder: (context, state) => MaterialPage(
+        fullscreenDialog: true,
+        child: DebtFormScreen(
+          initialDirection:
+              state.uri.queryParameters['direction'] == DebtDirection.iOwe.code
+              ? DebtDirection.iOwe
+              : null,
+        ),
+      ),
+    ),
+    GoRoute(
+      path: '/accounts/debts/:id/edit',
+      pageBuilder: (context, state) => MaterialPage(
+        fullscreenDialog: true,
+        child: DebtFormScreen(debtId: state.pathParameters['id']),
       ),
     ),
     GoRoute(

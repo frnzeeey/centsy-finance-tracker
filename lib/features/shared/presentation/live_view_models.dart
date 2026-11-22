@@ -71,10 +71,23 @@ TransactionListItem listItemOf(Activity a) {
   String? title = a.payee;
   switch (kind) {
     case TxKind.transfer:
-      amount = (to ?? from)!.amount.abs;
-      category = a.type == TransactionType.cardPayment
-          ? 'Card payment'
-          : 'Transfer';
+      // The money that moved: with interest on a debt payment, the larger
+      // side (paid out, or received) includes it. FX shows what arrived.
+      amount =
+          from != null &&
+              to != null &&
+              from.amount.currency == to.amount.currency &&
+              from.amount.abs > to.amount.abs
+          ? from.amount.abs
+          : (to ?? from)!.amount.abs;
+      category = switch (a.type) {
+        TransactionType.cardPayment => 'Card payment',
+        TransactionType.debtLend => 'Lent',
+        TransactionType.debtBorrow => 'Borrowed',
+        TransactionType.debtRepay => 'Debt payment',
+        TransactionType.debtCollect => 'Debt received',
+        _ => 'Transfer',
+      };
       icon = 'swap_horiz';
       account = from?.accountName ?? '';
       title ??= '${from?.accountName} → ${to?.accountName}';

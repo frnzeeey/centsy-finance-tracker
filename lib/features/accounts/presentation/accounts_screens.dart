@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
+import '../../debts/presentation/debt_screens.dart';
+import '../../debts/presentation/debt_view_model.dart';
 import '../../shared/presentation/account_style.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/view_models.dart';
@@ -19,25 +21,37 @@ class AccountsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(title: const Text('Accounts')),
-    body: ref
-        .watch(accountListProvider)
-        .when(
-          data: _AccountsBody.new,
-          loading: () => const PageBody(child: SkeletonRows()),
-          error: (_, _) => Center(
-            child: ErrorState(
-              title: "Couldn't load your accounts",
-              message: 'Your data is safe. Try again.',
-              onRetry: () => ref.invalidate(accountStatesProvider),
-            ),
-          ),
+    // Previous values stay on screen while they reload after a change.
+    body: switch ((
+      ref.watch(accountListProvider),
+      ref.watch(debtsViewModelProvider),
+    )) {
+      (AsyncValue(value: final all?), AsyncValue(value: final debts?)) =>
+        _AccountsBody(all, debts),
+      (AsyncValue(hasError: true), _) ||
+      (_, AsyncValue(hasError: true)) => Center(
+        child: ErrorState(
+          title: "Couldn't load your accounts",
+          message: 'Your data is safe. Try again.',
+          onRetry: () {
+            ref
+              ..invalidate(accountStatesProvider)
+              ..invalidate(debtStatesProvider);
+          },
         ),
+      ),
+      _ => const PageBody(child: SkeletonRows()),
+    },
   );
 }
 
 class _AccountsBody extends StatelessWidget {
-  const _AccountsBody(this.all);
+  const _AccountsBody(this.all, this.debts);
   final List<AccountSummary> all;
+
+  /// Open debts: their accounts are shown in the Debts section instead of
+  /// the account groups.
+  final DebtsViewModel debts;
 
   @override
   Widget build(BuildContext context) {
@@ -61,10 +75,12 @@ class _AccountsBody extends StatelessWidget {
         ),
       );
     }
+    final debtAccounts = debts.accountIds;
     final active = [
       for (final a in all)
-        if (!a.isArchived) a,
+        if (!a.isArchived && !debtAccounts.contains(a.id)) a,
     ];
+    final debtsSection = DebtsSection(debts);
     final archived = [
       for (final a in all)
         if (a.isArchived) a,
@@ -108,6 +124,8 @@ class _AccountsBody extends StatelessWidget {
                 owe,
                 const SizedBox(height: Space.xl),
                 addButton,
+                const SizedBox(height: Space.xxl),
+                debtsSection,
                 if (archivedSection != null) ...[
                   const SizedBox(height: Space.xxl),
                   archivedSection,
@@ -128,6 +146,8 @@ class _AccountsBody extends StatelessWidget {
               ),
               const SizedBox(height: Space.xl),
               Align(alignment: Alignment.centerLeft, child: addButton),
+              const SizedBox(height: Space.xxl),
+              debtsSection,
               if (archivedSection != null) ...[
                 const SizedBox(height: Space.xxl),
                 archivedSection,
@@ -205,17 +225,38 @@ class _AccountGroup extends StatelessWidget {
 }
 
 /// One account: balance, card details, register with running balance.
-/// The summary sits beside the history on wide windows.
+/// The summary sits beside the history on wide windows. An account that
+/// holds a debt shows the debt instead (ADR-037: one page per account).
 class AccountDetailScreen extends ConsumerWidget {
   const AccountDetailScreen({required this.accountId, super.key});
 
   final String accountId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ref
+  Widget build(BuildContext context, WidgetRef ref) {
+    final debt = ref.watch(debtOfAccountProvider(accountId));
+    // The previous value is kept while it reloads after a change.
+    if (debt.value case final item?) return DebtDetailScreen(item);
+    return _plainAccount(
+      context,
+      ref,
+      loadingDebt: !debt.hasValue && !debt.hasError,
+    );
+  }
+
+  Widget _plainAccount(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool loadingDebt,
+  }) => ref
       .watch(accountDetailLiveProvider(accountId))
       .when(
-        data: (vm) => vm == null
+        data: (vm) => loadingDebt
+            ? Scaffold(
+                appBar: AppBar(),
+                body: const PageBody(child: SkeletonRows()),
+              )
+            : vm == null
             ? Scaffold(
                 appBar: AppBar(title: const Text('Account')),
                 body: const Center(

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
+import '../../debts/presentation/debt_form_screen.dart' show newDebtPath;
 import '../../ledger/data/activity_query_repository.dart';
 import '../../shared/presentation/account_style.dart';
 import '../../shared/presentation/providers.dart';
@@ -244,6 +245,11 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
                             ),
                         ],
                       ),
+                      if (_kind == AccountKind.loan ||
+                          _kind == AccountKind.receivable) ...[
+                        const SizedBox(height: Space.md),
+                        _DebtHint(kind: _kind),
+                      ],
                       const SizedBox(height: Space.lg),
                     ] else ...[
                       Row(
@@ -357,6 +363,45 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Points loans and money owed to you to debts, which track the person,
+/// payments with interest and a due date.
+class _DebtHint extends StatelessWidget {
+  const _DebtHint({required this.kind});
+  final AccountKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    final iOwe = kind == AccountKind.loan;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Symbols.info_rounded, size: IconSizes.md, color: c.textSecondary),
+        const SizedBox(width: Space.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'To follow payments, interest and a due date with a person '
+                'or lender, add it as a debt.',
+                style: t.bodySmall?.copyWith(color: c.textSecondary),
+              ),
+              TextButton(
+                onPressed: () => context.pushReplacement(
+                  iOwe ? '$newDebtPath?direction=i_owe' : newDebtPath,
+                ),
+                child: const Text('Add a debt instead'),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
