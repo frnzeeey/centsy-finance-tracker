@@ -145,6 +145,16 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - **Never backfilled.** A new, edited (schedule changed) or resumed template starts at the first occurrence on or after today: earlier ones may already be recorded by hand. A run catches up at most 100 occurrences per template; the rest follow next run.
 - **Idempotent by id, not by cursor.** Each occurrence is `uuidv5(template_id, due date)` with a UNIQUE `template_id:YYYY-MM-DD` key; an existing row (live or deleted) is never written again, so a stale cursor, a crash between writes, two overlapping runs or (later) two devices cannot duplicate. A deleted occurrence counts as skipped.
 
+### ADR-031 Reminders are local notifications replanned by the app, never background jobs
+**Status:** Accepted (2026-11-22, M3.6c)
+- **Planned in the foreground, delivered by the OS.** On every start, resume and template change the app computes the reminders to show (`ReminderPlanner`, pure engine) and replaces whatever is scheduled with them. Delivery is left to the operating system (Android alarms, Windows scheduled toasts), so reminders arrive with Centsy closed and no background isolate, WorkManager job or always-on process is added (SYSTEM_ARCHITECTURE: background work).
+- **A bounded window.** Only reminders falling in the next 35 days, at most 48, nearest first: platforms cap pending notifications, and the window is refreshed each time the app opens. Someone who doesn't open Centsy for five weeks stops getting reminders until they do; documented, accepted.
+- **Stable ids.** Each notification id is FNV-1a of `template_id:due date` (31 bits), so replanning replaces rather than duplicates; reminders for days already passed are dropped (the app shows due items itself).
+- **9:00 local time on the reminder day**, as absolute instants: no time zone database or extra plugin; a time zone change is picked up at the next replan.
+- **Least privilege.** Android: `POST_NOTIFICATIONS` (asked when the user first sets a reminder, Android 13+) and `RECEIVE_BOOT_COMPLETED` (the plugin reschedules after a reboot). No `SCHEDULE_EXACT_ALARM`: inexact delivery, a few minutes late at worst. Lock screens show the notification privately (amounts hidden unless the user allows it).
+- **`flutter_local_notifications` 22.x, not 23.** Version 23 requires AGP 9.1.1, Gradle 9.3.1 and compileSdk 37; pinned to 22.3.3 until the toolchain moves for another reason. The app builds with core library desugaring (required by the plugin).
+- **Windows without MSIX.** Scheduling, listing and cancelling scheduled toasts work unpackaged (verified on device, `integration_test/reminders_test.dart`); only removing toasts already shown needs package identity, which reminders don't need.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
@@ -167,3 +177,6 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 | `material_symbols_icons` | ^4.2960.0 | Apache 2.0 | R1 | Material Symbols Rounded (ADR-029). Release builds tree-shake the 34 MB of fonts to about 203 KB |
 | `intl` | ^0.20.2 | BSD-3 | M1.4 | Date labels now (planned for M1.1, needed from M1.4); ARB localisation later. Was already a transitive dependency |
 | `crypto` (engine) | ^3.0.6 | BSD-3 | M3.6a | SHA-1 for UUIDv5 recurring occurrence ids (ADR-008, ADR-030). Official dart-lang package, pure Dart; was already a transitive dependency |
+| `flutter_local_notifications` | ^22.3.3 | BSD-3 | M3.6c | Local notifications for recurring reminders on Android and Windows (ADR-031). Pinned below 23, which needs AGP 9.1.1, Gradle 9.3.1, compileSdk 37 |
+| `timezone` | ^0.11.2 | BSD-2 | M3.6c | `TZDateTime` required by the plugin's scheduling API; only its built-in UTC is used (no time zone database) |
+| `desugar_jdk_libs` (Android, Gradle) | 2.1.4 | GPL-2.0 with Classpath Exception | M3.6c | Core library desugaring required by `flutter_local_notifications` |

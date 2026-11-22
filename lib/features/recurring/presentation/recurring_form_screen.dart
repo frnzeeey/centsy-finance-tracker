@@ -15,6 +15,7 @@ import '../../shared/presentation/view_models.dart';
 import '../../shared/presentation/widgets.dart';
 import '../../transactions/presentation/add_transaction_screen.dart'
     show CategoryPicker, categoriesByUse;
+import '../application/reminders.dart';
 import '../data/recurring_repository.dart';
 import 'recurring_view_model.dart';
 
@@ -115,6 +116,7 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
   late CalendarDate _startsOn = _old?.startsOn ?? ref.read(todayProvider);
   late CalendarDate? _endsOn = _old?.endsOn;
   late bool _autoPost = _old?.autoPost ?? false;
+  late int? _remindDaysBefore = _old?.remindDaysBefore;
   final _errors = <String, String>{};
   var _saving = false;
 
@@ -225,8 +227,7 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
     startsOn: _startsOn,
     endsOn: _endsOn,
     autoPost: _autoPost,
-    // Reminders are set up in M3.6c; keep what is stored.
-    remindDaysBefore: _old?.remindDaysBefore,
+    remindDaysBefore: _remindDaysBefore,
   );
 
   Future<void> _save(List<AccountSummary> accounts) async {
@@ -240,6 +241,15 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
         .limit(Feature.activeRecurring);
     final messenger = ScaffoldMessenger.of(context);
     final input = _input();
+    // Asked when a reminder is set, where it makes sense to the user.
+    final remindersOff =
+        input.remindDaysBefore != null &&
+        !await ref.read(reminderSchedulerProvider).requestPermission();
+    if (!mounted) return;
+    String saved(String message) => remindersOff
+        ? "$message. Reminders won't show until you allow notifications "
+              'for Centsy in system settings'
+        : message;
     try {
       final existing = widget.existing;
       if (existing != null) {
@@ -252,7 +262,7 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
         if (!mounted) return;
         showToastWith(
           messenger,
-          'Changes saved',
+          saved('Changes saved'),
           tone: ToastTone.success,
           actionLabel: 'Undo',
           onAction: () => _undo(messenger, () => repo.restore(profile, old)),
@@ -262,7 +272,7 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
         if (!mounted) return;
         showToastWith(
           messenger,
-          '${input.name} added',
+          saved('${input.name} added'),
           tone: ToastTone.success,
           actionLabel: 'Undo',
           onAction: () => _undo(messenger, () => repo.delete(profile, id)),
@@ -358,6 +368,10 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
       ValueChanged<String?> onSelected, {
       String? error,
     }) => DropdownMenu<String>(
+      // Rebuilt once accounts load: DropdownMenu reads initialSelection
+      // against its entries only when created or when the selection
+      // changes, so a menu built while loading would stay blank.
+      key: ValueKey((label, loaded != null)),
       expandedInsets: EdgeInsets.zero,
       label: Text(label),
       initialSelection: value,
@@ -637,6 +651,37 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
                 : 'Shows as due; you record or skip each one.',
           ),
         ),
+        const SizedBox(height: Space.sm),
+        DropdownMenu<int>(
+          key: const ValueKey('remind'),
+          label: const Text('Remind me'),
+          // -1 stands for "Off" (DropdownMenu shows no label for null).
+          initialSelection: _remindDaysBefore ?? -1,
+          expandedInsets: EdgeInsets.zero,
+          onSelected: (d) =>
+              setState(() => _remindDaysBefore = d == null || d < 0 ? null : d),
+          dropdownMenuEntries: [
+            for (final d in [
+              -1,
+              ...reminderChoices,
+              // A stored value the menu doesn't offer stays selectable.
+              if (_old?.remindDaysBefore case final stored?
+                  when !reminderChoices.contains(stored))
+                stored,
+            ])
+              DropdownMenuEntry(
+                value: d,
+                label: reminderLabel(d < 0 ? null : d),
+              ),
+          ],
+        ),
+        if (_remindDaysBefore != null) ...[
+          const SizedBox(height: Space.xs),
+          Text(
+            'A notification at 9:00 AM that day.',
+            style: t.bodySmall?.copyWith(color: c.textSecondary),
+          ),
+        ],
         const SizedBox(height: Space.md),
         TextField(
           controller: _memo,

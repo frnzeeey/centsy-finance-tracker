@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:centsy_engine/centsy_engine.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -23,6 +24,8 @@ import '../features/ledger/data/ledger_repository.dart';
 import '../features/onboarding/application/onboarding_service.dart';
 import '../features/profile/data/profile_repository.dart';
 import '../features/recurring/application/recurring_service.dart';
+import '../features/recurring/application/reminders.dart';
+import '../features/recurring/data/notification_reminder_scheduler.dart';
 import '../features/recurring/data/recurring_repository.dart';
 import '../features/settings/data/settings_repository.dart';
 
@@ -171,6 +174,14 @@ final recurringServiceProvider = Provider<RecurringService>(
     ref.watch(ledgerServiceProvider),
     ref.watch(ledgerRepositoryProvider),
   ),
+);
+
+/// Delivers recurring reminders: local notifications on Android and Windows,
+/// nothing elsewhere. Tests override it with a fake.
+final reminderSchedulerProvider = Provider<ReminderScheduler>(
+  (ref) => !kIsWeb && (Platform.isAndroid || Platform.isWindows)
+      ? NotificationReminderScheduler()
+      : const NoReminderScheduler(),
 );
 
 final onboardingServiceProvider = Provider<OnboardingService>(

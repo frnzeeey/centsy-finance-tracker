@@ -79,6 +79,15 @@ void main() {
       );
     });
 
+    testWidgets('opened directly, the account shows once accounts load', (
+      tester,
+    ) async {
+      // Nothing cached yet: the editor builds before the accounts arrive.
+      await pumpAt(tester, '/transactions/{t03}/edit');
+      expect(find.widgetWithText(AppBar, 'Edit transaction'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'BDO Credit Card'), findsOneWidget);
+    });
+
     testWidgets('opening balances are not opened in the editor', (
       tester,
     ) async {

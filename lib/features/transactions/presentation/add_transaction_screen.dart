@@ -566,6 +566,10 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
       ValueChanged<String?> onSelected, {
       String? error,
     }) => DropdownMenu<String>(
+      // Rebuilt once accounts load: DropdownMenu reads initialSelection
+      // against its entries only when created or when the selection
+      // changes, so a menu built while loading would stay blank.
+      key: ValueKey((label, loaded != null)),
       expandedInsets: EdgeInsets.zero,
       label: Text(label),
       initialSelection: value,

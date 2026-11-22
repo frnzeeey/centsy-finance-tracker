@@ -16,10 +16,21 @@ import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import 'fake_reminder_scheduler.dart';
 import 'sample_data.dart';
 
 /// The fixed "today" of the sample data (golden images stay stable).
 final sampleToday = SampleData.today;
+
+/// A clock stopped at 8:00 local time on [sampleToday].
+final sampleClock = FixedClock(
+  DateTime(
+    sampleToday.year,
+    sampleToday.month,
+    sampleToday.day,
+    8,
+  ).millisecondsSinceEpoch,
+);
 
 /// A fresh in-memory database (no profile: onboarding runs). Streams close
 /// synchronously: by default Drift closes them on a zero-length timer,
@@ -165,11 +176,21 @@ final class SeededApp {
   }
 }
 
-/// Provider overrides running the app on [db] with the sample "today",
-/// optionally starting at [location].
-List<Override> appOverrides(CentsyDatabase db, {String? location}) => [
+/// Provider overrides running the app on [db] with the sample "today"
+/// (at 8:00 local time, before reminders go out), optionally starting at
+/// [location]. Reminders go to [reminders] (a fresh fake by default),
+/// never to the operating system.
+List<Override> appOverrides(
+  CentsyDatabase db, {
+  String? location,
+  FakeReminderScheduler? reminders,
+}) => [
   databaseProvider.overrideWith((ref) async => db),
   todayProvider.overrideWithValue(sampleToday),
+  clockProvider.overrideWithValue(sampleClock),
+  reminderSchedulerProvider.overrideWithValue(
+    reminders ?? FakeReminderScheduler(),
+  ),
   if (location != null)
     routerProvider.overrideWithValue(buildRouter(initialLocation: location)),
 ];

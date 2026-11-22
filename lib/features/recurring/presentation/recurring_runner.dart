@@ -7,7 +7,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
+import '../../shared/presentation/providers.dart';
 import '../application/recurring_service.dart';
+import '../application/reminders.dart';
+import '../data/recurring_repository.dart';
 
 /// What to tell the user after a generation run; null when nothing
 /// happened. [names] maps template ids to names.
@@ -31,6 +34,10 @@ String? generationMessage(GenerationReport report, Map<String, String> names) {
 /// no OS background jobs). On resume it also moves "today" forward if the
 /// date changed while the app was away.
 ///
+/// It also keeps reminders scheduled (ADR-031): after each run and on any
+/// template change it replans them, and a tapped reminder (or one that
+/// launched the app) opens its recurring item.
+///
 /// Never blocks or breaks the app: a failed run changes nothing and is
 /// retried next time (occurrences are idempotent, ADR-030).
 class RecurringRunner extends ConsumerStatefulWidget {
@@ -45,19 +52,60 @@ class RecurringRunner extends ConsumerStatefulWidget {
 
 class _RecurringRunnerState extends ConsumerState<RecurringRunner> {
   late final AppLifecycleListener _lifecycle;
+  StreamSubscription<String>? _taps;
   var _running = false;
+
+  /// Reminder updates run one at a time, in order.
+  Future<void> _reminders = Future.value();
 
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _onResume);
-    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_run()));
+    final scheduler = ref.read(reminderSchedulerProvider);
+    _taps = scheduler.opened.listen(_openTemplate);
+    // Any template change (added, edited, recorded, skipped, paused,
+    // deleted) replans the reminders.
+    ref.listenManual<AsyncValue<List<RecurringTemplate>>>(
+      recurringTemplatesProvider,
+      (_, next) {
+        if (next case AsyncData(:final value)) _replan(value);
+      },
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_openLaunchReminder());
+      unawaited(_run());
+    });
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
+    unawaited(_taps?.cancel());
     super.dispose();
+  }
+
+  void _openTemplate(String templateId) {
+    if (mounted) widget.router.go('/recurring/$templateId');
+  }
+
+  Future<void> _openLaunchReminder() async {
+    final id = await ref.read(reminderSchedulerProvider).launchedFrom();
+    if (id != null) _openTemplate(id);
+  }
+
+  /// Schedules the reminders [templates] call for, as of now.
+  void _replan(List<RecurringTemplate> templates) {
+    if (!mounted) return;
+    final scheduler = ref.read(reminderSchedulerProvider);
+    final CalendarDate today = ref.read(todayProvider);
+    final now = DateTime.fromMillisecondsSinceEpoch(
+      ref.read(clockProvider).nowMillis(),
+    );
+    final plan = remindersFor(templates, today: today, now: now);
+    _reminders = _reminders
+        .then((_) => scheduler.schedule(plan))
+        .catchError((Object e) => debugPrint('Reminders failed: $e'));
   }
 
   void _onResume() {
@@ -77,9 +125,11 @@ class _RecurringRunnerState extends ConsumerState<RecurringRunner> {
           .read(recurringServiceProvider)
           .generateDue(profile, today: today);
       if (!mounted) return;
-      final names = report.failed.isEmpty
-          ? const <String, String>{}
-          : {for (final t in await repo.watch(profile).first) t.id: t.name};
+      final templates = await repo.watch(profile).first;
+      // "Today" may have moved on since the last plan, even when no
+      // template changed.
+      _replan(templates);
+      final names = {for (final t in templates) t.id: t.name};
       final message = generationMessage(report, names);
       if (message == null || !mounted) return;
       final messenger = ScaffoldMessenger.maybeOf(context);

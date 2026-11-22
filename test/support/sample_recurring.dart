@@ -8,8 +8,9 @@ Money _php(int minor) => Money(minor, Currencies.php);
 
 /// Sample recurring transactions on a [SeededApp] (today: Nov 21, 2026):
 /// - Rent: ₱8,000 from BPI Savings on the 20th, confirmed by hand; due
-///   since Nov 20 (created as of Nov 1).
-/// - PLDT Fibr: ₱1,699 from BPI Savings on the 25th, automatic.
+///   since Nov 20 (created as of Nov 1); reminds on the due date.
+/// - PLDT Fibr: ₱1,699 from BPI Savings on the 25th, automatic; reminds
+///   a day before.
 /// - Salary: ₱36,500 into BPI Savings on the 30th, automatic.
 /// - Gym: ₱1,500 cash every Monday, paused.
 /// - With [autoDue], also Netflix: ₱549 on the BDO card on the 21st,
@@ -42,6 +43,7 @@ Future<Map<String, String>> seedSampleRecurring(
     required RecurrenceRule rule,
     TransactionType type = TransactionType.expense,
     bool autoPost = false,
+    int? remind,
     CalendarDate? asOf,
   }) async {
     clock.advance(const Duration(seconds: 1));
@@ -56,6 +58,7 @@ Future<Map<String, String>> seedSampleRecurring(
         rule: rule,
         startsOn: CalendarDate(2026, 1, 1),
         autoPost: autoPost,
+        remindDaysBefore: remind,
       ),
       today: asOf ?? sampleToday,
     );
@@ -67,6 +70,7 @@ Future<Map<String, String>> seedSampleRecurring(
     category: 'Rent & Housing',
     amount: 800000,
     rule: RecurrenceRule.monthly(day: 20),
+    remind: 0,
     asOf: CalendarDate(2026, 11, 1),
   );
   await add(
@@ -76,6 +80,7 @@ Future<Map<String, String>> seedSampleRecurring(
     amount: 169900,
     rule: RecurrenceRule.monthly(day: 25),
     autoPost: true,
+    remind: 1,
   );
   await add(
     'Salary',

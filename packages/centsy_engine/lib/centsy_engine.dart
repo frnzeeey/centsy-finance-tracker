@@ -9,6 +9,7 @@ export 'src/calc/currency_totals.dart';
 export 'src/calc/goal_calculations.dart';
 export 'src/calc/ledger_calculations.dart';
 export 'src/calc/recurring_calculations.dart';
+export 'src/calc/reminder_calculations.dart';
 export 'src/ids/id_generator.dart';
 export 'src/ledger/journal_builder.dart';
 export 'src/ledger/journal_entry.dart';

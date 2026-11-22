@@ -32,7 +32,16 @@ void main() {
     ids = seed ? await seedSampleRecurring(app, autoDue: autoDue) : {};
     await before?.call();
     final container = ProviderContainer(
-      overrides: appOverrides(app.db, location: app.location(location)),
+      overrides: appOverrides(
+        app.db,
+        // {Name} is a recurring template; other placeholders are sample ids.
+        location: app.location(
+          location.replaceAllMapped(
+            RegExp(r'\{([^}]+)\}'),
+            (m) => ids[m[1]] ?? m[0]!,
+          ),
+        ),
+      ),
     );
     addTearDown(() async {
       // Unmount before closing: live queries must not outlive the db.
@@ -331,6 +340,9 @@ void main() {
   ) async {
     await pump(tester);
     await tap(tester, find.text('Rent'));
+    // Next dates: a relative day is not repeated ("Yesterday · yesterday").
+    expect(find.text('Yesterday'), findsOneWidget);
+    expect(find.text('Sun, Dec 20 · in 29 days'), findsOneWidget);
     await tap(tester, find.byTooltip('Edit'));
     expect(find.text('Edit recurring'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Amount'), '8500');
@@ -351,6 +363,15 @@ void main() {
           .any((m) => m.amount == Money(800000, Currencies.php)),
       isTrue,
     );
+  });
+
+  testWidgets('edit opened directly shows the account once loaded', (
+    tester,
+  ) async {
+    // Nothing cached yet: the form builds before the accounts arrive.
+    await pump(tester, location: '/recurring/{PLDT Fibr}/edit');
+    expect(find.text('Edit recurring'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'BPI Savings'), findsOneWidget);
   });
 
   testWidgets('the dashboard shows what comes up and opens it', (tester) async {

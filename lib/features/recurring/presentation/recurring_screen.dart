@@ -10,6 +10,7 @@ import '../../entitlements/entitlement_service.dart';
 import '../../shared/presentation/live_view_models.dart' show listItemOf;
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/widgets.dart';
+import '../application/reminders.dart';
 import '../data/recurring_repository.dart';
 import 'recurring_form_screen.dart';
 import 'recurring_view_model.dart';
@@ -489,13 +490,13 @@ class _Detail extends ConsumerWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                label,
-                style: text.bodyMedium?.copyWith(color: c.textSecondary),
-              ),
+            Text(
+              label,
+              style: text.bodyMedium?.copyWith(color: c.textSecondary),
             ),
-            Flexible(
+            const SizedBox(width: Space.lg),
+            // Values line up on the right, short or wrapped.
+            Expanded(
               child: Text(
                 value,
                 style: text.bodyMedium,
@@ -569,6 +570,7 @@ class _Detail extends ConsumerWidget {
                     ? 'Automatically on the due date'
                     : 'When you confirm',
               ),
+              fact('Reminder', reminderLabel(input.remindDaysBefore)),
               fact('Started', longDate(input.startsOn)),
               fact(
                 'Ends',
@@ -589,7 +591,7 @@ class _Detail extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: Space.xs),
                     child: Text(
-                      '${dayLabel(d, today)} · ${relativeDays(d, today)}',
+                      _nextDateText(d, today),
                       style: text.bodyMedium,
                     ),
                   ),
@@ -792,4 +794,12 @@ class _RecordSheetState extends ConsumerState<_RecordSheet> {
       ),
     );
   }
+}
+
+/// "Sun, Dec 20 · in 29 days"; "Yesterday" and the like alone, since the
+/// label already says when.
+String _nextDateText(CalendarDate d, CalendarDate today) {
+  final label = dayLabel(d, today);
+  final relative = relativeDays(d, today);
+  return label.toLowerCase() == relative ? label : '$label · $relative';
 }

@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-22
-**Current phase:** Phase 3. **M3.1–M3.5 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine; monthly budgets with overspend alerts; savings goals, linked or set aside). M3.6 in progress: recurring transactions (M3.6a data layer and M3.6b screens done; reminders next). The UI/UX redesign is complete (R1–R7).
+**Current phase:** Phase 3. **M3.1–M3.6 complete** (onboarding, accounts, every screen on the encrypted database; transactions: edit, delete + undo, splits, refunds, paging to 50,000; dashboard figures proven equal to the engine; monthly budgets with overspend alerts; savings goals, linked or set aside). **M3.6 complete:** recurring transactions with duplicate-proof generation and reminders (local notifications on Android and Windows). The UI/UX redesign is complete (R1–R7).
 
 ## Completed
 
@@ -491,19 +491,61 @@ Verified 2026-11-22.
   - no Recurring goldens yet (planned with M3.6c).
 - Gate: engine 251 + app 576 tests; app coverage 94.7%.
 
+### M3.6c — Reminders, reminder setting, Recurring goldens ✅ (M3.6 complete)
+Verified 2026-11-22.
+- **Reminders as local notifications on Android and Windows** (ADR-031). Each recurring item can remind on the due date, 1, 2 or 3 days before, or a week before, at 9:00 AM. Examples:
+  - "PLDT Fibr: ₱1,699.00 will be recorded tomorrow" (automatic);
+  - "Rent: ₱8,000.00 due today";
+  - "Salary: ₱36,500.00 expected on Mon, Nov 30" (income).
+
+  Tapping one opens that item, whether Centsy was running or not.
+- **How they are scheduled:**
+  - On every start, resume and change (add, edit, record, skip, pause, delete) the app replans the reminders for the next 35 days (at most 48, nearest first) and hands them to the operating system, which delivers them even with Centsy closed. No background jobs.
+  - Each occurrence has a stable notification id, so replanning replaces rather than duplicates.
+  - A reminder whose day or time has passed is dropped; the app shows due items itself.
+  - The plan logic is a pure engine function (`ReminderPlanner`).
+- **Permissions:**
+  - Android 13+ asks to allow notifications when you save a recurring item that has a reminder; nothing is asked before that.
+  - If notifications are not allowed, the item is still saved and the toast says reminders won't show until notifications are allowed in system settings.
+  - Android delivery is inexact (no exact-alarm permission), and the lock screen hides the content.
+  - Reminders survive a reboot (the plugin reschedules them).
+- **Form and details:** the form has a "Remind me" menu ("Off" by default; a stored value the menu doesn't list stays selectable), and the details screen shows the reminder.
+- **Plugin:** `flutter_local_notifications` 22.3.3. Version 23 would need AGP 9.1.1, Gradle 9.3.1 and compileSdk 37; I tried that upgrade and reverted it. The Android build now uses core library desugaring, and the manifest has the two permissions and the plugin's receivers.
+- **Fixed along the way (found by the new goldens):**
+  - Opening Edit on a recurring item or a transaction before the account list was loaded (for example straight after start) left "Paid from" blank. The saved account was kept, but not shown. Both forms now rebuild that menu once the accounts arrive.
+  - The details screen's facts are now consistently right-aligned.
+  - "Next dates" no longer says "Yesterday · yesterday".
+- **Tests:**
+  - engine: 10 (window, on-the-day and passed reminders, a years-overdue daily item without walking the past, end dates, order and cap, ids: stable, FNV-1a reference value, no collisions in 5,000 occurrences);
+  - unit: 7 for the wording and plan, and 7 for the notification wrapper against a fake plugin (UTC instants, replacing pending ones, an identical plan not resent, failures swallowed and retried, Android and Windows permission, taps, launch);
+  - widget: 8 (planned at start; pausing drops its reminders and undo restores them; setting a reminder asks for permission and is saved and planned; refusal still saves and the toast explains; turning one off asks nothing; an unlisted stored value; a tapped reminder opens its item; a reminder that launched the app opens its item), plus 2 regression tests for the blank account menu;
+  - goldens: 6 (list on phone light, 360 dp dark and desktop; details light and dark; the form);
+  - on device, Windows: `integration_test/reminders_test.dart` schedules through the real plugin, replans and clears, and checks the operating system's pending list each time.
+
+  Mutation checks: not replanning on change fails 3 tests; ignoring taps fails 1; skipping the permission request fails 2; removing the account-menu fix fails both regression tests.
+- **Not verified:**
+  - **Android on a device or emulator.** None was available: the APK builds with the plugin, but delivery, the permission prompt and rescheduling after a reboot are untested there (Outstanding tests).
+  - On Windows, a toast actually appearing at 9:00 and opening the app from it were not observed: the test schedules days ahead so nothing pops up while it runs.
+- **Limits, by design:**
+  - Someone who doesn't open Centsy for five weeks stops getting reminders until they do.
+  - Reminders follow the time zone the app last saw.
+  - There is no global "notifications off" switch yet: that comes with Settings (M3.9).
+- Gate: engine 261 + app 605 tests; engine coverage 99.5%, app 94.9%.
+
 ## In progress
-- M3.6c: reminders (local notifications, Android and Windows), a reminder setting on the form, Recurring goldens.
+- Nothing. Next: M3.7.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
 - Real-device checks the emulator cannot replace: scroll frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`), and a TalkBack / Narrator session.
-- Phase 3: M3.6–M3.9.
+- Phase 3: M3.7–M3.9.
+- Recurring reminders on a real Android device or emulator: the permission prompt, delivery at 9:00, tapping one, and after a reboot.
 
 ## Code reality check
 | Item | State |
 |---|---|
 | `lib/main.dart` | App shell with placeholder sections (M1.1) |
-| App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui` |
+| App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui`, `intl`, `material_symbols_icons`, `flutter_local_notifications`, `timezone` |
 | Engine | Money, dates, ids, drafts, posting builder, calculation services |
 | Database | Schema v4 (v1 + budgets, savings goals, recurring templates) + migration guard + ledger write path (L1 enforced) |
 | UI | Adaptive shell + placeholders only. Sync / billing not started |
@@ -538,6 +580,7 @@ Verified 2026-11-22.
 - Automatic restore from a pre-migration backup is not implemented (backup is created; recovery UI is M3.8).
 - Device integration tests are run manually (`flutter test integration_test/... -d windows` and `-d <emulator> --no-uninstall`). There is no CI device runner yet.
 - Encrypted DB not yet exercised on a **physical** Android device or a real ARM build at runtime (APK packaging verified only).
+- Reminders are verified on Windows through the real plugin (`integration_test/reminders_test.dart`), not yet on Android, and a delivered toast was not observed on either.
 
 ## Architectural concerns / technical debt
 - Editing a transaction resets its postings to `uncleared`. Preserving cleared flags across edits belongs with reconciliation (M4.3). Reconciled transactions are locked meanwhile.
