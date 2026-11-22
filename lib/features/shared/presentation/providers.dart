@@ -44,6 +44,22 @@ final accountListProvider = FutureProvider<List<AccountSummary>>((ref) async {
   ];
 });
 
+/// Each live credit card's statement, due date and available credit
+/// today (M4.2), by account id; archived cards included. Updates with
+/// any ledger change (through the account balances) and with the date.
+final cardStatusesProvider = FutureProvider<Map<String, CardStatus>>((
+  ref,
+) async {
+  final today = ref.watch(todayProvider);
+  final accounts = await ref.watch(accountStatesProvider.future);
+  final query = ref.watch(activityQueryProvider);
+  return {
+    for (final a in accounts)
+      if (a.kind == AccountKind.creditCard)
+        a.id: await query.cardStatus(a, today),
+  };
+});
+
 /// Every live transaction touching one account, newest first.
 final accountActivityProvider = StreamProvider.family<List<Activity>, String>(
   (ref, accountId) => ref

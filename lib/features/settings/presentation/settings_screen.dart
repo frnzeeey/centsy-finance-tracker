@@ -120,12 +120,14 @@ class SettingsScreen extends ConsumerWidget {
                 contentPadding: EdgeInsets.zero,
                 value: prefs.remindersOn,
                 onChanged: (on) => _setReminders(context, ref, on),
-                title: const Text('Reminders for recurring items'),
+                title: const Text(
+                  'Reminders for recurring items and card payments',
+                ),
                 subtitle: Text(
                   prefs.remindersOn
-                      ? 'At 9:00 AM, for each item with a reminder set.'
-                      : 'Off. Items keep their reminder settings for when '
-                            'you turn this on.',
+                      ? 'At 9:00 AM, for each item or card with a reminder set.'
+                      : 'Off. Items and cards keep their reminder settings for '
+                            'when you turn this on.',
                 ),
               ),
             ),

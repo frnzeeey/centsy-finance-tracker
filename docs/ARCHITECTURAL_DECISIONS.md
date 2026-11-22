@@ -266,6 +266,15 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
   - reminders before a debt's due date;
   - turning an existing plain loan or receivable account into a debt (the schema allows it).
 
+### ADR-038 Credit card statements are derived from the ledger; payment reminders join the recurring plan
+**Status:** Accepted (2026-11-22, M4.2a). Builds on ADR-006, ADR-031; R-02.
+- **No statements table.** A statement is not stored. From the card's `statement_day`, its live postings give what was owed when the latest statement closed (on or before today) and the credits dated after it (`ActivityQueryRepository.cardStatus`, one index-only read). The engine's `CardCalculator` turns those into the statement balance, what is left to pay, the due date, available credit and the share used (FINANCIAL_ENGINE §6). Editing or deleting a back-dated purchase or payment updates the statement immediately; a stored statement would go stale, the problem ADR-006 avoids for balances.
+- **What counts as paying the statement.** Every decrease after the statement date (payments, refunds and other credits) pays it down; new purchases go on the next statement and never add to it. Paying more leaves nothing due, never a negative amount. This is how bank statements read; it matches "statement balance" vs "current balance" (R-02).
+- **No statement yet** while the card has no transaction on or before the statement date (a card added mid-cycle). Its next `due_day` and everything owed are shown instead, as for a card with no statement day.
+- **Month ends.** A statement or due day past a month's end falls on its last day. A statement's due date is the first due day *after* its statement date, so "due on the 10th" after a statement on the 20th is the next month's 10th.
+- **Not modelled:** minimum payment, interest charged by the bank, grace periods. These are not in the data and would be guesses; the bank's own charges are recorded as transactions.
+- **Payment reminders** (`accounts.due_reminder_days`, schema v6): a per-card choice of days before the due date, the same choices as recurring items. They are planned with the recurring reminders (ADR-031): one plan, so the scheduler's "replace everything" stays correct, and one Settings switch. One reminder per card, for the current due date and only when something is due. It is replanned on every ledger change, so it always says the amount still due, and a card paid in full has none. The next month's reminder is planned once its statement closes, the next time the app opens. Payloads start with `card:` and open the card; recurring payloads stay the bare template id, so notifications already scheduled keep working. Ids are FNV-1a of `card:<account id>:<due date>`, apart from recurring ids.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |

@@ -9,22 +9,6 @@ import 'view_models.dart';
 /// models. Pure functions: every rule here is unit-tested
 /// (live_view_models_test.dart).
 
-/// The next date a card due on [dueDay] of each month falls due, on or
-/// after [today]. Days past a month's end fall on its last day (31 → 30
-/// in November).
-CalendarDate nextDueDate(int dueDay, CalendarDate today) {
-  CalendarDate inMonth(int year, int month) {
-    final last = DateTime(year, month + 1, 0).day;
-    return CalendarDate(year, month, dueDay > last ? last : dueDay);
-  }
-
-  final thisMonth = inMonth(today.year, today.month);
-  if (thisMonth.compareTo(today) >= 0) return thisMonth;
-  return today.month == 12
-      ? inMonth(today.year + 1, 1)
-      : inMonth(today.year, today.month + 1);
-}
-
 AccountSummary accountSummaryOf(AccountState a, CalendarDate today) =>
     AccountSummary(
       id: a.id,
@@ -33,7 +17,9 @@ AccountSummary accountSummaryOf(AccountState a, CalendarDate today) =>
       balance: a.displayBalance,
       institution: a.row.institution,
       creditLimit: a.creditLimit,
-      dueOn: a.row.dueDay == null ? null : nextDueDate(a.row.dueDay!, today),
+      dueOn: a.row.dueDay == null
+          ? null
+          : CardCalculator.nextDueOn(a.row.dueDay!, today),
       isArchived: a.row.isArchived,
     );
 

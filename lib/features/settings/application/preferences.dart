@@ -32,9 +32,9 @@ final class AppPreferences {
 
   final DateStyle dateStyle;
 
-  /// Reminders for recurring items. Off cancels every scheduled
-  /// notification; each item keeps its own reminder setting for when they
-  /// are turned on again.
+  /// Reminders for recurring items and card payments. Off cancels every
+  /// scheduled notification; each item and card keeps its own reminder
+  /// setting for when they are turned on again.
   final bool remindersOn;
 
   /// Android: recent apps show a blank screen and screenshots are

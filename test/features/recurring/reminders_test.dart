@@ -122,7 +122,7 @@ void main() {
         'Net 2026-12-24 09:00:00.000 ₱1,699.00 will be recorded tomorrow',
       ]);
       final first = remindersFor(ts, today: today, now: morning).first;
-      expect(first.templateId, 'Net');
+      expect(first.payload, 'Net');
       expect(
         first.id,
         PlannedReminder(
@@ -229,7 +229,7 @@ void main() {
         'Rent 2026-12-20 09:00:00.000 ₱8,000.00 due today',
         'PLDT Fibr 2026-12-24 09:00:00.000 ₱1,699.00 will be recorded tomorrow',
       ]);
-      expect(reminders.current.first.templateId, ids['PLDT Fibr']);
+      expect(reminders.current.first.payload, ids['PLDT Fibr']);
       expect(reminders.permissionRequests, 0);
     });
 

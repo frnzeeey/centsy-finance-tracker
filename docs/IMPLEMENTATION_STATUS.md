@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-22
-**Current phase:** Phase 4. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b).
+**Current phase:** Phase 4. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2a:** credit card statements and payment reminders as data (schema v6); the screens are M4.2b.
 
 ## Completed
 
@@ -771,15 +771,42 @@ Verified 2026-11-22. **M4.1 complete.**
   - The seed `test/support/sample_debts.dart`.
 - Gate: engine 305 + app 793 tests; app coverage 94.8%. One full gate run before the final one had a single failure that did not repeat; its name was not captured.
 
+### M4.2a — Credit card statements and payment reminders: schema v6, engine, data ✅
+Verified 2026-11-22. Not on screen yet (M4.2b); reminders work already, but a card's reminder can't be set in the app yet.
+- **Engine: `CardCalculator`** (ADR-038, FINANCIAL_ENGINE §6 `creditCardStatus`):
+  - statement dates (last on or before today, next after it);
+  - a statement's due date (the first due day after it), and the next due day for cards without a statement;
+  - every day clamped to the month's end;
+  - `status`: owed, available credit, over the limit, share used, the statement (balance, credited since, left to pay, paid in full), the amount due and its due date, days to due, overdue.
+- **Schema v6:** `accounts.due_reminder_days`, nullable, cards only, 0–30 (a column CHECK, added with `ALTER TABLE`). Additive.
+- **Data:**
+  - `ActivityQueryRepository.cardStatus` reads a card's statement from its live postings: owed at the end of the statement day and credits after it, in one index-only read.
+  - `cardStatusesProvider`: every card's status today, live.
+  - `AccountRepository.create` / `update` and `AccountService.create` take `dueReminderDays`, refused on other accounts and outside 0–30. The account form keeps the stored value until M4.2b adds the picker.
+- **Reminders:**
+  - `cardRemindersFor`: one reminder per card with a reminder set and something due, at 9:00, `dueReminderDays` before the due date. It says what is due: "₱8,800.00 statement balance due tomorrow", "₱5,600.00 left to pay, due on Wed, Nov 25", or "₱4,500.00 owed, due today".
+  - The runner plans card and recurring reminders together and replans on any card or ledger change.
+  - Payloads `card:<id>` open the card (`reminderLocation`). Recurring payloads are unchanged.
+  - `ReminderNotification.templateId` is now `payload`.
+  - Settings: "Reminders for recurring items and card payments"; the Android channel is now "Reminders".
+- **Tidy-up:** `nextDueDate` (app) is replaced by `CardCalculator.nextDueOn`, with the same rules; its tests moved to the engine.
+- **Tests:**
+  - Engine `card_calculations_test.dart` (23): month ends 28/29/30/31 and leap years for statement and due dates; partly paid, paid in full, a refund after paying, credit balances, overdue, no statement, over the limit, bad input.
+  - App `card_status_test.dart` (7): statements read from a real ledger, including a purchase on the statement day, a deleted payment, a refund and a purchase after the statement. Purchase + payment is one expense, and the payment is a `card_payment` (R-02). Also: month-end statement day, no statement yet, and the reminder setting's rules.
+  - App `card_reminders_test.dart` (7): wording, which cards get one, the 9:00 cut-off, ids and payloads, and in the running app: planned at start, replanned when turned off, a tap opens the card.
+  - Migration v5 → v6.
+  - The Settings goldens were regenerated for the new switch wording.
+- Gate: engine 328 + app 811 tests (2 skipped, as before); engine coverage 99.6%, app coverage 94.9%. All checks passed.
+
 ## In progress
-- Nothing. Next up: M4.2 (credit card statements, due reminders, available credit).
+- Nothing. Next up: M4.2b (card screens: statement and due date on the card page, statement day and reminder in the form, Pay with the amount due).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
 - Real-device checks the emulator cannot replace: scroll frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`), and a TalkBack / Narrator session.
 - App lock on a real Android device and on Windows: BiometricPrompt (and on Android 7–8 the AppCompat theme), the device screen lock for a forgotten PIN, Windows Hello, `FLAG_SECURE` in recent apps and screenshots, and auto-lock after real backgrounding (including returning from the file pickers).
 - Backup and restore on a real Android device or emulator (none was available for M3.8b): the system save and open dialogs, a restore, and the time of the 600,000-iteration key derivation on a mid-range phone. Run `integration_test/backup_restore_test.dart -d <device>` and try the dialogs by hand.
-- Recurring reminders on a real Android device or emulator: the permission prompt, delivery at 9:00, tapping one, and after a reboot.
+- Recurring and card payment reminders on a real Android device or emulator: the permission prompt, delivery at 9:00, tapping one (a card reminder opens the card), and after a reboot.
 
 ## Code reality check
 | Item | State |
@@ -787,7 +814,7 @@ Verified 2026-11-22. **M4.1 complete.**
 | `lib/main.dart` | Starts `CentsyApp`; every section is real (Settings since M3.9a), behind the optional app lock (M3.9b) |
 | App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui`, `intl`, `material_symbols_icons`, `flutter_local_notifications`, `timezone`, `archive`, `crypto`, `file_picker`, `local_auth` |
 | Engine | Money, dates, ids, drafts, posting builder, calculation services |
-| Database | Schema v5 (v1 + budgets, savings goals, recurring templates, debts) + migration guard + ledger write path (L1 enforced) |
+| Database | Schema v6 (v1 + budgets, savings goals, recurring templates, debts, card payment reminders) + migration guard + ledger write path (L1 enforced) |
 | UI | Every section on the encrypted database, including Settings and the app lock. Sync / billing not started |
 
 ## Decisions

@@ -10,31 +10,6 @@ import '../../support/sample_data.dart';
 Money php(int minor) => Money(minor, Currencies.php);
 
 void main() {
-  group('nextDueDate', () {
-    test('this month when still ahead (or today), else next month', () {
-      final today = CalendarDate(2026, 11, 21);
-      expect(nextDueDate(25, today), CalendarDate(2026, 11, 25));
-      expect(nextDueDate(21, today), today);
-      expect(nextDueDate(5, today), CalendarDate(2026, 12, 5));
-      expect(
-        nextDueDate(5, CalendarDate(2026, 12, 20)),
-        CalendarDate(2027, 1, 5),
-        reason: 'across the year end',
-      );
-    });
-
-    test('days past a month end fall on its last day', () {
-      expect(
-        nextDueDate(31, CalendarDate(2026, 11, 2)),
-        CalendarDate(2026, 11, 30),
-      );
-      expect(
-        nextDueDate(31, CalendarDate(2027, 2, 1)),
-        CalendarDate(2027, 2, 28),
-      );
-    });
-  });
-
   group('the sample dataset written through the real services', () {
     late SeededApp app;
     late ActivityQueryRepository q;

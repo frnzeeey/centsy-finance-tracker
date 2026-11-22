@@ -33,8 +33,8 @@ final class NotificationReminderScheduler implements ReminderScheduler {
   static const _details = NotificationDetails(
     android: AndroidNotificationDetails(
       _channelId,
-      'Recurring reminders',
-      channelDescription: 'Bills and other recurring items coming up',
+      'Reminders',
+      channelDescription: 'Bills, card payments and other items coming up',
       // Amounts stay off the lock screen unless the user allows it.
       visibility: NotificationVisibility.private,
       icon: '@mipmap/ic_launcher',
@@ -80,7 +80,7 @@ final class NotificationReminderScheduler implements ReminderScheduler {
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           title: r.title,
           body: r.body,
-          payload: r.templateId,
+          payload: r.payload,
         );
       }
       _scheduled = List.unmodifiable(reminders);

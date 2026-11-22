@@ -1222,6 +1222,19 @@ class $AccountTableTable extends AccountTable
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _dueReminderDaysMeta = const VerificationMeta(
+    'dueReminderDays',
+  );
+  @override
+  late final GeneratedColumn<int> dueReminderDays = GeneratedColumn<int>(
+    'due_reminder_days',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints:
+        'NULL CHECK (due_reminder_days IS NULL OR (kind = \'credit_card\' AND due_reminder_days BETWEEN 0 AND 30))',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1246,6 +1259,7 @@ class $AccountTableTable extends AccountTable
     creditLimitMinor,
     statementDay,
     dueDay,
+    dueReminderDays,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1409,6 +1423,15 @@ class $AccountTableTable extends AccountTable
         dueDay.isAcceptableOrUnknown(data['due_day']!, _dueDayMeta),
       );
     }
+    if (data.containsKey('due_reminder_days')) {
+      context.handle(
+        _dueReminderDaysMeta,
+        dueReminderDays.isAcceptableOrUnknown(
+          data['due_reminder_days']!,
+          _dueReminderDaysMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1510,6 +1533,10 @@ class $AccountTableTable extends AccountTable
         DriftSqlType.int,
         data['${effectivePrefix}due_day'],
       ),
+      dueReminderDays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}due_reminder_days'],
+      ),
     );
   }
 
@@ -1556,6 +1583,11 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
   final int? creditLimitMinor;
   final int? statementDay;
   final int? dueDay;
+
+  /// Days before each payment due date to remind (0: on the day); null:
+  /// no reminder. Credit cards only (schema v6, M4.2). A column CHECK, so
+  /// the migration adds it with ALTER TABLE.
+  final int? dueReminderDays;
   const AccountRow({
     required this.id,
     required this.createdAt,
@@ -1579,6 +1611,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     this.creditLimitMinor,
     this.statementDay,
     this.dueDay,
+    this.dueReminderDays,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1631,6 +1664,9 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     if (!nullToAbsent || dueDay != null) {
       map['due_day'] = Variable<int>(dueDay);
     }
+    if (!nullToAbsent || dueReminderDays != null) {
+      map['due_reminder_days'] = Variable<int>(dueReminderDays);
+    }
     return map;
   }
 
@@ -1674,6 +1710,9 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       dueDay: dueDay == null && nullToAbsent
           ? const Value.absent()
           : Value(dueDay),
+      dueReminderDays: dueReminderDays == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dueReminderDays),
     );
   }
 
@@ -1705,6 +1744,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       creditLimitMinor: serializer.fromJson<int?>(json['creditLimitMinor']),
       statementDay: serializer.fromJson<int?>(json['statementDay']),
       dueDay: serializer.fromJson<int?>(json['dueDay']),
+      dueReminderDays: serializer.fromJson<int?>(json['dueReminderDays']),
     );
   }
   @override
@@ -1733,6 +1773,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       'creditLimitMinor': serializer.toJson<int?>(creditLimitMinor),
       'statementDay': serializer.toJson<int?>(statementDay),
       'dueDay': serializer.toJson<int?>(dueDay),
+      'dueReminderDays': serializer.toJson<int?>(dueReminderDays),
     };
   }
 
@@ -1759,6 +1800,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     Value<int?> creditLimitMinor = const Value.absent(),
     Value<int?> statementDay = const Value.absent(),
     Value<int?> dueDay = const Value.absent(),
+    Value<int?> dueReminderDays = const Value.absent(),
   }) => AccountRow(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -1786,6 +1828,9 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
         : this.creditLimitMinor,
     statementDay: statementDay.present ? statementDay.value : this.statementDay,
     dueDay: dueDay.present ? dueDay.value : this.dueDay,
+    dueReminderDays: dueReminderDays.present
+        ? dueReminderDays.value
+        : this.dueReminderDays,
   );
   AccountRow copyWithCompanion(AccountTableCompanion data) {
     return AccountRow(
@@ -1829,6 +1874,9 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           ? data.statementDay.value
           : this.statementDay,
       dueDay: data.dueDay.present ? data.dueDay.value : this.dueDay,
+      dueReminderDays: data.dueReminderDays.present
+          ? data.dueReminderDays.value
+          : this.dueReminderDays,
     );
   }
 
@@ -1856,7 +1904,8 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           ..write('isArchived: $isArchived, ')
           ..write('creditLimitMinor: $creditLimitMinor, ')
           ..write('statementDay: $statementDay, ')
-          ..write('dueDay: $dueDay')
+          ..write('dueDay: $dueDay, ')
+          ..write('dueReminderDays: $dueReminderDays')
           ..write(')'))
         .toString();
   }
@@ -1885,6 +1934,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     creditLimitMinor,
     statementDay,
     dueDay,
+    dueReminderDays,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1911,7 +1961,8 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           other.isArchived == this.isArchived &&
           other.creditLimitMinor == this.creditLimitMinor &&
           other.statementDay == this.statementDay &&
-          other.dueDay == this.dueDay);
+          other.dueDay == this.dueDay &&
+          other.dueReminderDays == this.dueReminderDays);
 }
 
 class AccountTableCompanion extends UpdateCompanion<AccountRow> {
@@ -1937,6 +1988,7 @@ class AccountTableCompanion extends UpdateCompanion<AccountRow> {
   final Value<int?> creditLimitMinor;
   final Value<int?> statementDay;
   final Value<int?> dueDay;
+  final Value<int?> dueReminderDays;
   final Value<int> rowid;
   const AccountTableCompanion({
     this.id = const Value.absent(),
@@ -1961,6 +2013,7 @@ class AccountTableCompanion extends UpdateCompanion<AccountRow> {
     this.creditLimitMinor = const Value.absent(),
     this.statementDay = const Value.absent(),
     this.dueDay = const Value.absent(),
+    this.dueReminderDays = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AccountTableCompanion.insert({
@@ -1986,6 +2039,7 @@ class AccountTableCompanion extends UpdateCompanion<AccountRow> {
     this.creditLimitMinor = const Value.absent(),
     this.statementDay = const Value.absent(),
     this.dueDay = const Value.absent(),
+    this.dueReminderDays = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -2018,6 +2072,7 @@ class AccountTableCompanion extends UpdateCompanion<AccountRow> {
     Expression<int>? creditLimitMinor,
     Expression<int>? statementDay,
     Expression<int>? dueDay,
+    Expression<int>? dueReminderDays,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2043,6 +2098,7 @@ class AccountTableCompanion extends UpdateCompanion<AccountRow> {
       if (creditLimitMinor != null) 'credit_limit_minor': creditLimitMinor,
       if (statementDay != null) 'statement_day': statementDay,
       if (dueDay != null) 'due_day': dueDay,
+      if (dueReminderDays != null) 'due_reminder_days': dueReminderDays,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2070,6 +2126,7 @@ class AccountTableCompanion extends UpdateCompanion<AccountRow> {
     Value<int?>? creditLimitMinor,
     Value<int?>? statementDay,
     Value<int?>? dueDay,
+    Value<int?>? dueReminderDays,
     Value<int>? rowid,
   }) {
     return AccountTableCompanion(
@@ -2095,6 +2152,7 @@ class AccountTableCompanion extends UpdateCompanion<AccountRow> {
       creditLimitMinor: creditLimitMinor ?? this.creditLimitMinor,
       statementDay: statementDay ?? this.statementDay,
       dueDay: dueDay ?? this.dueDay,
+      dueReminderDays: dueReminderDays ?? this.dueReminderDays,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2172,6 +2230,9 @@ class AccountTableCompanion extends UpdateCompanion<AccountRow> {
     if (dueDay.present) {
       map['due_day'] = Variable<int>(dueDay.value);
     }
+    if (dueReminderDays.present) {
+      map['due_reminder_days'] = Variable<int>(dueReminderDays.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2203,6 +2264,7 @@ class AccountTableCompanion extends UpdateCompanion<AccountRow> {
           ..write('creditLimitMinor: $creditLimitMinor, ')
           ..write('statementDay: $statementDay, ')
           ..write('dueDay: $dueDay, ')
+          ..write('dueReminderDays: $dueReminderDays, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -12470,6 +12532,7 @@ typedef $$AccountTableTableCreateCompanionBuilder =
       Value<int?> creditLimitMinor,
       Value<int?> statementDay,
       Value<int?> dueDay,
+      Value<int?> dueReminderDays,
       Value<int> rowid,
     });
 typedef $$AccountTableTableUpdateCompanionBuilder =
@@ -12496,6 +12559,7 @@ typedef $$AccountTableTableUpdateCompanionBuilder =
       Value<int?> creditLimitMinor,
       Value<int?> statementDay,
       Value<int?> dueDay,
+      Value<int?> dueReminderDays,
       Value<int> rowid,
     });
 
@@ -12702,6 +12766,11 @@ class $$AccountTableTableFilterComposer
 
   ColumnFilters<int> get dueDay => $composableBuilder(
     column: $table.dueDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dueReminderDays => $composableBuilder(
+    column: $table.dueReminderDays,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12936,6 +13005,11 @@ class $$AccountTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get dueReminderDays => $composableBuilder(
+    column: $table.dueReminderDays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ProfileTableTableOrderingComposer get profileId {
     final $$ProfileTableTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -13068,6 +13142,11 @@ class $$AccountTableTableAnnotationComposer
 
   GeneratedColumn<int> get dueDay =>
       $composableBuilder(column: $table.dueDay, builder: (column) => column);
+
+  GeneratedColumn<int> get dueReminderDays => $composableBuilder(
+    column: $table.dueReminderDays,
+    builder: (column) => column,
+  );
 
   $$ProfileTableTableAnnotationComposer get profileId {
     final $$ProfileTableTableAnnotationComposer composer = $composerBuilder(
@@ -13247,6 +13326,7 @@ class $$AccountTableTableTableManager
                 Value<int?> creditLimitMinor = const Value.absent(),
                 Value<int?> statementDay = const Value.absent(),
                 Value<int?> dueDay = const Value.absent(),
+                Value<int?> dueReminderDays = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AccountTableCompanion(
                 id: id,
@@ -13271,6 +13351,7 @@ class $$AccountTableTableTableManager
                 creditLimitMinor: creditLimitMinor,
                 statementDay: statementDay,
                 dueDay: dueDay,
+                dueReminderDays: dueReminderDays,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -13297,6 +13378,7 @@ class $$AccountTableTableTableManager
                 Value<int?> creditLimitMinor = const Value.absent(),
                 Value<int?> statementDay = const Value.absent(),
                 Value<int?> dueDay = const Value.absent(),
+                Value<int?> dueReminderDays = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AccountTableCompanion.insert(
                 id: id,
@@ -13321,6 +13403,7 @@ class $$AccountTableTableTableManager
                 creditLimitMinor: creditLimitMinor,
                 statementDay: statementDay,
                 dueDay: dueDay,
+                dueReminderDays: dueReminderDays,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

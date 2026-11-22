@@ -5,6 +5,10 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-22 M4.2a: credit card statements and payment reminders, as services. The card screens follow in M4.2b.
+  - **Statements:** with a statement day set, Centsy works out the statement balance (owed when the last statement closed) and what is left to pay of it after payments and refunds. It also gives the payment due date, available credit (negative when over the limit) and the share of the limit used. New purchases go on the next statement. Statement and due days past a month's end fall on its last day, including Feb 29. All of it comes from the ledger, never stored (ADR-038).
+  - **Payment reminders:** schema v6 adds an optional reminder per card (days before the due date). It is additive, backed up first, and tested to keep every earlier row. Reminders are planned with the recurring ones and say what is still due, for example "₱5,600.00 left to pay, due tomorrow". A card paid in full gets none. Tapping one opens the card.
+  - The Settings switch now reads "Reminders for recurring items and card payments". The Android notification channel is now called "Reminders".
 - 2026-11-22 M4.1b: **Debts on screen**, inside Accounts.
   - **Accounts screen:** a new Debts section lists who owes you and who you owe. Each debt shows what is still owed, how much is paid back, and its due date in words, or that it is overdue, paid back or overpaid.
   - **Adding a debt:** pick the direction and the person. Choose whether you lent or borrowed the money now through one of your accounts, or it was owed from before you used Centsy. Optionally add a yearly rate, a due date and notes.

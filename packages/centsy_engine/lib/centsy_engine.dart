@@ -5,6 +5,7 @@
 library;
 
 export 'src/calc/budget_calculations.dart';
+export 'src/calc/card_calculations.dart';
 export 'src/calc/currency_totals.dart';
 export 'src/calc/debt_calculations.dart';
 export 'src/calc/goal_calculations.dart';

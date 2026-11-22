@@ -26,6 +26,18 @@ String reminderLabel(int? daysBefore) => switch (daysBefore) {
   final n => '$n days before',
 };
 
+/// Payloads of credit card payment reminders start with this, then the
+/// card's account id (M4.2). Recurring reminders carry the bare template
+/// id, as they always have (notifications scheduled by older versions
+/// still open the right screen).
+const cardReminderPrefix = 'card:';
+
+/// The screen a tapped reminder opens: the card, or the recurring item.
+String reminderLocation(String payload) =>
+    payload.startsWith(cardReminderPrefix)
+    ? '/accounts/${payload.substring(cardReminderPrefix.length)}'
+    : '/recurring/$payload';
+
 /// One notification to schedule.
 final class ReminderNotification {
   const ReminderNotification({
@@ -33,7 +45,7 @@ final class ReminderNotification {
     required this.at,
     required this.title,
     required this.body,
-    required this.templateId,
+    required this.payload,
   });
 
   /// Stable for the occurrence ([PlannedReminder.notificationId]).
@@ -44,8 +56,9 @@ final class ReminderNotification {
   final String title;
   final String body;
 
-  /// Opened when the notification is tapped.
-  final String templateId;
+  /// What the notification opens when tapped ([reminderLocation]): a
+  /// recurring template id, or `card:` and a credit card's account id.
+  final String payload;
 
   @override
   bool operator ==(Object other) =>
@@ -54,10 +67,10 @@ final class ReminderNotification {
       other.at == at &&
       other.title == title &&
       other.body == body &&
-      other.templateId == templateId;
+      other.payload == payload;
 
   @override
-  int get hashCode => Object.hash(id, at, title, body, templateId);
+  int get hashCode => Object.hash(id, at, title, body, payload);
 
   @override
   String toString() => 'ReminderNotification($id, $at, $title: $body)';
@@ -105,18 +118,19 @@ List<ReminderNotification> remindersFor(
   ], today: today);
   return [
     for (final r in plan)
-      if (_at(r.remindOn) case final at when at.isAfter(now))
+      if (reminderAt(r.remindOn) case final at when at.isAfter(now))
         ReminderNotification(
           id: r.notificationId,
           at: at,
           title: byId[r.templateId]!.name,
           body: reminderBody(byId[r.templateId]!, r),
-          templateId: r.templateId,
+          payload: r.templateId,
         ),
   ];
 }
 
-DateTime _at(CalendarDate day) => DateTime(
+/// When a reminder planned for [day] is delivered: [reminderTime], local.
+DateTime reminderAt(CalendarDate day) => DateTime(
   day.year,
   day.month,
   day.day,
@@ -138,10 +152,11 @@ abstract interface class ReminderScheduler {
   /// (Android 13+); true when they are allowed.
   Future<bool> requestPermission();
 
-  /// Template ids of reminders tapped while the app is running.
+  /// Payloads ([ReminderNotification.payload]) of reminders tapped while
+  /// the app is running.
   Stream<String> get opened;
 
-  /// The template id of the reminder that launched the app, if any.
+  /// The payload of the reminder that launched the app, if any.
   Future<String?> launchedFrom();
 }
 

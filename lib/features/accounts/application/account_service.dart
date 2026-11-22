@@ -31,6 +31,7 @@ class AccountService {
     Money? creditLimit,
     int? statementDay,
     int? dueDay,
+    int? dueReminderDays,
   }) {
     if (openingBalance != null && openingBalance.currency != currency) {
       throw CurrencyMismatchException(openingBalance.currency, currency);
@@ -45,6 +46,7 @@ class AccountService {
         creditLimit: creditLimit,
         statementDay: statementDay,
         dueDay: dueDay,
+        dueReminderDays: dueReminderDays,
       );
       if (openingBalance != null && !openingBalance.isZero) {
         await _ledger.record(

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
+import '../../accounts/application/card_reminders.dart';
 import '../../settings/application/preferences.dart';
 import '../../shared/presentation/providers.dart';
 import '../application/recurring_service.dart';
@@ -36,8 +37,9 @@ String? generationMessage(GenerationReport report, Map<String, String> names) {
 /// date changed while the app was away.
 ///
 /// It also keeps reminders scheduled (ADR-031): after each run and on any
-/// template change it replans them, and a tapped reminder (or one that
-/// launched the app) opens its recurring item.
+/// template or credit card change it replans them (recurring items and card
+/// payments, M4.2), and a tapped reminder (or one that launched the app)
+/// opens its recurring item or card.
 ///
 /// Never blocks or breaks the app: a failed run changes nothing and is
 /// retried next time (occurrences are idempotent, ADR-030).
@@ -64,13 +66,21 @@ class _RecurringRunnerState extends ConsumerState<RecurringRunner> {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _onResume);
     final scheduler = ref.read(reminderSchedulerProvider);
-    _taps = scheduler.opened.listen(_openTemplate);
+    _taps = scheduler.opened.listen(_openReminder);
     // Any template change (added, edited, recorded, skipped, paused,
     // deleted) replans the reminders.
     ref.listenManual<AsyncValue<List<RecurringTemplate>>>(
       recurringTemplatesProvider,
       (_, next) {
-        if (next case AsyncData(:final value)) _replan(value);
+        if (next case AsyncData(:final value)) _replan(templates: value);
+      },
+    );
+    // So does any change to a credit card's figures or reminder setting
+    // (a purchase, a payment, an edit), or a new day (M4.2).
+    ref.listenManual<AsyncValue<Map<String, CardStatus>>>(
+      cardStatusesProvider,
+      (_, next) {
+        if (next is AsyncData) _replan();
       },
     );
     // So does turning reminders on or off in Settings, or a new date format
@@ -78,13 +88,11 @@ class _RecurringRunnerState extends ConsumerState<RecurringRunner> {
     ref.listenManual<AppPreferences?>(
       preferencesProvider.select((p) => p.value),
       (previous, next) {
-        final templates = ref.read(recurringTemplatesProvider).value;
         if (previous != null &&
             next != null &&
-            templates != null &&
             (previous.remindersOn != next.remindersOn ||
                 previous.dateStyle != next.dateStyle)) {
-          _replan(templates);
+          _replan();
         }
       },
     );
@@ -101,18 +109,22 @@ class _RecurringRunnerState extends ConsumerState<RecurringRunner> {
     super.dispose();
   }
 
-  void _openTemplate(String templateId) {
-    if (mounted) widget.router.go('/recurring/$templateId');
+  void _openReminder(String payload) {
+    if (mounted) widget.router.go(reminderLocation(payload));
   }
 
   Future<void> _openLaunchReminder() async {
     final id = await ref.read(reminderSchedulerProvider).launchedFrom();
-    if (id != null) _openTemplate(id);
+    if (id != null) _openReminder(id);
   }
 
-  /// Schedules the reminders [templates] call for, as of now.
-  void _replan(List<RecurringTemplate> templates) {
+  /// Schedules the reminders the recurring [templates] (default: the
+  /// latest loaded) and the credit cards call for, as of now. Waits for
+  /// the templates: the plan replaces everything scheduled.
+  void _replan({List<RecurringTemplate>? templates}) {
     if (!mounted) return;
+    templates ??= ref.read(recurringTemplatesProvider).value;
+    if (templates == null) return;
     final scheduler = ref.read(reminderSchedulerProvider);
     final CalendarDate today = ref.read(todayProvider);
     final now = DateTime.fromMillisecondsSinceEpoch(
@@ -120,8 +132,14 @@ class _RecurringRunnerState extends ConsumerState<RecurringRunner> {
     );
     // Reminders turned off in Settings: cancel everything scheduled.
     final on = ref.read(preferencesProvider).value?.remindersOn ?? true;
+    final cards = ref.read(cardStatusesProvider).value;
+    final accounts = ref.read(accountStatesProvider).value;
     final plan = on
-        ? remindersFor(templates, today: today, now: now)
+        ? [
+            ...remindersFor(templates, today: today, now: now),
+            if (cards != null && accounts != null)
+              ...cardRemindersFor(accounts, cards, today: today, now: now),
+          ]
         : const <ReminderNotification>[];
     _reminders = _reminders
         .then((_) => scheduler.schedule(plan))
@@ -148,7 +166,7 @@ class _RecurringRunnerState extends ConsumerState<RecurringRunner> {
       final templates = await repo.watch(profile).first;
       // "Today" may have moved on since the last plan, even when no
       // template changed.
-      _replan(templates);
+      _replan(templates: templates);
       final names = {for (final t in templates) t.id: t.name};
       final message = generationMessage(report, names);
       if (message == null || !mounted) return;

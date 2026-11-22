@@ -10,8 +10,9 @@ enum AccountViolation {
   /// Name empty or longer than 100 characters.
   invalidName,
 
-  /// Credit limit / statement / due day on a non-card account, or invalid
-  /// values for them.
+  /// Credit limit / statement day / due day / payment reminder on a
+  /// non-card account, or invalid values for them (days 1..31, reminder
+  /// 0..30 days before).
   invalidCardDetails,
 
   /// No live account with that id in the profile.
@@ -51,9 +52,17 @@ class AccountRepository {
     Money? creditLimit,
     int? statementDay,
     int? dueDay,
+    int? dueReminderDays,
   }) async {
     final trimmed = _validName(name);
-    _validateCard(kind, currency, creditLimit, statementDay, dueDay);
+    _validateCard(
+      kind,
+      currency,
+      creditLimit,
+      statementDay,
+      dueDay,
+      dueReminderDays,
+    );
     final id = _ids.newId();
     final now = _clock.nowMillis();
     await _db
@@ -74,6 +83,7 @@ class AccountRepository {
             creditLimitMinor: Value(creditLimit?.minorUnits),
             statementDay: Value(statementDay),
             dueDay: Value(dueDay),
+            dueReminderDays: Value(dueReminderDays),
             sortOrder: Value(await _nextSortOrder(profileId)),
           ),
         );
@@ -91,6 +101,7 @@ class AccountRepository {
     Money? creditLimit,
     int? statementDay,
     int? dueDay,
+    int? dueReminderDays,
   }) => _db.transaction(() async {
     final row = await _require(profileId, id);
     final trimmed = _validName(name);
@@ -100,6 +111,7 @@ class AccountRepository {
       creditLimit,
       statementDay,
       dueDay,
+      dueReminderDays,
     );
     await _write(
       row,
@@ -111,6 +123,7 @@ class AccountRepository {
         creditLimitMinor: Value(creditLimit?.minorUnits),
         statementDay: Value(statementDay),
         dueDay: Value(dueDay),
+        dueReminderDays: Value(dueReminderDays),
       ),
     );
   });
@@ -183,11 +196,17 @@ class AccountRepository {
     Money? creditLimit,
     int? statementDay,
     int? dueDay,
+    int? dueReminderDays,
   ) {
     final isCard = kind == AccountKind.creditCard;
     final bad =
         (!isCard &&
-            (creditLimit != null || statementDay != null || dueDay != null)) ||
+            (creditLimit != null ||
+                statementDay != null ||
+                dueDay != null ||
+                dueReminderDays != null)) ||
+        (dueReminderDays != null &&
+            (dueReminderDays < 0 || dueReminderDays > 30)) ||
         (creditLimit != null &&
             (creditLimit.currency != currency || creditLimit.isNegative)) ||
         [statementDay, dueDay].any((d) => d != null && (d < 1 || d > 31));

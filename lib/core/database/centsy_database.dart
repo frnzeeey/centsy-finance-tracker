@@ -60,7 +60,7 @@ class CentsyDatabase extends _$CentsyDatabase {
     return db;
   }
 
-  static const latestSchemaVersion = 5;
+  static const latestSchemaVersion = 6;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -139,6 +139,12 @@ class CentsyDatabase extends _$CentsyDatabase {
         ]) {
           await m.createTrigger(trigger);
         }
+      },
+      from5To6: (m, schema) async {
+        // Credit card payment reminders (M4.2): one nullable column
+        // (ALTER TABLE ADD COLUMN), so every existing account is unchanged
+        // and has no reminder.
+        await m.addColumn(schema.accounts, schema.accounts.dueReminderDays);
       },
     ),
     beforeOpen: (details) async {

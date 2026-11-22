@@ -252,6 +252,62 @@ void main() {
     );
   });
 
+  test('v5 → v6 keeps every earlier row exactly; cards get no reminder '
+      'and reminders work afterwards (cards only)', () async {
+    final schema = await verifier.schemaAt(5);
+    final raw = schema.rawDatabase..execute('PRAGMA foreign_keys = ON');
+    seedV1(raw);
+    seedBudgetV2(raw);
+    raw
+      ..execute(
+        'UPDATE accounts SET credit_limit_minor = 5000000, statement_day = 5, '
+        'due_day = 25 WHERE id = ?',
+        [uid(3)],
+      )
+      ..execute(
+        'INSERT INTO accounts (id, profile_id, name, kind, account_class, '
+        "currency_code, created_at, updated_at) VALUES (?, ?, 'Car loan', "
+        "'loan', 'liability', 'PHP', 1, 1)",
+        [uid(4), uid(1)],
+      )
+      ..execute(
+        'INSERT INTO debts (id, profile_id, account_id, direction, '
+        "counterparty, created_at, updated_at) VALUES (?, ?, ?, 'i_owe', "
+        "'Bank', 1, 1)",
+        [uid(70), uid(1), uid(4)],
+      );
+    const later = ['budgets', 'budget_lines', 'debts'];
+    final before = dumpTables(raw, [...v1Tables, ...later]);
+
+    final db = CentsyDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 6);
+
+    expectSameV1Data(dumpTables(raw, v1Tables), before);
+    for (final t in later) {
+      expect(dumpTables(raw, [t])[t], before[t], reason: t);
+      expect(before[t], isNotEmpty, reason: '$t was seeded');
+    }
+    expect(raw.userVersion, 6);
+    final card = raw.select(
+      'SELECT statement_day, due_day, due_reminder_days FROM accounts '
+      'WHERE id = ?',
+      [uid(3)],
+    ).single;
+    expect(card['statement_day'], 5);
+    expect(card['due_day'], 25);
+    expect(card['due_reminder_days'], null);
+
+    Future<void> remind(int account, int days) => db.customStatement(
+      'UPDATE accounts SET due_reminder_days = ? WHERE id = ?',
+      [days, uid(account)],
+    );
+    await remind(3, 3);
+    await expectLater(remind(2, 3), throwsA(isA<SqliteException>()));
+    await expectLater(remind(3, 31), throwsA(isA<SqliteException>()));
+    await expectLater(remind(3, -1), throwsA(isA<SqliteException>()));
+  });
+
   test('an encrypted v1 file opened by the app: backed up, then migrated '
       'with its data intact', () async {
     final dir = Directory.systemTemp.createTempSync('centsy_migrate_');
@@ -448,24 +504,30 @@ Future<Map<String, String>> schemaSql(CentsyDatabase d) => schemaFingerprint(d);
 /// Columns later versions added to v1 tables (nullable; null on old rows).
 const addedColumns = {
   'transactions': ['recurring_template_id', 'recurring_occurrence_key'],
+  'accounts': ['due_reminder_days'],
 };
 
 void expectSameV1Data(
   Map<String, List<Map<String, Object?>>> after,
   Map<String, List<Map<String, Object?>>> before,
 ) {
-  after = {
-    for (final MapEntry(key: t, value: rows) in after.entries)
+  // Added columns are dropped when null (on both sides: a later starting
+  // version already has some), so a value fails.
+  Map<String, List<Map<String, Object?>>> withoutAdded(
+    Map<String, List<Map<String, Object?>>> tables,
+  ) => {
+    for (final MapEntry(key: t, value: rows) in tables.entries)
       t: [
         for (final r in rows)
           {
             for (final MapEntry(:key, :value) in r.entries)
-              // Added columns are dropped when null, so a value fails.
               if (!(addedColumns[t] ?? const []).contains(key) || value != null)
                 key: value,
           },
       ],
   };
+  after = withoutAdded(after);
+  before = withoutAdded(before);
   for (final t in v1Tables.where((t) => t != 'currencies')) {
     expect(after[t], before[t], reason: t);
     expect(after[t], isNotEmpty, reason: '$t was seeded');

@@ -113,7 +113,7 @@ void main() {
         at: at ?? soon,
         title: 'T$id',
         body: body,
-        templateId: 'tpl$id',
+        payload: 'tpl$id',
       );
 
   setUp(() {

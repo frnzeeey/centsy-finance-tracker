@@ -115,6 +115,55 @@ class ActivityQueryRepository {
         ],
       );
 
+  /// Credit card [card]'s figures on [today] ([CardCalculator.status]),
+  /// with its last statement read from the ledger: what was owed at the
+  /// end of the statement date and the credits dated after it. No
+  /// statement while the card has no transaction on or before that date.
+  /// One index-only range read (ledger_entries_live_account_balance).
+  Future<CardStatus> cardStatus(AccountState card, CalendarDate today) async {
+    final statementDay = card.row.statementDay;
+    Money? atStatement;
+    Money? credited;
+    if (statementDay != null) {
+      final closedOn = CardCalculator.lastStatementOn(
+        statementDay,
+        today,
+      ).toIso();
+      final r = await _db
+          .customSelect(
+            // Debit-positive ledger: purchases are credits (negative),
+            // payments and refunds debits (positive) on a card.
+            'SELECT MIN(occurred_on) AS first_on, '
+            'COALESCE(SUM(CASE WHEN occurred_on <= ? THEN amount_minor END), '
+            '0) AS at_close, '
+            'COALESCE(SUM(CASE WHEN occurred_on > ? AND amount_minor > 0 '
+            'THEN amount_minor END), 0) AS credited '
+            'FROM ledger_entries WHERE account_id = ? AND is_live = 1',
+            variables: [
+              Variable.withString(closedOn),
+              Variable.withString(closedOn),
+              Variable.withString(card.id),
+            ],
+            readsFrom: {_db.ledgerEntryTable},
+          )
+          .getSingle();
+      final first = r.read<String?>('first_on');
+      if (first != null && first.compareTo(closedOn) <= 0) {
+        atStatement = Money(-r.read<int>('at_close'), card.currency);
+        credited = Money(r.read<int>('credited'), card.currency);
+      }
+    }
+    return CardCalculator.status(
+      owed: card.displayBalance,
+      today: today,
+      creditLimit: card.creditLimit,
+      statementDay: statementDay,
+      dueDay: card.row.dueDay,
+      owedAtStatement: atStatement,
+      creditedSinceStatement: credited,
+    );
+  }
+
   /// Live transactions, newest first (by date, then entry time), optionally
   /// only those touching [accountId] or recorded by recurring template
   /// [recurringTemplateId], at most [limit].

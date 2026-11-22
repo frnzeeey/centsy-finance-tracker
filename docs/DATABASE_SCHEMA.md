@@ -38,7 +38,8 @@ One local profile exists from first launch (guest). Its UUID becomes the cloud p
 | `currency_code` | FK currencies. **Immutable after first entry** |
 | `institution`, `icon`, `color`, `sort_order`, `notes` | display |
 | `include_in_net_worth`, `is_spendable`, `is_archived` | flags |
-| `credit_limit_minor NULL`, `statement_day NULL`, `due_day NULL` | credit cards |
+| `credit_limit_minor NULL`, `statement_day NULL`, `due_day NULL` | credit cards. Days 1..31; a day past a month's end falls on its last day (`CardCalculator`, ADR-038) |
+| `due_reminder_days NULL` | credit cards (v6, M4.2): days before each payment due date to remind, 0..30; null = no reminder. A column CHECK (`kind = 'credit_card'`), so v6 adds it with `ALTER TABLE` |
 Index: `(profile_id, is_archived, sort_order)`.
 
 ### categories [S]
@@ -171,6 +172,7 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
   - v3: adds `savings_goals` and `goal_allocations` with their indexes and triggers (M3.5). Also additive only; a v2 → v3 test keeps every v1 and budget row byte-for-byte.
   - v4: adds `recurring_templates` (index, two triggers) and two nullable columns on `transactions` (`recurring_template_id`, `recurring_occurrence_key`) by `ALTER TABLE ADD COLUMN`, with a UNIQUE index and two triggers (M3.6). Existing rows keep every value; the new columns are null. A v3 → v4 test checks every earlier row and that the new rules are active.
   - v5: adds `debts` (index `debts_profile`, two triggers) for M4.1 (ADR-037). Additive only: existing loan and receivable accounts stay plain accounts without a debt row. A v4 → v5 test checks every earlier row whole and that the new rules are active.
+  - v6: adds the nullable `accounts.due_reminder_days` (credit card payment reminders, M4.2, ADR-038) by `ALTER TABLE ADD COLUMN`, with its column CHECK. Existing accounts keep every value and have no reminder. A v5 → v6 test checks every earlier row (a card with a limit, statement and due day; a debt) and that the new rule is active (cards only, 0..30).
 - **Migration tests** (`test/drift/centsy/migration_test.dart`):
   - every older version upgrades to the latest (Drift's check);
   - the upgraded schema SQL (CHECKs, triggers, indexes) equals a fresh install;

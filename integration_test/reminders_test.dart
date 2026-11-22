@@ -26,7 +26,7 @@ void main() {
           at: base.add(Duration(days: days)),
           title: 'Centsy test reminder',
           body: body,
-          templateId: 'test-$id',
+          payload: 'test-$id',
         );
     // Ids only: Windows does not report payloads of pending toasts.
     Future<Set<int>> pending() async => {

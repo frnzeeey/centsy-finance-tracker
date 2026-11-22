@@ -150,6 +150,7 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
               creditLimit: isCard ? _creditLimit : null,
               statementDay: isCard ? _existing.row.statementDay : null,
               dueDay: isCard ? _dueDay : null,
+              dueReminderDays: isCard ? _existing.row.dueReminderDays : null,
             );
       } else {
         await ref

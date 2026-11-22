@@ -213,12 +213,18 @@ void main() {
     expect(reminders.current, isNotEmpty);
     final scheduled = reminders.current;
 
-    await tap(tester, find.text('Reminders for recurring items'));
+    await tap(
+      tester,
+      find.text('Reminders for recurring items and card payments'),
+    );
     expect(reminders.current, isEmpty);
     expect(await settings().read(SettingKeys.reminders), 'false');
     expect(find.textContaining('keep their reminder settings'), findsOneWidget);
 
-    await tap(tester, find.text('Reminders for recurring items'));
+    await tap(
+      tester,
+      find.text('Reminders for recurring items and card payments'),
+    );
     expect(reminders.current, scheduled);
     expect(reminders.permissionRequests, 1);
     expect(await settings().read(SettingKeys.reminders), 'true');
@@ -243,7 +249,10 @@ void main() {
       allowNotifications: false,
       saved: {SettingKeys.reminders: 'false'},
     );
-    await tap(tester, find.text('Reminders for recurring items'));
+    await tap(
+      tester,
+      find.text('Reminders for recurring items and card payments'),
+    );
     expect(
       find.textContaining('allow notifications for Centsy'),
       findsOneWidget,

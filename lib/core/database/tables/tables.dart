@@ -99,6 +99,14 @@ class AccountTable extends Table with SyncRowColumns {
   IntColumn get statementDay => integer().nullable()();
   IntColumn get dueDay => integer().nullable()();
 
+  /// Days before each payment due date to remind (0: on the day); null:
+  /// no reminder. Credit cards only (schema v6, M4.2). A column CHECK, so
+  /// the migration adds it with ALTER TABLE.
+  IntColumn get dueReminderDays => integer().nullable().customConstraint(
+    "NULL CHECK (due_reminder_days IS NULL OR (kind = 'credit_card' AND "
+    'due_reminder_days BETWEEN 0 AND 30))',
+  )();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 
