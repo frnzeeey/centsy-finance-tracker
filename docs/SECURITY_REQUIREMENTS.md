@@ -11,7 +11,7 @@
 
 | Threat | Vector | Mitigation |
 |---|---|---|
-| Lost/stolen unlocked phone | Physical access | Optional **app lock** (PIN/biometric via `local_auth`), auto-lock timeout, hide amounts in app switcher (Android `FLAG_SECURE` optional) |
+| Lost/stolen unlocked phone | Physical access | Optional **app lock** (PIN/biometric via `local_auth`), auto-lock timeout, hide amounts in app switcher (Android `FLAG_SECURE` optional). Implemented M3.9b (ADR-036): PIN as salted PBKDF2-HMAC-SHA256 in secure storage, growing waits after five wrong PINs (never erases data), auto-lock on a monotonic clock, forgotten-PIN recovery through the device's screen lock only if it had one when the PIN was set; "Hide in recent apps" sets `FLAG_SECURE` |
 | Device file extraction / malware reading app storage | Rooted device, shared Windows user | App-private storage + **database encrypted at rest** (sqlite3mc, ChaCha20-Poly1305, key in Keystore/Credential Manager). Implemented M2.1 (ADR-014) |
 | OS auto-backup leaking DB | Android Auto Backup to Google Drive | **Disabled** (`allowBackup=false` + data extraction rules exclude everything). Implemented M2.1 |
 | Backup file intercepted | Shared via chat/email | Backups optionally encrypted with a user passphrase: SQLite3MultipleCiphers ChaCha20-Poly1305, PBKDF2-HMAC-SHA256 600,000 iterations, 8+ characters (ADR-033; replaces the AES-256-GCM + Argon2id first planned). Strong nudge to encrypt. Unencrypted export needs an explicit choice. Implemented M3.8a (service; screens M3.8b) |

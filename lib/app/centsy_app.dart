@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design_system/design_system.dart';
+import '../features/app_lock/presentation/app_lock_gate.dart';
 import '../features/backup/presentation/restore_flow.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/recurring/presentation/recurring_runner.dart';
@@ -133,11 +134,14 @@ class _RouterAppState extends ConsumerState<_RouterApp> {
       routerConfig: router,
       builder: (context, child) => GlassScope(
         reduceTransparency: widget.prefs.reduceTransparency,
-        child: AppShortcuts(
-          router: router,
-          child: RecurringRunner(
+        // The lock screen covers everything, keyboard shortcuts included.
+        child: AppLockGate(
+          child: AppShortcuts(
             router: router,
-            child: _NoticeToast(child: child ?? const SizedBox()),
+            child: RecurringRunner(
+              router: router,
+              child: _NoticeToast(child: child ?? const SizedBox()),
+            ),
           ),
         ),
       ),

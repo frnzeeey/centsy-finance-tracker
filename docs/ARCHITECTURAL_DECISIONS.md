@@ -221,6 +221,26 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - **Date format: `DateStyle.current`, process-wide, like `Intl.defaultLocale`.** Dates are written by about thirty calls to plain functions (`shortDate`, `longDate`, `dayLabel`…), many outside a `BuildContext`. Threading a style parameter through all of them was rejected as churn with no safety gain. Instead `PreferencesNotifier` sets `DateStyle.current` whenever it loads or saves, so it is in place before anything recomputes, and on a change `CentsyApp` marks every element for rebuild once (screens kept alive by the shell would otherwise keep old dates). Providers that cache formatted text (the dashboard's Coming up) also watch the date format. Both mechanisms have tests that fail without them.
 - **Reminders switch.** Off schedules an empty plan (cancelling everything); items keep their own reminder settings for when it is turned on again, which asks for notification permission.
 
+### ADR-036 App lock: a device-bound PIN gate over the mounted app; `local_auth` for biometrics and recovery
+**Status:** Accepted (2026-11-22, M3.9b)
+- **What it protects against.** Someone picking up an unlocked phone or an unattended Windows session (SECURITY_REQUIREMENTS §2). It is a gate, **not encryption**: the database stays encrypted with the device key (ADR-014) whether or not a PIN is set, so a forgotten PIN never makes data unreadable.
+- **Where the settings live: platform secure storage** (`AppLockStore`, next to the database key), not `app_settings`. The lock belongs to the device: a backup never carries a PIN to another device, a restore never changes or removes the lock, and the lock can be read before the database opens. The keys are the PIN record, biometrics on/off, device recovery allowed, auto-lock time, failed attempts and the end of the current wait. "Hide in recent apps" is an ordinary device preference in `app_settings` (ADR-035).
+- **The PIN:** 4 to 8 digits, stored as `pbkdf2-sha256$120000$<salt>$<hash>` (16-byte random salt, PBKDF2-HMAC-SHA256 on `crypto`'s HMAC, checked against the RFC 7914 vectors, run in an isolate, constant-time compare). A short PIN has little entropy, so the real defence is the **wait after wrong PINs**: five free tries, then 30 s, 1 min, 5 min, then 15 min each. The wait is stored, so restarting the app does not reset it, and clamped to the current step, so moving the clock back cannot lengthen it. Moving the clock **forward** does shorten a wait; that is accepted for a gate whose data is encrypted anyway. Data is never erased after wrong PINs.
+- **Biometrics and recovery through `local_auth`** (BiometricPrompt on Android, Windows Hello on Windows), behind `DeviceAuthenticator`:
+  - Biometrics are optional, confirmed once when turned on, and offered straight away on the lock screen; the PIN always works.
+  - **Forgotten PIN:** the device's own screen lock confirms the user, who then sets a new PIN or turns the lock off. This is allowed only if the device had a secure screen lock **when the PIN was set**. Otherwise anyone holding the phone could set up a screen lock and get in, and the lock screen says the only way back is to clear Centsy's data and restore a backup.
+- **The gate (`AppLockGate`) sits in `MaterialApp.builder`, above the keyboard shortcuts.** The app stays mounted under the lock screen (`Offstage` + `ExcludeFocus` + `TickerMode`), so the place in the app and a half-filled form survive locking. Meanwhile it is not painted, takes no input or focus, is hidden from screen readers, and its providers pause (Riverpod pauses listeners under a disabled `TickerMode`). Back is swallowed while locked. While the lock settings load, the splash covers the app. If they cannot be read, an error screen with "Try again" stays over it: a lock that opens when it fails would not be a lock. The provider does not auto-retry.
+- **Auto-lock** (Immediately, the default, or after 1, 5 or 15 minutes) counts time spent in the background (`AppLifecycleState.hidden` to `resumed`) on a **monotonic stopwatch**, so changing the device's clock cannot skip it. Every start begins locked. Centsy's own system dialogs (file pickers, the notification permission prompt, the biometric prompt) send the app to the background too, so they run inside `whileOwnDialog`: returning from them locks only after 10 minutes.
+- **Hide in recent apps (Android):** `FLAG_SECURE` through a method channel (`app.centsy/privacy`) in `MainActivity`. It blanks the recent-apps preview and blocks screenshots. It is not offered on Windows, which has no equivalent.
+- **Android changes `local_auth` requires:**
+  - `MainActivity` extends `FlutterFragmentActivity`;
+  - the `USE_BIOMETRIC` permission (already listed as allowed in SECURITY_REQUIREMENTS);
+  - AppCompat `DayNight` launch and normal themes, which need `androidx.appcompat`. Without them BiometricPrompt crashes on Android 7–8, and the minimum SDK is 24.
+- **Rejected:**
+  - a lock in `app_settings`: it would travel in backups, could lock a restored device with an unknown PIN, and cannot be read before the database opens;
+  - deriving the database key from the PIN: a forgotten PIN would lose the data, and every start would need the PIN before anything (including reminders) could run;
+  - replacing the app with the lock screen: it would lose navigation and form state on every auto-lock.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
@@ -249,3 +269,5 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 | `flutter_local_notifications` | ^22.3.3 | BSD-3 | M3.6c | Local notifications for recurring reminders on Android and Windows (ADR-031). Pinned below 23, which needs AGP 9.1.1, Gradle 9.3.1, compileSdk 37 |
 | `timezone` | ^0.11.2 | BSD-2 | M3.6c | `TZDateTime` required by the plugin's scheduling API; only its built-in UTC is used (no time zone database) |
 | `desugar_jdk_libs` (Android, Gradle) | 2.1.4 | GPL-2.0 with Classpath Exception | M3.6c | Core library desugaring required by `flutter_local_notifications` |
+| `local_auth` | ^3.0.2 | BSD-3 | M3.9b | App lock: fingerprint or face (BiometricPrompt) and the device's screen lock on Android, Windows Hello on Windows (ADR-036). Official flutter.dev plugin; brings its federated platform packages and `androidx.biometric` |
+| `androidx.appcompat` (Android, Gradle) | 1.7.1 | Apache 2.0 | M3.9b | AppCompat launch themes, which `local_auth` needs to avoid a crash on Android 7–8 (ADR-036) |

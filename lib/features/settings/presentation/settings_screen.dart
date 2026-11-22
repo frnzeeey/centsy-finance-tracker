@@ -8,6 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/app_info.dart';
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
+import '../../app_lock/application/app_lock.dart';
+import '../../app_lock/data/device_auth.dart';
+import '../../app_lock/presentation/app_lock_screen.dart' show quickUnlockName;
+import '../../app_lock/presentation/pin_setup_screen.dart';
 import '../../backup/presentation/your_data_screen.dart' show yourDataPath;
 import '../../shared/presentation/date_style.dart';
 import '../../shared/presentation/providers.dart';
@@ -18,9 +22,9 @@ import '../application/preferences.dart';
 const designGalleryPath = '/settings/design-system';
 
 /// Settings (PRD §5, M3.9a): appearance, currency and dates, reminders,
-/// your data, privacy. Every change is saved at once; there is no Save
-/// button. Only settings that work are shown (REDESIGN_AUDIT §6): the app
-/// lock arrives in M3.9b.
+/// your data, privacy and the app lock (M3.9b). Every change is saved at
+/// once; there is no Save button. Only settings that work are shown
+/// (REDESIGN_AUDIT §6).
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -148,22 +152,40 @@ class SettingsScreen extends ConsumerWidget {
             gap,
             SectionCard(
               title: 'Privacy',
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Symbols.lock_rounded,
-                    size: IconSizes.md,
-                    color: c.textSecondary,
-                  ),
-                  const SizedBox(width: Space.md),
-                  Expanded(
-                    child: Text(
-                      'Centsy has no account, no ads and no analytics. Your '
-                      'data is encrypted on this device and only leaves it '
-                      'when you save a backup or an export.',
-                      style: secondary,
+                  const _AppLockSettings(),
+                  if (ref.watch(windowPrivacyProvider).supported)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: prefs.hideInRecents,
+                      onChanged: notifier.setHideInRecents,
+                      title: const Text('Hide in recent apps'),
+                      subtitle: const Text(
+                        'Recent apps show a blank screen, and screenshots '
+                        'of Centsy are blocked.',
+                      ),
                     ),
+                  const SizedBox(height: Space.md),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Symbols.lock_rounded,
+                        size: IconSizes.md,
+                        color: c.textSecondary,
+                      ),
+                      const SizedBox(width: Space.md),
+                      Expanded(
+                        child: Text(
+                          'Centsy has no account, no ads and no analytics. Your '
+                          'data is encrypted on this device and only leaves it '
+                          'when you save a backup or an export.',
+                          style: secondary,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -205,8 +227,8 @@ class SettingsScreen extends ConsumerWidget {
     if (!on) return;
     // Asked here too: turning reminders on is a clear moment to ask.
     final allowed = await ref
-        .read(reminderSchedulerProvider)
-        .requestPermission();
+        .read(appLockProvider.notifier)
+        .whileOwnDialog(ref.read(reminderSchedulerProvider).requestPermission);
     if (!allowed && context.mounted) {
       showToast(
         context,
@@ -384,4 +406,130 @@ class _NavTile extends StatelessWidget {
     trailing: const Icon(Symbols.chevron_right_rounded),
     onTap: onTap,
   );
+}
+
+/// App lock (M3.9b, ADR-036): on or off, fingerprint or face, when it
+/// locks, and changing the PIN. Changing or turning it off asks for the
+/// current PIN first.
+class _AppLockSettings extends ConsumerWidget {
+  const _AppLockSettings();
+
+  static String autoLockLabel(AutoLock a) => switch (a) {
+    AutoLock.immediately => 'Immediately',
+    AutoLock.after1Minute => 'After 1 minute',
+    AutoLock.after5Minutes => 'After 5 minutes',
+    AutoLock.after15Minutes => 'After 15 minutes',
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lock = ref.watch(appLockProvider).value ?? const AppLockState();
+    final support = ref.watch(deviceAuthSupportProvider).value;
+    final notifier = ref.read(appLockProvider.notifier);
+
+    void toast(String message, {ToastTone tone = ToastTone.success}) {
+      if (context.mounted) showToast(context, message, tone: tone);
+    }
+
+    Future<void> setOn(bool on) async {
+      final pin = await askPin(
+        context,
+        on ? PinPurpose.turnOn : PinPurpose.turnOff,
+      );
+      if (pin == null) return;
+      try {
+        if (on) {
+          await notifier.turnOn(pin);
+          toast('App lock is on');
+        } else {
+          await notifier.turnOff();
+          toast('App lock is off');
+        }
+      } on Object {
+        toast(
+          "Couldn't change the app lock. Nothing was changed.",
+          tone: ToastTone.problem,
+        );
+      }
+    }
+
+    Future<void> changePin() async {
+      final pin = await askPin(context, PinPurpose.change);
+      if (pin == null) return;
+      try {
+        await notifier.changePin(pin);
+        toast('PIN changed');
+      } on Object {
+        toast(
+          "Couldn't change the PIN. Your old PIN still works.",
+          tone: ToastTone.problem,
+        );
+      }
+    }
+
+    Future<void> setBiometrics(bool on) async {
+      final result = await notifier.setBiometrics(on);
+      switch (result) {
+        case DeviceAuthResult.success || DeviceAuthResult.cancelled:
+          break;
+        case DeviceAuthResult.lockedOut || DeviceAuthResult.unavailable:
+          toast(
+            "Couldn't confirm your ${quickUnlockName()}. Try again later.",
+            tone: ToastTone.problem,
+          );
+      }
+    }
+
+    Future<void> chooseAutoLock() async {
+      final chosen = await SettingsScreen._pick<AutoLock>(
+        context,
+        title: 'Lock when away',
+        options: [
+          for (final a in AutoLock.values)
+            (value: a, title: autoLockLabel(a), subtitle: null),
+        ],
+        selected: lock.autoLock,
+      );
+      if (chosen != null && chosen != lock.autoLock) {
+        await notifier.setAutoLock(chosen);
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: lock.enabled,
+          onChanged: setOn,
+          title: const Text('App lock'),
+          subtitle: Text(
+            lock.enabled
+                ? 'Centsy asks for your PIN when you open it.'
+                : 'Ask for a PIN when Centsy opens.',
+          ),
+        ),
+        if (lock.enabled) ...[
+          if (support?.biometrics ?? false)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: lock.biometrics,
+              onChanged: setBiometrics,
+              title: Text('Unlock with ${quickUnlockName()}'),
+            ),
+          _NavTile(
+            icon: Symbols.timer_rounded,
+            title: 'Lock when away',
+            value: autoLockLabel(lock.autoLock),
+            onTap: chooseAutoLock,
+          ),
+          _NavTile(
+            icon: Symbols.password_rounded,
+            title: 'Change PIN',
+            onTap: changePin,
+          ),
+        ],
+      ],
+    );
+  }
 }

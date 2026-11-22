@@ -90,3 +90,36 @@ class FilePickerDataFileDialogs implements DataFileDialogs {
     return copy;
   }
 }
+
+/// Runs a system dialog that sends the app to the background, so that
+/// coming back from it does not lock the app (AppLockNotifier.whileOwnDialog).
+typedef OwnDialogGuard = Future<T> Function<T>(Future<T> Function() dialog);
+
+/// [DataFileDialogs] whose dialogs do not count as leaving the app.
+class GuardedDataFileDialogs implements DataFileDialogs {
+  const GuardedDataFileDialogs(this._inner, this._guard);
+
+  final DataFileDialogs _inner;
+  final OwnDialogGuard _guard;
+
+  @override
+  Future<bool> save({
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+    required String dialogTitle,
+  }) => _guard(
+    () => _inner.save(
+      fileName: fileName,
+      bytes: bytes,
+      mimeType: mimeType,
+      dialogTitle: dialogTitle,
+    ),
+  );
+
+  @override
+  Future<File?> pickBackup({
+    required Directory into,
+    required String dialogTitle,
+  }) => _guard(() => _inner.pickBackup(into: into, dialogTitle: dialogTitle));
+}

@@ -640,24 +640,80 @@ Verified 2026-11-22. M3.9 is split: the app lock and privacy screen (PIN/biometr
 - Not run on a device: the screen has no platform code (the permission request is M3.6c's, already in use).
 - Gate: engine 282 + app 686 tests; app coverage 95.2%.
 
+### M3.9b — App lock and privacy ✅
+Verified 2026-11-22. **M3.9 complete; Phase 3 is feature-complete offline** (Android device passes outstanding).
+- **Settings → Privacy:**
+  - **App lock** on/off. Turning it on asks for a 4 to 8 digit PIN twice. Turning it off, or **Change PIN**, asks for the current PIN first.
+  - Once on: **Unlock with fingerprint or face** (Windows: Windows Hello), shown only where the device has it and confirmed once when turned on; **Lock when away**: Immediately (default), after 1, 5 or 15 minutes.
+  - **Hide in recent apps** (Android only): blank preview in recent apps, screenshots blocked (`FLAG_SECURE`).
+  - The note on what Centsy does not do stays.
+- **Lock screen:**
+  - **Unlocking:** PIN pad (keyboard digits, Backspace and Enter work too); fingerprint or face offered straight away when on.
+  - **Wrong PINs:** after five, a counted-down wait (30 s, 1 min, 5 min, then 15 min); the data is never erased.
+  - **Forgot PIN?** The device's screen lock confirms it's you, then you choose a new PIN or turn the lock off. This is offered only if the device had a screen lock when the PIN was set; otherwise the screen says plainly that the way back is clearing Centsy's data and restoring a backup.
+  - **What the app does underneath:** it stays as it was (same screen, half-filled forms kept) but is not shown, takes no input or shortcuts, is hidden from screen readers, and Back does nothing. Focus returns to it on unlock.
+- **How (ADR-036):**
+  - **Storage:** lock settings in platform secure storage (`AppLockStore`), never in the database or backups. The PIN is a salted PBKDF2-HMAC-SHA256 record (120,000 iterations, in an isolate).
+  - **Logic:** `AppLockNotifier` holds the rules. Auto-lock counts background time on a monotonic stopwatch, and Centsy's own system dialogs (file pickers, notification permission, biometric prompt) get a 10-minute grace through `whileOwnDialog`.
+  - **Gate:** `AppLockGate` sits above the keyboard shortcuts in `MaterialApp.builder`. If the lock settings can't be read, the app stays covered with "Try again".
+  - **Android:**
+    - `MainActivity` is a `FlutterFragmentActivity` with the `app.centsy/privacy` channel;
+    - `USE_BIOMETRIC`;
+    - AppCompat DayNight themes (`androidx.appcompat` 1.7.1).
+  - **New dependency:** `local_auth` 3.0.2.
+- **Tests:**
+  - `pin_hash_test.dart` (6): RFC 7914 PBKDF2-HMAC-SHA256 vectors; 4–8 digits only; verify; salted and PIN-free records; the real cost; damaged records.
+  - `app_lock_test.dart` (15), covering:
+    - off by default; every start locked; only a hash stored;
+    - waits that grow and survive restarts, and can't be lengthened by moving the clock back;
+    - auto-lock times, and the wall clock ignored;
+    - the own-dialog grace;
+    - biometrics on/off, cancel and lockout;
+    - forgotten PIN (new PIN or lock off), and no recovery without a screen lock;
+    - change and turn off;
+    - unreadable storage is an error.
+  - `app_lock_screen_test.dart` (16), in the running app, covering:
+    - off and on; wrong then right PIN; the app kept mounted underneath;
+    - keyboard entry, with Ctrl+N ignored while locked;
+    - shortcuts working after unlock (fails without the focus restore);
+    - the counted-down wait with a disabled pad;
+    - biometrics: automatic, cancelled then retried, locked out;
+    - re-locking on return with the place kept, and Back swallowed (fails without the guard);
+    - Lock when away;
+    - all forgot-PIN paths;
+    - unreadable settings;
+    - dark, desktop and 320 dp layouts.
+  - `app_lock_settings_test.dart` (13), covering:
+    - turning on (too short, mismatch, success), and backing out;
+    - turning off with a wrong then the right PIN;
+    - Change PIN, and wrong current PINs counting toward the wait;
+    - biometrics confirmed and saved, failure, no row without hardware;
+    - Lock when away;
+    - Hide in recent apps (applied at once, from the start, hidden where unsupported);
+    - file dialogs guarded.
+  - Goldens: the lock screen phone light, 360 dp dark and desktop. The Settings goldens were regenerated for the Privacy rows.
+  - The first full run found that excluding focus while the lock settings loaded broke autofocus and keyboard shortcuts. Fixed: focus is excluded only while locked, and given back on unlock.
+- `flutter build apk --debug` succeeds with the new activity, themes and plugin. **Not run on a device:** BiometricPrompt, Windows Hello, `FLAG_SECURE` and the auto-lock timing on real lifecycle events need a device pass.
+- Gate: engine 282 + app 739 tests; app coverage 95.1%.
+
 ## In progress
-- Nothing. Next: M3.9b (app lock: PIN and biometrics via `local_auth`, auto-lock timeout, hide the app in the app switcher; privacy).
+- Nothing. Phase 3 is feature-complete offline. Next: Phase 4, starting with M4.1 (debts: lend, borrow, repay with interest).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
 - Real-device checks the emulator cannot replace: scroll frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`), and a TalkBack / Narrator session.
-- Phase 3: M3.9b.
+- App lock on a real Android device and on Windows: BiometricPrompt (and on Android 7–8 the AppCompat theme), the device screen lock for a forgotten PIN, Windows Hello, `FLAG_SECURE` in recent apps and screenshots, and auto-lock after real backgrounding (including returning from the file pickers).
 - Backup and restore on a real Android device or emulator (none was available for M3.8b): the system save and open dialogs, a restore, and the time of the 600,000-iteration key derivation on a mid-range phone. Run `integration_test/backup_restore_test.dart -d <device>` and try the dialogs by hand.
 - Recurring reminders on a real Android device or emulator: the permission prompt, delivery at 9:00, tapping one, and after a reboot.
 
 ## Code reality check
 | Item | State |
 |---|---|
-| `lib/main.dart` | Starts `CentsyApp`; every section is real (Settings since M3.9a) |
-| App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui`, `intl`, `material_symbols_icons`, `flutter_local_notifications`, `timezone`, `archive`, `crypto`, `file_picker` |
+| `lib/main.dart` | Starts `CentsyApp`; every section is real (Settings since M3.9a), behind the optional app lock (M3.9b) |
+| App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui`, `intl`, `material_symbols_icons`, `flutter_local_notifications`, `timezone`, `archive`, `crypto`, `file_picker`, `local_auth` |
 | Engine | Money, dates, ids, drafts, posting builder, calculation services |
 | Database | Schema v4 (v1 + budgets, savings goals, recurring templates) + migration guard + ledger write path (L1 enforced) |
-| UI | Every section on the encrypted database except Settings (placeholder until M3.9, with Settings → Your data). Sync / billing not started |
+| UI | Every section on the encrypted database, including Settings and the app lock. Sync / billing not started |
 
 ## Decisions
 | ID | Decision | Status |

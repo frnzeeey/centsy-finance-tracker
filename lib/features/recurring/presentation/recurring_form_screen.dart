@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
+import '../../app_lock/application/app_lock.dart';
 import '../../entitlements/entitlement_service.dart';
 import '../../ledger/data/activity_query_repository.dart';
 import '../../settings/application/preferences.dart';
@@ -246,7 +247,11 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
     final remindersOff =
         input.remindDaysBefore != null &&
         (ref.read(preferencesProvider).value?.remindersOn ?? true) &&
-        !await ref.read(reminderSchedulerProvider).requestPermission();
+        !await ref
+            .read(appLockProvider.notifier)
+            .whileOwnDialog(
+              ref.read(reminderSchedulerProvider).requestPermission,
+            );
     if (!mounted) return;
     String saved(String message) => remindersOff
         ? "$message. Reminders won't show until you allow notifications "

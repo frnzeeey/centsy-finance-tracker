@@ -22,6 +22,7 @@ final class AppPreferences {
     this.reduceTransparency = false,
     this.dateStyle = DateStyle.monthFirst,
     this.remindersOn = true,
+    this.hideInRecents = false,
   });
 
   final ThemeChoice theme;
@@ -36,16 +37,22 @@ final class AppPreferences {
   /// are turned on again.
   final bool remindersOn;
 
+  /// Android: recent apps show a blank screen and screenshots are
+  /// blocked (FLAG_SECURE, WindowPrivacy).
+  final bool hideInRecents;
+
   AppPreferences copyWith({
     ThemeChoice? theme,
     bool? reduceTransparency,
     DateStyle? dateStyle,
     bool? remindersOn,
+    bool? hideInRecents,
   }) => AppPreferences(
     theme: theme ?? this.theme,
     reduceTransparency: reduceTransparency ?? this.reduceTransparency,
     dateStyle: dateStyle ?? this.dateStyle,
     remindersOn: remindersOn ?? this.remindersOn,
+    hideInRecents: hideInRecents ?? this.hideInRecents,
   );
 
   @override
@@ -54,11 +61,17 @@ final class AppPreferences {
       other.theme == theme &&
       other.reduceTransparency == reduceTransparency &&
       other.dateStyle == dateStyle &&
-      other.remindersOn == remindersOn;
+      other.remindersOn == remindersOn &&
+      other.hideInRecents == hideInRecents;
 
   @override
-  int get hashCode =>
-      Object.hash(theme, reduceTransparency, dateStyle, remindersOn);
+  int get hashCode => Object.hash(
+    theme,
+    reduceTransparency,
+    dateStyle,
+    remindersOn,
+    hideInRecents,
+  );
 }
 
 /// The saved preferences. Loaded once the database is open; unknown or
@@ -80,6 +93,7 @@ class PreferencesNotifier extends AsyncNotifier<AppPreferences> {
             await settings.read(SettingKeys.reduceTransparency) == 'true',
         dateStyle: DateStyle.parse(await settings.read(SettingKeys.dateFormat)),
         remindersOn: await settings.read(SettingKeys.reminders) != 'false',
+        hideInRecents: await settings.read(SettingKeys.hideInRecents) == 'true',
       ),
     );
   }
@@ -105,6 +119,12 @@ class PreferencesNotifier extends AsyncNotifier<AppPreferences> {
 
   Future<void> setRemindersOn(bool on) =>
       _save(_current.copyWith(remindersOn: on), SettingKeys.reminders, '$on');
+
+  Future<void> setHideInRecents(bool on) => _save(
+    _current.copyWith(hideInRecents: on),
+    SettingKeys.hideInRecents,
+    '$on',
+  );
 
   /// Writes first, then shows the change, so the screen never shows a
   /// preference that was not saved.

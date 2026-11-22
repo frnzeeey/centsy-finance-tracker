@@ -93,8 +93,10 @@ void main() {
       find.textContaining('no account, no ads and no analytics'),
       findsOneWidget,
     );
-    // Only settings that work: no app lock before M3.9b.
-    expect(find.textContaining('App lock'), findsNothing);
+    expect(find.text('App lock'), findsOneWidget);
+    expect(find.text('Hide in recent apps'), findsOneWidget);
+    // Only settings that work: the lock's options appear once it is on.
+    expect(find.text('Change PIN'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

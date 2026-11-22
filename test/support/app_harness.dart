@@ -5,6 +5,10 @@ import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
 import 'package:centsy_finance_tracker/core/database/encrypted_database.dart';
 import 'package:centsy_finance_tracker/features/accounts/application/account_service.dart';
 import 'package:centsy_finance_tracker/features/accounts/data/account_repository.dart';
+import 'package:centsy_finance_tracker/features/app_lock/application/app_lock.dart';
+import 'package:centsy_finance_tracker/features/app_lock/data/app_lock_store.dart';
+import 'package:centsy_finance_tracker/features/app_lock/data/device_auth.dart';
+import 'package:centsy_finance_tracker/features/app_lock/data/window_privacy.dart';
 import 'package:centsy_finance_tracker/features/budgets/data/budget_repository.dart';
 import 'package:centsy_finance_tracker/features/categories/data/category_repository.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
@@ -16,6 +20,7 @@ import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import 'fake_app_lock.dart';
 import 'fake_reminder_scheduler.dart';
 import 'sample_data.dart';
 
@@ -180,18 +185,33 @@ final class SeededApp {
 /// Provider overrides running the app on [db] with the sample "today"
 /// (at 8:00 local time, before reminders go out), optionally starting at
 /// [location]. Reminders go to [reminders] (a fresh fake by default),
-/// never to the operating system.
+/// never to the operating system. The app lock is off unless [lockStore] holds
+/// a PIN; it, the system user check and the window never touch the
+/// platform either.
 List<Override> appOverrides(
   CentsyDatabase db, {
   String? location,
   FakeReminderScheduler? reminders,
+  AppLockStore? lockStore,
+  DeviceAuthenticator? deviceAuth,
+  WindowPrivacy? windowPrivacy,
+  FakeUptime? uptime,
+  Clock? clock,
 }) => [
   databaseProvider.overrideWith((ref) async => db),
   todayProvider.overrideWithValue(sampleToday),
-  clockProvider.overrideWithValue(sampleClock),
+  clockProvider.overrideWithValue(clock ?? sampleClock),
   reminderSchedulerProvider.overrideWithValue(
     reminders ?? FakeReminderScheduler(),
   ),
+  appLockStoreProvider.overrideWithValue(lockStore ?? MemoryAppLockStore()),
+  deviceAuthenticatorProvider.overrideWithValue(
+    deviceAuth ?? FakeDeviceAuthenticator(),
+  ),
+  windowPrivacyProvider.overrideWithValue(windowPrivacy ?? FakeWindowPrivacy()),
+  uptimeProvider.overrideWithValue((uptime ?? FakeUptime()).call),
+  // A PIN hashes in microseconds (the real cost is tested in pin_hash_test).
+  pinIterationsProvider.overrideWithValue(1),
   if (location != null)
     routerProvider.overrideWithValue(buildRouter(initialLocation: location)),
 ];

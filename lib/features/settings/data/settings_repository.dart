@@ -24,6 +24,9 @@ abstract final class SettingKeys {
 
   /// "false" when reminders for recurring items are turned off.
   static const reminders = 'notifications.reminders';
+
+  /// "true" to hide Centsy in recent apps and block screenshots (Android).
+  static const hideInRecents = 'privacy.hide_in_recents';
 }
 
 /// Key/value settings in `app_settings`.

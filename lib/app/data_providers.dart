@@ -12,6 +12,7 @@ import '../core/database/database_key_store.dart';
 import '../features/accounts/application/account_service.dart';
 import '../features/accounts/data/account_repository.dart';
 import '../features/analytics/application/report_service.dart';
+import '../features/app_lock/application/app_lock.dart';
 import '../features/backup/application/backup_service.dart';
 import '../features/backup/application/csv_export_service.dart';
 import '../features/backup/application/data_transfer_service.dart';
@@ -233,7 +234,11 @@ final dataFileDialogsProvider = Provider<DataFileDialogs>(
 final dataTransferServiceProvider = Provider<DataTransferService>(
   (ref) => DataTransferService(
     backups: ref.watch(backupServiceProvider),
-    dialogs: ref.watch(dataFileDialogsProvider),
+    // Coming back from a file dialog does not lock the app (ADR-036).
+    dialogs: GuardedDataFileDialogs(
+      ref.watch(dataFileDialogsProvider),
+      ref.read(appLockProvider.notifier).whileOwnDialog,
+    ),
     clock: ref.watch(clockProvider),
   ),
 );

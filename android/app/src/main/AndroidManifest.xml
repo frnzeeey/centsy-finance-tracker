@@ -6,6 +6,8 @@
          privilege). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- App lock (ADR-036): fingerprint or face through BiometricPrompt. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <application
         android:label="Centsy"
         android:name="${applicationName}"
