@@ -857,8 +857,32 @@ Verified 2026-11-23. **M4.3 complete.**
 - Gate: engine 333 + app 875 tests (2 skipped, as before); engine coverage 99.6%, app coverage 94.8% (was 95.0%: the new screens' error paths, such as failed writes, are not driven by tests); dashboard benchmark 52 ms alone. All checks passed.
 - **Not done:** the account register does not show which transactions are cleared or reconciled (the Activity model doesn't carry clear status yet).
 
+### M4.4a — Multi-currency: schema v8, exact rates, dated lookup, converted dashboard ✅
+Verified 2026-11-23. On screen in M4.4b (next). ADR-040.
+- **Engine:**
+  - `ExchangeRate` is now an exact `BigInt` fraction: `inverse` (exact), `implied(from, to)` (the rate an exchange used, 6 decimals, half away from zero), value equality, and one spelling of its text (`"058.10"` → `"58.1"`).
+  - `RateBook` / `DatedRate`: the most recent rate on or before a day, in either direction (the more recent wins; the direct one on a tie), never a later one, never 1:1; `on(day)` is a `RateProvider`.
+  - `ConvertedTotal` adds `known` (base part plus what converts) and `unconverted` (the rest, by currency code).
+- **Schema v8** (additive, backed up first): `exchange_rates` (pair, rate text with a one-spelling CHECK, day, source `manual`), one live rate per pair and day (partial unique index). The DATABASE_SCHEMA history now also lists v7.
+- **Data:**
+  - `ExchangeRateRepository`: `watch`, `all`, `book`, `save` (refuses future days; replaces that day's rate for the pair in either direction; an inverted rate is stored as written), `delete` (soft).
+  - `CurrencyExchangeService.record`: an `fx` transaction and, if asked, its implied rate as of its date, in one database transaction (none for a future-dated exchange).
+  - Providers: `exchangeRateRepositoryProvider`, `currencyExchangeServiceProvider`, `exchangeRatesProvider`, `rateBookProvider`.
+  - **Dashboard:** every figure converts at today's rates. Its "Also held in other currencies (not converted)" caption now lists only amounts without a rate. Before, other currencies were left out of income, spending and the category breakdown without a word; with a rate they now count.
+- **Tests:**
+  - Engine: `rate_book_test.dart` (7); FX tests for inverse, equality, implied rates and one spelling; partial conversion.
+  - App: `exchange_rate_repository_test.dart` (10, including a random check that every rate the engine accepts passes the table CHECK); `currency_exchange_service_test.dart` (6); schema group `exchange rates (v8)` (3); migration v7 → v8; dashboard conversion with and without a rate.
+- Gate: engine 347 + app 903 tests (2 skipped, as before); engine coverage 99.5%, app coverage 94.8%; dashboard benchmark 53 ms alone. All checks passed.
+- **Not done (M4.4b):**
+  - choosing an account's currency in the form (it still uses the base currency);
+  - a screen to see, add and delete rates;
+  - recording an exchange, with "keep this rate", in Add (cross-currency transfers are still refused there);
+  - converting in the monthly report.
+
+  Budgets keep counting their own currency only (ADR-040).
+
 ## In progress
-- Nothing. Next up: M4.4 (multi-currency accounts, rates and FX transfers).
+- Nothing. Next up: M4.4b (multi-currency on screen).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

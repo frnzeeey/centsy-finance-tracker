@@ -23,6 +23,8 @@ import '../features/categories/data/category_repository.dart';
 import '../features/debts/application/debt_service.dart';
 import '../features/debts/data/debt_repository.dart';
 import '../features/entitlements/entitlement_service.dart';
+import '../features/exchange_rates/application/currency_exchange_service.dart';
+import '../features/exchange_rates/data/exchange_rate_repository.dart';
 import '../features/goals/data/goal_repository.dart';
 import '../features/ledger/application/financial_summary_service.dart';
 import '../features/ledger/application/ledger_integrity_service.dart';
@@ -226,6 +228,23 @@ final reconciliationRepositoryProvider = Provider<ReconciliationRepository>(
     ref.watch(dbProvider),
     clock: ref.watch(clockProvider),
     ids: ref.watch(idGeneratorProvider),
+  ),
+);
+
+/// Exchange rates (M4.4, ADR-040).
+final exchangeRateRepositoryProvider = Provider<ExchangeRateRepository>(
+  (ref) => ExchangeRateRepository(
+    ref.watch(dbProvider),
+    clock: ref.watch(clockProvider),
+    ids: ref.watch(idGeneratorProvider),
+  ),
+);
+
+/// Currency exchanges that can keep their rate (M4.4, ADR-040).
+final currencyExchangeServiceProvider = Provider<CurrencyExchangeService>(
+  (ref) => CurrencyExchangeService(
+    ref.watch(ledgerServiceProvider),
+    ref.watch(exchangeRateRepositoryProvider),
   ),
 );
 

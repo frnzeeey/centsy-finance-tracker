@@ -384,3 +384,9 @@ WHEN NEW.reconciliation_id IS NOT NULL AND NOT EXISTS (
 BEGIN
   SELECT RAISE(ABORT, 'reconciled entry must belong to a completed reconciliation of its account');
 END;
+
+-- Exchange rates (schema v8, M4.4). One live rate per pair and day; the
+-- index also serves looking a profile's rates up.
+CREATE UNIQUE INDEX exchange_rates_pair_day
+  ON exchange_rates (profile_id, base_code, quote_code, as_of)
+  WHERE deleted_at IS NULL;

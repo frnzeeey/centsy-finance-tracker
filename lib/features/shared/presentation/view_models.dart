@@ -168,8 +168,9 @@ class DashboardViewModel {
   final Money netWorth;
   final Money owed;
 
-  /// Net worth held in other currencies, shown separately: amounts are
-  /// never added across currencies without a rate (FINANCIAL_ENGINE).
+  /// Net worth held in currencies without a rate, shown separately:
+  /// amounts are never added across currencies without one; those with a
+  /// rate are converted into the figures above (FINANCIAL_ENGINE §6).
   final List<Money> otherCurrencies;
   final Money monthIncome;
   final Money monthExpenses;

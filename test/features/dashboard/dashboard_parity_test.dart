@@ -186,6 +186,66 @@ void main() {
     }
   });
 
+  test('other currencies count at the latest rate on or before today; '
+      'without one they are listed, never added 1:1 (M4.4)', () async {
+    final h = await LedgerHarness.create();
+    addTearDown(h.close);
+    final p = h.profile;
+    Money php(int minor) => Money(minor, Currencies.php);
+    Money usd(int minor) => Money(minor, Currencies.usd);
+    final nov3 = CalendarDate(2026, 11, 3);
+    await h.service.record(
+      p,
+      IncomeDraft(
+        accountId: h.acct['cash']!,
+        lines: [CategoryLine(h.cat['salary']!, php(100000))],
+        occurredOn: nov3,
+      ),
+    );
+    await h.service.record(
+      p,
+      IncomeDraft(
+        accountId: h.acct['usd']!,
+        lines: [CategoryLine(h.cat['salary']!, usd(25000))],
+        occurredOn: nov3,
+      ),
+    );
+    await h.service.record(
+      p,
+      ExpenseDraft(
+        accountId: h.acct['usd']!,
+        lines: [CategoryLine(h.cat['food']!, usd(1000))],
+        occurredOn: nov3,
+      ),
+    );
+
+    // No rate yet: the figures hold the pesos; the dollars are listed.
+    var vm = await dashboardOf(h);
+    expect(vm.netWorth, php(100000));
+    expect(vm.monthIncome, php(100000));
+    expect(vm.monthExpenses, php(0));
+    expect(vm.otherCurrencies, [usd(24000)]);
+
+    // The rate of today wins over an older one.
+    Future<void> rate(String text, int day) => h.rates.save(
+      p,
+      ExchangeRate.parse(Currencies.usd, Currencies.php, text),
+      asOf: CalendarDate(2026, 11, day),
+      today: sampleToday,
+    );
+    await rate('57', 1);
+    await rate('58', sampleToday.day);
+    vm = await dashboardOf(h);
+    // $240 × 58 = ₱13,920.
+    expect(vm.netWorth, php(100000 + 1392000));
+    expect(vm.assets, vm.netWorth);
+    expect(vm.availableToSpend, php(100000 + 1392000));
+    expect(vm.monthIncome, php(100000 + 1450000));
+    expect(vm.monthExpenses, php(58000));
+    expect(vm.spendingByCategory.single.amount, php(58000));
+    expect(vm.otherCurrencies, isEmpty);
+  });
+
   // Timed: tagged `benchmark` so the gate runs it alone, after the
   // parallel suite (tool/check.ps1); sharing the CPU with other tests
   // measured load, not the dashboard.

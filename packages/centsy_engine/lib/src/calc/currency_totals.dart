@@ -9,7 +9,7 @@ abstract interface class RateProvider {
   ExchangeRate? rate(Currency from, Currency to);
 }
 
-/// No rates known (the default until user-entered rates exist, M4.4).
+/// No rates known.
 final class NoRates implements RateProvider {
   const NoRates();
   @override
@@ -71,7 +71,8 @@ final class CurrencyTotals {
   /// rounded on its own ([RoundingMode.halfAwayFromZero]), then summed.
   ///
   /// If any rate is missing, [ConvertedTotal.total] is null and the caller
-  /// must show the per-currency [parts]. Never assumes 1:1.
+  /// must show the per-currency [parts] (or [ConvertedTotal.known] with
+  /// [ConvertedTotal.unconverted]). Never assumes 1:1.
   ConvertedTotal convert(Currency base, RateProvider rates) {
     var sum = Money.zero(base);
     final missing = <Currency>{};
@@ -89,6 +90,7 @@ final class CurrencyTotals {
     }
     return ConvertedTotal(
       total: missing.isEmpty ? sum : null,
+      known: sum,
       parts: parts,
       missingRates: Set.unmodifiable(missing),
     );
@@ -116,14 +118,24 @@ final class CurrencyTotals {
 final class ConvertedTotal {
   const ConvertedTotal({
     required this.total,
+    required this.known,
     required this.parts,
     required this.missingRates,
   });
 
   /// Total in the base currency, or null if some rate was missing.
   final Money? total;
+
+  /// The base-currency part plus every part a rate could convert: equal to
+  /// [total] when complete. Never shown without [unconverted] beside it.
+  final Money known;
   final Map<Currency, Money> parts;
   final Set<Currency> missingRates;
 
   bool get isComplete => total != null;
+
+  /// The parts no rate could convert, by currency code.
+  List<Money> get unconverted =>
+      [for (final c in missingRates) parts[c]!]
+        ..sort((a, b) => a.currency.code.compareTo(b.currency.code));
 }

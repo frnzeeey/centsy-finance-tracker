@@ -151,8 +151,9 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
 | `reconciliations_entries_first` | While postings name it, it stays completed, live and on its date (postings go back to cleared first) |
 | `ledger_entries_reconciliation_insert` / `_update` | A reconciled posting names a live, completed reconciliation of its account dated on or after the posting |
 
-### exchange_rates [S]
-`id`, `profile_id`, `base_code`, `quote_code`, `rate TEXT` (decimal string), `as_of`, `source` (`manual`, later `provider`). UNIQUE `(profile_id, base_code, quote_code, as_of)`.
+### exchange_rates [S] (implemented in schema v8, M4.4a, ADR-040)
+`id`, `profile_id`, `base_code`, `quote_code` (FK currencies, different), `rate TEXT` (1 base = rate quote; positive decimal text in one spelling: digits, at most one inner point, no leading zero except before the point, no trailing fractional zero, ≤ 40 characters; the engine allows ≤ 18 significant digits), `as_of` (valid `YYYY-MM-DD`, the day it applies from; the app refuses future days), `source` (`manual`; `provider` only if fetching is ever added). Partial UNIQUE index `exchange_rates_pair_day (profile_id, base_code, quote_code, as_of) WHERE deleted_at IS NULL`, which also serves the profile's lookups.
+- Saving a rate for a pair and day replaces the live one in either direction (the replaced row is soft-deleted). Lookups use the engine's `RateBook`: the most recent rate on or before the day, either direction, inverted exactly.
 
 ### attachments [S metadata; blob synced separately, Pro]
 `id`, `transaction_id`, `file_name`, `mime_type`, `size_bytes`, `sha256`, `local_path`, `remote_key NULL`, `upload_state`.
@@ -182,6 +183,8 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
   - v4: adds `recurring_templates` (index, two triggers) and two nullable columns on `transactions` (`recurring_template_id`, `recurring_occurrence_key`) by `ALTER TABLE ADD COLUMN`, with a UNIQUE index and two triggers (M3.6). Existing rows keep every value; the new columns are null. A v3 → v4 test checks every earlier row and that the new rules are active.
   - v5: adds `debts` (index `debts_profile`, two triggers) for M4.1 (ADR-037). Additive only: existing loan and receivable accounts stay plain accounts without a debt row. A v4 → v5 test checks every earlier row whole and that the new rules are active.
   - v6: adds the nullable `accounts.due_reminder_days` (credit card payment reminders, M4.2, ADR-038) by `ALTER TABLE ADD COLUMN`, with its column CHECK. Existing accounts keep every value and have no reminder. A v5 → v6 test checks every earlier row (a card with a limit, statement and due day; a debt) and that the new rule is active (cards only, 0..30).
+  - v7: adds `reconciliations` (index, partial unique index `reconciliations_one_open`, three triggers) and the nullable `ledger_entries.reconciliation_id` by `ALTER TABLE ADD COLUMN`, with its index and two triggers (M4.3, ADR-039). Nothing could be reconciled before, so every existing row satisfies the new CHECK. A v6 → v7 test keeps every earlier row (cleared flags too) and checks the new rules.
+  - v8: adds `exchange_rates` and its partial unique index `exchange_rates_pair_day` (M4.4, ADR-040). Additive only. A v7 → v8 test keeps every earlier row and checks one live rate per pair and day, and the one-spelling CHECK.
 - **Migration tests** (`test/drift/centsy/migration_test.dart`):
   - every older version upgrades to the latest (Drift's check);
   - the upgraded schema SQL (CHECKs, triggers, indexes) equals a fresh install;

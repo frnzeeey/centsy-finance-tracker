@@ -18,7 +18,7 @@ The financial engine is the most important part of Centsy. It is a **pure Dart p
 | Allocation (splitting ₱100.00 three ways, interest proration) | **Largest-remainder** allocation, so parts always sum exactly to the whole (33.34 + 33.33 + 33.33) |
 | Percentages for display (budget 87.3%) | Computed from integers, rounded for display only. Never stored |
 
-Exchange rates are stored as decimal strings (≤ 12 significant digits) and parsed to `BigInt` rationals.
+Exchange rates are stored as decimal strings in one spelling (≤ 18 significant digits) and held as `BigInt` fractions, so a rate inverts exactly (ADR-040).
 
 ## 2. Ledger model: double-entry
 
@@ -102,7 +102,7 @@ Consequences:
 | `monthlyReport(month)` | `ReportCalculator` (engine) over `cashFlow` of the month and the five before it (top-level categories). Per month: income, expenses, net. For the month: category shares in basis points (largest remainder, they add up to 10000; zero or negative categories get 0), each with last month's amount; savings rate (income − expenses) ÷ income in basis points (null without income); spending per day over the days so far (the whole month once over, none before it starts), rounded half away from zero. Other currencies listed, not converted. ADR-032 |
 | `transactionsCsv` | `CsvExportService` (app) writes rows with the engine's `CsvWriter`: one per category line of a single-account transaction (amount = − the category posting), one per account line otherwise (amount = the posting). So each account's rows sum to its balance. Plain amounts (`CsvWriter.amount`, no floating point), formula guard. ADR-033 |
 
-Multi-currency: totals convert at the most recent user-stored rate on or before the as-of date. **If no rate exists, the total is shown per currency, never silently omitted or assumed 1:1.**
+Multi-currency (M4.4a, ADR-040): totals convert at the most recent user-stored rate on or before the as-of date, in either direction (a reverse rate is inverted exactly; `RateBook`). Each foreign part is converted and rounded on its own, then summed. **If no rate exists, the amount is shown per currency, never silently omitted or assumed 1:1:** `ConvertedTotal.known` (base part plus what converts) goes in the figure and `unconverted` is listed beside it. The dashboard converts at today's rates. Budgets and the monthly report do not convert yet.
 
 Performance: balances are computed with indexed SQL aggregates (`SUM` grouped by account/category). The engine also defines the same computations in pure Dart for tests, and a parity test asserts that SQL and Dart agree. A cached balance table is added only if profiling shows a need (ADR-006).
 
@@ -171,7 +171,9 @@ Rules as implemented:
 |---|---|---|
 | `LedgerAggregator` | `centsy_engine/lib/src/calc/ledger_calculations.dart` | Reference aggregation over raw postings (balances as of a date, category sums for a period) |
 | `FinancialCalculator` | same | **Shared** combination rules → `BalanceSheet` (assets, liabilities, net worth, available to spend, display balances) and `CashFlow` (income, expenses, net, by category, optional roll-up to parent) |
-| `CurrencyTotals` / `ConvertedTotal` / `RateProvider` | `.../calc/currency_totals.dart` | Multi-currency amounts. Conversion only when every rate exists; otherwise `total == null` plus per-currency parts (never 1:1) |
+| `CurrencyTotals` / `ConvertedTotal` / `RateProvider` | `.../calc/currency_totals.dart` | Multi-currency amounts. `total` only when every rate exists (otherwise null); `known` (the base part plus what converts) and `unconverted` (the rest) always. Never 1:1 |
+| `ExchangeRate` | `.../money/exchange_rate.dart` | Exact `BigInt` fraction: `convert` (one rounding, half away from zero), `inverse` (exact), `implied(from, to)` (the rate an exchange used, 6 decimals) |
+| `RateBook` / `DatedRate` | `.../calc/rate_book.dart` | Stored rates by date: `find(from, to, day)` (most recent on or before, either direction), `on(day)` as a `RateProvider` (M4.4a, ADR-040) |
 | `LedgerQueryRepository` | `lib/features/ledger/data/` | Indexed SQL aggregates (ADR-020) |
 | `FinancialSummaryService` | `lib/features/ledger/application/` | `balanceSheet(asOf)`, `cashFlow(period, rollUpToParent)` |
 

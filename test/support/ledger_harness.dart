@@ -7,6 +7,8 @@ import 'package:centsy_finance_tracker/features/budgets/application/budget_progr
 import 'package:centsy_finance_tracker/features/budgets/data/budget_repository.dart';
 import 'package:centsy_finance_tracker/features/debts/application/debt_service.dart';
 import 'package:centsy_finance_tracker/features/debts/data/debt_repository.dart';
+import 'package:centsy_finance_tracker/features/exchange_rates/application/currency_exchange_service.dart';
+import 'package:centsy_finance_tracker/features/exchange_rates/data/exchange_rate_repository.dart';
 import 'package:centsy_finance_tracker/features/goals/data/goal_repository.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/financial_summary_service.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
@@ -71,6 +73,8 @@ class LedgerHarness {
     repo,
     service,
   );
+  late final rates = ExchangeRateRepository(db, clock: clock, ids: ids);
+  late final exchanges = CurrencyExchangeService(service, rates);
 
   late final String profile;
   final acct = <String, String>{};

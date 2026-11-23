@@ -8,6 +8,7 @@ import '../../budgets/data/budget_repository.dart';
 import '../../debts/data/debt_repository.dart';
 import '../../debts/presentation/debt_view_model.dart';
 import '../../entitlements/entitlement_service.dart';
+import '../../exchange_rates/data/exchange_rate_repository.dart';
 import '../../goals/data/goal_repository.dart';
 import '../../goals/presentation/goals_view_model.dart';
 import '../../ledger/data/activity_query_repository.dart';
@@ -26,6 +27,18 @@ final baseCurrencyProvider = FutureProvider<Currency>(
   (ref) => ref
       .watch(profileRepositoryProvider)
       .baseCurrencyOf(ref.watch(profileIdProvider)),
+);
+
+/// The profile's stored exchange rates, newest first within a pair (M4.4).
+final exchangeRatesProvider = StreamProvider<List<StoredRate>>(
+  (ref) => ref
+      .watch(exchangeRateRepositoryProvider)
+      .watch(ref.watch(profileIdProvider)),
+);
+
+/// Every stored rate, looked up by date: totals convert with it.
+final rateBookProvider = FutureProvider<RateBook>(
+  (ref) async => bookOf(await ref.watch(exchangeRatesProvider.future)),
 );
 
 /// Every account of the profile (archived included) with its balance.
@@ -280,6 +293,10 @@ final dashboardLiveProvider = FutureProvider<DashboardViewModel>((ref) async {
   final budgets = await ref.watch(
     budgetMonthProvider((today.year, today.month)).future,
   );
+  // Other currencies count at the latest rate on or before today; those
+  // without one are listed, never added 1:1 (FINANCIAL_ENGINE §6).
+  final rates = (await ref.watch(rateBookProvider.future)).on(today);
+  Money inBase(CurrencyTotals t) => t.convert(currency, rates).known;
   final summary = ref.read(financialSummaryProvider);
   final sheet = await summary.balanceSheet(profile, asOf: today);
   final flow = await summary.cashFlow(
@@ -289,15 +306,15 @@ final dashboardLiveProvider = FutureProvider<DashboardViewModel>((ref) async {
   );
   return DashboardViewModel(
     today: today,
-    availableToSpend: sheet.availableToSpend.of(currency),
-    assets: sheet.assets.of(currency),
-    netWorth: sheet.netWorth.of(currency),
-    owed: sheet.liabilities.of(currency),
-    monthIncome: flow.income.of(currency),
-    monthExpenses: flow.expenses.of(currency),
+    availableToSpend: inBase(sheet.availableToSpend),
+    assets: inBase(sheet.assets),
+    netWorth: inBase(sheet.netWorth),
+    owed: inBase(sheet.liabilities),
+    monthIncome: inBase(flow.income),
+    monthExpenses: inBase(flow.expenses),
     spendingByCategory: spendingSlices({
       for (final e in flow.expensesByCategory.entries)
-        categories[e.key]?.name ?? 'Other': e.value.of(currency),
+        categories[e.key]?.name ?? 'Other': inBase(e.value),
     }, currency),
     accounts: [
       for (final a in accounts)
@@ -306,10 +323,7 @@ final dashboardLiveProvider = FutureProvider<DashboardViewModel>((ref) async {
     budgets: dashboardBudgetLines(budgets),
     upcoming: upcomingBillsOf(templates, today),
     recent: [for (final a in recent) listItemOf(a)],
-    otherCurrencies: [
-      for (final e in sheet.netWorth.parts.entries)
-        if (e.key != currency && !e.value.isZero) e.value,
-    ],
+    otherCurrencies: sheet.netWorth.convert(currency, rates).unconverted,
   );
 });
 

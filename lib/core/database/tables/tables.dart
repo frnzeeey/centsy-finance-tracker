@@ -3,7 +3,7 @@
 
 // Centsy schema tables (v1; budgets added in v2; savings goals in v3;
 // recurring templates in v4; debts in v5; card reminders in v6;
-// reconciliations in v7). See docs/DATABASE_SCHEMA.md.
+// reconciliations in v7; exchange rates in v8). See docs/DATABASE_SCHEMA.md.
 //
 // Rules:
 // * Enum columns store CodedEnum codes and carry a literal CHECK listing the
@@ -601,5 +601,50 @@ class ReconciliationTable extends Table with SyncRowColumns {
     'CHECK (length(statement_on) = 10 AND date(statement_on) IS statement_on)',
     "CHECK (status IN ('in_progress','completed'))",
     "CHECK ((status = 'completed') = (completed_at IS NOT NULL))",
+  ];
+}
+
+/// A rate the user stored (schema v8, M4.4, ADR-040): 1 [baseCode] =
+/// [rate] [quoteCode] from [asOf] on. Totals convert at the most recent
+/// rate on or before their date, in either direction (engine `RateBook`).
+/// At most one live rate per pair and day (partial unique index).
+@DataClassName('ExchangeRateRow')
+class ExchangeRateTable extends Table with SyncRowColumns {
+  @override
+  String get tableName => 'exchange_rates';
+
+  TextColumn get profileId => text().references(ProfileTable, #id)();
+  TextColumn get baseCode => text().references(CurrencyTable, #code)();
+  TextColumn get quoteCode => text().references(CurrencyTable, #code)();
+
+  /// Positive decimal text in one spelling (`ExchangeRate.rateText`): no
+  /// sign, no leading or trailing zeros, at most 18 significant digits.
+  TextColumn get rate => text()();
+
+  /// `YYYY-MM-DD` the rate applies from.
+  TextColumn get asOf => text()();
+
+  /// Where it came from: only `manual` (typed, or taken from an exchange)
+  /// until rates can be fetched.
+  TextColumn get source => text().withDefault(const Constant('manual'))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (base_code <> quote_code)',
+    'CHECK (length(as_of) = 10 AND date(as_of) IS as_of)',
+    "CHECK (source IN ('manual'))",
+    // Digits with at most one inner point, not zero, no leading zero
+    // except before the point, no trailing fractional zero.
+    'CHECK (length(rate) BETWEEN 1 AND 40 '
+        "AND rate NOT GLOB '*[^0-9.]*' "
+        "AND rate GLOB '[0-9]*' "
+        "AND rate NOT GLOB '*.' "
+        "AND rate NOT GLOB '*.*.*' "
+        "AND rate GLOB '*[1-9]*' "
+        "AND (rate NOT GLOB '0*' OR rate GLOB '0.*') "
+        "AND NOT (rate GLOB '*.*' AND rate GLOB '*0'))",
   ];
 }

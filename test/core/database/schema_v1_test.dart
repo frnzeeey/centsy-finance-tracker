@@ -1288,4 +1288,79 @@ void main() {
       );
     });
   });
+
+  group('exchange rates (v8)', () {
+    Future<void> rate(
+      int n, {
+      String base = 'USD',
+      String quote = 'PHP',
+      String rate = '58.1',
+      String asOf = '2026-11-20',
+      Map<String, Object?> extra = const {},
+    }) => db.put('exchange_rates', {
+      'id': uid(n),
+      'profile_id': profileId,
+      'base_code': base,
+      'quote_code': quote,
+      'rate': rate,
+      'as_of': asOf,
+      'created_at': t0,
+      'updated_at': t0,
+      ...extra,
+    });
+
+    test('rates are positive decimal text in one spelling', () async {
+      var n = 10;
+      for (final ok in ['58', '58.1', '0.0125', '100', '1' * 18]) {
+        // A day each: one live rate per pair and day.
+        await rate(n, rate: ok, asOf: '2026-11-$n');
+        n++;
+      }
+      for (final bad in [
+        '',
+        '0',
+        '0.0',
+        '-1',
+        '+1',
+        '58.',
+        '.5',
+        '58.10',
+        '058',
+        '00.5',
+        '1.2.3',
+        '1,000',
+        '1e3',
+        ' 58',
+        '1' * 41,
+      ]) {
+        await expectLater(rate(n++, rate: bad), rejects(), reason: bad);
+      }
+    });
+
+    test(
+      'two different known currencies, a real date, a known source',
+      () async {
+        await expectLater(rate(10, quote: 'USD'), rejects());
+        await expectLater(rate(11, base: 'XXX'), rejects());
+        await expectLater(rate(12, asOf: '2026-02-30'), rejects());
+        await expectLater(rate(13, asOf: '26-11-20'), rejects());
+        await expectLater(rate(14, extra: {'source': 'provider'}), rejects());
+        await rate(15);
+        final row = await db.select(db.exchangeRateTable).getSingle();
+        expect(row.source, 'manual');
+      },
+    );
+
+    test('one live rate per pair and day, either way round allowed', () async {
+      await rate(10);
+      await expectLater(rate(11, rate: '59'), rejects('UNIQUE'));
+      await rate(12, asOf: '2026-11-21');
+      await rate(13, base: 'PHP', quote: 'USD', rate: '0.017');
+      await db.customStatement(
+        'UPDATE exchange_rates SET deleted_at = ? WHERE id = ?',
+        [t0, uid(10)],
+      );
+      await rate(14, rate: '59');
+    });
+  });
 }

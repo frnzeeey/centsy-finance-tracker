@@ -339,6 +339,29 @@ void main() {
       expect(c.isComplete, isFalse);
       expect(c.missingRates, {Currencies.usd});
       expect(c.parts[Currencies.usd], usd(1000));
+      // What could be counted, shown next to what could not.
+      expect(c.known, php(100000));
+      expect(c.unconverted, [usd(1000)]);
+    });
+
+    test('some rates: the known part converted, the rest listed', () {
+      final rates = MapRates([
+        ExchangeRate.parse(Currencies.usd, Currencies.php, '58'),
+      ]);
+      final t = CurrencyTotals.of([
+        php(100000),
+        usd(1000),
+        Money(500, Currencies.jpy),
+        Money(-200, Currencies.eur),
+      ]);
+      final c = t.convert(Currencies.php, rates);
+      expect(c.total, isNull);
+      expect(c.known, php(100000 + 58000));
+      // By currency code.
+      expect(c.unconverted, [
+        Money(-200, Currencies.eur),
+        Money(500, Currencies.jpy),
+      ]);
     });
 
     test('with rates: each part converted and rounded, then summed', () {
@@ -350,6 +373,8 @@ void main() {
       final c = t.convert(Currencies.php, rates);
       expect(c.total, php(100000 + 58183));
       expect(c.missingRates, isEmpty);
+      expect(c.known, c.total);
+      expect(c.unconverted, isEmpty);
       expect(CurrencyTotals.zero.convert(Currencies.php, rates).total, php(0));
     });
   });

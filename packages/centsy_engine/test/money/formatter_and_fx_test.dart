@@ -115,12 +115,108 @@ void main() {
       );
     });
 
+    test('keeps one spelling of a rate', () {
+      for (final (typed, kept) in [
+        ('58.10', '58.1'),
+        (' 058 ', '58'),
+        ('.5', '0.5'),
+        ('0.0125', '0.0125'),
+        ('100.000', '100'),
+      ]) {
+        expect(
+          ExchangeRate.parse(usd, php, typed).rateText,
+          kept,
+          reason: typed,
+        );
+      }
+    });
+
     test('rejects wrong source currency', () {
       final r = ExchangeRate.parse(usd, php, '58');
       expect(
         () => r.convert(Money(1, php)),
         throwsA(isA<CurrencyMismatchException>()),
       );
+    });
+
+    test('inverts exactly, without a decimal approximation', () {
+      final usdPhp = ExchangeRate.parse(usd, php, '58');
+      final phpUsd = usdPhp.inverse;
+      expect(phpUsd.base, php);
+      expect(phpUsd.quote, usd);
+      expect(phpUsd.isInverse, isTrue);
+      expect(phpUsd.rateText, '58');
+      expect(phpUsd.toString(), '1 PHP = 1 / 58 USD');
+      // ₱5,800.00 ÷ 58 = $100.00; ₱1.00 ÷ 58 = $0.01724… → $0.02.
+      expect(phpUsd.convert(Money(580000, php)), Money(10000, usd));
+      expect(phpUsd.convert(Money(100, php)), Money(2, usd));
+      expect(phpUsd.inverse, usdPhp);
+      expect(phpUsd.inverse.isInverse, isFalse);
+      // Across exponents: ¥15,050 at 1 USD = 150.5 JPY is $100.00.
+      final jpyUsd = ExchangeRate.parse(usd, jpy, '150.5').inverse;
+      expect(jpyUsd.convert(Money(15050, jpy)), Money(10000, usd));
+    });
+
+    test('equal by value, however written', () {
+      expect(
+        ExchangeRate.parse(usd, php, '58.10'),
+        ExchangeRate.parse(usd, php, '58.1'),
+      );
+      expect(
+        ExchangeRate.parse(usd, php, '58.10').hashCode,
+        ExchangeRate.parse(usd, php, '58.1').hashCode,
+      );
+      expect(
+        ExchangeRate.parse(usd, php, '58'),
+        isNot(ExchangeRate.parse(usd, php, '58.01')),
+      );
+      expect(
+        ExchangeRate.parse(usd, php, '2'),
+        ExchangeRate.parse(php, usd, '0.5').inverse,
+      );
+      expect(
+        ExchangeRate.parse(usd, php, '2'),
+        isNot(ExchangeRate.parse(php, usd, '2')),
+      );
+    });
+
+    group('implied by an exchange', () {
+      test(r'$100.00 for ₱5,812.50 is 58.125', () {
+        final r = ExchangeRate.implied(Money(10000, usd), Money(581250, php))!;
+        expect(r.base, usd);
+        expect(r.quote, php);
+        expect(r.rateText, '58.125');
+        expect(r.isInverse, isFalse);
+      });
+
+      test('rounded half away from zero to 6 decimals, zeros dropped', () {
+        String implied(Money from, Money to, {int maxDecimals = 6}) =>
+            ExchangeRate.implied(from, to, maxDecimals: maxDecimals)!.rateText;
+        // ₱1,000.00 for $17.24: 0.017240 → "0.01724".
+        expect(implied(Money(100000, php), Money(1724, usd)), '0.01724');
+        // $3.00 for ₱100.00: 33.3333333… → 33.333333.
+        expect(implied(Money(300, usd), Money(10000, php)), '33.333333');
+        // 2 ÷ 3 = 0.6666666… → 0.666667, or 0.67 at 2 decimals.
+        expect(implied(Money(300, usd), Money(200, php)), '0.666667');
+        expect(
+          implied(Money(300, usd), Money(200, php), maxDecimals: 2),
+          '0.67',
+        );
+        // Exponents: ¥15,050 for $100.00 is 150.5.
+        expect(implied(Money(10000, usd), Money(15050, jpy)), '150.5');
+        expect(implied(Money(10000, usd), Money(1000000, php)), '100');
+      });
+
+      test('none for non-positive amounts, one currency, or too small', () {
+        expect(ExchangeRate.implied(Money(0, usd), Money(100, php)), isNull);
+        expect(ExchangeRate.implied(Money(100, usd), Money(-1, php)), isNull);
+        expect(ExchangeRate.implied(Money(100, usd), Money(100, usd)), isNull);
+        // ₱0.01 for $9,999,999.99 rounds to 0 at 6 decimals.
+        expect(
+          ExchangeRate.implied(Money(999999999, usd), Money(1, php)),
+          isNull,
+        );
+      });
     });
   });
 }

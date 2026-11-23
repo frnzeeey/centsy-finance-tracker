@@ -375,6 +375,50 @@ void main() {
     );
   });
 
+  test(
+    'v7 → v8 keeps every earlier row exactly; rates work afterwards',
+    () async {
+      final schema = await verifier.schemaAt(7);
+      final raw = schema.rawDatabase..execute('PRAGMA foreign_keys = ON');
+      seedV1(raw);
+      seedBudgetV2(raw);
+      const later = ['budgets', 'budget_lines'];
+      final before = dumpTables(raw, [...v1Tables, ...later]);
+
+      final db = CentsyDatabase(schema.newConnection());
+      addTearDown(db.close);
+      await verifier.migrateAndValidate(db, 8);
+
+      expectSameV1Data(dumpTables(raw, v1Tables), before);
+      for (final t in later) {
+        expect(dumpTables(raw, [t])[t], before[t], reason: t);
+      }
+      expect(raw.userVersion, 8);
+      expect(await db.select(db.exchangeRateTable).get(), isEmpty);
+
+      Future<void> rate(int n, String rate) => db.customStatement(
+        'INSERT INTO exchange_rates (id, profile_id, base_code, quote_code, '
+        "rate, as_of, created_at, updated_at) VALUES (?, ?, 'USD', 'PHP', ?, "
+        "'2026-11-20', 1, 1)",
+        [uid(n), uid(1), rate],
+      );
+      await rate(90, '58.1');
+      await expectLater(
+        rate(91, '59'),
+        throwsA(isA<SqliteException>()),
+        reason: 'one live rate per pair and day',
+      );
+      await expectLater(
+        db.customStatement(
+          "UPDATE exchange_rates SET rate = '58.10' WHERE id = ?",
+          [uid(90)],
+        ),
+        throwsA(isA<SqliteException>()),
+        reason: 'one spelling',
+      );
+    },
+  );
+
   test('an encrypted v1 file opened by the app: backed up, then migrated '
       'with its data intact', () async {
     final dir = Directory.systemTemp.createTempSync('centsy_migrate_');

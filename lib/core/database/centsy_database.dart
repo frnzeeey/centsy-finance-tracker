@@ -32,6 +32,7 @@ part 'centsy_database.g.dart';
     GoalAllocationTable,
     RecurringTemplateTable,
     DebtTable,
+    ExchangeRateTable,
   ],
   include: {'schema_triggers.drift'},
 )
@@ -61,7 +62,7 @@ class CentsyDatabase extends _$CentsyDatabase {
     return db;
   }
 
-  static const latestSchemaVersion = 7;
+  static const latestSchemaVersion = 8;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -169,6 +170,12 @@ class CentsyDatabase extends _$CentsyDatabase {
         ]) {
           await m.createTrigger(trigger);
         }
+      },
+      from7To8: (m, schema) async {
+        // Exchange rates (M4.4): a new table and its index. Nothing
+        // existing changes.
+        await m.createTable(schema.exchangeRates);
+        await m.createIndex(schema.exchangeRatesPairDay);
       },
     ),
     beforeOpen: (details) async {

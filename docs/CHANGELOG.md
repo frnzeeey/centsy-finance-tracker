@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-23 M4.4a: multi-currency, as services. The screens follow in M4.4b.
+  - **Exchange rates you set:** store "1 USD = 58.10 PHP" from a day on. Totals use the most recent rate on or before their date, and a rate typed one way round also works the other way, exactly. Rates are never fetched from the internet.
+  - **The dashboard converts other currencies** at today's rates. An amount without a rate is still listed under the figures, never dropped or counted 1:1.
+  - **Currency exchanges** between your accounts can keep the rate they used (what arrived ÷ what left) for converting totals.
+  - **Schema v8** adds the exchange rates table. Like earlier versions it only adds, is backed up first, and is tested to keep every earlier row (ADR-040).
 - 2026-11-23 M4.3b: **Reconciliation on screen.**
   - **Reconcile** on an account's page (previously a prototype notice) opens the reconcile page. Enter the statement's date and closing balance (what you owe, for a card; a switch for a negative or credit balance), then tick off each transaction it shows.
   - **The figures update as you tick:** statement balance, ticked total and the difference, in words ("The statement says the account holds more by ₱50.00…"). Tick all and untick all are one tap. The statement can be corrected while you work.
