@@ -10,6 +10,7 @@ import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../budgets/presentation/budget_alerts.dart';
 import '../../ledger/data/activity_query_repository.dart';
+import '../../reconciliation/presentation/reconciled_change.dart';
 import '../../shared/presentation/live_view_models.dart'
     show listItemOf, txKindOf;
 import '../../shared/presentation/providers.dart';
@@ -482,7 +483,10 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
     try {
       final existing = widget.existing;
       if (existing != null) {
-        await ledger.edit(profile, existing.id, _draft());
+        if (!await _edit(profile, existing.id)) {
+          if (mounted) setState(() => _saving = false);
+          return;
+        }
         final alert = watchBudget
             ? await _budgetAlert(profile, budgetBefore)
             : null;
@@ -526,6 +530,27 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
             : "Couldn't save. Nothing was recorded; try again.",
         tone: ToastTone.problem,
       );
+    }
+  }
+
+  /// Saves the edit of transaction [id]. A reconciled one is saved only
+  /// after the user confirms, reopening its reconciliation (M4.3b). False
+  /// when they decline.
+  Future<bool> _edit(String profile, String id) async {
+    try {
+      await ref.read(ledgerServiceProvider).edit(profile, id, _draft());
+      return true;
+    } on LedgerValidationException catch (e) {
+      if (e.violation != LedgerViolation.reconciledLocked || !mounted) {
+        rethrow;
+      }
+      if (!await confirmReconciledChange(context, deleting: false)) {
+        return false;
+      }
+      await ref
+          .read(reconciliationServiceProvider)
+          .editReconciled(profile, id, _draft());
+      return true;
     }
   }
 

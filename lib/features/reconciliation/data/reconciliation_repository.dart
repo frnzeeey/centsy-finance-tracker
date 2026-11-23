@@ -120,6 +120,14 @@ class ReconciliationRepository {
           ))
           .getSingleOrNull();
 
+  /// The account's live reconciliations, re-emitted on every change to
+  /// them (screens follow it).
+  Stream<List<ReconciliationRow>> watchAccount(String accountId) =>
+      (_db.select(
+            _db.reconciliationTable,
+          )..where((r) => r.accountId.equals(accountId) & r.deletedAt.isNull()))
+          .watch();
+
   /// The account's reconciliation in progress, if any.
   Future<Reconciliation?> openFor(AccountRef account) async {
     final row =

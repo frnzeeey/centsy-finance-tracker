@@ -8,6 +8,10 @@ import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../debts/presentation/debt_screens.dart';
 import '../../debts/presentation/debt_view_model.dart';
+import '../../reconciliation/presentation/reconcile_providers.dart';
+import '../../reconciliation/presentation/reconcile_screen.dart'
+    show reconcilePath;
+import '../../reconciliation/presentation/reconcile_view_model.dart';
 import '../../shared/presentation/account_style.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/view_models.dart';
@@ -384,6 +388,10 @@ class _AccountDetail extends ConsumerWidget {
     final card = a.kind == AccountKind.creditCard
         ? (ref.watch(cardStatusesProvider).value?[a.id])
         : null;
+    // In progress or last finished (M4.3b); nothing while it loads.
+    final reconciliation =
+        ref.watch(accountReconciliationProvider(a.id)).value ??
+        const AccountReconciliation();
 
     // Tinted like the account's wallet card; actions stay outside it on
     // the plain background.
@@ -444,12 +452,13 @@ class _AccountDetail extends ConsumerWidget {
           label: Text(a.isLiability ? 'Pay' : 'Transfer'),
         ),
         OutlinedButton.icon(
-          onPressed: () => showPrototypeNotice(context, 'Reconciliation'),
+          onPressed: () => context.push(reconcilePath(a.id)),
           icon: const Icon(Symbols.fact_check_rounded),
-          label: const Text('Reconcile'),
+          label: Text(reconcileButtonLabel(reconciliation)),
         ),
       ],
     );
+    final reconcileNote = reconcileCaption(reconciliation);
 
     final history = SectionCard(
       title: 'History',
@@ -530,6 +539,15 @@ class _AccountDetail extends ConsumerWidget {
                 header,
                 const SizedBox(height: Space.md),
                 actions,
+                if (reconcileNote != null) ...[
+                  const SizedBox(height: Space.sm),
+                  Text(
+                    reconcileNote,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: c.textSecondary,
+                    ),
+                  ),
+                ],
               ],
             );
             if (box.maxWidth < 900) {

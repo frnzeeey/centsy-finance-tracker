@@ -146,18 +146,23 @@ void main() {
           (t) => tapAndSettle(t, 'More'),
         ),
         (
-          'toast_phone_light',
-          '/accounts/{bdo-card}',
-          const Size(390, 844),
-          Brightness.light,
-          (t) => tapAndSettle(t, 'Reconcile'),
-        ),
-        (
           'add_all_categories_phone_light',
           '/add',
           const Size(390, 844),
           Brightness.light,
           (t) => tapAndSettle(t, 'All categories'),
+        ),
+        // Last: drawing "Transfer" here shifts later goldens' glyphs.
+        (
+          'toast_phone_light',
+          '/accounts/{bpi}',
+          const Size(390, 844),
+          Brightness.light,
+          // Transfers between accounts are still a prototype notice.
+          (t) async {
+            await t.tap(find.widgetWithText(OutlinedButton, 'Transfer'));
+            await t.pumpAndSettle();
+          },
         ),
       ];
 

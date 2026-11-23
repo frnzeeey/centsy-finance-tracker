@@ -488,6 +488,24 @@ void main() {
       );
     });
 
+    test('unlockThen runs another service\'s change after unlocking; if the '
+        'change fails, the reconciliation stays completed', () async {
+      final (rec, a) = await reconciled();
+      await expectLater(
+        r.unlockThen(p, a, () async => throw StateError('refused')),
+        throwsStateError,
+      );
+      expect((await r.find(p, rec)).isOpen, isFalse);
+      expect(await statuses(a), ['reconciled']);
+
+      final result = await r.unlockThen(p, a, () async {
+        await h.service.delete(p, a);
+        return 'done';
+      });
+      expect(result, 'done');
+      expect((await r.find(p, rec)).isOpen, isTrue);
+    });
+
     test(
       'an unreconciled transaction is edited and deleted the same way',
       () async {

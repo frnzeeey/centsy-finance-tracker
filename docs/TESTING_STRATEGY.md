@@ -25,7 +25,7 @@ Gate for every change: `dart format --set-exit-if-changed`, `flutter analyze` (z
 - FX: conversion rounding, missing rate → per-currency totals.
 - Credit card: purchase + repayment = one expense. Refund after repayment. Statement balance/due date across month ends (28/29/30/31).
 - Debts: interest split, partial repayments, overpayment flips sign (warning).
-- Reconciliation: completes only when the cleared balance (reconciled + cleared on or before the statement) equals the statement balance, or with an approved adjustment for the difference; liability signs as on the statement; undo and unlock put entries back to cleared; edits keep a cleared posting only for the same account and amount.
+- Reconciliation: completes only when the cleared balance (reconciled + cleared on or before the statement) equals the statement balance, or with an approved adjustment for the difference; liability signs as on the statement; undo and unlock put entries back to cleared; edits keep a cleared posting only for the same account and amount. On screen (M4.3b): finishing with a difference always asks first and names the adjustment; changing or deleting a reconciled transaction asks first wherever it is offered (details, editor, debt payments).
 - Budgets: parent/child rollup, refunds reduce utilization, month boundaries, leap year.
 - Recurring: monthly on 31st (clamps to month end), deterministic IDs, double generation produces no duplicates, DST-independence (date-only).
 - SQL-vs-Dart parity: the same dataset computed by SQL aggregates and by pure engine yields identical figures.

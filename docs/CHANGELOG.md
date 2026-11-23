@@ -5,6 +5,14 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-23 M4.3b: **Reconciliation on screen.**
+  - **Reconcile** on an account's page (previously a prototype notice) opens the reconcile page. Enter the statement's date and closing balance (what you owe, for a card; a switch for a negative or credit balance), then tick off each transaction it shows.
+  - **The figures update as you tick:** statement balance, ticked total and the difference, in words ("The statement says the account holds more by ₱50.00…"). Tick all and untick all are one tap. The statement can be corrected while you work.
+  - **Finish** locks the ticked transactions as reconciled. With a difference left, Centsy asks first and names the adjustment it would record. Undo in the toast takes it all back.
+  - **Stop reconciling** keeps your ticks for next time. **Undo** on the last reconciliation reopens it.
+  - The account page shows "Continue reconciling" while one is in progress, and when the account was last reconciled.
+  - **Changing or deleting a reconciled transaction** (from Activity, the editor, or a debt's payment) asks first and reopens its reconciliation.
+  - **M4.3 complete.**
 - 2026-11-23 M4.3a: reconciliation, as services. The screens follow in M4.3b.
   - **Check an account against a statement:** enter the statement's date and closing balance (for a card, what it says you owe). Then tick off the transactions it shows. Centsy shows the difference left.
   - **Finishing** marks the ticked transactions as reconciled. Finishing is allowed only when the figures match, or when you approve an adjustment for the difference, dated on the statement. Nothing is changed silently.

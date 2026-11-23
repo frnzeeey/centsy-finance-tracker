@@ -820,7 +820,7 @@ Verified 2026-11-22. **M4.2 complete.**
 - Gate: engine 328 + app 823 tests (2 skipped, as before); engine coverage 99.6%, app coverage 95.0%. All checks passed. The dashboard benchmark (PRD §7, 150 ms) failed twice inside the parallel run (164 ms, 159 ms; 91–95 ms alone), so timed tests are now tagged `benchmark` and the gate runs them alone afterwards, with the same limit (49 ms there). See TESTING_STRATEGY §8.
 
 ### M4.3a — Reconciliation: schema v7, engine, data layer ✅
-Verified 2026-11-23. On screen in M4.3b.
+Verified 2026-11-23. On screen in M4.3b (below).
 - **Engine:** `ReconciliationStatus` and `ReconciliationProgress` (cleared balance = reconciled + cleared on or before the statement; difference; balanced; the ledger balance on the statement date), ADR-039.
 - **Schema v7** (additive, backed up first):
   - a `reconciliations` table (account, statement date and balance, status, completed time), at most one in progress per account;
@@ -839,8 +839,26 @@ Verified 2026-11-23. On screen in M4.3b.
 - **Docs:** the schema workflow in DATABASE_SCHEMA now gives `schema generate` its `--data-classes --companions` flags. Without them, the older generated test schemas are rewritten.
 - Gate: engine 333 + app 855 tests (2 skipped, as before); engine coverage 99.6%, app coverage 95.0%; dashboard benchmark 50 ms alone. All checks passed.
 
+### M4.3b — Reconciliation on screen ✅
+Verified 2026-11-23. **M4.3 complete.**
+- **Account page:** **Reconcile** (previously a prototype notice) opens `/accounts/<id>/reconcile`. It reads "Continue reconciling" while one is in progress. A caption under the actions says "Reconciling to the statement of …" or "Last reconciled: statement of …". Debt accounts show their debt page, as before, without it.
+- **Reconcile page** (`reconcile_screen.dart`, a working page above the shell):
+  - **No reconciliation in progress:** what reconciling is, the last one with **Undo** (confirmed; reopens it), and the statement form. The date is picked between the last statement and today; the balance is typed positive, with a switch for an overdrawn account or a card in credit. **Start** saves it.
+  - **In progress:** the statement figures (statement balance, ticked total, difference in the error colour until zero), the difference in words, "3 of 12 ticked" (and what was reconciled before), **Edit** for the statement (sheet), and **Finish**. Beside them on wide windows (below on phones): the transactions up to the statement date, oldest first, with checkboxes, **Tick all** / **Untick all**. Ticks show at once and are written through `setCleared`.
+  - **Finish:** matched → reconciled. With a difference, it asks first ("Finish with an adjustment?", naming the amount and date, and suggesting a check for missing or duplicate transactions), then records the adjustment and reconciles. The toast's **Undo** undoes the reconciliation and deletes the adjustment. Back on the account page.
+  - **Stop reconciling** (menu, confirmed) cancels; the ticks stay.
+- **Reconciled transactions:** deleting from the transaction details, saving the editor, and editing or deleting a debt payment ask first ("This transaction is reconciled … reopens that reconciliation"). They then go through `ReconciliationService`. New `unlockThen` runs another service's change (the debt payment edit) after unlocking, in one database transaction; if the change fails, nothing is unlocked.
+- **Data:** `ReconciliationRepository.watchAccount` (live rows). Providers in `reconcile_providers.dart`: `accountReconciliationProvider` (in progress and last) and `reconcileViewProvider` (the page, live with ticks through the account balances). Rules in `reconcile_view_model.dart`.
+- **Tests:**
+  - `reconcile_view_model_test.dart` (8): every refusal message, caption and button, below-zero balances, item names and captions, the difference in words for accounts and cards, ticked count, the adjustment message.
+  - `reconcile_screens_test.dart` (7): start → tick all → finish (locked, caption); a difference declined, then adjusted, then undone; stop keeps ticks; correcting the statement (negative); undoing the last one; deleting and editing a reconciled transaction (cancel, then confirm).
+  - `debt_screens_test.dart`: a reconciled payment edited and deleted after asking. `reconciliation_service_test.dart`: `unlockThen` rolls back on failure.
+  - Goldens `reconcile_golden_test.dart` (3): the statement form (phone, light), in progress on a phone (dark) and on desktop. The prototype toast golden now uses the Transfer notice (the last prototype notice), run last in its file: drawing "Transfer" before the Add golden shifted its glyphs by a few pixels.
+- Gate: engine 333 + app 875 tests (2 skipped, as before); engine coverage 99.6%, app coverage 94.8% (was 95.0%: the new screens' error paths, such as failed writes, are not driven by tests); dashboard benchmark 52 ms alone. All checks passed.
+- **Not done:** the account register does not show which transactions are cleared or reconciled (the Activity model doesn't carry clear status yet).
+
 ## In progress
-- Nothing. Next up: M4.3b (reconciliation on screen: Reconcile on the account page, ticking entries, the difference, finishing with an adjustment, and confirming before changing a reconciled transaction).
+- Nothing. Next up: M4.4 (multi-currency accounts, rates and FX transfers).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

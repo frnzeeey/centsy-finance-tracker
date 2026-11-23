@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
+import '../../reconciliation/presentation/reconciled_change.dart';
 import '../../shared/presentation/live_view_models.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/view_models.dart';
@@ -604,9 +605,25 @@ class TransactionDetails extends ConsumerWidget {
     final ledger = ref.read(ledgerServiceProvider);
     final profile = ref.read(profileIdProvider);
     final messenger = ScaffoldMessenger.of(context);
+    // A reconciled transaction is deleted only after the user confirms
+    // (M4.3b); asked while the sheet is still open.
+    final reconciled = await ref
+        .read(ledgerRepositoryProvider)
+        .hasReconciledEntries(item.id);
+    if (!context.mounted) return;
+    if (reconciled && !await confirmReconciledChange(context, deleting: true)) {
+      return;
+    }
+    if (!context.mounted) return;
     if (inSheet) Navigator.of(context).pop();
     try {
-      await ledger.delete(profile, item.id);
+      if (reconciled) {
+        await ref
+            .read(reconciliationServiceProvider)
+            .deleteReconciled(profile, item.id);
+      } else {
+        await ledger.delete(profile, item.id);
+      }
       if (!messenger.mounted) return;
       showToastWith(
         messenger,

@@ -12,6 +12,7 @@ import '../features/budgets/presentation/budgets_screen.dart';
 import '../features/dashboard/presentation/dashboard_screen.dart';
 import '../features/debts/presentation/debt_form_screen.dart';
 import '../features/goals/presentation/goals_screen.dart';
+import '../features/reconciliation/presentation/reconcile_screen.dart';
 import '../features/recurring/presentation/recurring_form_screen.dart';
 import '../features/recurring/presentation/recurring_screen.dart';
 import '../features/settings/presentation/data_check_screen.dart';
@@ -70,6 +71,13 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
         fullscreenDialog: true,
         child: DebtFormScreen(debtId: state.pathParameters['id']),
       ),
+    ),
+    // Reconciling an account against a statement (M4.3b): a working page
+    // above the shell, back to the account page when done.
+    GoRoute(
+      path: '/accounts/:id/reconcile',
+      builder: (context, state) =>
+          ReconcileScreen(accountId: state.pathParameters['id']!),
     ),
     GoRoute(
       path: '/accounts/:id/edit',

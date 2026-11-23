@@ -172,19 +172,34 @@ class ReconciliationService {
     String profileId,
     String transactionId,
     TransactionDraft draft,
-  ) => _repo.transaction(() async {
-    await _unlock(profileId, transactionId);
-    await _ledger.edit(profileId, transactionId, draft);
-  });
+  ) => unlockThen(
+    profileId,
+    transactionId,
+    () => _ledger.edit(profileId, transactionId, draft),
+  );
 
   /// Deletes transaction [transactionId] although some of its entries are
   /// reconciled (the user confirmed); like [editReconciled]. Undoable with
   /// `LedgerService.restore`, which brings its entries back cleared.
   Future<void> deleteReconciled(String profileId, String transactionId) =>
-      _repo.transaction(() async {
-        await _unlock(profileId, transactionId);
-        await _ledger.delete(profileId, transactionId);
-      });
+      unlockThen(
+        profileId,
+        transactionId,
+        () => _ledger.delete(profileId, transactionId),
+      );
+
+  /// Runs [change] to transaction [transactionId] (an edit made by another
+  /// service, such as a debt payment's) after undoing every reconciliation
+  /// it belongs to, all in one database transaction: if [change] fails,
+  /// the reconciliations stay as they were.
+  Future<T> unlockThen<T>(
+    String profileId,
+    String transactionId,
+    Future<T> Function() change,
+  ) => _repo.transaction(() async {
+    await _unlock(profileId, transactionId);
+    return change();
+  });
 
   Future<void> _unlock(String profileId, String transactionId) async {
     if (await _ledgerRepo.findTransaction(profileId, transactionId) == null) {

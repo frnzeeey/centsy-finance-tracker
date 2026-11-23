@@ -3,6 +3,10 @@ import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:centsy_finance_tracker/features/debts/data/debt_repository.dart';
+import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
+import 'package:centsy_finance_tracker/features/ledger/data/ledger_repository.dart';
+import 'package:centsy_finance_tracker/features/reconciliation/application/reconciliation_service.dart';
+import 'package:centsy_finance_tracker/features/reconciliation/data/reconciliation_repository.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -401,5 +405,72 @@ void main() {
       expect(find.text('Archived'), findsOneWidget);
       expect(find.text('Due Dec 31, 2026 (in 40 days)'), findsNothing);
     });
+  });
+
+  testWidgets('a reconciled payment is changed or deleted only after asking '
+      '(M4.3b)', (tester) async {
+    await pump(tester);
+    // Juan's account reconciled: lent 5,000, received 2,000.
+    const clock = SystemClock();
+    final ids = UuidV7Generator(clock: clock);
+    final ledgerRepo = LedgerRepository(app.db, clock: clock, ids: ids);
+    final reconciliations = ReconciliationService(
+      ReconciliationRepository(app.db, clock: clock, ids: ids),
+      ledgerRepo,
+      LedgerService(ledgerRepo),
+    );
+    final juan = await accountNamed('Juan');
+    final rec = await reconciliations.start(
+      app.profileId,
+      accountId: juan.id,
+      statementOn: sampleToday,
+      statementBalance: php(300000),
+      today: sampleToday,
+    );
+    final items = await reconciliations.items(app.profileId, rec);
+    await reconciliations.setCleared(app.profileId, rec, [
+      for (final i in items) i.entryId,
+    ], cleared: true);
+    await reconciliations.complete(app.profileId, rec);
+    Future<bool> reopened() async =>
+        (await reconciliations.find(app.profileId, rec)).isOpen;
+
+    await openDebt(tester, 'Juan');
+    await tap(tester, find.text('Received'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Amount received'),
+      '2500',
+    );
+    await tap(tester, find.widgetWithText(FilledButton, 'Save'));
+    expect(find.text('This transaction is reconciled'), findsOneWidget);
+    await tap(tester, find.text('Cancel'));
+    // Still in the sheet, nothing saved, and it can be saved again.
+    expect(find.text('Edit payment'), findsOneWidget);
+    expect((await stateOf('Juan')).outstanding, php(300000));
+    expect(filled(tester, 'Save').onPressed, isNotNull);
+
+    await tap(tester, find.widgetWithText(FilledButton, 'Save'));
+    await tap(tester, find.text('Save anyway'));
+    expect(find.text('Payment saved'), findsOneWidget);
+    expect((await stateOf('Juan')).outstanding, php(250000));
+    expect(await reopened(), isTrue);
+
+    // Reconciled again, then deleted.
+    final again = await reconciliations.items(app.profileId, rec);
+    await reconciliations.setCleared(app.profileId, rec, [
+      for (final i in again) i.entryId,
+    ], cleared: true);
+    await reconciliations.complete(app.profileId, rec, adjust: true);
+    expect(await reopened(), isFalse);
+    await tap(tester, find.text('Received').first);
+    // The "Payment saved" toast would cover the sheet's buttons.
+    ScaffoldMessenger.of(
+      tester.element(find.text('Edit payment')),
+    ).removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Delete payment'));
+    await tap(tester, find.text('Delete anyway'));
+    expect(find.text('Payment deleted'), findsOneWidget);
+    expect(await reopened(), isTrue);
   });
 }

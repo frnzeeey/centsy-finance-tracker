@@ -7,6 +7,7 @@ import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../goals/presentation/goal_sheets.dart' show runUndo;
 import '../../ledger/data/activity_query_repository.dart';
+import '../../reconciliation/presentation/reconciled_change.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/widgets.dart';
 import '../data/debt_repository.dart';
@@ -181,7 +182,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     try {
       final old = widget.existing;
       if (old != null) {
-        await service.editPayment(
+        Future<void> edit() => service.editPayment(
           profileId: profile,
           debtId: debt.id,
           transactionId: old.transactionId,
@@ -192,6 +193,22 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           interestCategoryId: interest == null ? null : categoryId,
           memo: _noteOrNull(_note.text),
         );
+        try {
+          await edit();
+        } on LedgerValidationException catch (e) {
+          // A reconciled payment changes only once the user confirms
+          // (M4.3b): its reconciliation is reopened in the same write.
+          if (e.violation != LedgerViolation.reconciledLocked || !mounted) {
+            rethrow;
+          }
+          if (!await confirmReconciledChange(context, deleting: false)) {
+            if (mounted) setState(() => _busy = false);
+            return;
+          }
+          await ref
+              .read(reconciliationServiceProvider)
+              .unlockThen(profile, old.transactionId, edit);
+        }
         if (!mounted) return;
         Navigator.of(context).pop();
         showToastWith(
@@ -254,7 +271,22 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     final ledger = ref.read(ledgerServiceProvider);
     final profile = ref.read(profileIdProvider);
     try {
-      await ledger.delete(profile, old.transactionId);
+      // A reconciled payment is deleted only once the user confirms.
+      final reconciled = await ref
+          .read(ledgerRepositoryProvider)
+          .hasReconciledEntries(old.transactionId);
+      if (reconciled) {
+        if (!mounted) return;
+        if (!await confirmReconciledChange(context, deleting: true)) {
+          if (mounted) setState(() => _busy = false);
+          return;
+        }
+        await ref
+            .read(reconciliationServiceProvider)
+            .deleteReconciled(profile, old.transactionId);
+      } else {
+        await ledger.delete(profile, old.transactionId);
+      }
       if (!mounted) return;
       Navigator.of(context).pop();
       showToastWith(
