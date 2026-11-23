@@ -419,6 +419,59 @@ void main() {
     },
   );
 
+  test(
+    'v8 → v9 keeps every earlier row exactly; attachments work afterwards',
+    () async {
+      final schema = await verifier.schemaAt(8);
+      final raw = schema.rawDatabase..execute('PRAGMA foreign_keys = ON');
+      seedV1(raw);
+      seedBudgetV2(raw);
+      raw.execute(
+        'INSERT INTO currencies (code, exponent, symbol, name) '
+        "VALUES ('USD', 2, '\$', 'US Dollar')",
+      );
+      raw.execute(
+        'INSERT INTO exchange_rates (id, profile_id, base_code, quote_code, '
+        "rate, as_of, created_at, updated_at) VALUES (?, ?, 'USD', 'PHP', "
+        "'58.1', '2026-11-20', 1, 1)",
+        [uid(90), uid(1)],
+      );
+      const later = ['budgets', 'budget_lines', 'exchange_rates'];
+      final before = dumpTables(raw, [...v1Tables, ...later]);
+
+      final db = CentsyDatabase(schema.newConnection());
+      addTearDown(db.close);
+      await verifier.migrateAndValidate(db, 9);
+
+      expectSameV1Data(dumpTables(raw, v1Tables), before);
+      for (final t in later) {
+        expect(dumpTables(raw, [t])[t], before[t], reason: t);
+      }
+      expect(raw.userVersion, 9);
+      expect(await db.select(db.attachmentTable).get(), isEmpty);
+
+      Future<void> attach(int n, int txn) => db.customStatement(
+        'INSERT INTO attachments (id, profile_id, transaction_id, file_name, '
+        'mime_type, size_bytes, sha256, created_at, updated_at) VALUES (?, ?, '
+        "?, 'r.jpg', 'image/jpeg', 3, ?, 1, 1)",
+        [uid(n), uid(1), uid(txn), 'a' * 64],
+      );
+      await attach(91, 21);
+      await db.customStatement(
+        'INSERT INTO attachment_contents VALUES (?, ?)',
+        [
+          uid(91),
+          Uint8List.fromList([0xFF, 0xD8, 0xFF]),
+        ],
+      );
+      await expectLater(
+        attach(92, 23),
+        throwsA(isA<SqliteException>()),
+        reason: 'transaction 23 is deleted',
+      );
+    },
+  );
+
   test('an encrypted v1 file opened by the app: backed up, then migrated '
       'with its data intact', () async {
     final dir = Directory.systemTemp.createTempSync('centsy_migrate_');

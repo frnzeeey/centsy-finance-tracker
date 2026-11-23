@@ -33,6 +33,8 @@ part 'centsy_database.g.dart';
     RecurringTemplateTable,
     DebtTable,
     ExchangeRateTable,
+    AttachmentTable,
+    AttachmentContentTable,
   ],
   include: {'schema_triggers.drift'},
 )
@@ -62,7 +64,7 @@ class CentsyDatabase extends _$CentsyDatabase {
     return db;
   }
 
-  static const latestSchemaVersion = 8;
+  static const latestSchemaVersion = 9;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -176,6 +178,21 @@ class CentsyDatabase extends _$CentsyDatabase {
         // existing changes.
         await m.createTable(schema.exchangeRates);
         await m.createIndex(schema.exchangeRatesPairDay);
+      },
+      from8To9: (m, schema) async {
+        // Attachments (M4.6): two new tables, their index and triggers.
+        // Nothing existing changes.
+        await m.createTable(schema.attachments);
+        await m.createTable(schema.attachmentContents);
+        await m.createIndex(schema.attachmentsTransaction);
+        for (final trigger in [
+          schema.attachmentsTransactionInsert,
+          schema.attachmentsImmutable,
+          schema.attachmentContentsInsert,
+          schema.attachmentContentsNoUpdate,
+        ]) {
+          await m.createTrigger(trigger);
+        }
       },
     ),
     beforeOpen: (details) async {

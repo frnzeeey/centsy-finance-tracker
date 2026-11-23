@@ -7,6 +7,7 @@ import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
 import 'package:centsy_finance_tracker/core/database/database_exceptions.dart';
 import 'package:centsy_finance_tracker/core/database/database_key_store.dart';
 import 'package:centsy_finance_tracker/core/database/encrypted_database.dart';
+import 'package:centsy_finance_tracker/features/attachments/data/attachment_repository.dart';
 import 'package:centsy_finance_tracker/features/backup/application/backup_service.dart';
 import 'package:centsy_finance_tracker/features/backup/data/backup_exceptions.dart';
 import 'package:centsy_finance_tracker/features/backup/data/backup_format.dart';
@@ -179,6 +180,55 @@ void main() {
         passphrase: 'correct horse',
       );
       expect(await dump(await restoreAndReopen(staged)), before);
+    });
+
+    test('attached files travel inside the backup, encrypted, and come back '
+        'intact (M4.6a)', () async {
+      final txn =
+          await (db.select(db.transactionTable)
+                ..where((t) => t.deletedAt.isNull())
+                ..limit(1))
+              .getSingle();
+      final files = AttachmentRepository(
+        db,
+        clock: clock,
+        ids: UuidV7Generator(clock: clock),
+      );
+      // A JPEG with a recognisable body.
+      final photo = Uint8List.fromList([
+        0xFF,
+        0xD8,
+        0xFF,
+        ...utf8.encode('SECRET-RECEIPT-BODY' * 50),
+      ]);
+      final id = await files.add(
+        app.profileId,
+        txn.id,
+        fileName: 'receipt.jpg',
+        bytes: photo,
+      );
+      final result = await service.create(
+        db,
+        out('files.centsy'),
+        passphrase: 'correct horse',
+      );
+      expect(result.manifest.counts['attachments'], 1);
+      expect(result.manifest.counts['attachment_contents'], 1);
+      final inner = _entry(result.file, BackupFormat.databaseEntry);
+      expect(latin1.decode(inner).contains('SECRET-RECEIPT-BODY'), isFalse);
+
+      await files.remove(app.profileId, id);
+      final staged = await service.stage(
+        result.file,
+        passphrase: 'correct horse',
+      );
+      final restored = await restoreAndReopen(staged);
+      final again = AttachmentRepository(
+        restored,
+        clock: clock,
+        ids: UuidV7Generator(clock: clock),
+      );
+      expect(await again.read(app.profileId, id), photo);
     });
 
     test('without a passphrase the database inside is plain SQLite', () async {
@@ -378,8 +428,11 @@ void main() {
       await refused(
         _rewrite(
           good,
-          out('v9.centsy'),
-          database: _editDatabase(dir, (raw) => raw.userVersion = 9),
+          out('newer.centsy'),
+          database: _editDatabase(
+            dir,
+            (raw) => raw.userVersion = CentsyDatabase.latestSchemaVersion + 1,
+          ),
           rehash: true,
         ),
         isA<BackupNewerThanAppException>(),

@@ -11417,6 +11417,1070 @@ class ExchangeRateTableCompanion extends UpdateCompanion<ExchangeRateRow> {
   }
 }
 
+class $AttachmentTableTable extends AttachmentTable
+    with TableInfo<$AttachmentTableTable, AttachmentRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AttachmentTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    check: () => id.length.equals(36),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(updatedAt).isBiggerOrEqual(createdAt),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(version).isBiggerOrEqualValue(1),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _serverVersionMeta = const VerificationMeta(
+    'serverVersion',
+  );
+  @override
+  late final GeneratedColumn<int> serverVersion = GeneratedColumn<int>(
+    'server_version',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _profileIdMeta = const VerificationMeta(
+    'profileId',
+  );
+  @override
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+    'profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES profiles (id)',
+    ),
+  );
+  static const VerificationMeta _transactionIdMeta = const VerificationMeta(
+    'transactionId',
+  );
+  @override
+  late final GeneratedColumn<String> transactionId = GeneratedColumn<String>(
+    'transaction_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES transactions (id)',
+    ),
+  );
+  static const VerificationMeta _fileNameMeta = const VerificationMeta(
+    'fileName',
+  );
+  @override
+  late final GeneratedColumn<String> fileName = GeneratedColumn<String>(
+    'file_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mimeTypeMeta = const VerificationMeta(
+    'mimeType',
+  );
+  @override
+  late final GeneratedColumn<String> mimeType = GeneratedColumn<String>(
+    'mime_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sizeBytesMeta = const VerificationMeta(
+    'sizeBytes',
+  );
+  @override
+  late final GeneratedColumn<int> sizeBytes = GeneratedColumn<int>(
+    'size_bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sha256Meta = const VerificationMeta('sha256');
+  @override
+  late final GeneratedColumn<String> sha256 = GeneratedColumn<String>(
+    'sha256',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _remoteKeyMeta = const VerificationMeta(
+    'remoteKey',
+  );
+  @override
+  late final GeneratedColumn<String> remoteKey = GeneratedColumn<String>(
+    'remote_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _uploadStateMeta = const VerificationMeta(
+    'uploadState',
+  );
+  @override
+  late final GeneratedColumn<String> uploadState = GeneratedColumn<String>(
+    'upload_state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('local'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+    serverVersion,
+    profileId,
+    transactionId,
+    fileName,
+    mimeType,
+    sizeBytes,
+    sha256,
+    remoteKey,
+    uploadState,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'attachments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AttachmentRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('server_version')) {
+      context.handle(
+        _serverVersionMeta,
+        serverVersion.isAcceptableOrUnknown(
+          data['server_version']!,
+          _serverVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('profile_id')) {
+      context.handle(
+        _profileIdMeta,
+        profileId.isAcceptableOrUnknown(data['profile_id']!, _profileIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_profileIdMeta);
+    }
+    if (data.containsKey('transaction_id')) {
+      context.handle(
+        _transactionIdMeta,
+        transactionId.isAcceptableOrUnknown(
+          data['transaction_id']!,
+          _transactionIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_transactionIdMeta);
+    }
+    if (data.containsKey('file_name')) {
+      context.handle(
+        _fileNameMeta,
+        fileName.isAcceptableOrUnknown(data['file_name']!, _fileNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileNameMeta);
+    }
+    if (data.containsKey('mime_type')) {
+      context.handle(
+        _mimeTypeMeta,
+        mimeType.isAcceptableOrUnknown(data['mime_type']!, _mimeTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_mimeTypeMeta);
+    }
+    if (data.containsKey('size_bytes')) {
+      context.handle(
+        _sizeBytesMeta,
+        sizeBytes.isAcceptableOrUnknown(data['size_bytes']!, _sizeBytesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sizeBytesMeta);
+    }
+    if (data.containsKey('sha256')) {
+      context.handle(
+        _sha256Meta,
+        sha256.isAcceptableOrUnknown(data['sha256']!, _sha256Meta),
+      );
+    } else if (isInserting) {
+      context.missing(_sha256Meta);
+    }
+    if (data.containsKey('remote_key')) {
+      context.handle(
+        _remoteKeyMeta,
+        remoteKey.isAcceptableOrUnknown(data['remote_key']!, _remoteKeyMeta),
+      );
+    }
+    if (data.containsKey('upload_state')) {
+      context.handle(
+        _uploadStateMeta,
+        uploadState.isAcceptableOrUnknown(
+          data['upload_state']!,
+          _uploadStateMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AttachmentRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AttachmentRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      serverVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}server_version'],
+      ),
+      profileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_id'],
+      )!,
+      transactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transaction_id'],
+      )!,
+      fileName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_name'],
+      )!,
+      mimeType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mime_type'],
+      )!,
+      sizeBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size_bytes'],
+      )!,
+      sha256: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sha256'],
+      )!,
+      remoteKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_key'],
+      ),
+      uploadState: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}upload_state'],
+      )!,
+    );
+  }
+
+  @override
+  $AttachmentTableTable createAlias(String alias) {
+    return $AttachmentTableTable(attachedDatabase, alias);
+  }
+}
+
+class AttachmentRow extends DataClass implements Insertable<AttachmentRow> {
+  /// UUIDv7, lowercase canonical form.
+  final String id;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
+
+  /// Local edit counter, bumped on every change.
+  final int version;
+
+  /// Last version acknowledged by the server; null until synced.
+  final int? serverVersion;
+  final String profileId;
+  final String transactionId;
+
+  /// What the user sees ("receipt.jpg"): a name, never a path.
+  final String fileName;
+
+  /// Read from the bytes when added, never from the name.
+  final String mimeType;
+  final int sizeBytes;
+
+  /// SHA-256 of the bytes, lowercase hex; checked whenever they are read.
+  final String sha256;
+
+  /// Where the bytes are stored in the cloud (Phase 5); null until then.
+  final String? remoteKey;
+
+  /// Only `local` until cloud sync uploads files.
+  final String uploadState;
+  const AttachmentRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.version,
+    this.serverVersion,
+    required this.profileId,
+    required this.transactionId,
+    required this.fileName,
+    required this.mimeType,
+    required this.sizeBytes,
+    required this.sha256,
+    this.remoteKey,
+    required this.uploadState,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['version'] = Variable<int>(version);
+    if (!nullToAbsent || serverVersion != null) {
+      map['server_version'] = Variable<int>(serverVersion);
+    }
+    map['profile_id'] = Variable<String>(profileId);
+    map['transaction_id'] = Variable<String>(transactionId);
+    map['file_name'] = Variable<String>(fileName);
+    map['mime_type'] = Variable<String>(mimeType);
+    map['size_bytes'] = Variable<int>(sizeBytes);
+    map['sha256'] = Variable<String>(sha256);
+    if (!nullToAbsent || remoteKey != null) {
+      map['remote_key'] = Variable<String>(remoteKey);
+    }
+    map['upload_state'] = Variable<String>(uploadState);
+    return map;
+  }
+
+  AttachmentTableCompanion toCompanion(bool nullToAbsent) {
+    return AttachmentTableCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      version: Value(version),
+      serverVersion: serverVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serverVersion),
+      profileId: Value(profileId),
+      transactionId: Value(transactionId),
+      fileName: Value(fileName),
+      mimeType: Value(mimeType),
+      sizeBytes: Value(sizeBytes),
+      sha256: Value(sha256),
+      remoteKey: remoteKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteKey),
+      uploadState: Value(uploadState),
+    );
+  }
+
+  factory AttachmentRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AttachmentRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      version: serializer.fromJson<int>(json['version']),
+      serverVersion: serializer.fromJson<int?>(json['serverVersion']),
+      profileId: serializer.fromJson<String>(json['profileId']),
+      transactionId: serializer.fromJson<String>(json['transactionId']),
+      fileName: serializer.fromJson<String>(json['fileName']),
+      mimeType: serializer.fromJson<String>(json['mimeType']),
+      sizeBytes: serializer.fromJson<int>(json['sizeBytes']),
+      sha256: serializer.fromJson<String>(json['sha256']),
+      remoteKey: serializer.fromJson<String?>(json['remoteKey']),
+      uploadState: serializer.fromJson<String>(json['uploadState']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'version': serializer.toJson<int>(version),
+      'serverVersion': serializer.toJson<int?>(serverVersion),
+      'profileId': serializer.toJson<String>(profileId),
+      'transactionId': serializer.toJson<String>(transactionId),
+      'fileName': serializer.toJson<String>(fileName),
+      'mimeType': serializer.toJson<String>(mimeType),
+      'sizeBytes': serializer.toJson<int>(sizeBytes),
+      'sha256': serializer.toJson<String>(sha256),
+      'remoteKey': serializer.toJson<String?>(remoteKey),
+      'uploadState': serializer.toJson<String>(uploadState),
+    };
+  }
+
+  AttachmentRow copyWith({
+    String? id,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    int? version,
+    Value<int?> serverVersion = const Value.absent(),
+    String? profileId,
+    String? transactionId,
+    String? fileName,
+    String? mimeType,
+    int? sizeBytes,
+    String? sha256,
+    Value<String?> remoteKey = const Value.absent(),
+    String? uploadState,
+  }) => AttachmentRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    version: version ?? this.version,
+    serverVersion: serverVersion.present
+        ? serverVersion.value
+        : this.serverVersion,
+    profileId: profileId ?? this.profileId,
+    transactionId: transactionId ?? this.transactionId,
+    fileName: fileName ?? this.fileName,
+    mimeType: mimeType ?? this.mimeType,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
+    sha256: sha256 ?? this.sha256,
+    remoteKey: remoteKey.present ? remoteKey.value : this.remoteKey,
+    uploadState: uploadState ?? this.uploadState,
+  );
+  AttachmentRow copyWithCompanion(AttachmentTableCompanion data) {
+    return AttachmentRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      version: data.version.present ? data.version.value : this.version,
+      serverVersion: data.serverVersion.present
+          ? data.serverVersion.value
+          : this.serverVersion,
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
+      transactionId: data.transactionId.present
+          ? data.transactionId.value
+          : this.transactionId,
+      fileName: data.fileName.present ? data.fileName.value : this.fileName,
+      mimeType: data.mimeType.present ? data.mimeType.value : this.mimeType,
+      sizeBytes: data.sizeBytes.present ? data.sizeBytes.value : this.sizeBytes,
+      sha256: data.sha256.present ? data.sha256.value : this.sha256,
+      remoteKey: data.remoteKey.present ? data.remoteKey.value : this.remoteKey,
+      uploadState: data.uploadState.present
+          ? data.uploadState.value
+          : this.uploadState,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AttachmentRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version, ')
+          ..write('serverVersion: $serverVersion, ')
+          ..write('profileId: $profileId, ')
+          ..write('transactionId: $transactionId, ')
+          ..write('fileName: $fileName, ')
+          ..write('mimeType: $mimeType, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('sha256: $sha256, ')
+          ..write('remoteKey: $remoteKey, ')
+          ..write('uploadState: $uploadState')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+    serverVersion,
+    profileId,
+    transactionId,
+    fileName,
+    mimeType,
+    sizeBytes,
+    sha256,
+    remoteKey,
+    uploadState,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AttachmentRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.version == this.version &&
+          other.serverVersion == this.serverVersion &&
+          other.profileId == this.profileId &&
+          other.transactionId == this.transactionId &&
+          other.fileName == this.fileName &&
+          other.mimeType == this.mimeType &&
+          other.sizeBytes == this.sizeBytes &&
+          other.sha256 == this.sha256 &&
+          other.remoteKey == this.remoteKey &&
+          other.uploadState == this.uploadState);
+}
+
+class AttachmentTableCompanion extends UpdateCompanion<AttachmentRow> {
+  final Value<String> id;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<int> version;
+  final Value<int?> serverVersion;
+  final Value<String> profileId;
+  final Value<String> transactionId;
+  final Value<String> fileName;
+  final Value<String> mimeType;
+  final Value<int> sizeBytes;
+  final Value<String> sha256;
+  final Value<String?> remoteKey;
+  final Value<String> uploadState;
+  final Value<int> rowid;
+  const AttachmentTableCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.serverVersion = const Value.absent(),
+    this.profileId = const Value.absent(),
+    this.transactionId = const Value.absent(),
+    this.fileName = const Value.absent(),
+    this.mimeType = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.sha256 = const Value.absent(),
+    this.remoteKey = const Value.absent(),
+    this.uploadState = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AttachmentTableCompanion.insert({
+    required String id,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.serverVersion = const Value.absent(),
+    required String profileId,
+    required String transactionId,
+    required String fileName,
+    required String mimeType,
+    required int sizeBytes,
+    required String sha256,
+    this.remoteKey = const Value.absent(),
+    this.uploadState = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       profileId = Value(profileId),
+       transactionId = Value(transactionId),
+       fileName = Value(fileName),
+       mimeType = Value(mimeType),
+       sizeBytes = Value(sizeBytes),
+       sha256 = Value(sha256);
+  static Insertable<AttachmentRow> custom({
+    Expression<String>? id,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? version,
+    Expression<int>? serverVersion,
+    Expression<String>? profileId,
+    Expression<String>? transactionId,
+    Expression<String>? fileName,
+    Expression<String>? mimeType,
+    Expression<int>? sizeBytes,
+    Expression<String>? sha256,
+    Expression<String>? remoteKey,
+    Expression<String>? uploadState,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (version != null) 'version': version,
+      if (serverVersion != null) 'server_version': serverVersion,
+      if (profileId != null) 'profile_id': profileId,
+      if (transactionId != null) 'transaction_id': transactionId,
+      if (fileName != null) 'file_name': fileName,
+      if (mimeType != null) 'mime_type': mimeType,
+      if (sizeBytes != null) 'size_bytes': sizeBytes,
+      if (sha256 != null) 'sha256': sha256,
+      if (remoteKey != null) 'remote_key': remoteKey,
+      if (uploadState != null) 'upload_state': uploadState,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AttachmentTableCompanion copyWith({
+    Value<String>? id,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<int>? version,
+    Value<int?>? serverVersion,
+    Value<String>? profileId,
+    Value<String>? transactionId,
+    Value<String>? fileName,
+    Value<String>? mimeType,
+    Value<int>? sizeBytes,
+    Value<String>? sha256,
+    Value<String?>? remoteKey,
+    Value<String>? uploadState,
+    Value<int>? rowid,
+  }) {
+    return AttachmentTableCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      version: version ?? this.version,
+      serverVersion: serverVersion ?? this.serverVersion,
+      profileId: profileId ?? this.profileId,
+      transactionId: transactionId ?? this.transactionId,
+      fileName: fileName ?? this.fileName,
+      mimeType: mimeType ?? this.mimeType,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      sha256: sha256 ?? this.sha256,
+      remoteKey: remoteKey ?? this.remoteKey,
+      uploadState: uploadState ?? this.uploadState,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (serverVersion.present) {
+      map['server_version'] = Variable<int>(serverVersion.value);
+    }
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
+    }
+    if (transactionId.present) {
+      map['transaction_id'] = Variable<String>(transactionId.value);
+    }
+    if (fileName.present) {
+      map['file_name'] = Variable<String>(fileName.value);
+    }
+    if (mimeType.present) {
+      map['mime_type'] = Variable<String>(mimeType.value);
+    }
+    if (sizeBytes.present) {
+      map['size_bytes'] = Variable<int>(sizeBytes.value);
+    }
+    if (sha256.present) {
+      map['sha256'] = Variable<String>(sha256.value);
+    }
+    if (remoteKey.present) {
+      map['remote_key'] = Variable<String>(remoteKey.value);
+    }
+    if (uploadState.present) {
+      map['upload_state'] = Variable<String>(uploadState.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AttachmentTableCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version, ')
+          ..write('serverVersion: $serverVersion, ')
+          ..write('profileId: $profileId, ')
+          ..write('transactionId: $transactionId, ')
+          ..write('fileName: $fileName, ')
+          ..write('mimeType: $mimeType, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('sha256: $sha256, ')
+          ..write('remoteKey: $remoteKey, ')
+          ..write('uploadState: $uploadState, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AttachmentContentTableTable extends AttachmentContentTable
+    with TableInfo<$AttachmentContentTableTable, AttachmentContentRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AttachmentContentTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _attachmentIdMeta = const VerificationMeta(
+    'attachmentId',
+  );
+  @override
+  late final GeneratedColumn<String> attachmentId = GeneratedColumn<String>(
+    'attachment_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES attachments (id)',
+    ),
+  );
+  static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
+  @override
+  late final GeneratedColumn<Uint8List> bytes = GeneratedColumn<Uint8List>(
+    'bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [attachmentId, bytes];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'attachment_contents';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AttachmentContentRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('attachment_id')) {
+      context.handle(
+        _attachmentIdMeta,
+        attachmentId.isAcceptableOrUnknown(
+          data['attachment_id']!,
+          _attachmentIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_attachmentIdMeta);
+    }
+    if (data.containsKey('bytes')) {
+      context.handle(
+        _bytesMeta,
+        bytes.isAcceptableOrUnknown(data['bytes']!, _bytesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bytesMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {attachmentId};
+  @override
+  AttachmentContentRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AttachmentContentRow(
+      attachmentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}attachment_id'],
+      )!,
+      bytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}bytes'],
+      )!,
+    );
+  }
+
+  @override
+  $AttachmentContentTableTable createAlias(String alias) {
+    return $AttachmentContentTableTable(attachedDatabase, alias);
+  }
+}
+
+class AttachmentContentRow extends DataClass
+    implements Insertable<AttachmentContentRow> {
+  final String attachmentId;
+  final Uint8List bytes;
+  const AttachmentContentRow({required this.attachmentId, required this.bytes});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['attachment_id'] = Variable<String>(attachmentId);
+    map['bytes'] = Variable<Uint8List>(bytes);
+    return map;
+  }
+
+  AttachmentContentTableCompanion toCompanion(bool nullToAbsent) {
+    return AttachmentContentTableCompanion(
+      attachmentId: Value(attachmentId),
+      bytes: Value(bytes),
+    );
+  }
+
+  factory AttachmentContentRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AttachmentContentRow(
+      attachmentId: serializer.fromJson<String>(json['attachmentId']),
+      bytes: serializer.fromJson<Uint8List>(json['bytes']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'attachmentId': serializer.toJson<String>(attachmentId),
+      'bytes': serializer.toJson<Uint8List>(bytes),
+    };
+  }
+
+  AttachmentContentRow copyWith({String? attachmentId, Uint8List? bytes}) =>
+      AttachmentContentRow(
+        attachmentId: attachmentId ?? this.attachmentId,
+        bytes: bytes ?? this.bytes,
+      );
+  AttachmentContentRow copyWithCompanion(AttachmentContentTableCompanion data) {
+    return AttachmentContentRow(
+      attachmentId: data.attachmentId.present
+          ? data.attachmentId.value
+          : this.attachmentId,
+      bytes: data.bytes.present ? data.bytes.value : this.bytes,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AttachmentContentRow(')
+          ..write('attachmentId: $attachmentId, ')
+          ..write('bytes: $bytes')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(attachmentId, $driftBlobEquality.hash(bytes));
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AttachmentContentRow &&
+          other.attachmentId == this.attachmentId &&
+          $driftBlobEquality.equals(other.bytes, this.bytes));
+}
+
+class AttachmentContentTableCompanion
+    extends UpdateCompanion<AttachmentContentRow> {
+  final Value<String> attachmentId;
+  final Value<Uint8List> bytes;
+  final Value<int> rowid;
+  const AttachmentContentTableCompanion({
+    this.attachmentId = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AttachmentContentTableCompanion.insert({
+    required String attachmentId,
+    required Uint8List bytes,
+    this.rowid = const Value.absent(),
+  }) : attachmentId = Value(attachmentId),
+       bytes = Value(bytes);
+  static Insertable<AttachmentContentRow> custom({
+    Expression<String>? attachmentId,
+    Expression<Uint8List>? bytes,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (attachmentId != null) 'attachment_id': attachmentId,
+      if (bytes != null) 'bytes': bytes,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AttachmentContentTableCompanion copyWith({
+    Value<String>? attachmentId,
+    Value<Uint8List>? bytes,
+    Value<int>? rowid,
+  }) {
+    return AttachmentContentTableCompanion(
+      attachmentId: attachmentId ?? this.attachmentId,
+      bytes: bytes ?? this.bytes,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (attachmentId.present) {
+      map['attachment_id'] = Variable<String>(attachmentId.value);
+    }
+    if (bytes.present) {
+      map['bytes'] = Variable<Uint8List>(bytes.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AttachmentContentTableCompanion(')
+          ..write('attachmentId: $attachmentId, ')
+          ..write('bytes: $bytes, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AppSettingTableTable extends AppSettingTable
     with TableInfo<$AppSettingTableTable, AppSettingRow> {
   @override
@@ -11904,6 +12968,27 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     'exchange_rates_pair_day',
     'CREATE UNIQUE INDEX exchange_rates_pair_day ON exchange_rates (profile_id, base_code, quote_code, as_of) WHERE deleted_at IS NULL',
   );
+  late final $AttachmentTableTable attachmentTable = $AttachmentTableTable(
+    this,
+  );
+  late final Trigger attachmentsTransactionInsert = Trigger(
+    'CREATE TRIGGER attachments_transaction_insert BEFORE INSERT ON attachments WHEN NOT EXISTS (SELECT 1 FROM transactions AS t WHERE t.id = NEW.transaction_id AND t.profile_id = NEW.profile_id AND t.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'attachment must belong to a live transaction of the profile\');END',
+    'attachments_transaction_insert',
+  );
+  late final Trigger attachmentsImmutable = Trigger(
+    'CREATE TRIGGER attachments_immutable BEFORE UPDATE OF profile_id, transaction_id, mime_type, size_bytes, sha256 ON attachments WHEN NEW.profile_id IS NOT OLD.profile_id OR NEW.transaction_id IS NOT OLD.transaction_id OR NEW.mime_type IS NOT OLD.mime_type OR NEW.size_bytes IS NOT OLD.size_bytes OR NEW.sha256 IS NOT OLD.sha256 BEGIN SELECT RAISE (ABORT, \'attachment content cannot change\');END',
+    'attachments_immutable',
+  );
+  late final $AttachmentContentTableTable attachmentContentTable =
+      $AttachmentContentTableTable(this);
+  late final Trigger attachmentContentsInsert = Trigger(
+    'CREATE TRIGGER attachment_contents_insert BEFORE INSERT ON attachment_contents WHEN NOT EXISTS (SELECT 1 FROM attachments AS a WHERE a.id = NEW.attachment_id AND a.deleted_at IS NULL AND a.size_bytes = length(NEW.bytes) AND typeof(NEW.bytes) = \'blob\') BEGIN SELECT RAISE (ABORT, \'attachment bytes must match a live attachment\');END',
+    'attachment_contents_insert',
+  );
+  late final Trigger attachmentContentsNoUpdate = Trigger(
+    'CREATE TRIGGER attachment_contents_no_update BEFORE UPDATE ON attachment_contents BEGIN SELECT RAISE (ABORT, \'attachment bytes cannot change\');END',
+    'attachment_contents_no_update',
+  );
   late final $AppSettingTableTable appSettingTable = $AppSettingTableTable(
     this,
   );
@@ -11963,6 +13048,10 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     'reconciliations_account',
     'CREATE INDEX reconciliations_account ON reconciliations (account_id)',
   );
+  late final Index attachmentsTransaction = Index(
+    'attachments_transaction',
+    'CREATE INDEX attachments_transaction ON attachments (transaction_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -12019,6 +13108,12 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     ledgerEntriesReconciliationUpdate,
     exchangeRateTable,
     exchangeRatesPairDay,
+    attachmentTable,
+    attachmentsTransactionInsert,
+    attachmentsImmutable,
+    attachmentContentTable,
+    attachmentContentsInsert,
+    attachmentContentsNoUpdate,
     appSettingTable,
     accountsProfileOrder,
     categoriesProfileKind,
@@ -12034,6 +13129,7 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     recurringTemplatesProfile,
     debtsProfile,
     reconciliationsAccount,
+    attachmentsTransaction,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -12264,6 +13360,34 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'ledger_entries',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'attachments',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'attachments',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'attachment_contents',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'attachment_contents',
         limitUpdateKind: UpdateKind.update,
       ),
       result: [],
@@ -13276,6 +14400,27 @@ final class $$ProfileTableTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$AttachmentTableTable, List<AttachmentRow>>
+  _attachmentTableRefsTable(_$CentsyDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.attachmentTable,
+        aliasName: 'profiles__id__attachments__profile_id',
+      );
+
+  $$AttachmentTableTableProcessedTableManager get attachmentTableRefs {
+    final manager = $$AttachmentTableTableTableManager(
+      $_db,
+      $_db.attachmentTable,
+    ).filter((f) => f.profileId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _attachmentTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ProfileTableTableFilterComposer
@@ -13572,6 +14717,31 @@ class $$ProfileTableTableFilterComposer
           }) => $$ExchangeRateTableTableFilterComposer(
             $db: $db,
             $table: $db.exchangeRateTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> attachmentTableRefs(
+    Expression<bool> Function($$AttachmentTableTableFilterComposer f) f,
+  ) {
+    final $$AttachmentTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.attachmentTable,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttachmentTableTableFilterComposer(
+            $db: $db,
+            $table: $db.attachmentTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -13954,6 +15124,31 @@ class $$ProfileTableTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> attachmentTableRefs<T extends Object>(
+    Expression<T> Function($$AttachmentTableTableAnnotationComposer a) f,
+  ) {
+    final $$AttachmentTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.attachmentTable,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttachmentTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.attachmentTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ProfileTableTableTableManager
@@ -13980,6 +15175,7 @@ class $$ProfileTableTableTableManager
             bool goalTableRefs,
             bool debtTableRefs,
             bool exchangeRateTableRefs,
+            bool attachmentTableRefs,
           })
         > {
   $$ProfileTableTableTableManager(_$CentsyDatabase db, $ProfileTableTable table)
@@ -14065,6 +15261,7 @@ class $$ProfileTableTableTableManager
                 goalTableRefs = false,
                 debtTableRefs = false,
                 exchangeRateTableRefs = false,
+                attachmentTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -14078,6 +15275,7 @@ class $$ProfileTableTableTableManager
                     if (goalTableRefs) db.goalTable,
                     if (debtTableRefs) db.debtTable,
                     if (exchangeRateTableRefs) db.exchangeRateTable,
+                    if (attachmentTableRefs) db.attachmentTable,
                   ],
                   addJoins:
                       <
@@ -14304,6 +15502,27 @@ class $$ProfileTableTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (attachmentTableRefs)
+                        await $_getPrefetchedData<
+                          ProfileRow,
+                          $ProfileTableTable,
+                          AttachmentRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ProfileTableTableReferences
+                              ._attachmentTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ProfileTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).attachmentTableRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.profileId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -14335,6 +15554,7 @@ typedef $$ProfileTableTableProcessedTableManager =
         bool goalTableRefs,
         bool debtTableRefs,
         bool exchangeRateTableRefs,
+        bool attachmentTableRefs,
       })
     >;
 typedef $$AccountTableTableCreateCompanionBuilder =
@@ -17706,6 +18926,27 @@ final class $$TransactionTableTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$AttachmentTableTable, List<AttachmentRow>>
+  _attachmentTableRefsTable(_$CentsyDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.attachmentTable,
+        aliasName: 'transactions__id__attachments__transaction_id',
+      );
+
+  $$AttachmentTableTableProcessedTableManager get attachmentTableRefs {
+    final manager = $$AttachmentTableTableTableManager(
+      $_db,
+      $_db.attachmentTable,
+    ).filter((f) => f.transactionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _attachmentTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$TransactionTableTableFilterComposer
@@ -17870,6 +19111,31 @@ class $$TransactionTableTableFilterComposer
           }) => $$LedgerEntryTableTableFilterComposer(
             $db: $db,
             $table: $db.ledgerEntryTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> attachmentTableRefs(
+    Expression<bool> Function($$AttachmentTableTableFilterComposer f) f,
+  ) {
+    final $$AttachmentTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.attachmentTable,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttachmentTableTableFilterComposer(
+            $db: $db,
+            $table: $db.attachmentTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -18175,6 +19441,31 @@ class $$TransactionTableTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> attachmentTableRefs<T extends Object>(
+    Expression<T> Function($$AttachmentTableTableAnnotationComposer a) f,
+  ) {
+    final $$AttachmentTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.attachmentTable,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttachmentTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.attachmentTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TransactionTableTableTableManager
@@ -18195,6 +19486,7 @@ class $$TransactionTableTableTableManager
             bool refundOfId,
             bool recurringTemplateId,
             bool ledgerEntryTableRefs,
+            bool attachmentTableRefs,
           })
         > {
   $$TransactionTableTableTableManager(
@@ -18300,11 +19592,13 @@ class $$TransactionTableTableTableManager
                 refundOfId = false,
                 recurringTemplateId = false,
                 ledgerEntryTableRefs = false,
+                attachmentTableRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (ledgerEntryTableRefs) db.ledgerEntryTable,
+                    if (attachmentTableRefs) db.attachmentTable,
                   ],
                   addJoins:
                       <
@@ -18393,6 +19687,27 @@ class $$TransactionTableTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (attachmentTableRefs)
+                        await $_getPrefetchedData<
+                          TransactionRow,
+                          $TransactionTableTable,
+                          AttachmentRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TransactionTableTableReferences
+                              ._attachmentTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TransactionTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).attachmentTableRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.transactionId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -18418,6 +19733,7 @@ typedef $$TransactionTableTableProcessedTableManager =
         bool refundOfId,
         bool recurringTemplateId,
         bool ledgerEntryTableRefs,
+        bool attachmentTableRefs,
       })
     >;
 typedef $$ReconciliationTableTableCreateCompanionBuilder =
@@ -23585,6 +24901,993 @@ typedef $$ExchangeRateTableTableProcessedTableManager =
       ExchangeRateRow,
       PrefetchHooks Function({bool profileId, bool baseCode, bool quoteCode})
     >;
+typedef $$AttachmentTableTableCreateCompanionBuilder =
+    AttachmentTableCompanion Function({
+      required String id,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
+      Value<int> version,
+      Value<int?> serverVersion,
+      required String profileId,
+      required String transactionId,
+      required String fileName,
+      required String mimeType,
+      required int sizeBytes,
+      required String sha256,
+      Value<String?> remoteKey,
+      Value<String> uploadState,
+      Value<int> rowid,
+    });
+typedef $$AttachmentTableTableUpdateCompanionBuilder =
+    AttachmentTableCompanion Function({
+      Value<String> id,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<int> version,
+      Value<int?> serverVersion,
+      Value<String> profileId,
+      Value<String> transactionId,
+      Value<String> fileName,
+      Value<String> mimeType,
+      Value<int> sizeBytes,
+      Value<String> sha256,
+      Value<String?> remoteKey,
+      Value<String> uploadState,
+      Value<int> rowid,
+    });
+
+final class $$AttachmentTableTableReferences
+    extends
+        BaseReferences<_$CentsyDatabase, $AttachmentTableTable, AttachmentRow> {
+  $$AttachmentTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ProfileTableTable _profileIdTable(_$CentsyDatabase db) =>
+      db.profileTable.createAlias('attachments__profile_id__profiles__id');
+
+  $$ProfileTableTableProcessedTableManager get profileId {
+    final $_column = $_itemColumn<String>('profile_id')!;
+
+    final manager = $$ProfileTableTableTableManager(
+      $_db,
+      $_db.profileTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_profileIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TransactionTableTable _transactionIdTable(_$CentsyDatabase db) => db
+      .transactionTable
+      .createAlias('attachments__transaction_id__transactions__id');
+
+  $$TransactionTableTableProcessedTableManager get transactionId {
+    final $_column = $_itemColumn<String>('transaction_id')!;
+
+    final manager = $$TransactionTableTableTableManager(
+      $_db,
+      $_db.transactionTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_transactionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $AttachmentContentTableTable,
+    List<AttachmentContentRow>
+  >
+  _attachmentContentTableRefsTable(_$CentsyDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.attachmentContentTable,
+        aliasName: 'attachments__id__attachment_contents__attachment_id',
+      );
+
+  $$AttachmentContentTableTableProcessedTableManager
+  get attachmentContentTableRefs {
+    final manager = $$AttachmentContentTableTableTableManager(
+      $_db,
+      $_db.attachmentContentTable,
+    ).filter((f) => f.attachmentId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _attachmentContentTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$AttachmentTableTableFilterComposer
+    extends Composer<_$CentsyDatabase, $AttachmentTableTable> {
+  $$AttachmentTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mimeType => $composableBuilder(
+    column: $table.mimeType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sizeBytes => $composableBuilder(
+    column: $table.sizeBytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sha256 => $composableBuilder(
+    column: $table.sha256,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteKey => $composableBuilder(
+    column: $table.remoteKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uploadState => $composableBuilder(
+    column: $table.uploadState,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ProfileTableTableFilterComposer get profileId {
+    final $$ProfileTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profileTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfileTableTableFilterComposer(
+            $db: $db,
+            $table: $db.profileTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionTableTableFilterComposer get transactionId {
+    final $$TransactionTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactionTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionTableTableFilterComposer(
+            $db: $db,
+            $table: $db.transactionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> attachmentContentTableRefs(
+    Expression<bool> Function($$AttachmentContentTableTableFilterComposer f) f,
+  ) {
+    final $$AttachmentContentTableTableFilterComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.attachmentContentTable,
+          getReferencedColumn: (t) => t.attachmentId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AttachmentContentTableTableFilterComposer(
+                $db: $db,
+                $table: $db.attachmentContentTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$AttachmentTableTableOrderingComposer
+    extends Composer<_$CentsyDatabase, $AttachmentTableTable> {
+  $$AttachmentTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mimeType => $composableBuilder(
+    column: $table.mimeType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sizeBytes => $composableBuilder(
+    column: $table.sizeBytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sha256 => $composableBuilder(
+    column: $table.sha256,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteKey => $composableBuilder(
+    column: $table.remoteKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get uploadState => $composableBuilder(
+    column: $table.uploadState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ProfileTableTableOrderingComposer get profileId {
+    final $$ProfileTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profileTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfileTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.profileTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionTableTableOrderingComposer get transactionId {
+    final $$TransactionTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactionTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AttachmentTableTableAnnotationComposer
+    extends Composer<_$CentsyDatabase, $AttachmentTableTable> {
+  $$AttachmentTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get fileName =>
+      $composableBuilder(column: $table.fileName, builder: (column) => column);
+
+  GeneratedColumn<String> get mimeType =>
+      $composableBuilder(column: $table.mimeType, builder: (column) => column);
+
+  GeneratedColumn<int> get sizeBytes =>
+      $composableBuilder(column: $table.sizeBytes, builder: (column) => column);
+
+  GeneratedColumn<String> get sha256 =>
+      $composableBuilder(column: $table.sha256, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteKey =>
+      $composableBuilder(column: $table.remoteKey, builder: (column) => column);
+
+  GeneratedColumn<String> get uploadState => $composableBuilder(
+    column: $table.uploadState,
+    builder: (column) => column,
+  );
+
+  $$ProfileTableTableAnnotationComposer get profileId {
+    final $$ProfileTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profileTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfileTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.profileTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionTableTableAnnotationComposer get transactionId {
+    final $$TransactionTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactionTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> attachmentContentTableRefs<T extends Object>(
+    Expression<T> Function($$AttachmentContentTableTableAnnotationComposer a) f,
+  ) {
+    final $$AttachmentContentTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.attachmentContentTable,
+          getReferencedColumn: (t) => t.attachmentId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$AttachmentContentTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.attachmentContentTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$AttachmentTableTableTableManager
+    extends
+        RootTableManager<
+          _$CentsyDatabase,
+          $AttachmentTableTable,
+          AttachmentRow,
+          $$AttachmentTableTableFilterComposer,
+          $$AttachmentTableTableOrderingComposer,
+          $$AttachmentTableTableAnnotationComposer,
+          $$AttachmentTableTableCreateCompanionBuilder,
+          $$AttachmentTableTableUpdateCompanionBuilder,
+          (AttachmentRow, $$AttachmentTableTableReferences),
+          AttachmentRow,
+          PrefetchHooks Function({
+            bool profileId,
+            bool transactionId,
+            bool attachmentContentTableRefs,
+          })
+        > {
+  $$AttachmentTableTableTableManager(
+    _$CentsyDatabase db,
+    $AttachmentTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AttachmentTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AttachmentTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AttachmentTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<int?> serverVersion = const Value.absent(),
+                Value<String> profileId = const Value.absent(),
+                Value<String> transactionId = const Value.absent(),
+                Value<String> fileName = const Value.absent(),
+                Value<String> mimeType = const Value.absent(),
+                Value<int> sizeBytes = const Value.absent(),
+                Value<String> sha256 = const Value.absent(),
+                Value<String?> remoteKey = const Value.absent(),
+                Value<String> uploadState = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AttachmentTableCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+                serverVersion: serverVersion,
+                profileId: profileId,
+                transactionId: transactionId,
+                fileName: fileName,
+                mimeType: mimeType,
+                sizeBytes: sizeBytes,
+                sha256: sha256,
+                remoteKey: remoteKey,
+                uploadState: uploadState,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<int?> serverVersion = const Value.absent(),
+                required String profileId,
+                required String transactionId,
+                required String fileName,
+                required String mimeType,
+                required int sizeBytes,
+                required String sha256,
+                Value<String?> remoteKey = const Value.absent(),
+                Value<String> uploadState = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AttachmentTableCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+                serverVersion: serverVersion,
+                profileId: profileId,
+                transactionId: transactionId,
+                fileName: fileName,
+                mimeType: mimeType,
+                sizeBytes: sizeBytes,
+                sha256: sha256,
+                remoteKey: remoteKey,
+                uploadState: uploadState,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$AttachmentTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                profileId = false,
+                transactionId = false,
+                attachmentContentTableRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (attachmentContentTableRefs) db.attachmentContentTable,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (profileId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.profileId,
+                                    referencedTable:
+                                        $$AttachmentTableTableReferences
+                                            ._profileIdTable(db),
+                                    referencedColumn:
+                                        $$AttachmentTableTableReferences
+                                            ._profileIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (transactionId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.transactionId,
+                                    referencedTable:
+                                        $$AttachmentTableTableReferences
+                                            ._transactionIdTable(db),
+                                    referencedColumn:
+                                        $$AttachmentTableTableReferences
+                                            ._transactionIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (attachmentContentTableRefs)
+                        await $_getPrefetchedData<
+                          AttachmentRow,
+                          $AttachmentTableTable,
+                          AttachmentContentRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AttachmentTableTableReferences
+                              ._attachmentContentTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AttachmentTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).attachmentContentTableRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.attachmentId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$AttachmentTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$CentsyDatabase,
+      $AttachmentTableTable,
+      AttachmentRow,
+      $$AttachmentTableTableFilterComposer,
+      $$AttachmentTableTableOrderingComposer,
+      $$AttachmentTableTableAnnotationComposer,
+      $$AttachmentTableTableCreateCompanionBuilder,
+      $$AttachmentTableTableUpdateCompanionBuilder,
+      (AttachmentRow, $$AttachmentTableTableReferences),
+      AttachmentRow,
+      PrefetchHooks Function({
+        bool profileId,
+        bool transactionId,
+        bool attachmentContentTableRefs,
+      })
+    >;
+typedef $$AttachmentContentTableTableCreateCompanionBuilder =
+    AttachmentContentTableCompanion Function({
+      required String attachmentId,
+      required Uint8List bytes,
+      Value<int> rowid,
+    });
+typedef $$AttachmentContentTableTableUpdateCompanionBuilder =
+    AttachmentContentTableCompanion Function({
+      Value<String> attachmentId,
+      Value<Uint8List> bytes,
+      Value<int> rowid,
+    });
+
+final class $$AttachmentContentTableTableReferences
+    extends
+        BaseReferences<
+          _$CentsyDatabase,
+          $AttachmentContentTableTable,
+          AttachmentContentRow
+        > {
+  $$AttachmentContentTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AttachmentTableTable _attachmentIdTable(_$CentsyDatabase db) => db
+      .attachmentTable
+      .createAlias('attachment_contents__attachment_id__attachments__id');
+
+  $$AttachmentTableTableProcessedTableManager get attachmentId {
+    final $_column = $_itemColumn<String>('attachment_id')!;
+
+    final manager = $$AttachmentTableTableTableManager(
+      $_db,
+      $_db.attachmentTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_attachmentIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AttachmentContentTableTableFilterComposer
+    extends Composer<_$CentsyDatabase, $AttachmentContentTableTable> {
+  $$AttachmentContentTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<Uint8List> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AttachmentTableTableFilterComposer get attachmentId {
+    final $$AttachmentTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.attachmentId,
+      referencedTable: $db.attachmentTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttachmentTableTableFilterComposer(
+            $db: $db,
+            $table: $db.attachmentTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AttachmentContentTableTableOrderingComposer
+    extends Composer<_$CentsyDatabase, $AttachmentContentTableTable> {
+  $$AttachmentContentTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<Uint8List> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AttachmentTableTableOrderingComposer get attachmentId {
+    final $$AttachmentTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.attachmentId,
+      referencedTable: $db.attachmentTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttachmentTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.attachmentTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AttachmentContentTableTableAnnotationComposer
+    extends Composer<_$CentsyDatabase, $AttachmentContentTableTable> {
+  $$AttachmentContentTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<Uint8List> get bytes =>
+      $composableBuilder(column: $table.bytes, builder: (column) => column);
+
+  $$AttachmentTableTableAnnotationComposer get attachmentId {
+    final $$AttachmentTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.attachmentId,
+      referencedTable: $db.attachmentTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttachmentTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.attachmentTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AttachmentContentTableTableTableManager
+    extends
+        RootTableManager<
+          _$CentsyDatabase,
+          $AttachmentContentTableTable,
+          AttachmentContentRow,
+          $$AttachmentContentTableTableFilterComposer,
+          $$AttachmentContentTableTableOrderingComposer,
+          $$AttachmentContentTableTableAnnotationComposer,
+          $$AttachmentContentTableTableCreateCompanionBuilder,
+          $$AttachmentContentTableTableUpdateCompanionBuilder,
+          (AttachmentContentRow, $$AttachmentContentTableTableReferences),
+          AttachmentContentRow,
+          PrefetchHooks Function({bool attachmentId})
+        > {
+  $$AttachmentContentTableTableTableManager(
+    _$CentsyDatabase db,
+    $AttachmentContentTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AttachmentContentTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$AttachmentContentTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$AttachmentContentTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> attachmentId = const Value.absent(),
+                Value<Uint8List> bytes = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AttachmentContentTableCompanion(
+                attachmentId: attachmentId,
+                bytes: bytes,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String attachmentId,
+                required Uint8List bytes,
+                Value<int> rowid = const Value.absent(),
+              }) => AttachmentContentTableCompanion.insert(
+                attachmentId: attachmentId,
+                bytes: bytes,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$AttachmentContentTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({attachmentId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (attachmentId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.attachmentId,
+                                referencedTable:
+                                    $$AttachmentContentTableTableReferences
+                                        ._attachmentIdTable(db),
+                                referencedColumn:
+                                    $$AttachmentContentTableTableReferences
+                                        ._attachmentIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AttachmentContentTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$CentsyDatabase,
+      $AttachmentContentTableTable,
+      AttachmentContentRow,
+      $$AttachmentContentTableTableFilterComposer,
+      $$AttachmentContentTableTableOrderingComposer,
+      $$AttachmentContentTableTableAnnotationComposer,
+      $$AttachmentContentTableTableCreateCompanionBuilder,
+      $$AttachmentContentTableTableUpdateCompanionBuilder,
+      (AttachmentContentRow, $$AttachmentContentTableTableReferences),
+      AttachmentContentRow,
+      PrefetchHooks Function({bool attachmentId})
+    >;
 typedef $$AppSettingTableTableCreateCompanionBuilder =
     AppSettingTableCompanion Function({
       required String key,
@@ -23807,6 +26110,13 @@ class $CentsyDatabaseManager {
       $$DebtTableTableTableManager(_db, _db.debtTable);
   $$ExchangeRateTableTableTableManager get exchangeRateTable =>
       $$ExchangeRateTableTableTableManager(_db, _db.exchangeRateTable);
+  $$AttachmentTableTableTableManager get attachmentTable =>
+      $$AttachmentTableTableTableManager(_db, _db.attachmentTable);
+  $$AttachmentContentTableTableTableManager get attachmentContentTable =>
+      $$AttachmentContentTableTableTableManager(
+        _db,
+        _db.attachmentContentTable,
+      );
   $$AppSettingTableTableTableManager get appSettingTable =>
       $$AppSettingTableTableTableManager(_db, _db.appSettingTable);
 }

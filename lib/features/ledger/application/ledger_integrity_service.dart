@@ -32,6 +32,12 @@ enum IntegrityIssueKind {
   /// A category's parent is nested, system, of another kind or profile.
   invalidCategoryNesting,
 
+  /// A live attachment whose bytes are missing (schema v9).
+  attachmentWithoutContent,
+
+  /// Bytes left behind by a removed attachment (schema v9).
+  orphanAttachmentContent,
+
   /// `PRAGMA foreign_key_check` reported a violation.
   foreignKeyViolation,
 
@@ -225,6 +231,26 @@ class LedgerIntegrityService {
       'SELECT c.id FROM categories c JOIN categories p ON p.id = c.parent_id '
           'WHERE p.parent_id IS NOT NULL OR p.kind <> c.kind '
           'OR p.profile_id <> c.profile_id OR p.system_key IS NOT NULL '
+          'LIMIT $maxIssuesPerKind',
+    );
+
+    // Attachments (schema v9): bytes exist exactly while the attachment is
+    // live. Sizes are enforced by a trigger, and damaged bytes are caught
+    // by the cipher's page check and by the SHA-256 on every read, so the
+    // bytes themselves are not read here.
+    await ids(
+      IntegrityIssueKind.attachmentWithoutContent,
+      'attachments',
+      'SELECT a.id FROM attachments a WHERE a.deleted_at IS NULL AND NOT '
+          'EXISTS (SELECT 1 FROM attachment_contents c '
+          'WHERE c.attachment_id = a.id) LIMIT $maxIssuesPerKind',
+    );
+    await ids(
+      IntegrityIssueKind.orphanAttachmentContent,
+      'attachment_contents',
+      'SELECT c.attachment_id FROM attachment_contents c '
+          'LEFT JOIN attachments a ON a.id = c.attachment_id '
+          'WHERE a.id IS NULL OR a.deleted_at IS NOT NULL '
           'LIMIT $maxIssuesPerKind',
     );
   }

@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
-**Last updated:** 2026-11-22
-**Current phase:** Phase 4. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b).
+**Last updated:** 2026-11-23
+**Current phase:** Phase 4. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) in progress:** the data layer is done (M4.6a, schema v9); the screen is next.
 
 ## Completed
 
@@ -950,8 +950,40 @@ Verified 2026-11-23. ADR-041 (On screen).
   - The chart shows one measure at a time.
   - Categories compare with last year only (the summary carries the period before).
 
+### M4.6a — Attachments: schema v9, data layer ✅
+Verified 2026-11-23. ADR-042. On screen in M4.6b (next).
+- **Schema v9** (additive; the usual pre-migration backup):
+  - `attachments`: name, type, size, SHA-256, `remote_key` and `upload_state` for Phase 5.
+  - `attachment_contents`: the bytes as a BLOB.
+  - CHECKs: a name, never a path; six types; 1 B – 10 MiB; lowercase hex hash; `local` only.
+  - Triggers: added to a live transaction of the same profile; content fixed once added (only the name changes); bytes exactly the described size, for a live attachment, written once.
+- **Where the files are:** inside the encrypted database, not in files on disk as first designed (DATABASE_SCHEMA's `local_path`, SECURITY_REQUIREMENTS §4's `attachments/` folder). So they are encrypted at rest, carried by backups with nothing new, and written in one transaction with their description.
+- **Data:**
+  - `AttachmentType`: reads the type from the bytes (JPEG, PNG, WebP, GIF, HEIC, PDF).
+  - `cleanAttachmentName`: the last part of a path, no control characters, at most 120 characters with the extension kept.
+  - `AttachmentRepository`:
+    - `add` (limits: 10 MiB, 10 per transaction; live transactions only);
+    - `watchFor` and `watchCounts` (they never read the bytes);
+    - `read` (checks size and SHA-256);
+    - `rename`;
+    - `remove` (deletes the bytes; the description stays marked deleted, for sync);
+    - `purgeDeleted` (the files of transactions deleted more than 30 days ago).
+  - `attachmentRepositoryProvider`.
+  - The data check gains `attachmentWithoutContent` and `orphanAttachmentContent`, with labels on the data check screen.
+- **Tests:**
+  - `attachment_repository_test.dart` (19): types, names, adding and every refusal, limits at the boundary, listing and counts, streams, rename, remove, undo after deleting a transaction, the 30-day purge (not a millisecond early), damaged bytes, the data check, and random files read back exactly.
+  - Schema group `attachments (v9)` (4).
+  - Migration v8 → v9, keeping every earlier row including rates.
+  - A passphrase backup with an attachment: the body is unreadable inside, and it comes back intact after a restore.
+  - The schema trigger count (36), and the "newer than the app" backup test now uses latest + 1.
+- Gate: engine 363 + app 979 tests (2 skipped, as before); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 54 ms, year report 87 ms. All checks passed.
+- **Not done (M4.6b):**
+  - the screen: attaching from the transaction editor and details (photo or file picker; camera if the picker offers it), viewing photos, opening or saving PDFs, rename, remove with a confirmation, and a mark on rows that have files;
+  - calling `purgeDeleted` at start-up (there is nothing to purge until files can be added).
+- **Not planned:** shrinking large photos (they are refused above 10 MiB instead); attachments in the CSV export.
+
 ## In progress
-- Nothing. M4.5 (reports) is complete; the next milestone follows MASTER_ROADMAP.
+- M4.6 (local attachments): M4.6a (data) is done; M4.6b (on screen) is next.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
@@ -966,7 +998,7 @@ Verified 2026-11-23. ADR-041 (On screen).
 | `lib/main.dart` | Starts `CentsyApp`; every section is real (Settings since M3.9a), behind the optional app lock (M3.9b) |
 | App dependencies | `centsy_engine`, `drift`, `sqlite3` (sqlite3mc), `flutter_secure_storage`, `path_provider`, `path`, `flutter_riverpod`, `go_router`, `material_ui`, `intl`, `material_symbols_icons`, `flutter_local_notifications`, `timezone`, `archive`, `crypto`, `file_picker`, `local_auth` |
 | Engine | Money, dates, ids, drafts, posting builder, calculation services |
-| Database | Schema v6 (v1 + budgets, savings goals, recurring templates, debts, card payment reminders) + migration guard + ledger write path (L1 enforced) |
+| Database | Schema v9 (v1 + budgets, savings goals, recurring templates, debts, card payment reminders, reconciliations, exchange rates, attachments) + migration guard + ledger write path (L1 enforced) |
 | UI | Every section on the encrypted database, including Settings and the app lock. Sync / billing not started |
 
 ## Decisions

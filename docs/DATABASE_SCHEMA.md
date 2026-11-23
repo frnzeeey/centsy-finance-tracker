@@ -155,8 +155,10 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
 `id`, `profile_id`, `base_code`, `quote_code` (FK currencies, different), `rate TEXT` (1 base = rate quote; positive decimal text in one spelling: digits, at most one inner point, no leading zero except before the point, no trailing fractional zero, ≤ 40 characters; the engine allows ≤ 18 significant digits), `as_of` (valid `YYYY-MM-DD`, the day it applies from; the app refuses future days), `source` (`manual`; `provider` only if fetching is ever added). Partial UNIQUE index `exchange_rates_pair_day (profile_id, base_code, quote_code, as_of) WHERE deleted_at IS NULL`, which also serves the profile's lookups.
 - Saving a rate for a pair and day replaces the live one in either direction (the replaced row is soft-deleted). Lookups use the engine's `RateBook`: the most recent rate on or before the day, either direction, inverted exactly.
 
-### attachments [S metadata; blob synced separately, Pro]
-`id`, `transaction_id`, `file_name`, `mime_type`, `size_bytes`, `sha256`, `local_path`, `remote_key NULL`, `upload_state`.
+### attachments [S metadata, Pro sync] and attachment_contents [L] (implemented in schema v9, M4.6a, ADR-042)
+- `attachments`: `id`, `profile_id`, `transaction_id` (FK; a live transaction of the profile when added, trigger), `file_name` (a name, never a path: 1–255 characters, no `/` or `\`, no control characters), `mime_type` (`image/jpeg, image/png, image/webp, image/gif, image/heic, application/pdf`, read from the bytes), `size_bytes` (1 B – 10 MiB), `sha256` (64 lowercase hex), `remote_key NULL` (Phase 5), `upload_state` (`local` only until sync), sync columns. Index `attachments_transaction (transaction_id)`. Profile, transaction, type, size and hash never change (trigger `attachments_immutable`); only the name can.
+- `attachment_contents`: `attachment_id` (PK, FK attachments), `bytes BLOB`. Inserted only for a live attachment and only with exactly `size_bytes` bytes of BLOB (trigger); never updated (trigger). Present exactly while the attachment is live (the data check reports either side missing).
+- The bytes are in the encrypted database rather than in files (`local_path` in the first design is gone): encrypted at rest, backed up and restored with the rest, written in the same transaction as their description.
 
 ### app_settings
 `key PK`, `value TEXT`, `scope` (`device` [L] or `profile` [S]).
@@ -185,6 +187,7 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
   - v6: adds the nullable `accounts.due_reminder_days` (credit card payment reminders, M4.2, ADR-038) by `ALTER TABLE ADD COLUMN`, with its column CHECK. Existing accounts keep every value and have no reminder. A v5 → v6 test checks every earlier row (a card with a limit, statement and due day; a debt) and that the new rule is active (cards only, 0..30).
   - v7: adds `reconciliations` (index, partial unique index `reconciliations_one_open`, three triggers) and the nullable `ledger_entries.reconciliation_id` by `ALTER TABLE ADD COLUMN`, with its index and two triggers (M4.3, ADR-039). Nothing could be reconciled before, so every existing row satisfies the new CHECK. A v6 → v7 test keeps every earlier row (cleared flags too) and checks the new rules.
   - v8: adds `exchange_rates` and its partial unique index `exchange_rates_pair_day` (M4.4, ADR-040). Additive only. A v7 → v8 test keeps every earlier row and checks one live rate per pair and day, and the one-spelling CHECK.
+  - v9: adds `attachments` (index `attachments_transaction`) and `attachment_contents`, with triggers `attachments_transaction_insert`, `attachments_immutable`, `attachment_contents_insert`, `attachment_contents_no_update` (M4.6, ADR-042). Additive only. A v8 → v9 test keeps every earlier row and checks an attachment and its bytes can be added to a live transaction only.
 - **Migration tests** (`test/drift/centsy/migration_test.dart`):
   - every older version upgrades to the latest (Drift's check);
   - the upgraded schema SQL (CHECKs, triggers, indexes) equals a fresh install;

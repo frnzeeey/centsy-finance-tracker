@@ -29,6 +29,10 @@ String integrityIssueLabel(IntegrityIssueKind k) => switch (k) {
   IntegrityIssueKind.missingSystemCategory => 'A built-in category is missing',
   IntegrityIssueKind.invalidCategoryNesting =>
     'A category placed under the wrong parent',
+  IntegrityIssueKind.attachmentWithoutContent =>
+    'An attached file whose contents are missing',
+  IntegrityIssueKind.orphanAttachmentContent =>
+    'Contents left behind by a removed file',
   IntegrityIssueKind.foreignKeyViolation => 'A broken link between records',
   IntegrityIssueKind.storageCorruption => 'The data file is damaged',
 };

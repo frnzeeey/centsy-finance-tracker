@@ -13,6 +13,7 @@ import '../features/accounts/application/account_service.dart';
 import '../features/accounts/data/account_repository.dart';
 import '../features/analytics/application/report_service.dart';
 import '../features/app_lock/application/app_lock.dart';
+import '../features/attachments/data/attachment_repository.dart';
 import '../features/backup/application/backup_service.dart';
 import '../features/backup/application/csv_export_service.dart';
 import '../features/backup/application/data_transfer_service.dart';
@@ -225,6 +226,15 @@ final debtServiceProvider = Provider<DebtService>(
 
 final reconciliationRepositoryProvider = Provider<ReconciliationRepository>(
   (ref) => ReconciliationRepository(
+    ref.watch(dbProvider),
+    clock: ref.watch(clockProvider),
+    ids: ref.watch(idGeneratorProvider),
+  ),
+);
+
+/// Files kept with transactions (M4.6, ADR-042).
+final attachmentRepositoryProvider = Provider<AttachmentRepository>(
+  (ref) => AttachmentRepository(
     ref.watch(dbProvider),
     clock: ref.watch(clockProvider),
     ids: ref.watch(idGeneratorProvider),

@@ -3,7 +3,8 @@
 
 // Centsy schema tables (v1; budgets added in v2; savings goals in v3;
 // recurring templates in v4; debts in v5; card reminders in v6;
-// reconciliations in v7; exchange rates in v8). See docs/DATABASE_SCHEMA.md.
+// reconciliations in v7; exchange rates in v8; attachments in v9).
+// See docs/DATABASE_SCHEMA.md.
 //
 // Rules:
 // * Enum columns store CodedEnum codes and carry a literal CHECK listing the
@@ -647,4 +648,68 @@ class ExchangeRateTable extends Table with SyncRowColumns {
         "AND (rate NOT GLOB '0*' OR rate GLOB '0.*') "
         "AND NOT (rate GLOB '*.*' AND rate GLOB '*0'))",
   ];
+}
+
+/// A file kept with a transaction (schema v9, M4.6, ADR-042): a receipt
+/// photo or a PDF. Only the description is here; the bytes are in
+/// [AttachmentContentTable], inside the same encrypted database, so they
+/// are encrypted, backed up and restored with everything else. The
+/// description and the bytes never change after adding (only the name
+/// can); removing soft-deletes this row and deletes the bytes.
+@DataClassName('AttachmentRow')
+@TableIndex(name: 'attachments_transaction', columns: {#transactionId})
+class AttachmentTable extends Table with SyncRowColumns {
+  @override
+  String get tableName => 'attachments';
+
+  TextColumn get profileId => text().references(ProfileTable, #id)();
+  TextColumn get transactionId => text().references(TransactionTable, #id)();
+
+  /// What the user sees ("receipt.jpg"): a name, never a path.
+  TextColumn get fileName => text()();
+
+  /// Read from the bytes when added, never from the name.
+  TextColumn get mimeType => text()();
+  IntColumn get sizeBytes => integer()();
+
+  /// SHA-256 of the bytes, lowercase hex; checked whenever they are read.
+  TextColumn get sha256 => text()();
+
+  /// Where the bytes are stored in the cloud (Phase 5); null until then.
+  TextColumn get remoteKey => text().nullable()();
+
+  /// Only `local` until cloud sync uploads files.
+  TextColumn get uploadState => text().withDefault(const Constant('local'))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (length(trim(file_name)) BETWEEN 1 AND 255 '
+        r"AND file_name NOT GLOB '*[/\]*' "
+        // No control characters (GLOB has no escapes, hence char()).
+        "AND file_name NOT GLOB '*[' || char(1) || '-' || char(31) "
+        "|| char(127) || ']*')",
+    "CHECK (mime_type IN ('image/jpeg','image/png','image/webp',"
+        "'image/gif','image/heic','application/pdf'))",
+    'CHECK (size_bytes BETWEEN 1 AND 10485760)',
+    "CHECK (length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*')",
+    "CHECK (upload_state IN ('local'))",
+  ];
+}
+
+/// The bytes of an attachment (schema v9). Local only: never synced as a
+/// row (Phase 5 uploads the file itself). Exists exactly while its
+/// attachment is live (data check); written once, never updated.
+@DataClassName('AttachmentContentRow')
+class AttachmentContentTable extends Table {
+  @override
+  String get tableName => 'attachment_contents';
+
+  TextColumn get attachmentId => text().references(AttachmentTable, #id)();
+  BlobColumn get bytes => blob()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {attachmentId};
 }

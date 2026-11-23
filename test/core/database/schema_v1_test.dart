@@ -197,7 +197,7 @@ void main() {
         }
         expect(
           actual.keys.where((k) => k.startsWith('trigger:')),
-          hasLength(32),
+          hasLength(36),
         );
       },
     );
@@ -1362,5 +1362,160 @@ void main() {
       );
       await rate(14, rate: '59');
     });
+  });
+
+  group('attachments (v9)', () {
+    final jpeg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 1, 2, 3]);
+    final hash = 'a' * 64;
+
+    Future<void> attachment(
+      int n, {
+      int txn = 20,
+      String name = 'receipt.jpg',
+      String mime = 'image/jpeg',
+      int size = 6,
+      String? sha,
+      Map<String, Object?> extra = const {},
+    }) => db.put('attachments', {
+      'id': uid(n),
+      'profile_id': profileId,
+      'transaction_id': uid(txn),
+      'file_name': name,
+      'mime_type': mime,
+      'size_bytes': size,
+      'sha256': sha ?? hash,
+      'created_at': t0,
+      'updated_at': t0,
+      ...extra,
+    });
+
+    Future<void> content(int n, Uint8List bytes) => db.put(
+      'attachment_contents',
+      {'attachment_id': uid(n), 'bytes': bytes},
+    );
+
+    setUp(() => db.txn(20));
+
+    test('a name (never a path), a known type, a size, a SHA-256', () async {
+      var n = 30;
+      await attachment(n++);
+      await attachment(
+        n++,
+        name: 'Résumé – March.pdf',
+        mime: 'application/pdf',
+      );
+      for (final bad in [
+        '',
+        '   ',
+        'a/b.jpg',
+        r'a\b.jpg',
+        'a\nb.jpg',
+        'x' * 256,
+      ]) {
+        await expectLater(attachment(n++, name: bad), rejects(), reason: bad);
+      }
+      await expectLater(attachment(n++, mime: 'text/html'), rejects());
+      await expectLater(attachment(n++, mime: 'image/svg+xml'), rejects());
+      await expectLater(attachment(n++, size: 0), rejects());
+      await expectLater(attachment(n++, size: 10485761), rejects());
+      await attachment(n++, size: 10485760);
+      await expectLater(attachment(n++, sha: 'A' * 64), rejects());
+      await expectLater(attachment(n++, sha: 'a' * 63), rejects());
+      await expectLater(
+        attachment(n++, extra: {'upload_state': 'uploaded'}),
+        rejects(),
+      );
+      final row = await (db.select(
+        db.attachmentTable,
+      )..where((a) => a.id.equals(uid(30)))).getSingle();
+      expect(row.uploadState, 'local');
+      expect(row.remoteKey, isNull);
+    });
+
+    test('only on a live transaction of the same profile', () async {
+      await expectLater(
+        attachment(30, txn: 99),
+        rejects('live transaction of the profile'),
+      );
+      await db.txn(21, extra: {'deleted_at': t0});
+      await expectLater(
+        attachment(31, txn: 21),
+        rejects('live transaction of the profile'),
+      );
+      await db.put('profiles', {
+        'id': uid(2),
+        'created_at': t0,
+        'updated_at': t0,
+        'base_currency': 'PHP',
+      });
+      await expectLater(
+        attachment(32, extra: {'profile_id': uid(2)}),
+        rejects('live transaction of the profile'),
+      );
+    });
+
+    test('what the bytes are never changes; the name can', () async {
+      await attachment(30);
+      Future<void> set(String sql) => db.customStatement(
+        'UPDATE attachments SET $sql WHERE id = ?',
+        [uid(30)],
+      );
+      await db.txn(21);
+      for (final change in [
+        "transaction_id = '${uid(21)}'",
+        "mime_type = 'image/png'",
+        'size_bytes = 7',
+        "sha256 = '${'b' * 64}'",
+      ]) {
+        await expectLater(
+          set(change),
+          rejects('cannot change'),
+          reason: change,
+        );
+      }
+      await set("file_name = 'lunch.jpg'");
+      await set('deleted_at = $t0');
+    });
+
+    test(
+      'bytes: exactly the size of a live attachment, written once',
+      () async {
+        await attachment(30);
+        await expectLater(
+          content(30, Uint8List.fromList([1, 2])),
+          rejects('match a live attachment'),
+        );
+        await expectLater(
+          content(31, jpeg),
+          rejects('match a live attachment'),
+        );
+        await expectLater(
+          db.customStatement(
+            "INSERT INTO attachment_contents VALUES (?, 'abcdef')",
+            [uid(30)],
+          ),
+          rejects('match a live attachment'),
+          reason: 'text is not bytes',
+        );
+        await content(30, jpeg);
+        await expectLater(content(30, jpeg), rejects());
+        await expectLater(
+          db.customStatement(
+            'UPDATE attachment_contents SET bytes = ? WHERE attachment_id = ?',
+            [jpeg, uid(30)],
+          ),
+          rejects('cannot change'),
+        );
+        await attachment(31);
+        await db.customStatement(
+          'UPDATE attachments SET deleted_at = ? WHERE id = ?',
+          [t0, uid(31)],
+        );
+        await expectLater(
+          content(31, jpeg),
+          rejects('match a live attachment'),
+        );
+      },
+    );
   });
 }

@@ -390,3 +390,46 @@ END;
 CREATE UNIQUE INDEX exchange_rates_pair_day
   ON exchange_rates (profile_id, base_code, quote_code, as_of)
   WHERE deleted_at IS NULL;
+
+-- Attachments (schema v9, M4.6). Added to a live transaction of the same
+-- profile.
+CREATE TRIGGER attachments_transaction_insert
+BEFORE INSERT ON attachments
+WHEN NOT EXISTS (
+  SELECT 1 FROM transactions t
+  WHERE t.id = NEW.transaction_id AND t.profile_id = NEW.profile_id
+    AND t.deleted_at IS NULL)
+BEGIN
+  SELECT RAISE(ABORT, 'attachment must belong to a live transaction of the profile');
+END;
+
+-- What the bytes are never changes (only the name can).
+CREATE TRIGGER attachments_immutable
+BEFORE UPDATE OF profile_id, transaction_id, mime_type, size_bytes, sha256
+ON attachments
+WHEN NEW.profile_id IS NOT OLD.profile_id
+  OR NEW.transaction_id IS NOT OLD.transaction_id
+  OR NEW.mime_type IS NOT OLD.mime_type
+  OR NEW.size_bytes IS NOT OLD.size_bytes
+  OR NEW.sha256 IS NOT OLD.sha256
+BEGIN
+  SELECT RAISE(ABORT, 'attachment content cannot change');
+END;
+
+-- The bytes belong to a live attachment and are exactly its size.
+CREATE TRIGGER attachment_contents_insert
+BEFORE INSERT ON attachment_contents
+WHEN NOT EXISTS (
+  SELECT 1 FROM attachments a
+  WHERE a.id = NEW.attachment_id AND a.deleted_at IS NULL
+    AND a.size_bytes = length(NEW.bytes) AND typeof(NEW.bytes) = 'blob')
+BEGIN
+  SELECT RAISE(ABORT, 'attachment bytes must match a live attachment');
+END;
+
+-- ... and are written once.
+CREATE TRIGGER attachment_contents_no_update
+BEFORE UPDATE ON attachment_contents
+BEGIN
+  SELECT RAISE(ABORT, 'attachment bytes cannot change');
+END;

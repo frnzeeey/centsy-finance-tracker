@@ -5,6 +5,12 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-23 M4.6a: **Attachments, as data** (no screen yet; that is M4.6b).
+  - Schema v9 adds `attachments` (what a file is) and `attachment_contents` (its bytes), both inside the encrypted database. The migration only adds tables; nothing existing changes, and the usual pre-migration backup is made.
+  - `AttachmentRepository`: add a photo or PDF to a transaction, list a transaction's files, count them per transaction, read a file (checked against its SHA-256), rename, remove (the bytes go at once), and purge the files of transactions deleted more than 30 days ago.
+  - A file's type is read from its bytes, never its name. Only photos (JPEG, PNG, WebP, GIF, HEIC) and PDFs are accepted, up to 10 MiB each and 10 per transaction.
+  - Backups carry attachments automatically, encrypted with the backup passphrase, and restore them intact.
+  - The data check reports a file whose contents are missing, and contents left behind by a removed file.
 - 2026-11-23 M4.5b: **Year and custom reports in Analytics.**
   - **Month, Year or Custom** at the top of Analytics. Month is the monthly report, unchanged.
   - **Year:** step through years. See the year's money in, spending and cash flow, how much you kept, and your average spending per day. While the year is under way it compares with the same days last year ("Spending so far: ₱… less than Jan 1 – Nov 23, 2025 (−8%)"); once the year is over, it compares whole years.

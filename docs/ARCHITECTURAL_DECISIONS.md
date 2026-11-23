@@ -170,7 +170,7 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
   - `manifest.json`: format and schema version, app version, UTC time, rows per table, the database's size and SHA-256, and encryption parameters;
   - `centsy.db`: a `VACUUM INTO` snapshot (consistent, no WAL).
 
-  Unknown entries are ignored and never extracted. Attachments are not included yet, because there are none.
+  Unknown entries are ignored and never extracted. Attachments (M4.6) are inside the database, so they need no entry of their own (ADR-042).
 - **Encryption.**
   - *With a passphrase*, SQLite3MultipleCiphers re-keys the snapshot itself (`PRAGMA hexrekey`): ChaCha20-Poly1305 per page with a random salt. The key is derived by PBKDF2-HMAC-SHA256 with **600,000 iterations**, stored in the manifest.
   - *Without one*, the snapshot is decrypted to plain SQLite (`PRAGMA rekey = ''`). The user must choose that explicitly.
@@ -327,6 +327,21 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
   - Custom starts on the last three whole months.
   - When `allows(advancedReports)` is false, a card explains Pro in place of the report; Month always stays.
 - **Rejected:** converting each transaction at its own day's rate (needs per-day, per-currency sums for every span: more queries, for a difference that only shows with large rate swings; can be revisited behind the same `ReportPlan`); converting everything at today's rate (past reports would change whenever a rate is added); comparing a month under way with the whole month before with a percentage (the M3.7 screen already avoided that; the new reports compare like for like instead).
+
+### ADR-042 Attachments: the bytes live in the encrypted database, typed from their content, never changed
+**Status:** Accepted (2026-11-23, M4.6a). Deviates from DATABASE_SCHEMA as first written (`local_path`, files on disk) and SECURITY_REQUIREMENTS §4 (`attachments/` in the backup ZIP).
+- **Where the bytes are.** Two tables (schema v9): `attachments` describes a file (name, type, size, SHA-256; synced in Phase 5), `attachment_contents` holds its bytes as a BLOB (local only, one row per live attachment). Both are in the sqlite3mc database, so:
+  - a receipt is encrypted at rest like every amount and payee, with no second cipher or key to manage (ADR-033's reason for avoiding home-made file encryption applies here too);
+  - backup and restore carry attachments with nothing new: `VACUUM INTO` copies them, the passphrase re-key encrypts them, the row counts and schema fingerprint cover them (tested end to end);
+  - adding or removing a file and its description is one database transaction, so they cannot disagree after a crash, and no loose file is left in the app's folder, the gallery or a temp directory.
+- **The cost.** The database grows with every file, and a backup passes through memory once (ADR-034). Bounded by 10 MiB per file and 10 files per transaction. The backup limits (1 GiB file, 2 GiB database) still apply. Revisit (a streamed save, or moving bytes to encrypted files) if real libraries approach them. SQLite reads a BLOB only when that column is selected, and lists never select it (`watchFor`, `watchCounts`).
+- **Typed from the bytes.** JPEG, PNG, WebP, GIF, HEIC and PDF only, recognised by their signature (`AttachmentType.sniff`). The name is shown, never trusted: a `.jpg` that is a PDF is stored as a PDF, and HTML, SVG, archives or programs are refused, so nothing Centsy keeps can run as a script when it's opened. The type list is also a CHECK, so a crafted backup can't bring other types in.
+- **Names, not paths.** Only the last part of a picked path is kept, without control characters, at most 120 characters with the extension kept (CHECK: no `/` or `\`, no control characters, 1–255 characters).
+- **Never changed.** Type, size, hash and transaction are fixed once added (trigger); only the name can change. The bytes are written once (trigger) and must be exactly the described size. Every read compares them with their SHA-256 and reports damage rather than returning wrong bytes. The data check confirms bytes exist exactly for live attachments; it doesn't hash every file, because sqlite3mc's per-page authentication already catches damaged pages.
+- **Removing.** Removing an attachment deletes its bytes at once; the description stays, marked deleted, for sync.
+- **Deleted transactions.** Their attachments are kept, so undo brings everything back. `purgeDeleted` removes them 30 days after the transaction was deleted, long after undo is offered: deleted transactions can only be restored from the undo toast, so nothing reachable is lost.
+- **Free.** Local attachments are part of the Free product; PRODUCT_REQUIREMENTS §5 makes only syncing them to the cloud Pro (`remote_key`, `upload_state`, Phase 5).
+- **Rejected:** files in the app's folder with a path in the table (they'd need their own encryption and key handling, could disagree with the database after a crash, and need a second backup path); content-addressed bytes shared between attachments (reference counting for a rare case); keeping a removed file's bytes for undo (a removed receipt should be gone; removing asks first on screen instead).
 
 ---
 ## Dependency log
