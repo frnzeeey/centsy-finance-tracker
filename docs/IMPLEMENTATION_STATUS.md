@@ -925,10 +925,33 @@ Verified 2026-11-23. ADR-041. The screen follows in M4.5b.
   - Engine `period_report_test.dart` (15): the plan's dates for a month under way, a past month, month ends and leap years, a year, a quarter, a custom range over and under way, a period not started, long ranges by year, invariants over 2,000 random periods; the report's figures, categories and chart; before it starts; conversion at each figure's last day and without rates; mismatched flows refused; value semantics; `convertedInto`. `report_calculations_test.dart`: the monthly report with rates.
   - App `period_report_data_test.dart` (3 + 1 benchmark): every figure of seven periods (current, so far, previous, last year, each chart piece, categories) equals the engine over raw postings on random data, and November as a period equals the monthly report and the dashboard; conversion before and after saving rates (live), last year converting only once an older rate exists; the entitlement. Benchmark: a year report at 50,000 transactions, 87 ms cold in the gate.
 - Gate: engine 363 + app 919 tests (2 skipped, as before); engine coverage 99.5%, app coverage 94.8%; benchmarks alone: dashboard 55 ms, year report 87 ms (181 ms when first run with other work). All checks passed.
-- **Not done (M4.5b):** the Analytics screen still shows the month report only; choosing a year or a range, last year's comparison and the chart with last year beside it come with the screen.
+- ~~**Not done (M4.5b):** the Analytics screen.~~ Done in M4.5b.
+
+### M4.5b — Year and custom reports on screen ✅
+Verified 2026-11-23. ADR-041 (On screen).
+- **Screen (`analytics_screen.dart`):**
+  - A Month / Year / Custom selector. Month is the M3.7 report, unchanged.
+  - Year steps through years (`YearSwitcher`). Custom opens the date range picker and starts on the last three whole months (`defaultCustomPeriod`).
+  - Year and Custom show a summary with comparisons in words, `ComparisonChart` (spent or money in, last year beside each piece; tapping a month opens the monthly report, tapping a year opens it), and categories with their change from last year.
+  - The PRO badge with "Open to everyone until Pro is available"; `_ProLockedCard` replaces them when `allows(advancedReports)` is false.
+  - Shared pieces were pulled out so Month and the period views look the same: `_ReportLayout`, `_CategoryRow`, `_NetRow`, `_Fact`.
+- **View model (`period_report_view_model.dart`):**
+  - `PeriodReportViewModel`: `comparisons` (last year, then the period before unless it is last year; an empty comparison period is said once), savings and daily average sentences, chart bars.
+  - `periodCategoryCaption`, `periodLabel` (in the user's date style), `bucketLabel`, `defaultCustomPeriod`, `ReportRange`.
+  - `analyticsPeriodProvider` (family by `DatePeriod`).
+- **Design system:** `ComparisonChart` (neutral `textSecondary` bar for last year; labels thin out, every piece keeps its spoken label).
+- **Tests:**
+  - `period_report_view_model_test.dart` (14): labels in three date styles, comparisons under way, over, not started and empty, captions, bars.
+  - `analytics_period_screen_test.dart` (9): Year and Custom on the sample data; last year with data (like for like, then whole years); the chart's spoken bars, the measure switch and opening a month; typed dates and cancelling the picker; the locked card with Month kept; the wide layout.
+  - Goldens: 4 new (Year phone light and desktop dark, Custom phone 360 dark, a month by day). The 5 existing Analytics goldens were regenerated for the selector; nothing else moved.
+- Gate: engine 363 + app 946 tests (2 skipped, as before); engine coverage 99.5%, app coverage 94.9%; benchmarks: dashboard 53 ms, year report 85 ms. All checks passed.
+- **Not done:**
+  - Custom dates are not remembered after leaving Analytics; they return to the last three months.
+  - The chart shows one measure at a time.
+  - Categories compare with last year only (the summary carries the period before).
 
 ## In progress
-- M4.5b (next): the Analytics screen for year over year and custom periods.
+- Nothing. M4.5 (reports) is complete; the next milestone follows MASTER_ROADMAP.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

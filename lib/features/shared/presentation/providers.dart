@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/data_providers.dart';
 import '../../../core/database/centsy_database.dart';
 import '../../analytics/presentation/analytics_view_model.dart';
+import '../../analytics/presentation/period_report_view_model.dart';
 import '../../budgets/data/budget_repository.dart';
 import '../../debts/data/debt_repository.dart';
 import '../../debts/presentation/debt_view_model.dart';
@@ -213,6 +214,18 @@ final periodReportProvider = FutureProvider.family<PeriodReport, DatePeriod>((
         rates: rates,
       );
 });
+
+/// The Year and Custom views of Analytics (M4.5b): [periodReportProvider]
+/// with category names.
+final analyticsPeriodProvider =
+    FutureProvider.family<PeriodReportViewModel, DatePeriod>((
+      ref,
+      period,
+    ) async {
+      final report = await ref.watch(periodReportProvider(period).future);
+      final categories = await ref.watch(categoriesByIdProvider.future);
+      return periodReportViewModelOf(report: report, categories: categories);
+    });
 
 /// Every live goal of the profile with what is saved (live: goals,
 /// set-asides and the ledger).

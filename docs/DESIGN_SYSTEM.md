@@ -158,7 +158,12 @@ All pairings are in `contrast_test.dart`: text on glass ≥ 4.5:1 and status ico
 - **Status pills:** icon + count + words on the band's tint container.
 - **Desktop:** Accounts, account detail and Budgets switch to two columns at 900 px.
 - **`CashFlowChart`** (M3.7): money in (`success`) and spent (`chart[1]`, sand: expenses are not red) as paired 12 px bars per month, scaled to the largest amount; the selected month sits on a `surfaceMuted` pill with a bold label. Each month is one screen-reader button ("October 2026: money in plus 36,500.00 Philippine Peso, spent 18,240.00 Philippine Peso"); the legend is decorative. Tapping a month opens it.
-- **`MonthSwitcher`** (shared): "‹ November 2026 ›", used by Budgets and Analytics.
+- **`ComparisonChart`** (M4.5b): one measure per piece of a period, with last year as a neutral `textSecondary` bar to its left. That colour is a text token (AA), so it clears 3:1 for graphics in both themes.
+  - Colours: this period in `chart[1]` (spent) or `success` (money in).
+  - Bars narrow with the number of pieces, down to 1.5 px for a month by day.
+  - Labels thin out to what fits (every 4th day on a phone). Every piece keeps its screen-reader label: "October 2026: 18,240.00 Philippine Peso, last year 16,400.00 Philippine Peso".
+  - Tapping a piece opens it where that means something (a month, a year).
+- **`MonthSwitcher`** (shared): "‹ November 2026 ›", used by Budgets and Analytics. `YearSwitcher` (Analytics) does the same for years.
 
 ## 17. Motion and accessibility (redesign R6, 2026-11-21)
 

@@ -318,6 +318,14 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - **Rounding.** Totals convert as totals (equal to the dashboard's); each category converts on its own, so categories can differ from the total by a minor unit per currency. Shares are computed from the categories and still add up to 100 %.
 - **Performance.** One indexed range read per date span (`FinancialSummaryService.cashFlows`, categories read once). A year with last year beside it is 28 reads: 87 ms cold at 50,000 transactions on the host when run alone (budget 500 ms, benchmark-tagged).
 - **Pro.** `Feature.advancedReports` marks year over year and custom periods as Pro. Like the other limits it is reported but not enforced until billing exists (`EntitlementService.allows`, `isPro`); the month report stays Free.
+- **On screen (M4.5b).** Analytics offers Month (the monthly report, unchanged), Year and Custom.
+  - Year and Custom show the plan's comparisons in words, last year first, then the period before unless that is last year (a whole year).
+  - Their dates are named in full ("Jan 1 – Nov 23, 2025"), so "so far" is never vague.
+  - A comparison period with nothing recorded is said once ("Nothing recorded in 2025 to compare with") rather than as differences from zero.
+  - Categories compare with last year only. The summary carries the period before.
+  - The chart (`ComparisonChart`) shows one measure at a time, spent or money in, with last year as a neutral bar beside it: four bars a piece don't fit twelve months on a phone.
+  - Custom starts on the last three whole months.
+  - When `allows(advancedReports)` is false, a card explains Pro in place of the report; Month always stays.
 - **Rejected:** converting each transaction at its own day's rate (needs per-day, per-currency sums for every span: more queries, for a difference that only shows with large rate swings; can be revisited behind the same `ReportPlan`); converting everything at today's rate (past reports would change whenever a rate is added); comparing a month under way with the whole month before with a percentage (the M3.7 screen already avoided that; the new reports compare like for like instead).
 
 ---

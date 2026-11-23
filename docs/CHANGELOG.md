@@ -5,6 +5,14 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-23 M4.5b: **Year and custom reports in Analytics.**
+  - **Month, Year or Custom** at the top of Analytics. Month is the monthly report, unchanged.
+  - **Year:** step through years. See the year's money in, spending and cash flow, how much you kept, and your average spending per day. While the year is under way it compares with the same days last year ("Spending so far: ₱… less than Jan 1 – Nov 23, 2025 (−8%)"); once the year is over, it compares whole years.
+  - **Custom:** choose any dates. It starts on the last three months. The report compares with the same dates last year and with the period just before (the three months before, or the same number of days before for other ranges).
+  - **A chart with last year beside it:** each day, month or year of the period has a grey bar for last year next to it, showing either spending or money in. Tap a month to open its monthly report, or a year to open that year. Screen readers read each bar with both amounts.
+  - **Categories** show their share and how they compare with last year ("₱500.00 more than this time last year").
+  - When the dates being compared hold nothing, the report says so once ("Nothing recorded in 2025 to compare with") instead of listing differences from zero.
+  - **Year and Custom are marked PRO.** They stay open to everyone until Pro can be bought, and the monthly report stays free.
 - 2026-11-23 M4.5a: reports over any period, as services. The screen follows in M4.5b.
   - **Year over year and custom periods:** a report for any range of dates (a month, a quarter, a year, or your own range) with the period before and the same dates last year beside it. Ranges still under way compare like for like: November 1–23 against October 1–23 and November 1–23 last year.
   - **A chart of the period** by day, month or year, each with last year's figures.

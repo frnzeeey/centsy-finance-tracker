@@ -12,6 +12,7 @@ export 'components/cash_flow_chart.dart';
 export 'components/category_breakdown_bar.dart';
 export 'components/category_icon.dart';
 export 'components/category_tile.dart';
+export 'components/comparison_chart.dart';
 export 'components/feedback.dart';
 export 'components/filter_pills.dart';
 export 'components/glass.dart';
