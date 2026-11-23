@@ -881,8 +881,36 @@ Verified 2026-11-23. On screen in M4.4b (next). ADR-040.
 
   Budgets keep counting their own currency only (ADR-040).
 
+### M4.4b — Multi-currency on screen ✅
+Verified 2026-11-23. ADR-040 ("On screen"). **M4.4 complete.**
+- **Account form:** a Currency menu for new accounts (the main currency by default). Typed amounts are cleared when it changes, never reinterpreted; it is fixed once created.
+- **Add:**
+  - A transfer between accounts in different currencies becomes a currency exchange: "Amount sent", "Amount received", the rate it makes, and **Keep this rate** (on by default; turned off and explained for an exchange dated after today).
+  - Saved through `CurrencyExchangeService`; undo removes the exchange and its rate.
+  - An exchange has no payee field (`FxTransferDraft` carries none); the note is kept.
+  - Editing a transfer into another currency is refused with an explanation. Exchanges are not editable, like card payments.
+  - Listed as "Currency exchange" (`listItemOf`).
+- **Exchange rates screen** (`/settings/rates`, from Settings → Money and dates):
+  - Rates grouped by pair, either direction (`rateGroupsOf`), newest first, the first "In use since …".
+  - An add sheet: from and to currency (defaults: a currency an account holds, in the main currency), the rate, and the day (today or earlier).
+  - Delete with undo.
+  - `rateLabel` writes a rate as "1 USD = 58.125 PHP".
+- **Fixed (bugs from before this milestone):**
+  - The Accounts screen's group totals were added in PHP, so they crashed with an account in another currency, and for any profile whose main currency isn't PHP. They now convert at today's rates and name what has no rate.
+  - `spentOn` (the Transactions day headers) had the same fault. It now gives a total per currency.
+- **Wording:** the main-currency dialog in Settings and the dashboard caption say that other currencies count once a rate is added.
+- **Tests:**
+  - `multi_currency_screens_test.dart` (15): a USD account from the form; an exchange with its rate kept, without it, and missing the amount received; a same-currency transfer unchanged; the rates screen empty, adding (with a bad rate refused), the same currency refused, delete and undo; the Settings link; Accounts totals before and after a rate; a day spent in two currencies; `rateGroupsOf`; `rateLabel`.
+  - `account_screens_test.dart` finds the opening balance by its amount input (the currency menu adds a text field). `prototype_screens_test.dart`: `spentOn` returns a list. `settings_screen_test.dart`: the new dialog text.
+- Goldens: the three Settings goldens regenerated (the new "Exchange rates" row; nothing else moved).
+- Gate: engine 347 + app 916 tests (2 skipped, as before); engine coverage 99.5%, app coverage 94.8%; dashboard benchmark 53 ms alone. All checks passed.
+- **Not done:**
+  - the monthly report doesn't convert (other currencies listed, as before);
+  - budgets count their own currency only;
+  - exchanges can't be edited (delete and record again).
+
 ## In progress
-- Nothing. Next up: M4.4b (multi-currency on screen).
+- Nothing. Next up: M4.5 (advanced analytics and reports: year over year, custom periods), where converting the report can be decided.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

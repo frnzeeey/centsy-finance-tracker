@@ -197,7 +197,8 @@ class _HeroCard extends StatelessWidget {
           if (vm.otherCurrencies.isNotEmpty) ...[
             const SizedBox(height: Space.md),
             Text(
-              'Also held in other currencies (not converted): '
+              'Also held, not in the totals until you add an exchange rate '
+              'in Settings: '
               '${vm.otherCurrencies.map(MoneyFormatter().format).join(', ')}',
               style: t.bodySmall,
             ),

@@ -34,7 +34,15 @@ class AccountsScreen extends ConsumerWidget {
       ref.watch(debtsViewModelProvider),
     )) {
       (AsyncValue(value: final all?), AsyncValue(value: final debts?)) =>
-        _AccountsBody(all, debts),
+        _AccountsBody(
+          all,
+          debts,
+          base: ref.watch(baseCurrencyProvider).value,
+          // Group totals count other currencies at today's rates (M4.4b).
+          rates: (ref.watch(rateBookProvider).value ?? RateBook.empty).on(
+            ref.watch(todayProvider),
+          ),
+        ),
       (AsyncValue(hasError: true), _) ||
       (_, AsyncValue(hasError: true)) => Center(
         child: ErrorState(
@@ -53,8 +61,18 @@ class AccountsScreen extends ConsumerWidget {
 }
 
 class _AccountsBody extends StatelessWidget {
-  const _AccountsBody(this.all, this.debts);
+  const _AccountsBody(
+    this.all,
+    this.debts, {
+    required this.base,
+    required this.rates,
+  });
   final List<AccountSummary> all;
+
+  /// The main currency group totals are in; null while it loads (no
+  /// totals shown).
+  final Currency? base;
+  final RateProvider rates;
 
   /// Open debts: their accounts are shown in the Debts section instead of
   /// the account groups.
@@ -106,7 +124,8 @@ class _AccountsBody extends StatelessWidget {
             title: 'Archived',
             caption: 'Hidden from lists and pickers; history kept',
             accounts: archived,
-            showTotal: false,
+            base: null,
+            rates: rates,
           );
 
     return PageBody(
@@ -116,11 +135,15 @@ class _AccountsBody extends StatelessWidget {
             title: 'What you have',
             caption: 'Cash, e-wallets and bank accounts',
             accounts: assets,
+            base: base,
+            rates: rates,
           );
           final owe = _AccountGroup(
             title: 'What you owe',
             caption: 'Credit cards and loans',
             accounts: liabilities,
+            base: base,
+            rates: rates,
           );
           if (box.maxWidth < 900) {
             return Column(
@@ -167,26 +190,36 @@ class _AccountsBody extends StatelessWidget {
   }
 }
 
-/// A titled group of wallet cards with its total.
+/// A titled group of wallet cards with its total in [base]: other
+/// currencies count at [rates]; those without a rate are named under it,
+/// never added one to one (FINANCIAL_ENGINE §6).
 class _AccountGroup extends StatelessWidget {
   const _AccountGroup({
     required this.title,
     required this.caption,
     required this.accounts,
-    this.showTotal = true,
+    required this.base,
+    required this.rates,
   });
 
   final String title;
   final String caption;
   final List<AccountSummary> accounts;
 
-  /// False for groups mixing assets and liabilities (Archived).
-  final bool showTotal;
+  /// The total's currency; null for no total (while it loads, and for
+  /// Archived, which mixes assets and liabilities).
+  final Currency? base;
+  final RateProvider rates;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final total = Money.sum(accounts.map((a) => a.balance), Currencies.php);
+    final currency = base;
+    final total = currency == null
+        ? null
+        : CurrencyTotals.of(
+            accounts.map((a) => a.balance),
+          ).convert(currency, rates);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -198,10 +231,16 @@ class _AccountGroup extends StatelessWidget {
                 child: Text(title, style: t.titleMedium),
               ),
             ),
-            if (showTotal) MoneyText(total, size: MoneySize.title),
+            if (total != null) MoneyText(total.known, size: MoneySize.title),
           ],
         ),
         Text(caption, style: t.bodySmall),
+        if (total != null && total.unconverted.isNotEmpty)
+          Text(
+            'Plus ${total.unconverted.map(MoneyFormatter().format).join(', ')}'
+            ' (no exchange rate yet)',
+            style: t.bodySmall,
+          ),
         const SizedBox(height: Space.md),
         LayoutBuilder(
           builder: (context, box) {

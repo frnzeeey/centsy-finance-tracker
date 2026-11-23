@@ -185,7 +185,7 @@ void main() {
     await tap(tester, find.text('Main currency'));
     await tap(tester, find.text('USD · US Dollar'));
     expect(find.text('Make USD your main currency?'), findsOneWidget);
-    expect(find.textContaining('Nothing is converted'), findsOneWidget);
+    expect(find.textContaining('never added one to one'), findsOneWidget);
     await tap(tester, find.text('Use USD'));
 
     expect(find.text('Main currency is now USD'), findsOneWidget);

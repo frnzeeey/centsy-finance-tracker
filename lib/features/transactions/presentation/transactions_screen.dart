@@ -299,7 +299,7 @@ sealed class _Row {}
 final class _HeaderRow extends _Row {
   _HeaderRow(this.date, this.spent);
   final CalendarDate date;
-  final Money? spent;
+  final List<Money> spent;
 }
 
 final class _TxRow extends _Row {
@@ -522,22 +522,27 @@ class _TableRow extends StatelessWidget {
   }
 }
 
-/// Total spent on [date] among [items]: expenses less refunds; transfers
-/// and income are not spending. Null when nothing was spent.
-Money? spentOn(CalendarDate date, List<TransactionListItem> items) {
-  var total = Money.zero(Currencies.php);
-  var any = false;
+/// Total spent on [date] among [items], per currency: expenses less
+/// refunds; transfers and income are not spending. Only positive totals,
+/// by currency code; empty when nothing was spent. Currencies are never
+/// added together (a day can hold spending in two).
+List<Money> spentOn(CalendarDate date, List<TransactionListItem> items) {
+  final byCurrency = <Currency, Money>{};
   for (final t in items) {
     if (t.date != date) continue;
-    if (t.kind == TxKind.expense) {
-      total += t.amount;
-      any = true;
-    } else if (t.kind == TxKind.refund) {
-      total -= t.amount;
-      any = true;
-    }
+    final signed = switch (t.kind) {
+      TxKind.expense => t.amount,
+      TxKind.refund => -t.amount,
+      _ => null,
+    };
+    if (signed == null) continue;
+    byCurrency[signed.currency] =
+        (byCurrency[signed.currency] ?? Money.zero(signed.currency)) + signed;
   }
-  return any && total.isPositive ? total : null;
+  return [
+    for (final m in byCurrency.values)
+      if (m.isPositive) m,
+  ]..sort((a, b) => a.currency.code.compareTo(b.currency.code));
 }
 
 /// Day group header: the day, and what was spent that day.
@@ -545,7 +550,7 @@ class _DayHeader extends StatelessWidget {
   const _DayHeader({required this.label, required this.spent});
 
   final String label;
-  final Money? spent;
+  final List<Money> spent;
 
   @override
   Widget build(BuildContext context) {
@@ -569,16 +574,18 @@ class _DayHeader extends StatelessWidget {
               ),
             ),
           ),
-          if (spent != null)
+          for (final (i, m) in spent.indexed) ...[
+            if (i > 0) const SizedBox(width: Space.sm),
             Semantics(
               label: 'Spent that day',
               child: MoneyText(
-                spent!,
+                m,
                 size: MoneySize.small,
                 role: MoneyRole.expense,
                 style: TextStyle(color: c.textSecondary),
               ),
             ),
+          ],
         ],
       ),
     );

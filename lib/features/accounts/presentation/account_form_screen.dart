@@ -107,13 +107,27 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
 
   bool get _isEdit => _existing != null;
 
-  /// An account's own currency; new accounts use the profile's base
-  /// currency (chosen in onboarding). Choosing another currency per account
-  /// arrives with multi-currency accounts (M4.4).
+  /// Chosen for a new account; null: the profile's base currency.
+  Currency? _chosenCurrency;
+
+  /// An account's own currency: fixed once created. A new account starts
+  /// in the profile's base currency (chosen in onboarding) and can be
+  /// given any other (M4.4b); totals convert it at the stored rates.
   Currency get _currency =>
       _existing?.currency ??
+      _chosenCurrency ??
       ref.read(baseCurrencyProvider).value ??
       Currencies.defaultBase;
+
+  void _chooseCurrency(Currency? currency) {
+    if (currency == null || currency == _currency) return;
+    setState(() {
+      _chosenCurrency = currency;
+      // Typed in the old currency: start again rather than reinterpret.
+      _opening = null;
+      _creditLimit = null;
+    });
+  }
 
   @override
   void dispose() {
@@ -323,7 +337,39 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
                     ],
                     if (!_isEdit) ...[
                       const SizedBox(height: Space.sm),
+                      DropdownMenu<Currency>(
+                        // Rebuilt once the base currency loads (the menu
+                        // reads initialSelection only when created).
+                        key: ValueKey((
+                          'accountCurrency',
+                          ref.watch(baseCurrencyProvider).hasValue,
+                        )),
+                        expandedInsets: EdgeInsets.zero,
+                        label: const Text('Currency'),
+                        initialSelection: _currency,
+                        menuHeight: 360,
+                        onSelected: _chooseCurrency,
+                        dropdownMenuEntries: [
+                          for (final c in Currencies.all)
+                            DropdownMenuEntry(
+                              value: c,
+                              label: '${c.code} · ${c.name}',
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: Space.xs),
+                      Text(
+                        _currency == ref.watch(baseCurrencyProvider).value
+                            ? 'Fixed once the account is created.'
+                            : 'Fixed once the account is created. Totals '
+                                  'count it at the exchange rates you keep '
+                                  'in Settings; without one it is listed '
+                                  'separately.',
+                        style: t.bodySmall,
+                      ),
+                      const SizedBox(height: Space.lg),
                       AmountInput(
+                        key: ValueKey(('opening', _currency)),
                         currency: _currency,
                         label: openingLabel,
                         onChanged: (m) => _opening = m,
@@ -338,6 +384,7 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
                     if (isCard) ...[
                       const SizedBox(height: Space.lg),
                       AmountInput(
+                        key: ValueKey(('creditLimit', _currency)),
                         currency: _currency,
                         label: 'Credit limit (optional)',
                         initialValue: _creditLimit,

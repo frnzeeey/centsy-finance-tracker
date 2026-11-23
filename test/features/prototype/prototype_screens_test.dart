@@ -281,12 +281,12 @@ void main() {
         final want = expected(day);
         expect(
           spentOn(d(day), items),
-          want.isPositive ? want : isNull,
+          want.isPositive ? [want] : isEmpty,
           reason: 'Nov $day',
         );
       }
       // Nov 21: Jollibee 289.00 + Grab 214.00.
-      expect(spentOn(d(21), items), php(50300));
+      expect(spentOn(d(21), items), [php(50300)]);
     });
 
     testWidgets('groups by day with Today / Yesterday labels', (tester) async {

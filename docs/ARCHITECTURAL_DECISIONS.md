@@ -295,7 +295,16 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - **Totals.** `CurrencyTotals.convert` gives the full `total` only when every part has a rate (as before). It now also gives `known` (base part plus every part a rate converts) and `unconverted` (the rest). The dashboard shows `known` in its figures and lists `unconverted` under them, so a missing rate leaves an amount visible and unconverted, never silently dropped or guessed. Figures convert at today's rates (`rateBookProvider`).
 - **Exchanges.** Moving money between accounts in different currencies is an `fx` transaction through the FX clearing equity category (engine `FxTransferDraft`; balanced per currency, never income or spending). `CurrencyExchangeService.record` can also keep the rate it used (`ExchangeRate.implied`: arrived ÷ left, 6 decimals) as of the exchange's date, in the same database transaction. It keeps none for an exchange dated after today.
 - **Saving a rate** for a pair and day replaces the live one, in either direction: the latest one typed is the one meant. Replaced and deleted rates are soft-deleted for sync. Rates cannot be dated after today.
-- **Not converted yet (deliberately):** budget limits count spending in their own currency only (FINANCIAL_ENGINE §6, `budgetUtilization`), and the analytics report lists other currencies (M4.4b decides).
+- **On screen (M4.4b).**
+  - A new account can be in any supported currency; it stays fixed once created.
+  - Add records an exchange when a transfer's two accounts differ in currency: amount sent, amount received, the implied rate shown, and "Keep this rate" (on by default; off and explained for a future date).
+  - An existing same-currency transfer cannot be turned into an exchange by editing (a different transaction type); the user deletes it and records the exchange. Exchanges themselves are not editable, like card payments and debt movements.
+  - Settings → Exchange rates lists rates by pair (a rate and its inverse are one pair), newest first, the first marked "In use". Rates can be added (from today or earlier) and deleted, with undo.
+  - The Accounts screen's group totals convert like the dashboard.
+- **Not converted (deliberately):**
+  - Budget limits count spending in their own currency only (FINANCIAL_ENGINE §6, `budgetUtilization`).
+  - The analytics report lists other currencies separately. Converting a month needs each transaction's own date's rate and a decision on how such a report reads; deferred.
+  - A day's spending in the Transactions list is shown per currency.
 - **Rejected:** fetching rates from a provider (network access, a third party learns which currencies you hold); storing only "1 foreign = x base" (breaks when the base currency changes); floating-point rates; converting at the transaction's own date for balances (a balance is held now, so it is worth today's rate).
 
 ---

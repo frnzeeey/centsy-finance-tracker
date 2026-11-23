@@ -9,6 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../budgets/presentation/budget_alerts.dart';
+import '../../exchange_rates/application/currency_exchange_service.dart';
+import '../../exchange_rates/data/exchange_rate_repository.dart';
+import '../../exchange_rates/presentation/rate_label.dart';
 import '../../ledger/data/activity_query_repository.dart';
 import '../../reconciliation/presentation/reconciled_change.dart';
 import '../../shared/presentation/live_view_models.dart'
@@ -168,6 +171,12 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
   /// Chosen account; until the user picks, the first spendable one.
   String? _accountId;
   String? _toAccountId;
+
+  /// A currency exchange's amount in the destination's currency (M4.4b).
+  Money? _received;
+
+  /// Whether a currency exchange keeps its rate for converting totals.
+  var _keepRate = true;
   late CalendarDate _date = ref.read(todayProvider);
   final _note = TextEditingController();
   final _payee = TextEditingController();
@@ -382,20 +391,92 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
     );
   }
 
+  /// The destination's currency when this transfer is a currency exchange
+  /// (its two accounts hold different currencies); null otherwise.
+  Currency? _exchangeInto(List<AccountSummary> accounts) {
+    if (_kind != TxKind.transfer) return null;
+    final from = accounts.where((a) => a.id == _accountId).firstOrNull;
+    final to = accounts.where((a) => a.id == _toAccountId).firstOrNull;
+    if (from == null || to == null) return null;
+    final into = to.balance.currency;
+    return into == from.balance.currency ? null : into;
+  }
+
+  /// What arrived in the other currency, the rate that makes, and whether
+  /// to keep it for converting totals.
+  List<Widget> _exchangeFields(
+    BuildContext context,
+    Currency from,
+    Currency into,
+    CalendarDate today,
+  ) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    final received = _received?.currency == into ? _received : null;
+    final rate = _amount == null || received == null
+        ? null
+        : ExchangeRate.implied(_amount!, received);
+    final future = _date.isAfter(today);
+    return [
+      const SizedBox(height: Space.md),
+      AmountInput(
+        key: ValueKey(('received', into)),
+        currency: into,
+        label: 'Amount received',
+        initialValue: received,
+        onChanged: (m) => setState(() {
+          _received = m;
+          _errors.remove('received');
+        }),
+      ),
+      if (_errors['received'] != null) _ErrorText(_errors['received']!),
+      const SizedBox(height: Space.xs),
+      Text(
+        rate == null
+            ? 'A currency exchange: what left one account and what arrived '
+                  'in the other. Never counted as spending or income.'
+            : 'Rate ${rateLabel(rate)}. Never counted as spending or income.',
+        style: t.bodySmall?.copyWith(color: c.textSecondary),
+      ),
+      const SizedBox(height: Space.sm),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: _keepRate && !future,
+        onChanged: future ? null : (on) => setState(() => _keepRate = on),
+        title: const Text('Keep this rate'),
+        subtitle: Text(
+          future
+              ? 'Rates are kept from today or earlier: this exchange is '
+                    'dated later.'
+              : 'Totals convert between ${from.code} and ${into.code} at '
+                    'it from ${longDate(_date)} on, until a newer rate.',
+        ),
+      ),
+    ];
+  }
+
   bool _validate(List<AccountSummary> accounts) {
     _errors.clear();
     if (_amount == null || !_amount!.isPositive) {
       _errors['amount'] = 'Enter an amount';
     }
     if (_kind == TxKind.transfer) {
-      final from = accounts.where((a) => a.id == _accountId).firstOrNull;
       final to = accounts.where((a) => a.id == _toAccountId).firstOrNull;
       if (to == null) {
         _errors['to'] = 'Choose where the money goes';
       } else if (to.id == _accountId) {
         _errors['to'] = 'Choose a different account';
-      } else if (from != null && to.balance.currency != from.balance.currency) {
-        _errors['to'] = 'Transfers between currencies come in an update';
+      } else if (_exchangeInto(accounts) case final into?) {
+        if (_isEdit) {
+          // A different kind of transaction: recorded anew, not edited.
+          _errors['to'] =
+              "A transfer can't become a currency exchange. Delete it and "
+              'record the exchange instead';
+        } else if (_received == null ||
+            !_received!.isPositive ||
+            _received!.currency != into) {
+          _errors['received'] = 'Enter the amount received';
+        }
       }
     } else if (_lines case final lines?) {
       final complete = lines.every(
@@ -499,6 +580,10 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
         unawaited(Navigator.of(context).maybePop());
         return;
       }
+      if (_exchangeInto(accounts) != null) {
+        await _recordExchange(profile);
+        return;
+      }
       final id = await ledger.record(profile, _draft());
       final alert = watchBudget
           ? await _budgetAlert(profile, budgetBefore)
@@ -531,6 +616,52 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
         tone: ToastTone.problem,
       );
     }
+  }
+
+  /// A new currency exchange: what left [_accountId] and what arrived in
+  /// [_toAccountId], with its rate kept when [_keepRate] (M4.4b, ADR-040).
+  /// Undo removes both.
+  Future<void> _recordExchange(String profile) async {
+    final note = _note.text.trim();
+    final draft = FxTransferDraft(
+      fromAccountId: _accountId!,
+      fromAmount: _amount!,
+      toAccountId: _toAccountId!,
+      toAmount: _received!,
+      occurredOn: _date,
+      memo: note.isEmpty ? null : note,
+    );
+    final ledger = ref.read(ledgerServiceProvider);
+    final rates = ref.read(exchangeRateRepositoryProvider);
+    final result = await ref
+        .read(currencyExchangeServiceProvider)
+        .record(
+          profile,
+          draft,
+          rememberRate: _keepRate,
+          today: ref.read(todayProvider),
+        );
+    if (!mounted) return;
+    final rate = CurrencyExchangeService.rateOf(draft);
+    showToast(
+      context,
+      result.rateId != null && rate != null
+          ? 'Exchange saved. Rate kept: ${rateLabel(rate)}'
+          : 'Exchange saved',
+      tone: ToastTone.success,
+      actionLabel: 'Undo',
+      onAction: () => unawaited(() async {
+        await ledger.delete(profile, result.transactionId);
+        final rateId = result.rateId;
+        if (rateId == null) return;
+        try {
+          await rates.delete(profile, rateId);
+        } on ExchangeRateException {
+          // Already replaced or deleted: nothing left to undo.
+        }
+      }()),
+    );
+    unawaited(Navigator.of(context).maybePop());
   }
 
   /// Saves the edit of transaction [id]. A reconciled one is saved only
@@ -631,6 +762,7 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
         ?.id;
     final account = accounts.where((a) => a.id == _accountId).firstOrNull;
     final currency = account?.balance.currency ?? Currencies.defaultBase;
+    final exchangeInto = _exchangeInto(accounts);
 
     DropdownMenu<String> accountMenu(
       String label,
@@ -709,25 +841,29 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                     AmountInput(
                       key: ValueKey(currency),
                       currency: currency,
-                      label: 'Amount',
+                      label: exchangeInto == null ? 'Amount' : 'Amount sent',
                       autofocus: !_isEdit,
                       initialValue: _amount,
-                      // A split shows what is left to assign: keep it current.
-                      onChanged: (m) => _lines == null
+                      // A split shows what is left to assign, an exchange
+                      // its rate: keep them current.
+                      onChanged: (m) => _lines == null && exchangeInto == null
                           ? _amount = m
                           : setState(() => _amount = m),
                     ),
                     if (_errors['amount'] != null)
                       _ErrorText(_errors['amount']!),
                     const SizedBox(height: Space.md),
-                    TextField(
-                      controller: _payee,
-                      decoration: const InputDecoration(
-                        labelText: 'Payee or description (optional)',
+                    // An exchange has no payee (FxTransferDraft): its note
+                    // says what it was.
+                    if (exchangeInto == null)
+                      TextField(
+                        controller: _payee,
+                        decoration: const InputDecoration(
+                          labelText: 'Payee or description (optional)',
+                        ),
+                        maxLength: 200,
+                        textCapitalization: TextCapitalization.sentences,
                       ),
-                      maxLength: 200,
-                      textCapitalization: TextCapitalization.sentences,
-                    ),
                     const SizedBox(height: Space.lg),
                     if (_kind == TxKind.transfer) ...[
                       accountMenu(
@@ -742,11 +878,20 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                         (v) => setState(() => _toAccountId = v),
                         error: _errors['to'],
                       ),
-                      const SizedBox(height: Space.sm),
-                      Text(
-                        'Transfers move money between your accounts. They are never counted as spending or income.',
-                        style: theme.textTheme.bodySmall,
-                      ),
+                      if (exchangeInto != null && !_isEdit)
+                        ..._exchangeFields(
+                          context,
+                          currency,
+                          exchangeInto,
+                          today,
+                        )
+                      else ...[
+                        const SizedBox(height: Space.sm),
+                        Text(
+                          'Transfers move money between your accounts. They are never counted as spending or income.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
                     ] else ...[
                       Text(
                         _lines == null ? 'Category' : 'Split between',

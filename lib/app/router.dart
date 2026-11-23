@@ -11,6 +11,7 @@ import '../features/backup/presentation/your_data_screen.dart';
 import '../features/budgets/presentation/budgets_screen.dart';
 import '../features/dashboard/presentation/dashboard_screen.dart';
 import '../features/debts/presentation/debt_form_screen.dart';
+import '../features/exchange_rates/presentation/exchange_rates_screen.dart';
 import '../features/goals/presentation/goals_screen.dart';
 import '../features/reconciliation/presentation/reconcile_screen.dart';
 import '../features/recurring/presentation/recurring_form_screen.dart';
@@ -152,6 +153,11 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
                     GoRoute(
                       path: 'design-system',
                       builder: (context, state) => const DesignGalleryPage(),
+                    ),
+                  if (d == AppDestination.settings)
+                    GoRoute(
+                      path: 'rates',
+                      builder: (context, state) => const ExchangeRatesScreen(),
                     ),
                   if (d == AppDestination.settings)
                     GoRoute(

@@ -5,6 +5,13 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-23 M4.4b: **Multi-currency on screen.**
+  - **New accounts can be in another currency** (a dollar savings account, a Payoneer balance). The currency is fixed once the account is created.
+  - **Currency exchanges in Add.** Choose a transfer between accounts in different currencies, then enter what left and what arrived. Centsy shows the rate ("1 USD = 58.125 PHP") and, with **Keep this rate** on, uses it for totals from that day. Undo removes both. Exchanges are listed as "Currency exchange".
+  - **Settings → Exchange rates:** see your rates by pair, newest first, with the one in use marked. Add a rate (from today or an earlier day) or delete one, with undo.
+  - **The Accounts screen's totals** count other currencies at your rates; without a rate the amount is named under the total.
+  - The main-currency dialog in Settings and the dashboard caption now explain that other currencies count once you add a rate.
+  - **M4.4 complete.** The monthly report still lists other currencies separately (not converted).
 - 2026-11-23 M4.4a: multi-currency, as services. The screens follow in M4.4b.
   - **Exchange rates you set:** store "1 USD = 58.10 PHP" from a day on. Totals use the most recent rate on or before their date, and a rate typed one way round also works the other way, exactly. Rates are never fetched from the internet.
   - **The dashboard converts other currencies** at today's rates. An amount without a rate is still listed under the figures, never dropped or counted 1:1.
@@ -86,6 +93,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 - 2026-11-21: Phase 0 planning documentation (`docs/`).
 
 ### Fixed
+- 2026-11-23 M4.4b: the Accounts screen and the Transactions list no longer crash with amounts in a currency other than the peso. Both added amounts in PHP, so they failed for an account in another currency, and for any account of a profile whose main currency isn't PHP. A day's spending now shows a total per currency.
 - 2026-11-21 Screen readers read side-by-side figures as one unit each ("Net worth, 43,260.00 Philippine Peso"); before, both labels were read before both amounts.
 - 2026-11-21 200 % text: budget bar amounts, dashboard hero label and wallet strip overflowed; paired figures were cut off on Android 14 (non-linear text scaling).
 

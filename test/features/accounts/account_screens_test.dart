@@ -50,7 +50,7 @@ void main() {
 
     await tap(tester, find.widgetWithText(CategoryTile, 'Savings'));
     await tester.enterText(find.byType(TextField).first, 'Emergency fund');
-    await tester.enterText(find.byType(TextField).at(2), '10000');
+    await tester.enterText(openingField, '10000');
     await tap(tester, find.widgetWithText(FilledButton, 'Add account'));
 
     expect(find.widgetWithText(AppBar, 'Accounts'), findsOneWidget);
@@ -166,7 +166,7 @@ void baseCurrencyTests() {
 
     await tap(tester, find.widgetWithText(CategoryTile, 'Savings'));
     await tester.enterText(find.byType(TextField).first, 'Dollar savings');
-    await tester.enterText(find.byType(TextField).at(2), '100');
+    await tester.enterText(openingField, '100');
     await tap(tester, find.widgetWithText(FilledButton, 'Add account'));
 
     final accounts = await container
@@ -177,3 +177,9 @@ void baseCurrencyTests() {
     expect(saved.displayBalance, Money(10000, Currencies.usd));
   });
 }
+
+/// The opening balance field (the first amount input of the form).
+final openingField = find.descendant(
+  of: find.byType(AmountInput).first,
+  matching: find.byType(TextField),
+);

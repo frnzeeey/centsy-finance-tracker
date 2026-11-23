@@ -72,6 +72,7 @@ TransactionListItem listItemOf(Activity a) {
         TransactionType.debtBorrow => 'Borrowed',
         TransactionType.debtRepay => 'Debt payment',
         TransactionType.debtCollect => 'Debt received',
+        TransactionType.fx => 'Currency exchange',
         _ => 'Transfer',
       };
       icon = 'swap_horiz';

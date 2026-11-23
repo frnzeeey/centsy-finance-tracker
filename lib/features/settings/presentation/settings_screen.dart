@@ -13,6 +13,8 @@ import '../../app_lock/data/device_auth.dart';
 import '../../app_lock/presentation/app_lock_screen.dart' show quickUnlockName;
 import '../../app_lock/presentation/pin_setup_screen.dart';
 import '../../backup/presentation/your_data_screen.dart' show yourDataPath;
+import '../../exchange_rates/presentation/exchange_rates_screen.dart'
+    show exchangeRatesPath;
 import '../../shared/presentation/date_style.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/widgets.dart' show PageBody;
@@ -102,6 +104,17 @@ class SettingsScreen extends ConsumerWidget {
                     onTap: currency == null
                         ? null
                         : () => _changeCurrency(context, ref, currency),
+                  ),
+                  _NavTile(
+                    icon: Symbols.currency_exchange_rounded,
+                    title: 'Exchange rates',
+                    value: switch (ref.watch(exchangeRatesProvider).value) {
+                      null => '',
+                      [] => 'None yet',
+                      [_] => '1 rate',
+                      final rates => '${rates.length} rates',
+                    },
+                    onTap: () => context.go(exchangeRatesPath),
                   ),
                   _NavTile(
                     icon: Symbols.calendar_month_rounded,
@@ -287,9 +300,10 @@ class SettingsScreen extends ConsumerWidget {
         title: 'Make ${chosen.code} your main currency?',
         message:
             'Totals on the dashboard and in reports will be in '
-            '${chosen.code}. Nothing is converted: accounts, budgets and '
-            'goals keep their own currency, and amounts in ${current.code} '
-            'are listed separately.',
+            '${chosen.code}. Accounts, budgets and goals keep their own '
+            'currency. Other currencies count in the dashboard totals at '
+            'the exchange rates you keep; without a rate they are listed '
+            'separately, never added one to one.',
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
