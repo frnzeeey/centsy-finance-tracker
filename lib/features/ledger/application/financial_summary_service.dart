@@ -44,4 +44,20 @@ class FinancialSummaryService {
       rollUpToParent: rollUpToParent,
     );
   }
+
+  /// [cashFlow] for each of [periods], in order (categories read once).
+  Future<List<CashFlow>> cashFlows(
+    String profileId,
+    List<DatePeriod> periods, {
+    bool rollUpToParent = false,
+  }) async {
+    final categories = await _queries.categoryInfos(profileId);
+    final sums = await Future.wait([
+      for (final p in periods) _queries.categorySums(profileId, p),
+    ]);
+    return [
+      for (final s in sums)
+        _calculator.cashFlow(categories, s, rollUpToParent: rollUpToParent),
+    ];
+  }
 }

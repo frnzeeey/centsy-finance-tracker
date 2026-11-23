@@ -160,6 +160,24 @@ final class CashFlow {
   final Map<String, CurrencyTotals> expensesByCategory;
 
   CurrencyTotals get net => income - expenses;
+
+  /// Every total and category total converted into [base] where [rates]
+  /// has a rate ([CurrencyTotals.convertedInto]); parts without a rate are
+  /// kept in their own currency. Totals are converted as totals, so they
+  /// equal converting [income] or [expenses] directly; category totals
+  /// are converted one by one and may differ from them by rounding.
+  CashFlow convertedInto(Currency base, RateProvider rates) {
+    Map<String, CurrencyTotals> each(Map<String, CurrencyTotals> m) =>
+        Map.unmodifiable({
+          for (final e in m.entries) e.key: e.value.convertedInto(base, rates),
+        });
+    return CashFlow(
+      income: income.convertedInto(base, rates),
+      expenses: expenses.convertedInto(base, rates),
+      incomeByCategory: each(incomeByCategory),
+      expensesByCategory: each(expensesByCategory),
+    );
+  }
 }
 
 /// Combines aggregated balances and category sums into the figures users

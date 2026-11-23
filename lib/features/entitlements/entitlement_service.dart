@@ -6,6 +6,10 @@ enum Feature {
 
   /// Active (not paused or ended) recurring templates.
   activeRecurring,
+
+  /// Reports beyond the monthly one: year over year and custom periods
+  /// (M4.5). Pro only, not a count.
+  advancedReports,
 }
 
 enum Tier { free, pro }
@@ -15,7 +19,8 @@ enum Tier { free, pro }
 /// **Stub until Phase 6:** always Free, and limits are reported but not
 /// enforced ([enforcesLimits] is false), because nothing can be bought
 /// yet: blocking would be a dead end. Screens show the counter; use cases
-/// already ask [canCreate], so switching enforcement on is one change here.
+/// already ask [canCreate] and [allows], so switching enforcement on is one
+/// change here.
 class EntitlementService {
   const EntitlementService({
     this.tier = Tier.free,
@@ -30,6 +35,9 @@ class EntitlementService {
     Feature.activeRecurring: 3,
   };
 
+  /// Features Free doesn't include at all.
+  static const _proOnly = {Feature.advancedReports};
+
   /// How many [feature] items the tier includes; null when unlimited.
   int? limit(Feature feature) => tier == Tier.pro ? null : _freeLimits[feature];
 
@@ -38,4 +46,12 @@ class EntitlementService {
     final max = limit(feature);
     return !enforcesLimits || max == null || activeCount < max;
   }
+
+  /// Whether the tier includes [feature] (always, while limits are not
+  /// enforced).
+  bool allows(Feature feature) =>
+      !enforcesLimits || tier == Tier.pro || !_proOnly.contains(feature);
+
+  /// Whether [feature] is part of Pro (for a "Pro" label), enforced or not.
+  bool isPro(Feature feature) => _proOnly.contains(feature);
 }

@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 
 const php = Currencies.php;
 const usd = Currencies.usd;
+const eur = Currencies.eur;
 Money p(int minor) => Money(minor, php);
 CurrencyTotals t(int minor, [Currency c = php]) =>
     CurrencyTotals.of([Money(minor, c)]);
@@ -128,6 +129,44 @@ void main() {
       expect(r.otherExpenses, t(200, usd));
       expect(r.spending, isEmpty); // nothing in PHP
       expect(r.isEmpty, isFalse);
+    });
+
+    test('with rates, other currencies count at the rate on each month\'s '
+        'last day (today for this month); without one they stay apart', () {
+      final rates = RateBook([
+        DatedRate(
+          ExchangeRate.parse(usd, php, '50'),
+          CalendarDate(2026, 10, 1),
+        ),
+        DatedRate(
+          ExchangeRate.parse(usd, php, '58'),
+          CalendarDate(2026, 11, 10),
+        ),
+      ]);
+      final r = calc.monthly(
+        year: 2026,
+        month: 11,
+        currency: php,
+        today: today,
+        rates: rates,
+        flows: [
+          flow(expenses: {'food': t(100, usd)}), // Sep: no rate yet
+          flow(expenses: {'food': t(100, usd)}), // Oct 31: 50
+          flow(
+            income: {'salary': t(1000) + t(500, usd)},
+            expenses: {'food': t(200, usd), 'fees': t(300, eur)},
+          ),
+        ],
+      );
+      expect(r.current.income, p(1000 + 29000));
+      expect(r.current.expenses, p(11600));
+      expect(r.otherIncome.isZero, isTrue);
+      expect(r.otherExpenses, t(300, eur)); // no EUR rate
+      expect(r.previous!.expenses, p(5000));
+      expect(r.trend.first.expenses, p(0));
+      expect(r.spending.single.categoryId, 'food');
+      expect(r.spending.single.amount, p(11600));
+      expect(r.spending.single.previous, p(5000));
     });
 
     test('an empty month', () {

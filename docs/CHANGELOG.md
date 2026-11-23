@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-23 M4.5a: reports over any period, as services. The screen follows in M4.5b.
+  - **Year over year and custom periods:** a report for any range of dates (a month, a quarter, a year, or your own range) with the period before and the same dates last year beside it. Ranges still under way compare like for like: November 1–23 against October 1–23 and November 1–23 last year.
+  - **A chart of the period** by day, month or year, each with last year's figures.
+  - **Reports now count other currencies** at your exchange rates, at the rate in effect at the end of each period (today for the current one). This includes the existing monthly report. Without a rate the amount is still listed separately, never counted 1:1.
+  - These reports are marked as Pro for later; nothing is locked yet.
 - 2026-11-23 M4.4b: **Multi-currency on screen.**
   - **New accounts can be in another currency** (a dollar savings account, a Payoneer balance). The currency is fixed once the account is created.
   - **Currency exchanges in Add.** Choose a transfer between accounts in different currencies, then enter what left and what arrived. Centsy shows the rate ("1 USD = 58.125 PHP") and, with **Keep this rate** on, uses it for totals from that day. Undo removes both. Exchanges are listed as "Currency exchange".

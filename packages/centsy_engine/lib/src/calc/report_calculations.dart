@@ -4,6 +4,7 @@ import '../money/rounding.dart';
 import '../time/calendar_date.dart';
 import 'currency_totals.dart';
 import 'ledger_calculations.dart';
+import 'rate_book.dart';
 
 /// One calendar month of cash flow in one currency (FINANCIAL_ENGINE §6:
 /// `income(period)`, `expenses(period)`, `netCashFlow(period)`).
@@ -93,8 +94,10 @@ final class CategoryShare {
 /// Free tier): a month's income, spending and cash flow, where the money
 /// went and came from, the month before for comparison and a short trend.
 ///
-/// Figures are in [currency]. Amounts in other currencies are reported in
-/// [otherIncome] and [otherExpenses], never converted or dropped
+/// Figures are in [currency]. Amounts in other currencies count at the
+/// user's exchange rates when the report is built with them (M4.5,
+/// [ReportCalculator.rateDate]); those without a rate are reported in
+/// [otherIncome] and [otherExpenses], never added 1:1 or dropped
 /// (FINANCIAL_ENGINE §6, multi-currency).
 final class MonthlyReport {
   const MonthlyReport({
@@ -161,19 +164,32 @@ final class ReportCalculator {
   /// [flows]: one [CashFlow] per consecutive month (category totals rolled
   /// up to top-level categories), oldest first, ending with the report's
   /// month ([year], [month]). [today] decides how many days of the month
-  /// count towards the daily average.
+  /// count towards the daily average. With [rates], each month's other
+  /// currencies are converted at the rate on its [rateDate].
   MonthlyReport monthly({
     required int year,
     required int month,
     required Currency currency,
     required List<CashFlow> flows,
     required CalendarDate today,
+    RateBook? rates,
   }) {
     if (flows.isEmpty) throw ArgumentError.value(flows, 'flows', 'Empty');
     final months = [
       for (var i = 0; i < flows.length; i++)
         _shift(year, month, i - flows.length + 1),
     ];
+    if (rates != null) {
+      flows = [
+        for (final (i, f) in flows.indexed)
+          f.convertedInto(
+            currency,
+            rates.on(
+              rateDate(DatePeriod.month(months[i].$1, months[i].$2), today),
+            ),
+          ),
+      ];
+    }
     final trend = [
       for (final (i, f) in flows.indexed)
         MonthFlow(
@@ -216,6 +232,12 @@ final class ReportCalculator {
       otherExpenses: _others(now.expenses, currency),
     );
   }
+
+  /// The day whose exchange rates convert figures for [period]: its last
+  /// day, or [today] while that is still ahead (rates for days to come
+  /// are not known yet).
+  static CalendarDate rateDate(DatePeriod period, CalendarDate today) =>
+      period.end.isAfter(today) ? today : period.end;
 
   /// Days of ([year], [month]) up to and including [today]: all of them
   /// once the month is over, none before it starts.

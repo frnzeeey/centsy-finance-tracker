@@ -156,8 +156,9 @@ final budgetMonthProvider = FutureProvider.family<BudgetsViewModel, (int, int)>(
 );
 
 /// One month's report for the Analytics screen, from the engine's
-/// [ReportCalculator] (ReportService), recomputed whenever the ledger
-/// changes.
+/// [ReportCalculator] (ReportService), recomputed whenever the ledger or
+/// the exchange rates change. Other currencies count at the user's rates
+/// (M4.5, ADR-041).
 final analyticsMonthProvider =
     FutureProvider.family<AnalyticsViewModel, (int, int)>((
       ref,
@@ -169,6 +170,7 @@ final analyticsMonthProvider =
       await ref.watch(accountStatesProvider.future);
       final categories = await ref.watch(categoriesByIdProvider.future);
       final base = await ref.watch(baseCurrencyProvider.future);
+      final rates = await ref.watch(rateBookProvider.future);
       final report = await ref
           .read(reportServiceProvider)
           .monthly(
@@ -177,6 +179,7 @@ final analyticsMonthProvider =
             month: month,
             currency: base,
             today: ref.watch(todayProvider),
+            rates: rates,
           );
       return analyticsViewModelOf(
         year: year,
@@ -186,6 +189,30 @@ final analyticsMonthProvider =
         today: ref.watch(todayProvider),
       );
     });
+
+/// The report over any period (M4.5: year over year, custom periods),
+/// from the engine's [PeriodReportCalculator] (ReportService), in the base
+/// currency at the user's rates; recomputed whenever the ledger, the rates
+/// or the date change.
+final periodReportProvider = FutureProvider.family<PeriodReport, DatePeriod>((
+  ref,
+  period,
+) async {
+  final profile = ref.watch(profileIdProvider);
+  // Account balances change with every posting: re-run on ledger writes.
+  await ref.watch(accountStatesProvider.future);
+  final base = await ref.watch(baseCurrencyProvider.future);
+  final rates = await ref.watch(rateBookProvider.future);
+  return ref
+      .read(reportServiceProvider)
+      .period(
+        profile,
+        period,
+        currency: base,
+        today: ref.watch(todayProvider),
+        rates: rates,
+      );
+});
 
 /// Every live goal of the profile with what is saved (live: goals,
 /// set-asides and the ledger).

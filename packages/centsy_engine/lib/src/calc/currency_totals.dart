@@ -96,6 +96,18 @@ final class CurrencyTotals {
     );
   }
 
+  /// The same amount with every part a rate can convert folded into
+  /// [base] ([convert]'s `known`), and the parts no rate converts kept
+  /// as they are: `of(base)` is the converted figure, the other parts
+  /// are what still needs a rate. Never assumes 1:1.
+  CurrencyTotals convertedInto(Currency base, RateProvider rates) {
+    final c = convert(base, rates);
+    return CurrencyTotals({
+      base: c.known,
+      for (final m in c.unconverted) m.currency: m,
+    });
+  }
+
   @override
   bool operator ==(Object other) {
     if (other is! CurrencyTotals || other.parts.length != parts.length) {

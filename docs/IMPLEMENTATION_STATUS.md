@@ -909,8 +909,26 @@ Verified 2026-11-23. ADR-040 ("On screen"). **M4.4 complete.**
   - budgets count their own currency only;
   - exchanges can't be edited (delete and record again).
 
+### M4.5a — Reports over any period (services) ✅
+Verified 2026-11-23. ADR-041. The screen follows in M4.5b.
+- **Engine (`period_report.dart`):**
+  - `ReportPlan.of(period, today)`: the counted part, the period before (whole months step back by months, other ranges by their length in days), the same dates last year (a month end stays a month end), the chart's pieces (`ReportGrouping`: day ≤ 31 days, month ≤ 24 months, year beyond) and each piece a year earlier. While under way, comparisons cover only as much as has passed.
+  - `PeriodReportCalculator.build`: `PeriodReport` with the whole period (`current`), the part so far (`soFar`), `previous`, `lastYear`, `buckets` (each with last year), categories (`CategoryChange`: whole period, so far, previous, last year, share), daily average over the days passed, savings rate, and what has no rate.
+  - `CurrencyTotals.convertedInto` and `CashFlow.convertedInto`: the converted figure in the base currency, unconverted parts kept. `ReportCalculator.rateDate`: a period's last day, or today while that is ahead.
+  - `ReportCalculator.monthly` takes optional `rates`: each trend month converts at its own last day.
+- **App:**
+  - `FinancialSummaryService.cashFlows`: one read per span, categories read once.
+  - `ReportService.period`; `ReportService.monthly` reads through `cashFlows` and takes rates.
+  - `periodReportProvider` (family by `DatePeriod`); `analyticsMonthProvider` now passes the rate book, so **the monthly report converts** (the screen's "other currency, not in these totals" note now appears only for currencies without a rate).
+  - `Feature.advancedReports` (Pro), `EntitlementService.allows` and `isPro`; not enforced, like the other limits.
+- **Tests:**
+  - Engine `period_report_test.dart` (15): the plan's dates for a month under way, a past month, month ends and leap years, a year, a quarter, a custom range over and under way, a period not started, long ranges by year, invariants over 2,000 random periods; the report's figures, categories and chart; before it starts; conversion at each figure's last day and without rates; mismatched flows refused; value semantics; `convertedInto`. `report_calculations_test.dart`: the monthly report with rates.
+  - App `period_report_data_test.dart` (3 + 1 benchmark): every figure of seven periods (current, so far, previous, last year, each chart piece, categories) equals the engine over raw postings on random data, and November as a period equals the monthly report and the dashboard; conversion before and after saving rates (live), last year converting only once an older rate exists; the entitlement. Benchmark: a year report at 50,000 transactions, 87 ms cold in the gate.
+- Gate: engine 363 + app 919 tests (2 skipped, as before); engine coverage 99.5%, app coverage 94.8%; benchmarks alone: dashboard 55 ms, year report 87 ms (181 ms when first run with other work). All checks passed.
+- **Not done (M4.5b):** the Analytics screen still shows the month report only; choosing a year or a range, last year's comparison and the chart with last year beside it come with the screen.
+
 ## In progress
-- Nothing. Next up: M4.5 (advanced analytics and reports: year over year, custom periods), where converting the report can be decided.
+- M4.5b (next): the Analytics screen for year over year and custom periods.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
