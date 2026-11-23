@@ -13,6 +13,7 @@ import '../features/accounts/application/account_service.dart';
 import '../features/accounts/data/account_repository.dart';
 import '../features/analytics/application/report_service.dart';
 import '../features/app_lock/application/app_lock.dart';
+import '../features/attachments/data/attachment_file_picker.dart';
 import '../features/attachments/data/attachment_repository.dart';
 import '../features/backup/application/backup_service.dart';
 import '../features/backup/application/csv_export_service.dart';
@@ -241,6 +242,30 @@ final attachmentRepositoryProvider = Provider<AttachmentRepository>(
   ),
 );
 
+/// The system's dialog for picking a photo or PDF to attach. Tests
+/// override it with a fake.
+final attachmentFilePickerProvider = Provider<AttachmentFilePicker>(
+  (ref) => const FilePickerAttachmentPicker(),
+);
+
+/// [attachmentFilePickerProvider] whose dialog does not lock the app on
+/// return (ADR-036).
+final guardedAttachmentPickerProvider = Provider<AttachmentFilePicker>(
+  (ref) => GuardedAttachmentFilePicker(
+    ref.watch(attachmentFilePickerProvider),
+    ref.read(appLockProvider.notifier).whileOwnDialog,
+  ),
+);
+
+/// [dataFileDialogsProvider] whose dialogs do not lock the app on return
+/// (ADR-036): saving a copy of an attachment.
+final guardedFileDialogsProvider = Provider<DataFileDialogs>(
+  (ref) => GuardedDataFileDialogs(
+    ref.watch(dataFileDialogsProvider),
+    ref.read(appLockProvider.notifier).whileOwnDialog,
+  ),
+);
+
 /// Exchange rates (M4.4, ADR-040).
 final exchangeRateRepositoryProvider = Provider<ExchangeRateRepository>(
   (ref) => ExchangeRateRepository(
@@ -302,10 +327,7 @@ final dataTransferServiceProvider = Provider<DataTransferService>(
   (ref) => DataTransferService(
     backups: ref.watch(backupServiceProvider),
     // Coming back from a file dialog does not lock the app (ADR-036).
-    dialogs: GuardedDataFileDialogs(
-      ref.watch(dataFileDialogsProvider),
-      ref.read(appLockProvider.notifier).whileOwnDialog,
-    ),
+    dialogs: ref.watch(guardedFileDialogsProvider),
     clock: ref.watch(clockProvider),
   ),
 );

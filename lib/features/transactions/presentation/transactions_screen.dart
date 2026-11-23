@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
+import '../../attachments/presentation/attachments_section.dart';
 import '../../reconciliation/presentation/reconciled_change.dart';
 import '../../shared/presentation/live_view_models.dart';
 import '../../shared/presentation/providers.dart';
@@ -198,6 +199,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       );
     }
     final items = shown.items;
+    final files = ref.watch(attachmentCountsProvider).value ?? const {};
 
     return Scaffold(
       appBar: AppBar(title: const Text('Transactions')),
@@ -206,6 +208,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           final wide = box.maxWidth >= 900;
           final list = _List(
             items: items,
+            files: files,
             hasMore: shown.hasMore,
             today: today,
             table: wide,
@@ -311,6 +314,7 @@ class _List extends StatelessWidget {
   const _List({
     required this.items,
     required this.hasMore,
+    required this.files,
     required this.today,
     required this.table,
     required this.controller,
@@ -323,6 +327,9 @@ class _List extends StatelessWidget {
 
   final List<TransactionListItem> items;
   final bool hasMore;
+
+  /// Files per transaction id (the paperclip mark).
+  final Map<String, int> files;
   final CalendarDate today;
 
   /// Dense columns (wide windows) instead of two-line rows.
@@ -401,11 +408,13 @@ class _List extends StatelessWidget {
             table
                 ? _TableRow(
                     item: item,
+                    hasFiles: files.containsKey(item.id),
                     selected: item.id == selectedId,
                     onTap: () => onTap(item),
                   )
                 : TransactionRow(
                     item: item,
+                    hasFiles: files.containsKey(item.id),
                     selected: item.id == selectedId,
                     onTap: () => onTap(item),
                   ),
@@ -458,11 +467,13 @@ class _TableRow extends StatelessWidget {
     required this.item,
     required this.selected,
     required this.onTap,
+    this.hasFiles = false,
   });
 
   final TransactionListItem item;
   final bool selected;
   final VoidCallback onTap;
+  final bool hasFiles;
 
   @override
   Widget build(BuildContext context) {
@@ -502,7 +513,23 @@ class _TableRow extends StatelessWidget {
                     size: 32,
                   ),
                   const SizedBox(width: Space.md),
-                  Expanded(flex: 4, child: cell(item.title, t.bodyLarge)),
+                  Expanded(
+                    flex: 4,
+                    child: Row(
+                      children: [
+                        Flexible(child: cell(item.title, t.bodyLarge)),
+                        if (hasFiles) ...[
+                          const SizedBox(width: Space.xs),
+                          Icon(
+                            Symbols.attach_file_rounded,
+                            size: 16,
+                            color: c.textSecondary,
+                            semanticLabel: 'Has files',
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                   Expanded(flex: 3, child: cell(item.category, secondary)),
                   Expanded(flex: 3, child: cell(item.account, secondary)),
                   SizedBox(
@@ -700,7 +727,10 @@ class TransactionDetails extends ConsumerWidget {
         row('Account', item.account),
         row('Type', type),
         if (item.note != null) row('Note', item.note!),
-        const SizedBox(height: Space.lg),
+        const Divider(),
+        const SizedBox(height: Space.xs),
+        AttachmentsSection(transactionId: item.id),
+        const SizedBox(height: Space.md),
         Row(
           children: [
             if (item.editable) ...[

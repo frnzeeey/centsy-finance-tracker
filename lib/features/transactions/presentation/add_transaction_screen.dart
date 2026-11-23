@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
+import '../../attachments/data/attachment_file_picker.dart';
+import '../../attachments/presentation/attachments_section.dart';
 import '../../budgets/presentation/budget_alerts.dart';
 import '../../exchange_rates/application/currency_exchange_service.dart';
 import '../../exchange_rates/data/exchange_rate_repository.dart';
@@ -182,6 +184,10 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
   final _payee = TextEditingController();
   final _errors = <String, String>{};
   var _saving = false;
+
+  /// Files picked for a new transaction, attached once it is saved
+  /// (M4.6b). An edited transaction's files are saved at once instead.
+  final _files = <PickedAttachment>[];
 
   bool get _isEdit => widget.existing != null;
   bool get _isRefund => _kind == TxKind.refund;
@@ -585,6 +591,7 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
         return;
       }
       final id = await ledger.record(profile, _draft());
+      final failed = await _attachFiles(profile, id);
       final alert = watchBudget
           ? await _budgetAlert(profile, budgetBefore)
           : null;
@@ -599,8 +606,8 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
       };
       showToast(
         context,
-        alert == null ? saved : '$saved. ${alert.$1}',
-        tone: alert?.$2 ?? ToastTone.success,
+        _withFiles(alert == null ? saved : '$saved. ${alert.$1}', failed),
+        tone: failed > 0 ? ToastTone.problem : alert?.$2 ?? ToastTone.success,
         actionLabel: 'Undo',
         onAction: () => unawaited(ledger.delete(profile, id)),
       );
@@ -616,6 +623,38 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
         tone: ToastTone.problem,
       );
     }
+  }
+
+  /// Adds a photo or PDF to [_files] (checked as it is picked).
+  Future<void> _pickFile() async {
+    final picked = await pickAttachment(context, ref);
+    if (picked == null || !mounted) return;
+    setState(() => _files.add(picked));
+  }
+
+  /// Attaches [_files] to the just-saved transaction [id]. Returns how many
+  /// could not be: the transaction stays saved either way, and the toast
+  /// says so.
+  Future<int> _attachFiles(String profile, String id) async {
+    var failed = 0;
+    final repo = ref.read(attachmentRepositoryProvider);
+    for (final f in _files) {
+      try {
+        await repo.add(profile, id, fileName: f.name, bytes: f.bytes);
+      } on Exception {
+        failed++;
+      }
+    }
+    return failed;
+  }
+
+  /// [message], plus a note when [failed] files were not attached.
+  static String _withFiles(String message, int failed) {
+    if (failed == 0) return message;
+    final note = failed == 1
+        ? "1 file couldn't be attached"
+        : "$failed files couldn't be attached";
+    return message.endsWith('.') ? '$message $note.' : '$message. $note.';
   }
 
   /// A new currency exchange: what left [_accountId] and what arrived in
@@ -641,14 +680,18 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
           rememberRate: _keepRate,
           today: ref.read(todayProvider),
         );
+    final failed = await _attachFiles(profile, result.transactionId);
     if (!mounted) return;
     final rate = CurrencyExchangeService.rateOf(draft);
     showToast(
       context,
-      result.rateId != null && rate != null
-          ? 'Exchange saved. Rate kept: ${rateLabel(rate)}'
-          : 'Exchange saved',
-      tone: ToastTone.success,
+      _withFiles(
+        result.rateId != null && rate != null
+            ? 'Exchange saved. Rate kept: ${rateLabel(rate)}'
+            : 'Exchange saved',
+        failed,
+      ),
+      tone: failed > 0 ? ToastTone.problem : ToastTone.success,
       actionLabel: 'Undo',
       onAction: () => unawaited(() async {
         await ledger.delete(profile, result.transactionId);
@@ -967,6 +1010,16 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                       maxLines: 2,
                       minLines: 1,
                     ),
+                    const SizedBox(height: Space.sm),
+                    if (widget.existing case final existing?)
+                      AttachmentsSection(transactionId: existing.id)
+                    else
+                      PendingAttachments(
+                        files: _files,
+                        busy: _saving,
+                        onAttach: _pickFile,
+                        onRemove: (i) => setState(() => _files.removeAt(i)),
+                      ),
                   ],
                 ),
               ),

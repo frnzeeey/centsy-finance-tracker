@@ -66,10 +66,14 @@ class TransactionRow extends StatelessWidget {
     this.selected = false,
     this.trailingCaption,
     this.showAccount = true,
+    this.hasFiles = false,
     super.key,
   });
 
   final TransactionListItem item;
+
+  /// Files are attached (a paperclip after the title).
+  final bool hasFiles;
 
   /// False inside an account's own register, where it is implied.
   final bool showAccount;
@@ -87,6 +91,7 @@ class TransactionRow extends StatelessWidget {
     amount: item.amount,
     kind: tileKind(item.kind),
     selected: selected,
+    hasFiles: hasFiles,
     onTap: onTap,
     trailingCaption: trailingCaption,
   );

@@ -1,4 +1,5 @@
 import 'package:centsy_engine/centsy_engine.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
@@ -22,9 +23,13 @@ class TransactionTile extends StatelessWidget {
     required this.kind,
     this.trailingCaption,
     this.selected = false,
+    this.hasFiles = false,
     this.onTap,
     super.key,
   });
+
+  /// Shows a paperclip after the title: files are attached (M4.6b).
+  final bool hasFiles;
 
   final IconData icon;
   final String title;
@@ -78,11 +83,26 @@ class TransactionTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        title,
-                        style: theme.textTheme.bodyLarge,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              title,
+                              style: theme.textTheme.bodyLarge,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (hasFiles) ...[
+                            const SizedBox(width: Space.xs),
+                            Icon(
+                              Symbols.attach_file_rounded,
+                              size: 16,
+                              color: c.textSecondary,
+                              semanticLabel: 'Has files',
+                            ),
+                          ],
+                        ],
                       ),
                       Text(
                         subtitle,

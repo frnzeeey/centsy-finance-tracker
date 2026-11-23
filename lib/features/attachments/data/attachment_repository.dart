@@ -90,6 +90,19 @@ class AttachmentRepository {
   /// Longest name kept, in UTF-16 units (the schema allows 255).
   static const maxNameLength = 120;
 
+  /// Why [bytes] cannot be kept ([AttachmentViolation.empty],
+  /// [AttachmentViolation.tooLarge] or [AttachmentViolation.unsupportedType]),
+  /// or null when they can. The same rules [add] applies, for checking a
+  /// file before its transaction is saved.
+  static AttachmentViolation? checkFile(Uint8List bytes) {
+    if (bytes.isEmpty) return AttachmentViolation.empty;
+    if (bytes.length > maxBytes) return AttachmentViolation.tooLarge;
+    if (AttachmentType.sniff(bytes) == null) {
+      return AttachmentViolation.unsupportedType;
+    }
+    return null;
+  }
+
   SimpleSelectStatement<$AttachmentTableTable, AttachmentRow> _live(
     String profileId,
   ) =>
@@ -142,16 +155,9 @@ class AttachmentRepository {
     required String fileName,
     required Uint8List bytes,
   }) async {
-    if (bytes.isEmpty) {
-      throw const AttachmentException(AttachmentViolation.empty);
-    }
-    if (bytes.length > maxBytes) {
-      throw const AttachmentException(AttachmentViolation.tooLarge);
-    }
-    final type = AttachmentType.sniff(bytes);
-    if (type == null) {
-      throw const AttachmentException(AttachmentViolation.unsupportedType);
-    }
+    final problem = checkFile(bytes);
+    if (problem != null) throw AttachmentException(problem);
+    final type = AttachmentType.sniff(bytes)!;
     final name = cleanAttachmentName(fileName);
     if (name == null) {
       throw const AttachmentException(AttachmentViolation.invalidName);

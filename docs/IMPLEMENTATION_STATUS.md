@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-23
-**Current phase:** Phase 4. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) in progress:** the data layer is done (M4.6a, schema v9); the screen is next.
+**Current phase:** Phase 4 complete; Phase 5 not started. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -951,7 +951,7 @@ Verified 2026-11-23. ADR-041 (On screen).
   - Categories compare with last year only (the summary carries the period before).
 
 ### M4.6a — Attachments: schema v9, data layer ✅
-Verified 2026-11-23. ADR-042. On screen in M4.6b (next).
+Verified 2026-11-23. ADR-042. On screen in M4.6b.
 - **Schema v9** (additive; the usual pre-migration backup):
   - `attachments`: name, type, size, SHA-256, `remote_key` and `upload_state` for Phase 5.
   - `attachment_contents`: the bytes as a BLOB.
@@ -977,13 +977,32 @@ Verified 2026-11-23. ADR-042. On screen in M4.6b (next).
   - A passphrase backup with an attachment: the body is unreadable inside, and it comes back intact after a restore.
   - The schema trigger count (36), and the "newer than the app" backup test now uses latest + 1.
 - Gate: engine 363 + app 979 tests (2 skipped, as before); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 54 ms, year report 87 ms. All checks passed.
-- **Not done (M4.6b):**
+- **Left for M4.6b (done there):**
   - the screen: attaching from the transaction editor and details (photo or file picker; camera if the picker offers it), viewing photos, opening or saving PDFs, rename, remove with a confirmation, and a mark on rows that have files;
   - calling `purgeDeleted` at start-up (there is nothing to purge until files can be added).
 - **Not planned:** shrinking large photos (they are refused above 10 MiB instead); attachments in the CSV export.
 
+### M4.6b — Attachments on screen ✅
+Verified 2026-11-23. ADR-042 (addendum "On screen"). **M4.6 is complete.**
+- **Details** (pane and phone sheet): a **Files** section lists each file (photo or PDF, size). Tap opens it; the menu renames, saves a copy or removes (asks first). **Attach a photo or PDF** opens the system file dialog; it turns into "Up to 10 files" when full.
+- **Editor:** a new transaction (expense, income, transfer, exchange, refund) keeps picked files in memory and attaches them right after it is saved. A file that fails doesn't undo the save: the toast says how many couldn't be attached. An edited transaction shows the same Files section, saved at once.
+- **Viewer** (full screen): photos zoomable; PDFs, and photos this device can't decode (HEIC without a system decoder), show what they are and **Save a copy**. A damaged file shows why, with a retry.
+- **Picking:** `AttachmentFilePicker` (`file_picker`; Android system picker, Windows open dialog), wrapped so returning from it doesn't lock the app. Bytes are read into memory only, and refused above 10 MiB before being read in full. Each file is checked when picked with `AttachmentRepository.checkFile`, the rules `add` uses. A name that cleans to nothing becomes "Attachment.<ext>".
+- **Saving a copy:** the system save dialog (`guardedFileDialogsProvider`, now also used by backups), with the right extension added when the name lacks one.
+- **Lists:** Transactions rows (phone and wide table) show a paperclip ("Has files") from `watchCounts`; `TransactionTile` and `TransactionRow` gained `hasFiles`.
+- **Start-up:** `purgeDeleted` runs once per start in the background (RecurringRunner); failures are logged and retried next start.
+- **Tests:** `attachments_screen_test.dart` (23): labels and copy names; `checkFile`; attach, cancel, every refusal, the 10-file limit; rename (and blank refused); remove (Cancel keeps it); save a copy (and cancelled); the viewer for a PDF, a photo, rename, remove and damaged bytes; a new expense attaching only after saving; the editor of a saved transaction; the start-up purge.
+- Gate: engine 363 + app 1002 tests (2 skipped, as before); engine coverage 99.5%, app coverage 94.8%; benchmarks alone: dashboard 55 ms, year report 83 ms. All checks passed.
+- Goldens: 4 regenerated, showing only the new attach button (Add, three images) and the Files section in the desktop details pane.
+- **Not done:**
+  - Taking a photo with the camera from inside Centsy. The Android picker offers recent photos, but there is no capture button. It needs `image_picker` and the camera permission; ask before adding.
+  - PDFs are not shown in the app (Save a copy, then open elsewhere). There is no "open in another app" without saving first.
+  - The toast for a file that fails to attach after a save is not covered by a widget test (no failure can be arranged through the screen; `add`'s refusals are covered in the repository tests).
+  - Account registers and the dashboard's recent list don't show the paperclip (only Transactions does).
+  - Not tried on a device: the Android picker with HEIC and PDFs, and the Windows dialogs.
+
 ## In progress
-- M4.6 (local attachments): M4.6a (data) is done; M4.6b (on screen) is next.
+- Nothing. **Phase 4 (M4.1–M4.6) is complete.** Next in MASTER_ROADMAP is Phase 5 (optional accounts and cloud, starting with M5.1 auth), which needs product decisions first (the backend project, sign-in providers, and the privacy wording for going online).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

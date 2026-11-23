@@ -99,7 +99,19 @@ class _RecurringRunnerState extends ConsumerState<RecurringRunner> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_openLaunchReminder());
       unawaited(_run());
+      unawaited(_purgeAttachments());
     });
+  }
+
+  /// Once per start: removes for good the files of transactions deleted
+  /// more than 30 days ago (M4.6, ADR-042). Like the rest of this runner it
+  /// never blocks or breaks the app: a failure is retried next start.
+  Future<void> _purgeAttachments() async {
+    try {
+      await ref.read(attachmentRepositoryProvider).purgeDeleted();
+    } on Object catch (e, s) {
+      debugPrint('Attachment clean-up failed: $e\n$s');
+    }
   }
 
   @override

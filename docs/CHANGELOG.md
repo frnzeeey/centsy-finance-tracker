@@ -5,7 +5,16 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
-- 2026-11-23 M4.6a: **Attachments, as data** (no screen yet; that is M4.6b).
+- 2026-11-23 M4.6b: **Attachments on screen.** Local attachments (M4.6) are complete.
+  - **Files** in a transaction's details (the pane on wide windows, the sheet on phones): attach a photo or PDF through the system file dialog, then open, rename, save a copy of, or remove each file. Removing asks first.
+  - **In the editor:** a new transaction keeps the picked files and attaches them once it is saved. If a file can't be attached, the toast says so and the transaction stays saved. Editing a transaction shows its files, and changes to them are saved at once.
+  - **Viewer:** photos open full screen and can be zoomed. PDFs (and photos this device can't decode, such as HEIC on some Windows PCs) offer **Save a copy**, which uses the system save dialog. Centsy never writes a readable copy anywhere you didn't choose. A damaged file says so and nothing else is affected.
+  - Rows in Transactions show a paperclip when the transaction has files.
+  - Files of transactions deleted more than 30 days ago are removed at start-up, in the background.
+  - Refusals explain why: not a photo or PDF, over 10 MB, empty, or 10 files already.
+  - `attachments_screen_test.dart` (23). 4 goldens regenerated for the new attach button and Files section; nothing else moved.
+  - Gate: engine 363 + app 1002 tests (2 skipped, as before); engine coverage 99.5%, app coverage 94.8%; benchmarks: dashboard 55 ms, year report 83 ms. All checks passed.
+  - **Not done:** taking a photo with the camera inside Centsy (needs `image_picker` and the camera permission), showing PDFs in the app, and the paperclip outside Transactions.- 2026-11-23 M4.6a: **Attachments, as data** (no screen yet; that is M4.6b).
   - Schema v9 adds `attachments` (what a file is) and `attachment_contents` (its bytes), both inside the encrypted database. The migration only adds tables; nothing existing changes, and the usual pre-migration backup is made.
   - `AttachmentRepository`: add a photo or PDF to a transaction, list a transaction's files, count them per transaction, read a file (checked against its SHA-256), rename, remove (the bytes go at once), and purge the files of transactions deleted more than 30 days ago.
   - A file's type is read from its bytes, never its name. Only photos (JPEG, PNG, WebP, GIF, HEIC) and PDFs are accepted, up to 10 MiB each and 10 per transaction.
