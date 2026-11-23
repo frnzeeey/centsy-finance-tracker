@@ -819,8 +819,28 @@ Verified 2026-11-22. **M4.2 complete.**
   - Seed `test/support/sample_cards.dart`: Metrobank Visa, ₱8,800 statement, ₱5,800 left, due Nov 25.
 - Gate: engine 328 + app 823 tests (2 skipped, as before); engine coverage 99.6%, app coverage 95.0%. All checks passed. The dashboard benchmark (PRD §7, 150 ms) failed twice inside the parallel run (164 ms, 159 ms; 91–95 ms alone), so timed tests are now tagged `benchmark` and the gate runs them alone afterwards, with the same limit (49 ms there). See TESTING_STRATEGY §8.
 
+### M4.3a — Reconciliation: schema v7, engine, data layer ✅
+Verified 2026-11-23. On screen in M4.3b.
+- **Engine:** `ReconciliationStatus` and `ReconciliationProgress` (cleared balance = reconciled + cleared on or before the statement; difference; balanced; the ledger balance on the statement date), ADR-039.
+- **Schema v7** (additive, backed up first):
+  - a `reconciliations` table (account, statement date and balance, status, completed time), at most one in progress per account;
+  - `ledger_entries.reconciliation_id`, set exactly when a posting is `reconciled`;
+  - five triggers: a reconciled posting names a live, completed reconciliation of its account dated on or after it, and that reconciliation cannot reopen, move or go away until its postings are cleared again.
+- **Data:**
+  - `LedgerRepository`: `setCleared`, `markReconciled`, `unmarkReconciled`, `clearTransactionOn`, `reconciliationsOf`. Each bumps the transactions' version for sync. `replace` now refuses reconciled postings too, and keeps a posting `cleared` when the same account keeps the same amount (the old tech-debt item "edits reset to uncleared").
+  - `ReconciliationRepository`: rows, the items to tick off (not reconciled, live, on or before the statement, display amounts) and the progress sums in one read.
+  - `ReconciliationService`: `start`, `updateStatement`, `items`, `progress`, `setCleared`, `complete` (refused with a difference unless `adjust`: an adjustment on the statement date, reconciled with the rest), `cancel` (keeps the ticks), `undo`, and `editReconciled` / `deleteReconciled` for the confirmed unlock. Statements cannot be in the future or before the last completed one.
+  - Deleting an unused account removes its reconciliations. Providers: `reconciliationRepositoryProvider`, `reconciliationServiceProvider`.
+- **Tests:**
+  - Engine `reconciliation_calculations_test.dart` (5).
+  - App `reconciliation_service_test.dart` (19): starting rules, items and progress, completing balanced, a difference refused and then adjusted, a credit card's signs, cleared entries after the statement, the next statement starting from the reconciled balance, ticking only the account's postings, cancel, undo (latest reopens; older or with one open is removed), unlocking edits and deletes (same amount stays cleared, a changed one does not, restore comes back cleared), ordinary edits keeping cleared flags, account deletion. Two mutations checked (edits dropping cleared flags; reconciling past the statement date): both caught.
+  - Schema `reconciliations (v7)` group (6), the clear statuses check now with a reconciliation, the trigger count (32), migration v6 → v7 (cleared flags kept).
+  - The ledger's lock test now reconciles through the service and checks the repository refuses too.
+- **Docs:** the schema workflow in DATABASE_SCHEMA now gives `schema generate` its `--data-classes --companions` flags. Without them, the older generated test schemas are rewritten.
+- Gate: engine 333 + app 855 tests (2 skipped, as before); engine coverage 99.6%, app coverage 95.0%; dashboard benchmark 50 ms alone. All checks passed.
+
 ## In progress
-- Nothing. Next up: M4.3 (reconciliation).
+- Nothing. Next up: M4.3b (reconciliation on screen: Reconcile on the account page, ticking entries, the difference, finishing with an adjustment, and confirming before changing a reconciled transaction).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
@@ -871,7 +891,6 @@ Verified 2026-11-22. **M4.2 complete.**
 - Reminders are verified on Windows through the real plugin (`integration_test/reminders_test.dart`), not yet on Android, and a delivered toast was not observed on either.
 
 ## Architectural concerns / technical debt
-- Editing a transaction resets its postings to `uncleared`. Preserving cleared flags across edits belongs with reconciliation (M4.3). Reconciled transactions are locked meanwhile.
 - **Accounts can still be soft-deleted while they have live postings** at the SQL level (no trigger). The account API (M3.1a) now deletes only accounts no posting refers to (live or restorable) and offers archive otherwise, so the app cannot cause this; the SQL level still allows it, and the integrity checker flags violations (`postingToDeletedAccount`).
 - **Cross-profile postings are blocked by the engine and detected by the checker, but not by a trigger.** Acceptable with one local profile; revisit before household sharing.
 - Category merge (reassign postings, then delete) is not built. Used categories can only be archived. Planned with the category UI.

@@ -10,6 +10,7 @@ export 'src/calc/currency_totals.dart';
 export 'src/calc/debt_calculations.dart';
 export 'src/calc/goal_calculations.dart';
 export 'src/calc/ledger_calculations.dart';
+export 'src/calc/reconciliation_calculations.dart';
 export 'src/calc/recurring_calculations.dart';
 export 'src/calc/reminder_calculations.dart';
 export 'src/calc/report_calculations.dart';

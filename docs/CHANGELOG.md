@@ -5,6 +5,13 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-23 M4.3a: reconciliation, as services. The screens follow in M4.3b.
+  - **Check an account against a statement:** enter the statement's date and closing balance (for a card, what it says you owe). Then tick off the transactions it shows. Centsy shows the difference left.
+  - **Finishing** marks the ticked transactions as reconciled. Finishing is allowed only when the figures match, or when you approve an adjustment for the difference, dated on the statement. Nothing is changed silently.
+  - **Stopping halfway** keeps your ticks for next time.
+  - **A reconciled transaction is protected.** To change or delete it you confirm first, and its reconciliation is reopened so you can finish it again.
+  - **Editing a cleared transaction keeps it cleared** when its account and amount stay the same. Before, every edit cleared the tick.
+  - **Schema v7** adds the reconciliations table and a link from each reconciled entry to its reconciliation. Like earlier versions it only adds, is backed up first, and is tested to keep every earlier row (ADR-039).
 - 2026-11-22 M4.2b: **Credit cards on screen.**
   - **A card's page** shows available credit against the limit, and whether you are over it. It also shows the last statement's balance and what is left to pay of it, and when payment is due ("Payment due Nov 25 (in 4 days)", "Paid in full", or overdue in red), with the next statement date.
   - **Pay** opens a transfer to the card with what is due already filled in. Pay on a loan works too.

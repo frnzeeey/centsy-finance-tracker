@@ -97,6 +97,7 @@ extension on CentsyDatabase {
     int amount = 100,
     String currency = 'PHP',
     String? clearStatus,
+    int? reconciliation,
   }) => put('ledger_entries', {
     'id': uid(n),
     'transaction_id': uid(txn),
@@ -106,8 +107,26 @@ extension on CentsyDatabase {
     'amount_minor': amount,
     'currency_code': currency,
     'clear_status': ?clearStatus,
+    'reconciliation_id': reconciliation == null ? null : uid(reconciliation),
     'occurred_on': '2026-11-21',
     'is_live': 1,
+  });
+
+  Future<void> reconciliation(
+    int n, {
+    required int account,
+    String status = 'in_progress',
+    String statementOn = '2026-11-30',
+  }) => put('reconciliations', {
+    'id': uid(n),
+    'profile_id': profileId,
+    'account_id': uid(account),
+    'statement_on': statementOn,
+    'statement_balance_minor': 0,
+    'status': status,
+    'completed_at': status == 'completed' ? t0 : null,
+    'created_at': t0,
+    'updated_at': t0,
   });
 
   Future<int> count(String table) async => (await customSelect(
@@ -178,7 +197,7 @@ void main() {
         }
         expect(
           actual.keys.where((k) => k.startsWith('trigger:')),
-          hasLength(27),
+          hasLength(32),
         );
       },
     );
@@ -256,8 +275,16 @@ void main() {
       await db.category(2);
       await db.txn(3);
       var n = 10;
+      await db.reconciliation(4, account: 1, status: 'completed');
       for (final s in ClearStatus.values) {
-        await db.entry(n++, txn: 3, line: n, account: 1, clearStatus: s.code);
+        await db.entry(
+          n++,
+          txn: 3,
+          line: n,
+          account: 1,
+          clearStatus: s.code,
+          reconciliation: s == ClearStatus.reconciled ? 4 : null,
+        );
       }
       await expectLater(
         db.entry(n++, txn: 3, line: n, account: 1, clearStatus: 'void'),
@@ -1088,6 +1115,177 @@ void main() {
       await db.account(5, kind: 'receivable', extra: {'deleted_at': t0});
       await expectLater(debt(12, account: 5), rejects('receivable'));
       await expectLater(debt(13, account: 99), rejects());
+    });
+  });
+
+  group('reconciliations (v7)', () {
+    setUp(() async {
+      await db.account(1); // cash
+      await db.account(2, kind: 'credit_card', cls: 'liability');
+      await db.category(3);
+      await db.txn(4);
+      await db.entry(5, txn: 4, account: 1, amount: -100);
+      await db.entry(6, txn: 4, line: 1, category: 3);
+    });
+
+    Future<void> reconcile(int entry, int? reconciliation) =>
+        db.customStatement(
+          'UPDATE ledger_entries SET clear_status = ?, reconciliation_id = ? '
+          'WHERE id = ?',
+          [
+            reconciliation == null ? 'cleared' : 'reconciled',
+            reconciliation == null ? null : uid(reconciliation),
+            uid(entry),
+          ],
+        );
+
+    test('statement date, status and completed_at', () async {
+      await expectLater(
+        db.reconciliation(10, account: 1, statementOn: '2026-02-30'),
+        rejects(),
+      );
+      await expectLater(
+        db.reconciliation(10, account: 1, status: 'done'),
+        rejects(),
+      );
+      await expectLater(
+        db.put('reconciliations', {
+          'id': uid(10),
+          'profile_id': profileId,
+          'account_id': uid(1),
+          'statement_on': '2026-11-30',
+          'statement_balance_minor': -500,
+          'status': 'in_progress',
+          'completed_at': t0,
+          'created_at': t0,
+          'updated_at': t0,
+        }),
+        rejects(),
+        reason: 'completed_at only when completed',
+      );
+      for (final (n, s) in [
+        for (final s in ReconciliationStatus.values) (s.index + 10, s),
+      ]) {
+        await db.reconciliation(n, account: 1, status: s.code);
+      }
+      final rows = await db.select(db.reconciliationTable).get();
+      expect(rows.map((r) => r.status), ReconciliationStatus.values);
+    });
+
+    test('one in progress per account; any number completed', () async {
+      await db.reconciliation(10, account: 1);
+      await expectLater(db.reconciliation(11, account: 1), rejects('UNIQUE'));
+      await db.reconciliation(12, account: 2);
+      await db.reconciliation(13, account: 1, status: 'completed');
+      await db.reconciliation(14, account: 1, status: 'completed');
+      await db.customStatement(
+        'UPDATE reconciliations SET deleted_at = ? WHERE id = ?',
+        [t0, uid(10)],
+      );
+      await db.reconciliation(15, account: 1);
+    });
+
+    test('on a live account of the profile, and stays on it', () async {
+      await expectLater(db.reconciliation(10, account: 99), rejects());
+      await db.customStatement(
+        'UPDATE accounts SET deleted_at = ? WHERE id = ?',
+        [t0, uid(2)],
+      );
+      await expectLater(
+        db.reconciliation(10, account: 2),
+        rejects('live account'),
+      );
+      await db.reconciliation(11, account: 1);
+      await expectLater(
+        db.customStatement(
+          'UPDATE reconciliations SET account_id = ? WHERE id = ?',
+          [uid(2), uid(11)],
+        ),
+        rejects('cannot change'),
+      );
+    });
+
+    test('reconciled exactly when it has a reconciliation', () async {
+      await db.reconciliation(10, account: 1, status: 'completed');
+      await expectLater(
+        db.customStatement(
+          "UPDATE ledger_entries SET clear_status = 'reconciled' WHERE id = ?",
+          [uid(5)],
+        ),
+        rejects(),
+      );
+      await expectLater(
+        db.customStatement(
+          'UPDATE ledger_entries SET reconciliation_id = ? WHERE id = ?',
+          [uid(10), uid(5)],
+        ),
+        rejects(),
+        reason: 'still cleared/uncleared',
+      );
+      await reconcile(5, 10);
+      await reconcile(5, null);
+    });
+
+    test('a reconciled entry needs a completed, live reconciliation of its '
+        'account dated on or after it', () async {
+      await db.reconciliation(10, account: 1);
+      await db.reconciliation(11, account: 2, status: 'completed');
+      await db.reconciliation(
+        12,
+        account: 1,
+        status: 'completed',
+        statementOn: '2026-11-20',
+      );
+      await db.reconciliation(13, account: 1, status: 'completed');
+      for (final r in [10, 11, 12]) {
+        await expectLater(
+          reconcile(5, r),
+          rejects('completed reconciliation'),
+          reason: '$r',
+        );
+      }
+      await reconcile(5, 13);
+      await expectLater(
+        db.entry(
+          7,
+          txn: 4,
+          line: 2,
+          account: 1,
+          clearStatus: 'reconciled',
+          reconciliation: 12,
+        ),
+        rejects('completed reconciliation'),
+      );
+    });
+
+    test('its entries go back to cleared before it reopens, is removed or '
+        'moves', () async {
+      await db.reconciliation(10, account: 1, status: 'completed');
+      await reconcile(5, 10);
+      for (final change in [
+        "status = 'in_progress', completed_at = NULL",
+        'deleted_at = $t0',
+        "statement_on = '2026-12-31'",
+      ]) {
+        await expectLater(
+          db.customStatement(
+            'UPDATE reconciliations SET $change WHERE id = ?',
+            [uid(10)],
+          ),
+          rejects('reconciled entries'),
+          reason: change,
+        );
+      }
+      await db.customStatement(
+        'UPDATE reconciliations SET statement_balance_minor = 1 WHERE id = ?',
+        [uid(10)],
+      );
+      await reconcile(5, null);
+      await db.customStatement(
+        "UPDATE reconciliations SET status = 'in_progress', "
+        'completed_at = NULL WHERE id = ?',
+        [uid(10)],
+      );
     });
   });
 }

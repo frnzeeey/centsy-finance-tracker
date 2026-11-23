@@ -150,8 +150,8 @@ class AccountRepository {
 
   /// Soft-deletes an account nothing refers to. Accounts with any postings
   /// (including deleted transactions that could be restored) must be
-  /// archived instead ([AccountViolation.inUse]). A debt on the account
-  /// goes with it.
+  /// archived instead ([AccountViolation.inUse]). A debt on the account,
+  /// and any reconciliation of it, go with it.
   Future<void> delete(String profileId, String id) => _db.transaction(() async {
     final row = await _require(profileId, id);
     if (await isUsed(id)) {
@@ -159,16 +159,23 @@ class AccountRepository {
     }
     final now = _clock.nowMillis();
     await _write(row, AccountTableCompanion(deletedAt: Value(now)));
-    await _db.customUpdate(
-      'UPDATE debts SET deleted_at = ?, updated_at = max(updated_at, ?), '
-      'version = version + 1 WHERE account_id = ? AND deleted_at IS NULL',
-      variables: [
-        Variable.withInt(now),
-        Variable.withInt(now),
-        Variable.withString(id),
-      ],
-      updates: {_db.debtTable},
-    );
+    for (final TableInfo<Table, Object?> table in [
+      _db.debtTable,
+      _db.reconciliationTable,
+    ]) {
+      await _db.customUpdate(
+        'UPDATE ${table.actualTableName} SET deleted_at = ?, '
+        'updated_at = max(updated_at, ?), version = version + 1 '
+        'WHERE account_id = ? AND deleted_at IS NULL',
+        variables: [
+          Variable.withInt(now),
+          Variable.withInt(now),
+          Variable.withString(id),
+        ],
+        updates: {table},
+        updateKind: UpdateKind.update,
+      );
+    }
   });
 
   /// Whether any posting, live or deleted, refers to account [id].

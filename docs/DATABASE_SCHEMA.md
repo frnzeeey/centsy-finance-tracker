@@ -73,14 +73,14 @@ Entries have **no sync columns** (no `created_at`, `deleted_at` or `version`). T
 | `amount_minor`, `currency_code` | signed, debit-positive |
 | `memo NULL` | per-split note |
 | `clear_status` | `uncleared, cleared, reconciled` |
-| `reconciliation_id NULL` | FK reconciliations (_later_) |
+| `reconciliation_id NULL` | FK reconciliations (v7). Set exactly when `reconciled` (column CHECK; last column, added with `ALTER TABLE`). Partial index `ledger_entries_reconciliation` |
 `CHECK ((account_id IS NULL) <> (category_id IS NULL))`
 v1 indexes: `(account_id)`, `(category_id)`, and `UNIQUE (transaction_id, line_no)` (also serves transaction lookups). v1 CHECKs: exactly one target, `amount_minor <> 0`, category postings must stay `uncleared`, memo ≤ 500. Trigger: account postings must use the account's currency.
 **Invariant L1 (Σ = 0 per currency per transaction)** cannot be expressed as a SQLite constraint. It is enforced by the single write path in the engine repository and verified by `LedgerIntegrityService`. Entries sync **as part of their transaction aggregate**, never independently.
 
 > The master spec's `transaction_splits` table is intentionally replaced by multi-line category postings (ADR-005). `debt_payments` is replaced by ledger transactions against the debt's backing account (ADR-007).
 
-### Triggers and partial indexes (v1, `schema_triggers.drift`; 11 triggers, plus 5 budget triggers in v2, 5 goal triggers in v3, 4 recurring triggers in v4 and 2 debt triggers in v5)
+### Triggers and partial indexes (v1, `schema_triggers.drift`; 11 triggers, plus 5 budget triggers in v2, 5 goal triggers in v3, 4 recurring triggers in v4, 2 debt triggers in v5 and 5 reconciliation triggers in v7)
 | Trigger | Rule |
 |---|---|
 | `accounts_currency_class_immutable` | Account currency and class cannot change once it has entries |
@@ -139,8 +139,17 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
 | `recurring_templates_refs_insert` / `_update` | Accounts are live accounts of the template's profile in its currency; the category a live, non-system category of the profile whose kind equals the type. The update trigger fires only when a reference column is written, so a template whose account was deleted can still be paused or deleted |
 | `transactions_recurring_insert` / `_update` | Template id and occurrence key both set or both null; the key is `template_id:` plus a real date; the template belongs to the transaction's profile |
 
-### reconciliations [S]
-`id`, `account_id`, `statement_on`, `statement_balance_minor`, `status` (`in_progress, completed`), `completed_at`.
+### reconciliations [S] (implemented in schema v7, M4.3a, ADR-039)
+- `reconciliations`: `id`, `profile_id`, `account_id`, `statement_on` (valid date), `statement_balance_minor` (what the statement says, in the account's currency and display terms: owed for a liability; may be negative), `status` (`in_progress, completed`), `completed_at NULL` (set exactly when completed). Index `reconciliations_account`; partial UNIQUE `reconciliations_one_open (account_id) WHERE status = 'in_progress' AND deleted_at IS NULL`.
+- Completing one sets `ledger_entries.clear_status = 'reconciled'` and `reconciliation_id` on the account's cleared postings dated on or before `statement_on`. The cleared balance is never stored.
+- Deleting an unused account soft-deletes its reconciliations.
+
+| Trigger (v7) | Rule |
+|---|---|
+| `reconciliations_account_insert` | On a live account of the reconciliation's profile |
+| `reconciliations_account_immutable` | Account and profile never change |
+| `reconciliations_entries_first` | While postings name it, it stays completed, live and on its date (postings go back to cleared first) |
+| `ledger_entries_reconciliation_insert` / `_update` | A reconciled posting names a live, completed reconciliation of its account dated on or after the posting |
 
 ### exchange_rates [S]
 `id`, `profile_id`, `base_code`, `quote_code`, `rate TEXT` (decimal string), `as_of`, `source` (`manual`, later `provider`). UNIQUE `(profile_id, base_code, quote_code, as_of)`.
@@ -164,7 +173,7 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
 
 ## 3. Migrations
 
-- **Workflow:** bump `CentsyDatabase.latestSchemaVersion` → `dart run build_runner build` → `dart run drift_dev make-migrations` (writes `drift_schemas/centsy/drift_schema_vN.json` and the step-by-step helpers) → implement the step → `dart run drift_dev schema generate drift_schemas/centsy test/drift/centsy/generated` → add data-preserving migration tests. **Never edit a released snapshot.**
+- **Workflow:** bump `CentsyDatabase.latestSchemaVersion` → `dart run build_runner build` → `dart run drift_dev make-migrations` (writes `drift_schemas/centsy/drift_schema_vN.json` and the step-by-step helpers) → implement the step → `dart run drift_dev schema generate --data-classes --companions drift_schemas/centsy test/drift/centsy/generated` (the flags matter: without them every older `schema_vN.dart` is rewritten without its data classes) → add data-preserving migration tests. **Never edit a released snapshot.**
 - **Snapshot check:** Drift's `migrateAndValidate` compares columns but **not CHECK constraints or triggers** (found in M2.2). `schema_v1_test.dart` therefore also compares the canonicalised `sqlite_master` SQL of a fresh DB with one built from the latest snapshot. A mutation test confirmed it catches a stale snapshot.
 - **History:**
   - v1: base schema (M2.2).

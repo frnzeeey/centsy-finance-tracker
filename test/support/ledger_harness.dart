@@ -14,6 +14,8 @@ import 'package:centsy_finance_tracker/features/ledger/data/activity_query_repos
 import 'package:centsy_finance_tracker/features/ledger/data/ledger_query_repository.dart';
 import 'package:centsy_finance_tracker/features/ledger/data/ledger_repository.dart';
 import 'package:centsy_finance_tracker/features/profile/data/profile_repository.dart';
+import 'package:centsy_finance_tracker/features/reconciliation/application/reconciliation_service.dart';
+import 'package:centsy_finance_tracker/features/reconciliation/data/reconciliation_repository.dart';
 import 'package:centsy_finance_tracker/features/recurring/application/recurring_service.dart';
 import 'package:centsy_finance_tracker/features/recurring/data/recurring_repository.dart';
 import 'package:centsy_finance_tracker/features/settings/data/settings_repository.dart';
@@ -59,6 +61,16 @@ class LedgerHarness {
   late final recurringService = RecurringService(recurring, service, repo);
   late final debts = DebtRepository(db, clock: clock, ids: ids);
   late final debtService = DebtService(debts, accountsRepo, service, repo);
+  late final reconciliations = ReconciliationRepository(
+    db,
+    clock: clock,
+    ids: ids,
+  );
+  late final reconciliationService = ReconciliationService(
+    reconciliations,
+    repo,
+    service,
+  );
 
   late final String profile;
   final acct = <String, String>{};

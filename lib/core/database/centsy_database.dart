@@ -23,6 +23,7 @@ part 'centsy_database.g.dart';
     AccountTable,
     CategoryTable,
     TransactionTable,
+    ReconciliationTable,
     LedgerEntryTable,
     AppSettingTable,
     BudgetTable,
@@ -60,7 +61,7 @@ class CentsyDatabase extends _$CentsyDatabase {
     return db;
   }
 
-  static const latestSchemaVersion = 6;
+  static const latestSchemaVersion = 7;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -145,6 +146,29 @@ class CentsyDatabase extends _$CentsyDatabase {
         // (ALTER TABLE ADD COLUMN), so every existing account is unchanged
         // and has no reminder.
         await m.addColumn(schema.accounts, schema.accounts.dueReminderDays);
+      },
+      from6To7: (m, schema) async {
+        // Reconciliation (M4.3): a new table, and one nullable column on
+        // ledger_entries (ALTER TABLE ADD COLUMN). Nothing could be
+        // reconciled before (no code wrote `reconciled`), so the column's
+        // CHECK holds for every existing row.
+        await m.createTable(schema.reconciliations);
+        await m.createIndex(schema.reconciliationsAccount);
+        await m.createIndex(schema.reconciliationsOneOpen);
+        await m.addColumn(
+          schema.ledgerEntries,
+          schema.ledgerEntries.reconciliationId,
+        );
+        await m.createIndex(schema.ledgerEntriesReconciliation);
+        for (final trigger in [
+          schema.reconciliationsAccountInsert,
+          schema.reconciliationsAccountImmutable,
+          schema.reconciliationsEntriesFirst,
+          schema.ledgerEntriesReconciliationInsert,
+          schema.ledgerEntriesReconciliationUpdate,
+        ]) {
+          await m.createTrigger(trigger);
+        }
       },
     ),
     beforeOpen: (details) async {

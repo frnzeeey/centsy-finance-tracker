@@ -320,3 +320,67 @@ WHEN NOT EXISTS (
 BEGIN
   SELECT RAISE(ABORT, 'debt account must be a receivable (owed to me) or a loan (I owe) of the profile');
 END;
+
+-- Reconciliations (schema v7, M4.3). One in progress per account.
+CREATE UNIQUE INDEX reconciliations_one_open
+  ON reconciliations (account_id)
+  WHERE status = 'in_progress' AND deleted_at IS NULL;
+
+-- Undoing a reconciliation finds its entries.
+CREATE INDEX ledger_entries_reconciliation
+  ON ledger_entries (reconciliation_id)
+  WHERE reconciliation_id IS NOT NULL;
+
+-- A reconciliation is started on a live account of its profile.
+CREATE TRIGGER reconciliations_account_insert
+BEFORE INSERT ON reconciliations
+WHEN NOT EXISTS (
+  SELECT 1 FROM accounts a
+  WHERE a.id = NEW.account_id AND a.profile_id = NEW.profile_id
+    AND a.deleted_at IS NULL)
+BEGIN
+  SELECT RAISE(ABORT, 'reconciliation account must be a live account of the profile');
+END;
+
+-- ... and stays on it.
+CREATE TRIGGER reconciliations_account_immutable
+BEFORE UPDATE OF account_id, profile_id ON reconciliations
+WHEN NEW.account_id IS NOT OLD.account_id OR NEW.profile_id IS NOT OLD.profile_id
+BEGIN
+  SELECT RAISE(ABORT, 'reconciliation account cannot change');
+END;
+
+-- A reconciliation with reconciled entries stays completed, live and on its
+-- date: its entries go back to cleared first (undo, unlock).
+CREATE TRIGGER reconciliations_entries_first
+BEFORE UPDATE OF status, deleted_at, statement_on ON reconciliations
+WHEN (NEW.status <> 'completed' OR NEW.deleted_at IS NOT NULL
+      OR NEW.statement_on IS NOT OLD.statement_on)
+  AND EXISTS (SELECT 1 FROM ledger_entries e WHERE e.reconciliation_id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'reconciliation has reconciled entries');
+END;
+
+-- A reconciled entry belongs to a live, completed reconciliation of its
+-- account, dated on or after the entry.
+CREATE TRIGGER ledger_entries_reconciliation_insert
+BEFORE INSERT ON ledger_entries
+WHEN NEW.reconciliation_id IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM reconciliations r
+  WHERE r.id = NEW.reconciliation_id AND r.account_id = NEW.account_id
+    AND r.status = 'completed' AND r.deleted_at IS NULL
+    AND NEW.occurred_on <= r.statement_on)
+BEGIN
+  SELECT RAISE(ABORT, 'reconciled entry must belong to a completed reconciliation of its account');
+END;
+
+CREATE TRIGGER ledger_entries_reconciliation_update
+BEFORE UPDATE OF reconciliation_id, account_id ON ledger_entries
+WHEN NEW.reconciliation_id IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM reconciliations r
+  WHERE r.id = NEW.reconciliation_id AND r.account_id = NEW.account_id
+    AND r.status = 'completed' AND r.deleted_at IS NULL
+    AND NEW.occurred_on <= r.statement_on)
+BEGIN
+  SELECT RAISE(ABORT, 'reconciled entry must belong to a completed reconciliation of its account');
+END;

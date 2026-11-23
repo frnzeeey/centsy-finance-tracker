@@ -5425,6 +5425,764 @@ class TransactionTableCompanion extends UpdateCompanion<TransactionRow> {
   }
 }
 
+class $ReconciliationTableTable extends ReconciliationTable
+    with TableInfo<$ReconciliationTableTable, ReconciliationRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReconciliationTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    check: () => id.length.equals(36),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(updatedAt).isBiggerOrEqual(createdAt),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(version).isBiggerOrEqualValue(1),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _serverVersionMeta = const VerificationMeta(
+    'serverVersion',
+  );
+  @override
+  late final GeneratedColumn<int> serverVersion = GeneratedColumn<int>(
+    'server_version',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _profileIdMeta = const VerificationMeta(
+    'profileId',
+  );
+  @override
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+    'profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES profiles (id)',
+    ),
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES accounts (id)',
+    ),
+  );
+  static const VerificationMeta _statementOnMeta = const VerificationMeta(
+    'statementOn',
+  );
+  @override
+  late final GeneratedColumn<String> statementOn = GeneratedColumn<String>(
+    'statement_on',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statementBalanceMinorMeta =
+      const VerificationMeta('statementBalanceMinor');
+  @override
+  late final GeneratedColumn<int> statementBalanceMinor = GeneratedColumn<int>(
+    'statement_balance_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ReconciliationStatus, String>
+  status =
+      GeneratedColumn<String>(
+        'status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<ReconciliationStatus>(
+        $ReconciliationTableTable.$converterstatus,
+      );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<int> completedAt = GeneratedColumn<int>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+    serverVersion,
+    profileId,
+    accountId,
+    statementOn,
+    statementBalanceMinor,
+    status,
+    completedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reconciliations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReconciliationRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('server_version')) {
+      context.handle(
+        _serverVersionMeta,
+        serverVersion.isAcceptableOrUnknown(
+          data['server_version']!,
+          _serverVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('profile_id')) {
+      context.handle(
+        _profileIdMeta,
+        profileId.isAcceptableOrUnknown(data['profile_id']!, _profileIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_profileIdMeta);
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('statement_on')) {
+      context.handle(
+        _statementOnMeta,
+        statementOn.isAcceptableOrUnknown(
+          data['statement_on']!,
+          _statementOnMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_statementOnMeta);
+    }
+    if (data.containsKey('statement_balance_minor')) {
+      context.handle(
+        _statementBalanceMinorMeta,
+        statementBalanceMinor.isAcceptableOrUnknown(
+          data['statement_balance_minor']!,
+          _statementBalanceMinorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_statementBalanceMinorMeta);
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReconciliationRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReconciliationRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      serverVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}server_version'],
+      ),
+      profileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_id'],
+      )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      )!,
+      statementOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}statement_on'],
+      )!,
+      statementBalanceMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}statement_balance_minor'],
+      )!,
+      status: $ReconciliationTableTable.$converterstatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}status'],
+        )!,
+      ),
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}completed_at'],
+      ),
+    );
+  }
+
+  @override
+  $ReconciliationTableTable createAlias(String alias) {
+    return $ReconciliationTableTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<ReconciliationStatus, String> $converterstatus =
+      const CodedEnumConverter(ReconciliationStatus.values);
+}
+
+class ReconciliationRow extends DataClass
+    implements Insertable<ReconciliationRow> {
+  /// UUIDv7, lowercase canonical form.
+  final String id;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
+
+  /// Local edit counter, bumped on every change.
+  final int version;
+
+  /// Last version acknowledged by the server; null until synced.
+  final int? serverVersion;
+  final String profileId;
+  final String accountId;
+
+  /// `YYYY-MM-DD` the statement closes on (entries dated on it count).
+  final String statementOn;
+
+  /// What the statement says, in the account's currency and display terms
+  /// (amount owed for a liability); may be negative.
+  final int statementBalanceMinor;
+  final ReconciliationStatus status;
+
+  /// UTC epoch ms; set exactly when completed.
+  final int? completedAt;
+  const ReconciliationRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.version,
+    this.serverVersion,
+    required this.profileId,
+    required this.accountId,
+    required this.statementOn,
+    required this.statementBalanceMinor,
+    required this.status,
+    this.completedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['version'] = Variable<int>(version);
+    if (!nullToAbsent || serverVersion != null) {
+      map['server_version'] = Variable<int>(serverVersion);
+    }
+    map['profile_id'] = Variable<String>(profileId);
+    map['account_id'] = Variable<String>(accountId);
+    map['statement_on'] = Variable<String>(statementOn);
+    map['statement_balance_minor'] = Variable<int>(statementBalanceMinor);
+    {
+      map['status'] = Variable<String>(
+        $ReconciliationTableTable.$converterstatus.toSql(status),
+      );
+    }
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<int>(completedAt);
+    }
+    return map;
+  }
+
+  ReconciliationTableCompanion toCompanion(bool nullToAbsent) {
+    return ReconciliationTableCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      version: Value(version),
+      serverVersion: serverVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serverVersion),
+      profileId: Value(profileId),
+      accountId: Value(accountId),
+      statementOn: Value(statementOn),
+      statementBalanceMinor: Value(statementBalanceMinor),
+      status: Value(status),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+    );
+  }
+
+  factory ReconciliationRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReconciliationRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      version: serializer.fromJson<int>(json['version']),
+      serverVersion: serializer.fromJson<int?>(json['serverVersion']),
+      profileId: serializer.fromJson<String>(json['profileId']),
+      accountId: serializer.fromJson<String>(json['accountId']),
+      statementOn: serializer.fromJson<String>(json['statementOn']),
+      statementBalanceMinor: serializer.fromJson<int>(
+        json['statementBalanceMinor'],
+      ),
+      status: serializer.fromJson<ReconciliationStatus>(json['status']),
+      completedAt: serializer.fromJson<int?>(json['completedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'version': serializer.toJson<int>(version),
+      'serverVersion': serializer.toJson<int?>(serverVersion),
+      'profileId': serializer.toJson<String>(profileId),
+      'accountId': serializer.toJson<String>(accountId),
+      'statementOn': serializer.toJson<String>(statementOn),
+      'statementBalanceMinor': serializer.toJson<int>(statementBalanceMinor),
+      'status': serializer.toJson<ReconciliationStatus>(status),
+      'completedAt': serializer.toJson<int?>(completedAt),
+    };
+  }
+
+  ReconciliationRow copyWith({
+    String? id,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    int? version,
+    Value<int?> serverVersion = const Value.absent(),
+    String? profileId,
+    String? accountId,
+    String? statementOn,
+    int? statementBalanceMinor,
+    ReconciliationStatus? status,
+    Value<int?> completedAt = const Value.absent(),
+  }) => ReconciliationRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    version: version ?? this.version,
+    serverVersion: serverVersion.present
+        ? serverVersion.value
+        : this.serverVersion,
+    profileId: profileId ?? this.profileId,
+    accountId: accountId ?? this.accountId,
+    statementOn: statementOn ?? this.statementOn,
+    statementBalanceMinor: statementBalanceMinor ?? this.statementBalanceMinor,
+    status: status ?? this.status,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+  );
+  ReconciliationRow copyWithCompanion(ReconciliationTableCompanion data) {
+    return ReconciliationRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      version: data.version.present ? data.version.value : this.version,
+      serverVersion: data.serverVersion.present
+          ? data.serverVersion.value
+          : this.serverVersion,
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      statementOn: data.statementOn.present
+          ? data.statementOn.value
+          : this.statementOn,
+      statementBalanceMinor: data.statementBalanceMinor.present
+          ? data.statementBalanceMinor.value
+          : this.statementBalanceMinor,
+      status: data.status.present ? data.status.value : this.status,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReconciliationRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version, ')
+          ..write('serverVersion: $serverVersion, ')
+          ..write('profileId: $profileId, ')
+          ..write('accountId: $accountId, ')
+          ..write('statementOn: $statementOn, ')
+          ..write('statementBalanceMinor: $statementBalanceMinor, ')
+          ..write('status: $status, ')
+          ..write('completedAt: $completedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+    serverVersion,
+    profileId,
+    accountId,
+    statementOn,
+    statementBalanceMinor,
+    status,
+    completedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReconciliationRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.version == this.version &&
+          other.serverVersion == this.serverVersion &&
+          other.profileId == this.profileId &&
+          other.accountId == this.accountId &&
+          other.statementOn == this.statementOn &&
+          other.statementBalanceMinor == this.statementBalanceMinor &&
+          other.status == this.status &&
+          other.completedAt == this.completedAt);
+}
+
+class ReconciliationTableCompanion extends UpdateCompanion<ReconciliationRow> {
+  final Value<String> id;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<int> version;
+  final Value<int?> serverVersion;
+  final Value<String> profileId;
+  final Value<String> accountId;
+  final Value<String> statementOn;
+  final Value<int> statementBalanceMinor;
+  final Value<ReconciliationStatus> status;
+  final Value<int?> completedAt;
+  final Value<int> rowid;
+  const ReconciliationTableCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.serverVersion = const Value.absent(),
+    this.profileId = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.statementOn = const Value.absent(),
+    this.statementBalanceMinor = const Value.absent(),
+    this.status = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReconciliationTableCompanion.insert({
+    required String id,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.serverVersion = const Value.absent(),
+    required String profileId,
+    required String accountId,
+    required String statementOn,
+    required int statementBalanceMinor,
+    required ReconciliationStatus status,
+    this.completedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       profileId = Value(profileId),
+       accountId = Value(accountId),
+       statementOn = Value(statementOn),
+       statementBalanceMinor = Value(statementBalanceMinor),
+       status = Value(status);
+  static Insertable<ReconciliationRow> custom({
+    Expression<String>? id,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? version,
+    Expression<int>? serverVersion,
+    Expression<String>? profileId,
+    Expression<String>? accountId,
+    Expression<String>? statementOn,
+    Expression<int>? statementBalanceMinor,
+    Expression<String>? status,
+    Expression<int>? completedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (version != null) 'version': version,
+      if (serverVersion != null) 'server_version': serverVersion,
+      if (profileId != null) 'profile_id': profileId,
+      if (accountId != null) 'account_id': accountId,
+      if (statementOn != null) 'statement_on': statementOn,
+      if (statementBalanceMinor != null)
+        'statement_balance_minor': statementBalanceMinor,
+      if (status != null) 'status': status,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReconciliationTableCompanion copyWith({
+    Value<String>? id,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<int>? version,
+    Value<int?>? serverVersion,
+    Value<String>? profileId,
+    Value<String>? accountId,
+    Value<String>? statementOn,
+    Value<int>? statementBalanceMinor,
+    Value<ReconciliationStatus>? status,
+    Value<int?>? completedAt,
+    Value<int>? rowid,
+  }) {
+    return ReconciliationTableCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      version: version ?? this.version,
+      serverVersion: serverVersion ?? this.serverVersion,
+      profileId: profileId ?? this.profileId,
+      accountId: accountId ?? this.accountId,
+      statementOn: statementOn ?? this.statementOn,
+      statementBalanceMinor:
+          statementBalanceMinor ?? this.statementBalanceMinor,
+      status: status ?? this.status,
+      completedAt: completedAt ?? this.completedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (serverVersion.present) {
+      map['server_version'] = Variable<int>(serverVersion.value);
+    }
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (statementOn.present) {
+      map['statement_on'] = Variable<String>(statementOn.value);
+    }
+    if (statementBalanceMinor.present) {
+      map['statement_balance_minor'] = Variable<int>(
+        statementBalanceMinor.value,
+      );
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(
+        $ReconciliationTableTable.$converterstatus.toSql(status.value),
+      );
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<int>(completedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReconciliationTableCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version, ')
+          ..write('serverVersion: $serverVersion, ')
+          ..write('profileId: $profileId, ')
+          ..write('accountId: $accountId, ')
+          ..write('statementOn: $statementOn, ')
+          ..write('statementBalanceMinor: $statementBalanceMinor, ')
+          ..write('status: $status, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $LedgerEntryTableTable extends LedgerEntryTable
     with TableInfo<$LedgerEntryTableTable, LedgerEntryRow> {
   @override
@@ -5562,6 +6320,19 @@ class $LedgerEntryTableTable extends LedgerEntryTable
       'CHECK ("is_live" IN (0, 1))',
     ),
   );
+  static const VerificationMeta _reconciliationIdMeta = const VerificationMeta(
+    'reconciliationId',
+  );
+  @override
+  late final GeneratedColumn<String> reconciliationId = GeneratedColumn<String>(
+    'reconciliation_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints:
+        'NULL REFERENCES reconciliations(id) CHECK ((reconciliation_id IS NULL) = (clear_status <> \'reconciled\'))',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5575,6 +6346,7 @@ class $LedgerEntryTableTable extends LedgerEntryTable
     clearStatus,
     occurredOn,
     isLive,
+    reconciliationId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5668,6 +6440,15 @@ class $LedgerEntryTableTable extends LedgerEntryTable
     } else if (isInserting) {
       context.missing(_isLiveMeta);
     }
+    if (data.containsKey('reconciliation_id')) {
+      context.handle(
+        _reconciliationIdMeta,
+        reconciliationId.isAcceptableOrUnknown(
+          data['reconciliation_id']!,
+          _reconciliationIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5723,6 +6504,10 @@ class $LedgerEntryTableTable extends LedgerEntryTable
         DriftSqlType.bool,
         data['${effectivePrefix}is_live'],
       )!,
+      reconciliationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reconciliation_id'],
+      ),
     );
   }
 
@@ -5753,6 +6538,12 @@ class LedgerEntryRow extends DataClass implements Insertable<LedgerEntryRow> {
 
   /// Copy of `transactions.deleted_at IS NULL` (trigger-enforced).
   final bool isLive;
+
+  /// The completed reconciliation that matched this posting; set exactly
+  /// when it is `reconciled` (schema v7, M4.3, ADR-039). Last, with a
+  /// column CHECK, because the migration adds it with ALTER TABLE; triggers
+  /// keep it on a completed reconciliation of the same account.
+  final String? reconciliationId;
   const LedgerEntryRow({
     required this.id,
     required this.transactionId,
@@ -5765,6 +6556,7 @@ class LedgerEntryRow extends DataClass implements Insertable<LedgerEntryRow> {
     required this.clearStatus,
     required this.occurredOn,
     required this.isLive,
+    this.reconciliationId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5790,6 +6582,9 @@ class LedgerEntryRow extends DataClass implements Insertable<LedgerEntryRow> {
     }
     map['occurred_on'] = Variable<String>(occurredOn);
     map['is_live'] = Variable<bool>(isLive);
+    if (!nullToAbsent || reconciliationId != null) {
+      map['reconciliation_id'] = Variable<String>(reconciliationId);
+    }
     return map;
   }
 
@@ -5810,6 +6605,9 @@ class LedgerEntryRow extends DataClass implements Insertable<LedgerEntryRow> {
       clearStatus: Value(clearStatus),
       occurredOn: Value(occurredOn),
       isLive: Value(isLive),
+      reconciliationId: reconciliationId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reconciliationId),
     );
   }
 
@@ -5830,6 +6628,7 @@ class LedgerEntryRow extends DataClass implements Insertable<LedgerEntryRow> {
       clearStatus: serializer.fromJson<ClearStatus>(json['clearStatus']),
       occurredOn: serializer.fromJson<String>(json['occurredOn']),
       isLive: serializer.fromJson<bool>(json['isLive']),
+      reconciliationId: serializer.fromJson<String?>(json['reconciliationId']),
     );
   }
   @override
@@ -5847,6 +6646,7 @@ class LedgerEntryRow extends DataClass implements Insertable<LedgerEntryRow> {
       'clearStatus': serializer.toJson<ClearStatus>(clearStatus),
       'occurredOn': serializer.toJson<String>(occurredOn),
       'isLive': serializer.toJson<bool>(isLive),
+      'reconciliationId': serializer.toJson<String?>(reconciliationId),
     };
   }
 
@@ -5862,6 +6662,7 @@ class LedgerEntryRow extends DataClass implements Insertable<LedgerEntryRow> {
     ClearStatus? clearStatus,
     String? occurredOn,
     bool? isLive,
+    Value<String?> reconciliationId = const Value.absent(),
   }) => LedgerEntryRow(
     id: id ?? this.id,
     transactionId: transactionId ?? this.transactionId,
@@ -5874,6 +6675,9 @@ class LedgerEntryRow extends DataClass implements Insertable<LedgerEntryRow> {
     clearStatus: clearStatus ?? this.clearStatus,
     occurredOn: occurredOn ?? this.occurredOn,
     isLive: isLive ?? this.isLive,
+    reconciliationId: reconciliationId.present
+        ? reconciliationId.value
+        : this.reconciliationId,
   );
   LedgerEntryRow copyWithCompanion(LedgerEntryTableCompanion data) {
     return LedgerEntryRow(
@@ -5900,6 +6704,9 @@ class LedgerEntryRow extends DataClass implements Insertable<LedgerEntryRow> {
           ? data.occurredOn.value
           : this.occurredOn,
       isLive: data.isLive.present ? data.isLive.value : this.isLive,
+      reconciliationId: data.reconciliationId.present
+          ? data.reconciliationId.value
+          : this.reconciliationId,
     );
   }
 
@@ -5916,7 +6723,8 @@ class LedgerEntryRow extends DataClass implements Insertable<LedgerEntryRow> {
           ..write('memo: $memo, ')
           ..write('clearStatus: $clearStatus, ')
           ..write('occurredOn: $occurredOn, ')
-          ..write('isLive: $isLive')
+          ..write('isLive: $isLive, ')
+          ..write('reconciliationId: $reconciliationId')
           ..write(')'))
         .toString();
   }
@@ -5934,6 +6742,7 @@ class LedgerEntryRow extends DataClass implements Insertable<LedgerEntryRow> {
     clearStatus,
     occurredOn,
     isLive,
+    reconciliationId,
   );
   @override
   bool operator ==(Object other) =>
@@ -5949,7 +6758,8 @@ class LedgerEntryRow extends DataClass implements Insertable<LedgerEntryRow> {
           other.memo == this.memo &&
           other.clearStatus == this.clearStatus &&
           other.occurredOn == this.occurredOn &&
-          other.isLive == this.isLive);
+          other.isLive == this.isLive &&
+          other.reconciliationId == this.reconciliationId);
 }
 
 class LedgerEntryTableCompanion extends UpdateCompanion<LedgerEntryRow> {
@@ -5964,6 +6774,7 @@ class LedgerEntryTableCompanion extends UpdateCompanion<LedgerEntryRow> {
   final Value<ClearStatus> clearStatus;
   final Value<String> occurredOn;
   final Value<bool> isLive;
+  final Value<String?> reconciliationId;
   final Value<int> rowid;
   const LedgerEntryTableCompanion({
     this.id = const Value.absent(),
@@ -5977,6 +6788,7 @@ class LedgerEntryTableCompanion extends UpdateCompanion<LedgerEntryRow> {
     this.clearStatus = const Value.absent(),
     this.occurredOn = const Value.absent(),
     this.isLive = const Value.absent(),
+    this.reconciliationId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LedgerEntryTableCompanion.insert({
@@ -5991,6 +6803,7 @@ class LedgerEntryTableCompanion extends UpdateCompanion<LedgerEntryRow> {
     this.clearStatus = const Value.absent(),
     required String occurredOn,
     required bool isLive,
+    this.reconciliationId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        transactionId = Value(transactionId),
@@ -6011,6 +6824,7 @@ class LedgerEntryTableCompanion extends UpdateCompanion<LedgerEntryRow> {
     Expression<String>? clearStatus,
     Expression<String>? occurredOn,
     Expression<bool>? isLive,
+    Expression<String>? reconciliationId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -6025,6 +6839,7 @@ class LedgerEntryTableCompanion extends UpdateCompanion<LedgerEntryRow> {
       if (clearStatus != null) 'clear_status': clearStatus,
       if (occurredOn != null) 'occurred_on': occurredOn,
       if (isLive != null) 'is_live': isLive,
+      if (reconciliationId != null) 'reconciliation_id': reconciliationId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6041,6 +6856,7 @@ class LedgerEntryTableCompanion extends UpdateCompanion<LedgerEntryRow> {
     Value<ClearStatus>? clearStatus,
     Value<String>? occurredOn,
     Value<bool>? isLive,
+    Value<String?>? reconciliationId,
     Value<int>? rowid,
   }) {
     return LedgerEntryTableCompanion(
@@ -6055,6 +6871,7 @@ class LedgerEntryTableCompanion extends UpdateCompanion<LedgerEntryRow> {
       clearStatus: clearStatus ?? this.clearStatus,
       occurredOn: occurredOn ?? this.occurredOn,
       isLive: isLive ?? this.isLive,
+      reconciliationId: reconciliationId ?? this.reconciliationId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6097,6 +6914,9 @@ class LedgerEntryTableCompanion extends UpdateCompanion<LedgerEntryRow> {
     if (isLive.present) {
       map['is_live'] = Variable<bool>(isLive.value);
     }
+    if (reconciliationId.present) {
+      map['reconciliation_id'] = Variable<String>(reconciliationId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6117,6 +6937,7 @@ class LedgerEntryTableCompanion extends UpdateCompanion<LedgerEntryRow> {
           ..write('clearStatus: $clearStatus, ')
           ..write('occurredOn: $occurredOn, ')
           ..write('isLive: $isLive, ')
+          ..write('reconciliationId: $reconciliationId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10192,6 +11013,8 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
   late final $TransactionTableTable transactionTable = $TransactionTableTable(
     this,
   );
+  late final $ReconciliationTableTable reconciliationTable =
+      $ReconciliationTableTable(this);
   late final $LedgerEntryTableTable ledgerEntryTable = $LedgerEntryTableTable(
     this,
   );
@@ -10319,6 +11142,34 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     'CREATE TRIGGER debts_account_update BEFORE UPDATE OF account_id, direction, profile_id ON debts WHEN NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.account_id AND a.profile_id = NEW.profile_id AND a.kind = CASE NEW.direction WHEN \'owed_to_me\' THEN \'receivable\' ELSE \'loan\' END) BEGIN SELECT RAISE (ABORT, \'debt account must be a receivable (owed to me) or a loan (I owe) of the profile\');END',
     'debts_account_update',
   );
+  late final Index reconciliationsOneOpen = Index(
+    'reconciliations_one_open',
+    'CREATE UNIQUE INDEX reconciliations_one_open ON reconciliations (account_id) WHERE status = \'in_progress\' AND deleted_at IS NULL',
+  );
+  late final Index ledgerEntriesReconciliation = Index(
+    'ledger_entries_reconciliation',
+    'CREATE INDEX ledger_entries_reconciliation ON ledger_entries (reconciliation_id) WHERE reconciliation_id IS NOT NULL',
+  );
+  late final Trigger reconciliationsAccountInsert = Trigger(
+    'CREATE TRIGGER reconciliations_account_insert BEFORE INSERT ON reconciliations WHEN NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.account_id AND a.profile_id = NEW.profile_id AND a.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'reconciliation account must be a live account of the profile\');END',
+    'reconciliations_account_insert',
+  );
+  late final Trigger reconciliationsAccountImmutable = Trigger(
+    'CREATE TRIGGER reconciliations_account_immutable BEFORE UPDATE OF account_id, profile_id ON reconciliations WHEN NEW.account_id IS NOT OLD.account_id OR NEW.profile_id IS NOT OLD.profile_id BEGIN SELECT RAISE (ABORT, \'reconciliation account cannot change\');END',
+    'reconciliations_account_immutable',
+  );
+  late final Trigger reconciliationsEntriesFirst = Trigger(
+    'CREATE TRIGGER reconciliations_entries_first BEFORE UPDATE OF status, deleted_at, statement_on ON reconciliations WHEN(NEW.status <> \'completed\' OR NEW.deleted_at IS NOT NULL OR NEW.statement_on IS NOT OLD.statement_on)AND EXISTS (SELECT 1 FROM ledger_entries AS e WHERE e.reconciliation_id = NEW.id) BEGIN SELECT RAISE (ABORT, \'reconciliation has reconciled entries\');END',
+    'reconciliations_entries_first',
+  );
+  late final Trigger ledgerEntriesReconciliationInsert = Trigger(
+    'CREATE TRIGGER ledger_entries_reconciliation_insert BEFORE INSERT ON ledger_entries WHEN NEW.reconciliation_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM reconciliations AS r WHERE r.id = NEW.reconciliation_id AND r.account_id = NEW.account_id AND r.status = \'completed\' AND r.deleted_at IS NULL AND NEW.occurred_on <= r.statement_on) BEGIN SELECT RAISE (ABORT, \'reconciled entry must belong to a completed reconciliation of its account\');END',
+    'ledger_entries_reconciliation_insert',
+  );
+  late final Trigger ledgerEntriesReconciliationUpdate = Trigger(
+    'CREATE TRIGGER ledger_entries_reconciliation_update BEFORE UPDATE OF reconciliation_id, account_id ON ledger_entries WHEN NEW.reconciliation_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM reconciliations AS r WHERE r.id = NEW.reconciliation_id AND r.account_id = NEW.account_id AND r.status = \'completed\' AND r.deleted_at IS NULL AND NEW.occurred_on <= r.statement_on) BEGIN SELECT RAISE (ABORT, \'reconciled entry must belong to a completed reconciliation of its account\');END',
+    'ledger_entries_reconciliation_update',
+  );
   late final $AppSettingTableTable appSettingTable = $AppSettingTableTable(
     this,
   );
@@ -10374,6 +11225,10 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     'debts_profile',
     'CREATE INDEX debts_profile ON debts (profile_id)',
   );
+  late final Index reconciliationsAccount = Index(
+    'reconciliations_account',
+    'CREATE INDEX reconciliations_account ON reconciliations (account_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -10385,6 +11240,7 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     categoryTable,
     recurringTemplateTable,
     transactionTable,
+    reconciliationTable,
     ledgerEntryTable,
     accountsCurrencyClassImmutable,
     ledgerEntriesCurrencyInsert,
@@ -10420,6 +11276,13 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     debtTable,
     debtsAccountInsert,
     debtsAccountUpdate,
+    reconciliationsOneOpen,
+    ledgerEntriesReconciliation,
+    reconciliationsAccountInsert,
+    reconciliationsAccountImmutable,
+    reconciliationsEntriesFirst,
+    ledgerEntriesReconciliationInsert,
+    ledgerEntriesReconciliationUpdate,
     appSettingTable,
     accountsProfileOrder,
     categoriesProfileKind,
@@ -10434,6 +11297,7 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     goalAllocationsGoal,
     recurringTemplatesProfile,
     debtsProfile,
+    reconciliationsAccount,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -10629,6 +11493,41 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'debts',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'reconciliations',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'reconciliations',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'reconciliations',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'ledger_entries',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'ledger_entries',
         limitUpdateKind: UpdateKind.update,
       ),
       result: [],
@@ -11546,6 +12445,27 @@ final class $$ProfileTableTableReferences
     );
   }
 
+  static MultiTypedResultKey<$ReconciliationTableTable, List<ReconciliationRow>>
+  _reconciliationTableRefsTable(_$CentsyDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.reconciliationTable,
+        aliasName: 'profiles__id__reconciliations__profile_id',
+      );
+
+  $$ReconciliationTableTableProcessedTableManager get reconciliationTableRefs {
+    final manager = $$ReconciliationTableTableTableManager(
+      $_db,
+      $_db.reconciliationTable,
+    ).filter((f) => f.profileId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _reconciliationTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$BudgetTableTable, List<BudgetRow>>
   _budgetTableRefsTable(_$CentsyDatabase db) => MultiTypedResultKey.fromTable(
     db.budgetTable,
@@ -11770,6 +12690,31 @@ class $$ProfileTableTableFilterComposer
           }) => $$TransactionTableTableFilterComposer(
             $db: $db,
             $table: $db.transactionTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> reconciliationTableRefs(
+    Expression<bool> Function($$ReconciliationTableTableFilterComposer f) f,
+  ) {
+    final $$ReconciliationTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.reconciliationTable,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ReconciliationTableTableFilterComposer(
+            $db: $db,
+            $table: $db.reconciliationTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -12101,6 +13046,32 @@ class $$ProfileTableTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> reconciliationTableRefs<T extends Object>(
+    Expression<T> Function($$ReconciliationTableTableAnnotationComposer a) f,
+  ) {
+    final $$ReconciliationTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.reconciliationTable,
+          getReferencedColumn: (t) => t.profileId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ReconciliationTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.reconciliationTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> budgetTableRefs<T extends Object>(
     Expression<T> Function($$BudgetTableTableAnnotationComposer a) f,
   ) {
@@ -12196,6 +13167,7 @@ class $$ProfileTableTableTableManager
             bool categoryTableRefs,
             bool recurringTemplateTableRefs,
             bool transactionTableRefs,
+            bool reconciliationTableRefs,
             bool budgetTableRefs,
             bool goalTableRefs,
             bool debtTableRefs,
@@ -12279,6 +13251,7 @@ class $$ProfileTableTableTableManager
                 categoryTableRefs = false,
                 recurringTemplateTableRefs = false,
                 transactionTableRefs = false,
+                reconciliationTableRefs = false,
                 budgetTableRefs = false,
                 goalTableRefs = false,
                 debtTableRefs = false,
@@ -12290,6 +13263,7 @@ class $$ProfileTableTableTableManager
                     if (categoryTableRefs) db.categoryTable,
                     if (recurringTemplateTableRefs) db.recurringTemplateTable,
                     if (transactionTableRefs) db.transactionTable,
+                    if (reconciliationTableRefs) db.reconciliationTable,
                     if (budgetTableRefs) db.budgetTable,
                     if (goalTableRefs) db.goalTable,
                     if (debtTableRefs) db.debtTable,
@@ -12414,6 +13388,27 @@ class $$ProfileTableTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (reconciliationTableRefs)
+                        await $_getPrefetchedData<
+                          ProfileRow,
+                          $ProfileTableTable,
+                          ReconciliationRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ProfileTableTableReferences
+                              ._reconciliationTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ProfileTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).reconciliationTableRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.profileId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                       if (budgetTableRefs)
                         await $_getPrefetchedData<
                           ProfileRow,
@@ -12503,6 +13498,7 @@ typedef $$ProfileTableTableProcessedTableManager =
         bool categoryTableRefs,
         bool recurringTemplateTableRefs,
         bool transactionTableRefs,
+        bool reconciliationTableRefs,
         bool budgetTableRefs,
         bool goalTableRefs,
         bool debtTableRefs,
@@ -12598,6 +13594,27 @@ final class $$AccountTableTableReferences
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$ReconciliationTableTable, List<ReconciliationRow>>
+  _reconciliationTableRefsTable(_$CentsyDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.reconciliationTable,
+        aliasName: 'accounts__id__reconciliations__account_id',
+      );
+
+  $$ReconciliationTableTableProcessedTableManager get reconciliationTableRefs {
+    final manager = $$ReconciliationTableTableTableManager(
+      $_db,
+      $_db.reconciliationTable,
+    ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _reconciliationTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
     );
   }
 
@@ -12818,6 +13835,31 @@ class $$AccountTableTableFilterComposer
           ),
     );
     return composer;
+  }
+
+  Expression<bool> reconciliationTableRefs(
+    Expression<bool> Function($$ReconciliationTableTableFilterComposer f) f,
+  ) {
+    final $$ReconciliationTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.reconciliationTable,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ReconciliationTableTableFilterComposer(
+            $db: $db,
+            $table: $db.reconciliationTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 
   Expression<bool> ledgerEntryTableRefs(
@@ -13194,6 +14236,32 @@ class $$AccountTableTableAnnotationComposer
     return composer;
   }
 
+  Expression<T> reconciliationTableRefs<T extends Object>(
+    Expression<T> Function($$ReconciliationTableTableAnnotationComposer a) f,
+  ) {
+    final $$ReconciliationTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.reconciliationTable,
+          getReferencedColumn: (t) => t.accountId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ReconciliationTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.reconciliationTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> ledgerEntryTableRefs<T extends Object>(
     Expression<T> Function($$LedgerEntryTableTableAnnotationComposer a) f,
   ) {
@@ -13286,6 +14354,7 @@ class $$AccountTableTableTableManager
           PrefetchHooks Function({
             bool profileId,
             bool currencyCode,
+            bool reconciliationTableRefs,
             bool ledgerEntryTableRefs,
             bool goalTableRefs,
             bool debtTableRefs,
@@ -13418,6 +14487,7 @@ class $$AccountTableTableTableManager
               ({
                 profileId = false,
                 currencyCode = false,
+                reconciliationTableRefs = false,
                 ledgerEntryTableRefs = false,
                 goalTableRefs = false,
                 debtTableRefs = false,
@@ -13425,6 +14495,7 @@ class $$AccountTableTableTableManager
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
+                    if (reconciliationTableRefs) db.reconciliationTable,
                     if (ledgerEntryTableRefs) db.ledgerEntryTable,
                     if (goalTableRefs) db.goalTable,
                     if (debtTableRefs) db.debtTable,
@@ -13480,6 +14551,27 @@ class $$AccountTableTableTableManager
                       },
                   getPrefetchedDataCallback: (items) async {
                     return [
+                      if (reconciliationTableRefs)
+                        await $_getPrefetchedData<
+                          AccountRow,
+                          $AccountTableTable,
+                          ReconciliationRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountTableTableReferences
+                              ._reconciliationTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).reconciliationTableRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.accountId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                       if (ledgerEntryTableRefs)
                         await $_getPrefetchedData<
                           AccountRow,
@@ -13566,6 +14658,7 @@ typedef $$AccountTableTableProcessedTableManager =
       PrefetchHooks Function({
         bool profileId,
         bool currencyCode,
+        bool reconciliationTableRefs,
         bool ledgerEntryTableRefs,
         bool goalTableRefs,
         bool debtTableRefs,
@@ -16494,6 +17587,684 @@ typedef $$TransactionTableTableProcessedTableManager =
         bool ledgerEntryTableRefs,
       })
     >;
+typedef $$ReconciliationTableTableCreateCompanionBuilder =
+    ReconciliationTableCompanion Function({
+      required String id,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
+      Value<int> version,
+      Value<int?> serverVersion,
+      required String profileId,
+      required String accountId,
+      required String statementOn,
+      required int statementBalanceMinor,
+      required ReconciliationStatus status,
+      Value<int?> completedAt,
+      Value<int> rowid,
+    });
+typedef $$ReconciliationTableTableUpdateCompanionBuilder =
+    ReconciliationTableCompanion Function({
+      Value<String> id,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<int> version,
+      Value<int?> serverVersion,
+      Value<String> profileId,
+      Value<String> accountId,
+      Value<String> statementOn,
+      Value<int> statementBalanceMinor,
+      Value<ReconciliationStatus> status,
+      Value<int?> completedAt,
+      Value<int> rowid,
+    });
+
+final class $$ReconciliationTableTableReferences
+    extends
+        BaseReferences<
+          _$CentsyDatabase,
+          $ReconciliationTableTable,
+          ReconciliationRow
+        > {
+  $$ReconciliationTableTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ProfileTableTable _profileIdTable(_$CentsyDatabase db) =>
+      db.profileTable.createAlias('reconciliations__profile_id__profiles__id');
+
+  $$ProfileTableTableProcessedTableManager get profileId {
+    final $_column = $_itemColumn<String>('profile_id')!;
+
+    final manager = $$ProfileTableTableTableManager(
+      $_db,
+      $_db.profileTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_profileIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $AccountTableTable _accountIdTable(_$CentsyDatabase db) =>
+      db.accountTable.createAlias('reconciliations__account_id__accounts__id');
+
+  $$AccountTableTableProcessedTableManager get accountId {
+    final $_column = $_itemColumn<String>('account_id')!;
+
+    final manager = $$AccountTableTableTableManager(
+      $_db,
+      $_db.accountTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_accountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$LedgerEntryTableTable, List<LedgerEntryRow>>
+  _ledgerEntryTableRefsTable(_$CentsyDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.ledgerEntryTable,
+        aliasName: 'reconciliations__id__ledger_entries__reconciliation_id',
+      );
+
+  $$LedgerEntryTableTableProcessedTableManager get ledgerEntryTableRefs {
+    final manager =
+        $$LedgerEntryTableTableTableManager($_db, $_db.ledgerEntryTable).filter(
+          (f) => f.reconciliationId.id.sqlEquals($_itemColumn<String>('id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _ledgerEntryTableRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$ReconciliationTableTableFilterComposer
+    extends Composer<_$CentsyDatabase, $ReconciliationTableTable> {
+  $$ReconciliationTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get statementOn => $composableBuilder(
+    column: $table.statementOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get statementBalanceMinor => $composableBuilder(
+    column: $table.statementBalanceMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<
+    ReconciliationStatus,
+    ReconciliationStatus,
+    String
+  >
+  get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ProfileTableTableFilterComposer get profileId {
+    final $$ProfileTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profileTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfileTableTableFilterComposer(
+            $db: $db,
+            $table: $db.profileTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountTableTableFilterComposer get accountId {
+    final $$AccountTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountTableTableFilterComposer(
+            $db: $db,
+            $table: $db.accountTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> ledgerEntryTableRefs(
+    Expression<bool> Function($$LedgerEntryTableTableFilterComposer f) f,
+  ) {
+    final $$LedgerEntryTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.ledgerEntryTable,
+      getReferencedColumn: (t) => t.reconciliationId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LedgerEntryTableTableFilterComposer(
+            $db: $db,
+            $table: $db.ledgerEntryTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$ReconciliationTableTableOrderingComposer
+    extends Composer<_$CentsyDatabase, $ReconciliationTableTable> {
+  $$ReconciliationTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get statementOn => $composableBuilder(
+    column: $table.statementOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get statementBalanceMinor => $composableBuilder(
+    column: $table.statementBalanceMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ProfileTableTableOrderingComposer get profileId {
+    final $$ProfileTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profileTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfileTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.profileTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountTableTableOrderingComposer get accountId {
+    final $$AccountTableTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountTableTableOrderingComposer(
+            $db: $db,
+            $table: $db.accountTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ReconciliationTableTableAnnotationComposer
+    extends Composer<_$CentsyDatabase, $ReconciliationTableTable> {
+  $$ReconciliationTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get statementOn => $composableBuilder(
+    column: $table.statementOn,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get statementBalanceMinor => $composableBuilder(
+    column: $table.statementBalanceMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<ReconciliationStatus, String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+
+  $$ProfileTableTableAnnotationComposer get profileId {
+    final $$ProfileTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profileTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfileTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.profileTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountTableTableAnnotationComposer get accountId {
+    final $$AccountTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accountTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accountTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> ledgerEntryTableRefs<T extends Object>(
+    Expression<T> Function($$LedgerEntryTableTableAnnotationComposer a) f,
+  ) {
+    final $$LedgerEntryTableTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.ledgerEntryTable,
+      getReferencedColumn: (t) => t.reconciliationId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LedgerEntryTableTableAnnotationComposer(
+            $db: $db,
+            $table: $db.ledgerEntryTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$ReconciliationTableTableTableManager
+    extends
+        RootTableManager<
+          _$CentsyDatabase,
+          $ReconciliationTableTable,
+          ReconciliationRow,
+          $$ReconciliationTableTableFilterComposer,
+          $$ReconciliationTableTableOrderingComposer,
+          $$ReconciliationTableTableAnnotationComposer,
+          $$ReconciliationTableTableCreateCompanionBuilder,
+          $$ReconciliationTableTableUpdateCompanionBuilder,
+          (ReconciliationRow, $$ReconciliationTableTableReferences),
+          ReconciliationRow,
+          PrefetchHooks Function({
+            bool profileId,
+            bool accountId,
+            bool ledgerEntryTableRefs,
+          })
+        > {
+  $$ReconciliationTableTableTableManager(
+    _$CentsyDatabase db,
+    $ReconciliationTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReconciliationTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReconciliationTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ReconciliationTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<int?> serverVersion = const Value.absent(),
+                Value<String> profileId = const Value.absent(),
+                Value<String> accountId = const Value.absent(),
+                Value<String> statementOn = const Value.absent(),
+                Value<int> statementBalanceMinor = const Value.absent(),
+                Value<ReconciliationStatus> status = const Value.absent(),
+                Value<int?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReconciliationTableCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+                serverVersion: serverVersion,
+                profileId: profileId,
+                accountId: accountId,
+                statementOn: statementOn,
+                statementBalanceMinor: statementBalanceMinor,
+                status: status,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<int?> serverVersion = const Value.absent(),
+                required String profileId,
+                required String accountId,
+                required String statementOn,
+                required int statementBalanceMinor,
+                required ReconciliationStatus status,
+                Value<int?> completedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReconciliationTableCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+                serverVersion: serverVersion,
+                profileId: profileId,
+                accountId: accountId,
+                statementOn: statementOn,
+                statementBalanceMinor: statementBalanceMinor,
+                status: status,
+                completedAt: completedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$ReconciliationTableTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                profileId = false,
+                accountId = false,
+                ledgerEntryTableRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (ledgerEntryTableRefs) db.ledgerEntryTable,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (profileId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.profileId,
+                                    referencedTable:
+                                        $$ReconciliationTableTableReferences
+                                            ._profileIdTable(db),
+                                    referencedColumn:
+                                        $$ReconciliationTableTableReferences
+                                            ._profileIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (accountId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.accountId,
+                                    referencedTable:
+                                        $$ReconciliationTableTableReferences
+                                            ._accountIdTable(db),
+                                    referencedColumn:
+                                        $$ReconciliationTableTableReferences
+                                            ._accountIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (ledgerEntryTableRefs)
+                        await $_getPrefetchedData<
+                          ReconciliationRow,
+                          $ReconciliationTableTable,
+                          LedgerEntryRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ReconciliationTableTableReferences
+                              ._ledgerEntryTableRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ReconciliationTableTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).ledgerEntryTableRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.reconciliationId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$ReconciliationTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$CentsyDatabase,
+      $ReconciliationTableTable,
+      ReconciliationRow,
+      $$ReconciliationTableTableFilterComposer,
+      $$ReconciliationTableTableOrderingComposer,
+      $$ReconciliationTableTableAnnotationComposer,
+      $$ReconciliationTableTableCreateCompanionBuilder,
+      $$ReconciliationTableTableUpdateCompanionBuilder,
+      (ReconciliationRow, $$ReconciliationTableTableReferences),
+      ReconciliationRow,
+      PrefetchHooks Function({
+        bool profileId,
+        bool accountId,
+        bool ledgerEntryTableRefs,
+      })
+    >;
 typedef $$LedgerEntryTableTableCreateCompanionBuilder =
     LedgerEntryTableCompanion Function({
       required String id,
@@ -16507,6 +18278,7 @@ typedef $$LedgerEntryTableTableCreateCompanionBuilder =
       Value<ClearStatus> clearStatus,
       required String occurredOn,
       required bool isLive,
+      Value<String?> reconciliationId,
       Value<int> rowid,
     });
 typedef $$LedgerEntryTableTableUpdateCompanionBuilder =
@@ -16522,6 +18294,7 @@ typedef $$LedgerEntryTableTableUpdateCompanionBuilder =
       Value<ClearStatus> clearStatus,
       Value<String> occurredOn,
       Value<bool> isLive,
+      Value<String?> reconciliationId,
       Value<int> rowid,
     });
 
@@ -16603,6 +18376,26 @@ final class $$LedgerEntryTableTableReferences
       $_db.currencyTable,
     ).filter((f) => f.code.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_currencyCodeTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ReconciliationTableTable _reconciliationIdTable(
+    _$CentsyDatabase db,
+  ) => db.reconciliationTable.createAlias(
+    'ledger_entries__reconciliation_id__reconciliations__id',
+  );
+
+  $$ReconciliationTableTableProcessedTableManager? get reconciliationId {
+    final $_column = $_itemColumn<String>('reconciliation_id');
+    if ($_column == null) return null;
+    final manager = $$ReconciliationTableTableTableManager(
+      $_db,
+      $_db.reconciliationTable,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_reconciliationIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -16738,6 +18531,29 @@ class $$LedgerEntryTableTableFilterComposer
           }) => $$CurrencyTableTableFilterComposer(
             $db: $db,
             $table: $db.currencyTable,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ReconciliationTableTableFilterComposer get reconciliationId {
+    final $$ReconciliationTableTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.reconciliationId,
+      referencedTable: $db.reconciliationTable,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ReconciliationTableTableFilterComposer(
+            $db: $db,
+            $table: $db.reconciliationTable,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -16883,6 +18699,30 @@ class $$LedgerEntryTableTableOrderingComposer
     );
     return composer;
   }
+
+  $$ReconciliationTableTableOrderingComposer get reconciliationId {
+    final $$ReconciliationTableTableOrderingComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.reconciliationId,
+          referencedTable: $db.reconciliationTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ReconciliationTableTableOrderingComposer(
+                $db: $db,
+                $table: $db.reconciliationTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
 }
 
 class $$LedgerEntryTableTableAnnotationComposer
@@ -17013,6 +18853,30 @@ class $$LedgerEntryTableTableAnnotationComposer
     );
     return composer;
   }
+
+  $$ReconciliationTableTableAnnotationComposer get reconciliationId {
+    final $$ReconciliationTableTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.reconciliationId,
+          referencedTable: $db.reconciliationTable,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$ReconciliationTableTableAnnotationComposer(
+                $db: $db,
+                $table: $db.reconciliationTable,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
 }
 
 class $$LedgerEntryTableTableTableManager
@@ -17033,6 +18897,7 @@ class $$LedgerEntryTableTableTableManager
             bool accountId,
             bool categoryId,
             bool currencyCode,
+            bool reconciliationId,
           })
         > {
   $$LedgerEntryTableTableTableManager(
@@ -17061,6 +18926,7 @@ class $$LedgerEntryTableTableTableManager
                 Value<ClearStatus> clearStatus = const Value.absent(),
                 Value<String> occurredOn = const Value.absent(),
                 Value<bool> isLive = const Value.absent(),
+                Value<String?> reconciliationId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LedgerEntryTableCompanion(
                 id: id,
@@ -17074,6 +18940,7 @@ class $$LedgerEntryTableTableTableManager
                 clearStatus: clearStatus,
                 occurredOn: occurredOn,
                 isLive: isLive,
+                reconciliationId: reconciliationId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17089,6 +18956,7 @@ class $$LedgerEntryTableTableTableManager
                 Value<ClearStatus> clearStatus = const Value.absent(),
                 required String occurredOn,
                 required bool isLive,
+                Value<String?> reconciliationId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LedgerEntryTableCompanion.insert(
                 id: id,
@@ -17102,6 +18970,7 @@ class $$LedgerEntryTableTableTableManager
                 clearStatus: clearStatus,
                 occurredOn: occurredOn,
                 isLive: isLive,
+                reconciliationId: reconciliationId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -17118,6 +18987,7 @@ class $$LedgerEntryTableTableTableManager
                 accountId = false,
                 categoryId = false,
                 currencyCode = false,
+                reconciliationId = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -17198,6 +19068,21 @@ class $$LedgerEntryTableTableTableManager
                                   )
                                   as T;
                         }
+                        if (reconciliationId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.reconciliationId,
+                                    referencedTable:
+                                        $$LedgerEntryTableTableReferences
+                                            ._reconciliationIdTable(db),
+                                    referencedColumn:
+                                        $$LedgerEntryTableTableReferences
+                                            ._reconciliationIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
 
                         return state;
                       },
@@ -17227,6 +19112,7 @@ typedef $$LedgerEntryTableTableProcessedTableManager =
         bool accountId,
         bool categoryId,
         bool currencyCode,
+        bool reconciliationId,
       })
     >;
 typedef $$BudgetTableTableCreateCompanionBuilder =
@@ -20421,6 +22307,8 @@ class $CentsyDatabaseManager {
       );
   $$TransactionTableTableTableManager get transactionTable =>
       $$TransactionTableTableTableManager(_db, _db.transactionTable);
+  $$ReconciliationTableTableTableManager get reconciliationTable =>
+      $$ReconciliationTableTableTableManager(_db, _db.reconciliationTable);
   $$LedgerEntryTableTableTableManager get ledgerEntryTable =>
       $$LedgerEntryTableTableTableManager(_db, _db.ledgerEntryTable);
   $$BudgetTableTableTableManager get budgetTable =>

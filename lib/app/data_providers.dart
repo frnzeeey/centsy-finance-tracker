@@ -32,6 +32,8 @@ import '../features/ledger/data/ledger_query_repository.dart';
 import '../features/ledger/data/ledger_repository.dart';
 import '../features/onboarding/application/onboarding_service.dart';
 import '../features/profile/data/profile_repository.dart';
+import '../features/reconciliation/application/reconciliation_service.dart';
+import '../features/reconciliation/data/reconciliation_repository.dart';
 import '../features/recurring/application/recurring_service.dart';
 import '../features/recurring/application/reminders.dart';
 import '../features/recurring/data/notification_reminder_scheduler.dart';
@@ -216,6 +218,23 @@ final debtServiceProvider = Provider<DebtService>(
     ref.watch(accountRepositoryProvider),
     ref.watch(ledgerServiceProvider),
     ref.watch(ledgerRepositoryProvider),
+  ),
+);
+
+final reconciliationRepositoryProvider = Provider<ReconciliationRepository>(
+  (ref) => ReconciliationRepository(
+    ref.watch(dbProvider),
+    clock: ref.watch(clockProvider),
+    ids: ref.watch(idGeneratorProvider),
+  ),
+);
+
+/// Reconciliation (M4.3, ADR-039).
+final reconciliationServiceProvider = Provider<ReconciliationService>(
+  (ref) => ReconciliationService(
+    ref.watch(reconciliationRepositoryProvider),
+    ref.watch(ledgerRepositoryProvider),
+    ref.watch(ledgerServiceProvider),
   ),
 );
 

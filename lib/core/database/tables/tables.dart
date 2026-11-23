@@ -2,7 +2,8 @@
 // ignore_for_file: recursive_getters
 
 // Centsy schema tables (v1; budgets added in v2; savings goals in v3;
-// recurring templates in v4; debts in v5). See docs/DATABASE_SCHEMA.md.
+// recurring templates in v4; debts in v5; card reminders in v6;
+// reconciliations in v7). See docs/DATABASE_SCHEMA.md.
 //
 // Rules:
 // * Enum columns store CodedEnum codes and carry a literal CHECK listing the
@@ -274,6 +275,15 @@ class LedgerEntryTable extends Table {
 
   /// Copy of `transactions.deleted_at IS NULL` (trigger-enforced).
   BoolColumn get isLive => boolean()();
+
+  /// The completed reconciliation that matched this posting; set exactly
+  /// when it is `reconciled` (schema v7, M4.3, ADR-039). Last, with a
+  /// column CHECK, because the migration adds it with ALTER TABLE; triggers
+  /// keep it on a completed reconciliation of the same account.
+  TextColumn get reconciliationId => text().nullable().customConstraint(
+    'NULL REFERENCES reconciliations(id) CHECK ((reconciliation_id IS NULL) '
+    "= (clear_status <> 'reconciled'))",
+  )();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -555,5 +565,41 @@ class DebtTable extends Table with SyncRowColumns {
     'CHECK (due_on IS NULL OR (length(due_on) = 10 AND '
         'date(due_on) IS due_on))',
     'CHECK (notes IS NULL OR length(notes) <= 1000)',
+  ];
+}
+
+/// A statement the user checks an account against (schema v7, M4.3,
+/// ADR-039). Completing it marks the entries cleared on or before
+/// [statementOn] `reconciled` (`ledger_entries.reconciliation_id`).
+/// At most one is in progress per account (partial unique index).
+@DataClassName('ReconciliationRow')
+@TableIndex(name: 'reconciliations_account', columns: {#accountId})
+class ReconciliationTable extends Table with SyncRowColumns {
+  @override
+  String get tableName => 'reconciliations';
+
+  TextColumn get profileId => text().references(ProfileTable, #id)();
+  TextColumn get accountId => text().references(AccountTable, #id)();
+
+  /// `YYYY-MM-DD` the statement closes on (entries dated on it count).
+  TextColumn get statementOn => text()();
+
+  /// What the statement says, in the account's currency and display terms
+  /// (amount owed for a liability); may be negative.
+  IntColumn get statementBalanceMinor => integer()();
+  TextColumn get status =>
+      text().map(const CodedEnumConverter(ReconciliationStatus.values))();
+
+  /// UTC epoch ms; set exactly when completed.
+  IntColumn get completedAt => integer().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (length(statement_on) = 10 AND date(statement_on) IS statement_on)',
+    "CHECK (status IN ('in_progress','completed'))",
+    "CHECK ((status = 'completed') = (completed_at IS NOT NULL))",
   ];
 }

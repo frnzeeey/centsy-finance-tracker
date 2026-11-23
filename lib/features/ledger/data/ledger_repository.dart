@@ -131,7 +131,14 @@ class LedgerRepository {
   });
 
   /// Replaces a live transaction's fields and postings atomically and bumps
-  /// its version. Postings come back `uncleared`.
+  /// its version.
+  ///
+  /// An account posting stays `cleared` when the old postings had a
+  /// cleared one on the same account for the same amount (each old posting
+  /// keeps at most one new one cleared); any other comes back `uncleared`,
+  /// since it no longer matches what a statement showed (ADR-039).
+  /// Reconciled postings are never replaced: callers refuse
+  /// ([LedgerViolation.reconciledLocked]) or unreconcile them first.
   Future<void> replace(String profileId, String id, JournalEntry entry) =>
       _db.transaction(() async {
         final existing = await findTransaction(profileId, id);
@@ -141,6 +148,21 @@ class LedgerRepository {
             'transaction',
           );
         }
+        if (await hasReconciledEntries(id)) {
+          throw const LedgerValidationException(
+            LedgerViolation.reconciledLocked,
+          );
+        }
+        final wasCleared = [
+          for (final e
+              in await (_db.select(_db.ledgerEntryTable)..where(
+                    (e) =>
+                        e.transactionId.equals(id) &
+                        e.clearStatus.equals(ClearStatus.cleared.code),
+                  ))
+                  .get())
+            (e.accountId, e.amountMinor),
+        ];
         await (_db.delete(
           _db.ledgerEntryTable,
         )..where((e) => e.transactionId.equals(id))).go();
@@ -159,7 +181,7 @@ class LedgerRepository {
             version: Value(existing.version + 1),
           ),
         );
-        await _insertPostings(id, entry);
+        await _insertPostings(id, entry, cleared: wasCleared);
         await _verifyBalanced(id);
       });
 
@@ -215,25 +237,135 @@ class LedgerRepository {
     return Money(row.read<int>('s'), currency);
   }
 
-  Future<void> _insertPostings(String transactionId, JournalEntry entry) =>
-      _db.batch((b) {
-        b.insertAll(_db.ledgerEntryTable, [
-          for (final (i, p) in entry.postings.indexed)
-            LedgerEntryTableCompanion.insert(
-              id: _ids.newId(),
-              transactionId: transactionId,
-              lineNo: i,
-              accountId: Value(p.accountId),
-              categoryId: Value(p.categoryId),
-              amountMinor: p.amount.minorUnits,
-              currencyCode: p.amount.currency.code,
-              memo: Value(p.memo),
-              // Copies of the (live) parent, checked by trigger (ADR-020).
-              occurredOn: entry.occurredOn.toIso(),
-              isLive: true,
-            ),
-        ]);
-      });
+  // Clear statuses (reconciliation, M4.3, ADR-039). Postings are part of
+  // their transaction's aggregate, so each change bumps the transaction's
+  // version and updated_at for sync, like any other edit.
+
+  /// Marks the account postings [entryIds] of [accountId] on live
+  /// transactions `cleared` (or `uncleared`). Reconciled postings and
+  /// postings of other accounts are left alone. Returns how many changed.
+  Future<int> setCleared(
+    String accountId,
+    Iterable<String> entryIds, {
+    required bool cleared,
+  }) {
+    final ids = entryIds.toSet().toList();
+    if (ids.isEmpty) return Future.value(0);
+    final to = cleared ? ClearStatus.cleared : ClearStatus.uncleared;
+    final from = cleared ? ClearStatus.uncleared : ClearStatus.cleared;
+    return _changeStatus(
+      'account_id = ? AND is_live = 1 AND clear_status = ? AND id IN '
+      '(${List.filled(ids.length, '?').join(', ')})',
+      [accountId, from.code, ...ids],
+      to: to,
+    );
+  }
+
+  /// Marks the account postings of transaction [transactionId] on
+  /// [accountId] cleared (a reconciliation's adjustment).
+  Future<int> clearTransactionOn(String transactionId, String accountId) =>
+      _changeStatus(
+        'account_id = ? AND transaction_id = ? AND clear_status = ?',
+        [accountId, transactionId, ClearStatus.uncleared.code],
+        to: ClearStatus.cleared,
+      );
+
+  /// Marks every cleared posting of [accountId] on a live transaction dated
+  /// on or before [on] reconciled by [reconciliationId] (which must already
+  /// be completed: trigger). Returns how many.
+  Future<int> markReconciled(
+    String accountId,
+    CalendarDate on,
+    String reconciliationId,
+  ) => _changeStatus(
+    'account_id = ? AND is_live = 1 AND clear_status = ? AND occurred_on <= ?',
+    [accountId, ClearStatus.cleared.code, on.toIso()],
+    to: ClearStatus.reconciled,
+    reconciliationId: reconciliationId,
+  );
+
+  /// Puts the postings reconciled by [reconciliationId] back to cleared.
+  Future<int> unmarkReconciled(String reconciliationId) => _changeStatus(
+    'reconciliation_id = ?',
+    [reconciliationId],
+    to: ClearStatus.cleared,
+  );
+
+  /// The reconciliations that matched any of [transactionId]'s postings.
+  Future<Set<String>> reconciliationsOf(String transactionId) async => {
+    for (final r
+        in await _db
+            .customSelect(
+              'SELECT DISTINCT reconciliation_id AS r FROM ledger_entries '
+              'WHERE transaction_id = ? AND reconciliation_id IS NOT NULL',
+              variables: [Variable.withString(transactionId)],
+              readsFrom: {_db.ledgerEntryTable},
+            )
+            .get())
+      r.read<String>('r'),
+  };
+
+  Future<int> _changeStatus(
+    String where,
+    List<String> args, {
+    required ClearStatus to,
+    String? reconciliationId,
+  }) => _db.transaction(() async {
+    final vars = [for (final a in args) Variable.withString(a)];
+    // The transactions first: the condition still matches before the change.
+    await _db.customUpdate(
+      'UPDATE transactions SET version = version + 1, '
+      'updated_at = max(updated_at, ?) WHERE id IN '
+      '(SELECT transaction_id FROM ledger_entries WHERE $where)',
+      variables: [Variable.withInt(_clock.nowMillis()), ...vars],
+      updates: {_db.transactionTable},
+    );
+    return _db.customUpdate(
+      'UPDATE ledger_entries SET clear_status = ?, reconciliation_id = ? '
+      'WHERE $where',
+      variables: [
+        Variable.withString(to.code),
+        Variable<String>(reconciliationId),
+        ...vars,
+      ],
+      updates: {_db.ledgerEntryTable},
+      updateKind: UpdateKind.update,
+    );
+  });
+
+  /// Inserts [entry]'s postings. Account postings matching one of
+  /// [cleared] (account, ledger amount) are written `cleared`, each match
+  /// used once.
+  Future<void> _insertPostings(
+    String transactionId,
+    JournalEntry entry, {
+    List<(String?, int)> cleared = const [],
+  }) {
+    final left = [...cleared];
+    bool takeCleared(Posting p) =>
+        p.accountId != null && left.remove((p.accountId, p.amount.minorUnits));
+    return _db.batch((b) {
+      b.insertAll(_db.ledgerEntryTable, [
+        for (final (i, p) in entry.postings.indexed)
+          LedgerEntryTableCompanion.insert(
+            clearStatus: takeCleared(p)
+                ? const Value(ClearStatus.cleared)
+                : const Value.absent(),
+            id: _ids.newId(),
+            transactionId: transactionId,
+            lineNo: i,
+            accountId: Value(p.accountId),
+            categoryId: Value(p.categoryId),
+            amountMinor: p.amount.minorUnits,
+            currencyCode: p.amount.currency.code,
+            memo: Value(p.memo),
+            // Copies of the (live) parent, checked by trigger (ADR-020).
+            occurredOn: entry.occurredOn.toIso(),
+            isLive: true,
+          ),
+      ]);
+    });
+  }
 
   /// Second line of defence for invariant L1, inside the write transaction.
   Future<void> _verifyBalanced(String transactionId) async {

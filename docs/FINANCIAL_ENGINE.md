@@ -81,7 +81,7 @@ Consequences:
 
 - Editing a transaction **atomically replaces its entries** in one SQLite transaction and bumps `version`. Personal finance users expect to fix typos, so we do not use accounting-style reversal entries. Edit history is preserved via the sync change log. A user-visible history view is optional and post-1.0.
 - Deletion is soft (`deleted_at`) for transaction and entries together. Deleted rows are excluded from all calculations. Hard purge happens only after sync tombstone retention (CLOUD_SYNC_ARCHITECTURE.md §6).
-- Editing a **reconciled** entry requires explicit confirmation and un-reconciles the related reconciliation.
+- Editing or deleting a **reconciled** entry requires explicit confirmation and un-reconciles the related reconciliation (`ReconciliationService.editReconciled` / `deleteReconciled`, ADR-039). An edit keeps an account posting `cleared` when the same account still has a posting of the same amount.
 
 ## 6. Calculation services (pure functions over entries)
 
@@ -127,7 +127,7 @@ On failure the app **does not auto-repair**. It reports the issue, blocks sync/u
   - **Repayments:** a repayment of a loan is `DebtRepaymentDraft` (interest = expense). A collection on a receivable is `DebtCollectionDraft` (interest = income). Interest is never part of what is owed.
   - **Overpaying** flips the balance's sign. It is recorded as asked, with a warning first, and shown as overpaid.
   - **Not done:** the rate is not used to compute interest (payoff projections are Pro).
-- **Reconciliation**: user enters statement date + statement balance. Centsy shows uncleared entries ≤ date. Completing marks the entries `reconciled` only when cleared total = statement balance, with any difference posted as an explicit adjustment the user approves.
+- **Reconciliation** (implemented M4.3a, ADR-039): the user enters the statement date (not in the future, not before the last completed one) and balance (display terms). Centsy lists the account's entries not yet reconciled dated on or before it; the user ticks them `cleared`. Cleared balance = reconciled + cleared on or before the date (`ReconciliationProgress`). Completing marks those entries `reconciled` only when the cleared balance equals the statement, or with the difference posted as an `adjustment` on the statement date that the user approves. Cancelling keeps the ticks. Undoing (or unlocking a reconciled transaction) puts its entries back to `cleared`.
 - **Budgets**: monthly by default. Limits are per category, and a parent category limit includes its children. Rollover (Pro) carries unused/overspent amounts into the next period as a computed figure. It is not a ledger entry.
 
 ## 9. Test requirements (engine)
@@ -160,7 +160,7 @@ Rules as implemented:
 - **Drafts use display amounts.** Spending, earning and moving money are positive numbers. For liabilities, opening balances and adjustments mean "amount owed" (`AccountRef.toLedger` negates). Users never see ledger signs.
 - **Transfer labels are inferred**, never chosen: to a receivable → `debt_lend`; from a receivable → `debt_collect`; from a loan → `debt_borrow`; to a loan → `debt_repay`; asset → credit card → `card_payment`; everything else (including card → card) → `transfer`.
 - **Validation** (`LedgerViolation`): wrong category kind, system category chosen by a user, duplicate category in a split, currency mismatch, same-account transfer, cross-currency transfer (use FX), interest without a category (or a category without an amount), repayment to an asset, collection from anything but a receivable (M4.1a; its interest must be an income category), other-profile or deleted references, refund pointing anywhere but a live expense (or to itself), text limits.
-- **Edits** replace all postings atomically and bump `version`. Postings come back `uncleared`. **Transactions with reconciled postings cannot be edited or deleted** (`reconciledLocked`) until the reconciliation unlock flow exists (M4.3).
+- **Edits** replace all postings atomically and bump `version`. Account postings stay `cleared` when the same account keeps a posting of the same amount; others come back `uncleared` (M4.3a). **Transactions with reconciled postings cannot be edited or deleted** through `LedgerService` (`reconciledLocked`, also checked by `LedgerRepository.replace`); the confirmed path is `ReconciliationService.editReconciled` / `deleteReconciled` (ADR-039).
 - **Delete** is soft and undoable (`restore`). Deleting an already-deleted transaction is an error; restoring a live one is a no-op.
 - **Clock safety:** `updated_at` is `max(now, previous)`, so a device clock going backwards cannot violate the CHECK or reorder edits.
 - **`adjustBalanceTo`** computes the current display balance as of a date and posts only the difference (no transaction when already equal).

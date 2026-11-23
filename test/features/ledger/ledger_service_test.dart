@@ -359,9 +359,33 @@ void main() {
 
     test('reconciled transactions are locked for edit and delete', () async {
       final id = await h.service.record(p, expense('cash', {'food': 100}));
-      await h.db.customStatement(
-        "UPDATE ledger_entries SET clear_status = 'reconciled' WHERE transaction_id = ? AND account_id IS NOT NULL",
-        [id],
+      final r = h.reconciliationService;
+      final rec = await r.start(
+        p,
+        accountId: h.acct['cash']!,
+        statementOn: day,
+        statementBalance: php(-100),
+        today: day,
+      );
+      final items = await r.items(p, rec);
+      await r.setCleared(p, rec, [items.single.entryId], cleared: true);
+      await r.complete(p, rec);
+      await expectLater(
+        h.repo.replace(
+          p,
+          id,
+          const JournalBuilder().build(
+            expense('cash', {'food': 1}),
+            await h.repo.loadRefs(
+              p,
+              accountIds: {h.acct['cash']!},
+              categoryIds: {h.cat['food']!},
+            ),
+            profileId: p,
+          ),
+        ),
+        violates(LedgerViolation.reconciledLocked),
+        reason: 'the repository refuses too',
       );
       await expectLater(
         h.service.edit(p, id, expense('cash', {'food': 1})),

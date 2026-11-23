@@ -308,6 +308,73 @@ void main() {
     await expectLater(remind(3, -1), throwsA(isA<SqliteException>()));
   });
 
+  test('v6 → v7 keeps every earlier row exactly (cleared flags too); '
+      'reconciliations work afterwards', () async {
+    final schema = await verifier.schemaAt(6);
+    final raw = schema.rawDatabase..execute('PRAGMA foreign_keys = ON');
+    seedV1(raw);
+    seedBudgetV2(raw);
+    raw.execute(
+      "UPDATE ledger_entries SET clear_status = 'cleared' WHERE id = ?",
+      [uid(1200)], // txn 20: the cash account's opening balance
+    );
+    const later = ['budgets', 'budget_lines'];
+    final before = dumpTables(raw, [...v1Tables, ...later]);
+    expect(
+      before['ledger_entries']!.where((e) => e['clear_status'] == 'cleared'),
+      hasLength(1),
+    );
+
+    final db = CentsyDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 7);
+
+    expectSameV1Data(dumpTables(raw, v1Tables), before);
+    for (final t in later) {
+      expect(dumpTables(raw, [t])[t], before[t], reason: t);
+    }
+    expect(raw.userVersion, 7);
+    expect(
+      raw
+          .select(
+            'SELECT count(*) AS c FROM ledger_entries '
+            'WHERE reconciliation_id IS NOT NULL',
+          )
+          .single['c'],
+      0,
+    );
+
+    // A completed reconciliation of the cash account takes its entry.
+    Future<void> reconciliation(int n, String status, {int? done}) =>
+        db.customStatement(
+          'INSERT INTO reconciliations (id, profile_id, account_id, '
+          'statement_on, statement_balance_minor, status, completed_at, '
+          "created_at, updated_at) VALUES (?, ?, ?, '2026-11-30', 1500000, "
+          '?, ?, 1, 1)',
+          [uid(n), uid(1), uid(2), status, done],
+        );
+    await reconciliation(80, 'completed', done: 1);
+    await db.customStatement(
+      "UPDATE ledger_entries SET clear_status = 'reconciled', "
+      'reconciliation_id = ? WHERE id = ?',
+      [uid(80), uid(1200)],
+    );
+    await reconciliation(81, 'in_progress');
+    await expectLater(
+      reconciliation(82, 'in_progress'),
+      throwsA(isA<SqliteException>()),
+      reason: 'one in progress per account',
+    );
+    await expectLater(
+      db.customStatement(
+        "UPDATE ledger_entries SET clear_status = 'reconciled' WHERE id = ?",
+        [uid(1220)],
+      ),
+      throwsA(isA<SqliteException>()),
+      reason: 'reconciled needs its reconciliation',
+    );
+  });
+
   test('an encrypted v1 file opened by the app: backed up, then migrated '
       'with its data intact', () async {
     final dir = Directory.systemTemp.createTempSync('centsy_migrate_');
@@ -505,6 +572,7 @@ Future<Map<String, String>> schemaSql(CentsyDatabase d) => schemaFingerprint(d);
 const addedColumns = {
   'transactions': ['recurring_template_id', 'recurring_occurrence_key'],
   'accounts': ['due_reminder_days'],
+  'ledger_entries': ['reconciliation_id'],
 };
 
 void expectSameV1Data(
