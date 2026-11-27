@@ -47,6 +47,8 @@ Integration test with **networking disabled**: onboarding → accounts → trans
 
 Full matrix in CLOUD_SYNC_ARCHITECTURE §10, plus migration idempotency (kill at every step, rerun, compare digests).
 
+Tests against a running server are tagged `cloud` (`dart_test.yaml`). The gate leaves them out, and they skip themselves unless `CENTSY_SUPABASE_URL` and `CENTSY_SUPABASE_ANON_KEY` are set. Run them with `npx supabase start`, then `flutter test --tags cloud`. They read emailed codes from the local mail catcher (Mailpit, port 54324). Since M5.1a: `test/cloud/auth_live_test.dart` (sign-in, refresh after restart, sign-out revokes). Everything else about the auth client is tested against a stand-in server (`MockClient`) in the normal suite.
+
 ## 6. Monetization tests (Phase 6)
 
 Fake billing adapter + fake verifier: free limits at boundary (5th vs 6th account), downgrade keeps data editable, expiry + grace, offline token validity, tampered token rejected, restore purchases, lifetime vs cloud scope, refund revocation.

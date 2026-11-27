@@ -5,6 +5,14 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-27 M5.1a: **Sign-in, as code** (no screen yet; that is M5.1b). Phase 5 starts.
+  - Sign in with a one-time code sent by email (Supabase Auth through Supabase's pure-Dart `gotrue` client, ADR-043). Send a code, check it, stay signed in across restarts, sign out.
+  - Only the user id, email and refresh token are kept, in the platform's secure storage. The access token stays in memory and is refreshed only when something asks for it, so start-up stays offline and a signed-in app makes no background network calls.
+  - If the server ends the sign-in, the device signs out. Being offline or a server failure keeps it signed in. Signing out never touches your data.
+  - The backend comes from build settings (`--dart-define=CENTSY_SUPABASE_URL=…`, `CENTSY_SUPABASE_ANON_KEY=…`). Without them, as in every build so far, there are no account features and no network code runs. Release builds accept `https` only.
+  - A local Supabase (`supabase/`, `npx supabase start` with Docker) with code-only sign-in emails.
+  - Tests: `gotrue_auth_service_test.dart` and `auth_basics_test.dart` against a stand-in server; `test/cloud/auth_live_test.dart` (tag `cloud`, skipped unless a backend is set) signs in for real against the local Supabase, reading the code from its mail catcher. Passed: wrong code refused, sign-in, refresh after a restart, the token accepted by the server, and sign-out revoking it.
+  - Gate: engine 363 + app 1041 tests (2 skipped, as before; the `cloud` test is excluded); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 97 ms, year report 178 ms (both under their limits). All checks passed.
 - 2026-11-23 M4.6b: **Attachments on screen.** Local attachments (M4.6) are complete.
   - **Files** in a transaction's details (the pane on wide windows, the sheet on phones): attach a photo or PDF through the system file dialog, then open, rename, save a copy of, or remove each file. Removing asks first.
   - **In the editor:** a new transaction keeps the picked files and attaches them once it is saved. If a file can't be attached, the toast says so and the transaction stays saved. Editing a transaction shows its files, and changes to them are saved at once.
@@ -14,7 +22,8 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
   - Refusals explain why: not a photo or PDF, over 10 MB, empty, or 10 files already.
   - `attachments_screen_test.dart` (23). 4 goldens regenerated for the new attach button and Files section; nothing else moved.
   - Gate: engine 363 + app 1002 tests (2 skipped, as before); engine coverage 99.5%, app coverage 94.8%; benchmarks: dashboard 55 ms, year report 83 ms. All checks passed.
-  - **Not done:** taking a photo with the camera inside Centsy (needs `image_picker` and the camera permission), showing PDFs in the app, and the paperclip outside Transactions.- 2026-11-23 M4.6a: **Attachments, as data** (no screen yet; that is M4.6b).
+  - **Not done:** taking a photo with the camera inside Centsy (needs `image_picker` and the camera permission), showing PDFs in the app, and the paperclip outside Transactions.
+- 2026-11-23 M4.6a: **Attachments, as data** (no screen yet; that is M4.6b).
   - Schema v9 adds `attachments` (what a file is) and `attachment_contents` (its bytes), both inside the encrypted database. The migration only adds tables; nothing existing changes, and the usual pre-migration backup is made.
   - `AttachmentRepository`: add a photo or PDF to a transaction, list a transaction's files, count them per transaction, read a file (checked against its SHA-256), rename, remove (the bytes go at once), and purge the files of transactions deleted more than 30 days ago.
   - A file's type is read from its bytes, never its name. Only photos (JPEG, PNG, WebP, GIF, HEIC) and PDFs are accepted, up to 10 MiB each and 10 per transaction.

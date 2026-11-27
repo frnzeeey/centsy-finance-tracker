@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
-**Last updated:** 2026-11-23
-**Current phase:** Phase 4 complete; Phase 5 not started. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Last updated:** 2026-11-27
+**Current phase:** Phase 5 in progress (M5.1a sign-in as code done; M5.1b next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1001,8 +1001,29 @@ Verified 2026-11-23. ADR-042 (addendum "On screen"). **M4.6 is complete.**
   - Account registers and the dashboard's recent list don't show the paperclip (only Transactions does).
   - Not tried on a device: the Android picker with HEIC and PDFs, and the Windows dialogs.
 
+### Phase 5 — Optional Accounts & Cloud (in progress)
+
+### M5.1a — Sign-in, as code ✅
+Decided with the product owner (2026-11-27): a local Supabase for now (a hosted project later), emailed codes only (Google later), privacy wording drafted from the docs for review in M5.1b. Recorded in ADR-043.
+- **`lib/features/auth/`:**
+  - `AuthService` (interface), `SignedInAccount`, `AuthProblem` / `AuthFailure`, `normalizeEmail`, `normalizeCode`.
+  - `GoTrueAuthService` on `gotrue` 2.27.3: send a code, verify it, `restore` (secure storage only, no network), `accessToken` (refreshes only when asked or about to expire; parallel calls share one refresh), `signOut` (clears the device first, then revokes on the server).
+  - `SecureSessionStore` (user id, email, refresh token; never the access token) and `MemorySessionStore`.
+  - `BackendConfig` from `--dart-define` (`https` only; local `http` only in debug and profile builds).
+  - Providers: `backendConfigProvider`, `sessionStoreProvider`, `authServiceProvider` (null without a backend), `signedInAccountProvider`.
+- **Local backend:** `supabase/config.jsonc` (Supabase CLI 3.4 via `npx`, Docker): Postgres, Auth, gateway, Mailpit. Realtime, Storage, Edge Functions, Studio and analytics are off. The `supabase/templates/sign_in_code.html` email carries the code, never a link.
+- **Tests:**
+  - `gotrue_auth_service_test.dart` (22) against a stand-in server: request bodies and headers, every error mapping, verify, restore, refresh with rotation and de-duplication, refusal signs out while offline, rate limiting and server failures keep the sign-in, sign-out online and offline.
+  - `auth_basics_test.dart` (15): config parsing, email and code rules, models, the secure store, providers with and without a backend.
+  - `test/cloud/auth_live_test.dart` (tag `cloud`, excluded from the gate): passed against the local Supabase on 2026-11-27.
+- Gate: engine 363 + app 1041 tests (2 skipped, as before; the `cloud` test is excluded); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 97 ms, year report 178 ms (both under their limits). All checks passed.
+- **Not done (by design or later):**
+  - No screen yet, and no Android `INTERNET` permission in the main manifest (both M5.1b). No signed-in state links or uploads data (M5.5).
+  - Sign-out revokes on the server only when the session was used since the app started. Otherwise the refresh token is just deleted from the device and expires on the server by itself.
+  - No hosted Supabase project; production SMTP, rate limits and templates are set when one is created.
+
 ## In progress
-- Nothing. **Phase 4 (M4.1–M4.6) is complete.** Next in MASTER_ROADMAP is Phase 5 (optional accounts and cloud, starting with M5.1 auth), which needs product decisions first (the backend project, sign-in providers, and the privacy wording for going online).
+- **M5.1b — Sign-in on screen** (next): Settings → Account with the privacy notice before the first sign-in, email and code entry, the signed-in state and sign-out; the Android `INTERNET` permission (main manifest) and a debug-only cleartext rule for the local Supabase on the emulator.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

@@ -11,14 +11,14 @@ Registration is never a modal gate. Entry points are Settings → Account, the s
 
 ## 2. Authentication provider
 
-Candidate: **Supabase Auth** (open-source, Postgres RLS integration, Windows-capable Flutter SDK).
+**Supabase Auth** (open-source, Postgres RLS integration), through Supabase's pure-Dart `gotrue` client (ADR-043, M5.1a). Account features exist only in builds given a backend (`--dart-define=CENTSY_SUPABASE_URL` and `CENTSY_SUPABASE_ANON_KEY`); other builds have none and make no network calls.
 
 Methods, in priority order:
-1. **Email one-time code (OTP)**. Works identically on Android and Windows and needs no redirect/deep-link handling on desktop.
-2. **Google sign-in**. Native on Android. On Windows it uses the system browser + loopback redirect (validate in M5.1).
+1. **Email one-time code (OTP)**. Works identically on Android and Windows and needs no redirect/deep-link handling on desktop. The email carries only the code, never a link (implemented M5.1a).
+2. **Google sign-in**. Native on Android. On Windows it uses the system browser + loopback redirect. Deferred from M5.1 to its own milestone (needs OAuth client IDs).
 3. Passwords are not offered at launch (lower support burden and phishing risk).
 
-Tokens: refresh token in platform secure storage (Android Keystore / Windows DPAPI via `flutter_secure_storage`). Access tokens in memory only.
+Tokens: refresh token in platform secure storage (Android Keystore / Windows DPAPI via `flutter_secure_storage`), with the user id and email so the signed-in state shows offline. Access tokens in memory only, refreshed on demand rather than on a timer, so an idle signed-in app makes no network calls. A refused refresh signs the device out; being offline does not.
 
 ## 3. Guest → registered migration
 

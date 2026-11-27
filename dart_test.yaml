@@ -4,3 +4,7 @@
 tags:
   golden:
   benchmark:
+  # `cloud`: against a running local Supabase (supabase start); skipped
+  # unless CENTSY_SUPABASE_URL and CENTSY_SUPABASE_ANON_KEY are set. See
+  # docs/TESTING_STRATEGY.md section 5.
+  cloud:

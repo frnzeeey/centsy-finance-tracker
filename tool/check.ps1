@@ -26,7 +26,7 @@ $pct = [math]::Round(100 * $lh / $lf, 1)
 Write-Host "Engine coverage: $pct% ($lh/$lf lines)"
 if ($pct -lt 95) { Write-Host 'FAILED: engine coverage below 95%' -ForegroundColor Red; exit 1 }
 
-Invoke-Step 'test (app) + coverage' { flutter test --coverage --exclude-tags benchmark }
+Invoke-Step 'test (app) + coverage' { flutter test --coverage --exclude-tags benchmark --exclude-tags cloud }
 
 # App line coverage must stay >= 85%: lib/ only, excluding generated code
 # (*.g.dart and Drift's generated migration steps, *.steps.dart),

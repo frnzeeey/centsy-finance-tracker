@@ -11,6 +11,7 @@ Privacy-first, local-first personal finance for Android and Windows, built with 
 
 - `lib/`: Flutter app (Android + Windows)
 - `packages/centsy_engine/`: pure-Dart financial engine (money, ledger, calculations)
+- `supabase/`: local backend for the optional accounts (Phase 5)
 - `tool/check.ps1`: quality gate (format, analyze, tests, no-floating-point scan)
 
 ## Run checks
@@ -18,3 +19,18 @@ Privacy-first, local-first personal finance for Android and Windows, built with 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tool/check.ps1
 ```
+
+## Optional accounts (local backend)
+
+Builds without a backend have no account features and make no network
+calls. To try sign-in against a local Supabase (needs Docker):
+
+```powershell
+npx supabase start          # prints the API URL and the anon key
+flutter run --dart-define=CENTSY_SUPABASE_URL=http://127.0.0.1:54321 `
+            --dart-define=CENTSY_SUPABASE_ANON_KEY=<anon key>
+```
+
+Sign-in codes arrive in the local mail catcher at http://127.0.0.1:54324.
+Server tests: `flutter test --tags cloud` with `CENTSY_SUPABASE_URL` and
+`CENTSY_SUPABASE_ANON_KEY` set (see docs/TESTING_STRATEGY.md section 5).
