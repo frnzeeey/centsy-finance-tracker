@@ -5,6 +5,13 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-27 M5.2: **Sync server** (on the local Supabase; nothing in the app uses it until M5.3).
+  - Two database functions, `sync_push` and `sync_pull`, are the only way to synced data, called with the user's own sign-in. Each record (a transaction with its entries, an account, a budget…) is stored as JSON under the user, numbered by a per-user version (ADR-044, chosen over mirrored tables and Edge Functions).
+  - Push: up to 200 changes in order, each applied, a duplicate of an earlier one (safe retries), a conflict (the server's copy comes back), or rejected with a reason. Transactions must balance in each currency in whole minor units.
+  - Pull: pages of changes since a version, with a flag when the device must resync in full. A delete removes the data from the server at once; tombstones go after 180 days, by a daily clean-up.
+  - The tables can't be reached directly by any app or user, and deleting an account deletes everything synced.
+  - Tests: 74 database checks (`npx supabase test db`) and live tests through the API, including simultaneous pushes (`flutter test --tags cloud`). All passed.
+  - Gate: engine 363 + app 1054 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 53 ms, year report 87 ms. All checks passed.
 - 2026-11-27 M5.1b: **Sign-in on screen.** M5.1 (emailed codes) is complete; Google sign-in has its own milestone.
   - **Settings → Account**, only in builds given a backend. First the privacy notice (what is kept: the email; what stays on the device: everything else; no ads, analytics or tracking; rights under RA 10173), then "Agree and continue", the email address, and the code from the email. Send a new code or change the address from the code step. Once signed in, the page shows the address and that nothing is uploaded; **Sign out** asks first and keeps all data on the device.
   - Problems say what to do: a mistyped address or a short code is caught before going online; a wrong or expired code, too many tries, no connection and server failures each have their own message. One tap sends one code.

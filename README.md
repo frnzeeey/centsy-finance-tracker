@@ -35,5 +35,8 @@ Then open Settings → Account. On the Android emulator use
 `http://10.0.2.2:54321` instead (the debug build allows plain http to
 that address only). Sign-in codes arrive in the local mail catcher at
 http://127.0.0.1:54324.
-Server tests: `flutter test --tags cloud` with `CENTSY_SUPABASE_URL` and
-`CENTSY_SUPABASE_ANON_KEY` set (see docs/TESTING_STRATEGY.md section 5).
+Server tests: `npx supabase test db` runs the database tests in
+`supabase/tests/` (sync rules, M5.2). `flutter test --tags cloud` with
+`CENTSY_SUPABASE_URL` and `CENTSY_SUPABASE_ANON_KEY` set runs sign-in and
+sync through the API (see docs/TESTING_STRATEGY.md section 5). After
+pulling new migrations, apply them with `npx supabase migration up`.

@@ -5,10 +5,12 @@
   // A string used to distinguish different Supabase projects on the same host. Defaults to the
   // working directory name when running `supabase init`.
   "project_id": "centsy_finance_tracker",
-  // Centsy (M5.1): only Postgres, Auth, the API gateway and the local
-  // mail catcher run for now. Realtime is never used (sync is push/pull,
-  // CLOUD_SYNC_ARCHITECTURE section 1); Edge Functions come in M5.2 and
-  // Storage in M5.6; Studio and analytics can be turned on locally.
+  // Centsy (M5.1, M5.2): only Postgres, Auth, the API gateway and the local
+  // mail catcher run. Realtime is never used (sync is push/pull,
+  // CLOUD_SYNC_ARCHITECTURE section 1). Sync is Postgres functions in
+  // migrations/ (ADR-044), so Edge Functions stay off; Storage comes in
+  // M5.6; Studio and analytics can be turned on locally. Server tests:
+  // tests/ (npx supabase test db).
 
   "api": {
     "enabled": true,

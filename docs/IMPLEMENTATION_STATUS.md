@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-27
-**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes done; M5.2 next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes and M5.2 sync server done; M5.3 next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1035,8 +1035,23 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - Not tried by hand against the local Supabase from the running app (the live test covers the same calls); not tried on the emulator.
   - The `INTERNET` permission is present in every Android build, including those without a backend (they still make no connections).
 
+### M5.2 — Sync server ✅
+- **Choices (product owner, ADR-044):** one table of JSON records instead of typed mirror tables; Postgres functions through the RPC endpoint instead of Edge Functions. CLOUD_SYNC_ARCHITECTURE §1, §3, §6, §7 and §10 are updated to match.
+- **Migration** `supabase/migrations/20261127000000_sync_server.sql`: schema `centsy_sync` (not served by the API, nothing granted to `anon`/`authenticated`, RLS on with owner-only read policies) with `records`, `user_state` and `processed_changes`; `public.sync_push(device_id, schema_version, changes)` and `public.sync_pull(since, page_size)` (`SECURITY DEFINER`, empty `search_path`, signed-in users only); `centsy_sync.prune()` scheduled daily with pg_cron.
+- **Rules:** per-user versions handed out under a row lock (in order, never skipped by a pull); conflicts return the server copy; retries answer `duplicate` with the first answer; every invalid change is `rejected` with a reason code; transactions must satisfy L1 per currency in whole minor units (numeric sums, no floats); deletes drop the payload and keep a tombstone for 180 days; a pull behind pruned tombstones or ahead of the server answers `resync_required`; deleting the auth user deletes everything synced.
+- **Tests:** `supabase/tests/sync_server_test.sql` (pgTAP, 74 checks, `npx supabase test db`: passed). `test/cloud/sync_live_test.dart` (3 tests through the API with real tokens, including 8 simultaneous pushes) and the refactored `auth_live_test.dart`, sharing `test/cloud/cloud_support.dart`: `flutter test --tags cloud` passed, 4 of 4.
+- No app code changed: nothing in the app calls the functions until M5.3.
+- Gate: engine 363 + app 1054 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 53 ms, year report 87 ms. All checks passed.
+- **Not done:**
+  - Turning a delete of an account or category still used by another device's transaction into an archive (CLOUD_SYNC §5) is conflict policy, left to M5.4. Today the delete is applied like any other.
+  - Integrity digests (§8) are not built (M5.8).
+  - The server checks the shape of transactions only (L1, amounts, currencies). Other entities are stored as sent, so their rules are enforced by the app that pulls them, not the server.
+  - No hosted project yet: the migration has run only on the local Supabase. The server tests are not part of `tool/check.ps1`, since they need Docker; run them by hand as above.
+  - No per-user limit on the number or total size of records, or on push frequency, beyond the 200-change and 64 KiB limits (relevant for a hosted project).
+  - The local database was reset (`npx supabase db reset`) while developing, which removed earlier local test sign-ins. No real data was involved.
+
 ## In progress
-- Nothing. Next: **M5.2 — Supabase schema, row-level security and push/pull functions** with server tests.
+- Nothing. Next: **M5.3 — Outbox and sync client** (no conflict review yet).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

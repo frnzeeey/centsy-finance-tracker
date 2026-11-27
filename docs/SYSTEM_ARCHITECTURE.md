@@ -21,7 +21,7 @@
 └──────────────────────────────────────────────────────────────────────────────────┘
                       │ (optional, Pro/registered only)
                       ▼
-          Supabase: Auth · Postgres (RLS) · Edge Functions (push/pull, billing verify)
+          Supabase: Auth · Postgres (RLS, sync_push/sync_pull functions) · billing verify
           · Storage (attachments, encrypted cloud backups)
 ```
 

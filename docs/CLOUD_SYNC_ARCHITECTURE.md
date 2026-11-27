@@ -1,12 +1,12 @@
 # Centsy — Cloud Synchronization Architecture
 
-**Status:** Design. Implementation is Phase 5. Guest mode never touches this module.
+**Status:** Design, with the server built in M5.2 (ADR-044). The client comes in M5.3. Guest mode never touches this module.
 
 ## 1. Model
 
 - Each device holds a **full local replica**. The server is the **sync hub and ordering authority**, not a source of live reads.
 - Unit of sync = **aggregate**: a transaction syncs together with all its ledger entries, a budget with its lines, a recurring template with its lines. This preserves invariant L1 across the network: a half-synced transaction can never exist.
-- Transport: HTTPS to Supabase Edge Functions `sync_push` / `sync_pull` (RPC, not raw table writes), so the server can validate L1, ownership, and versions in one place.
+- Transport: HTTPS to the Postgres functions `sync_push` / `sync_pull` through Supabase's RPC endpoint (`/rest/v1/rpc/…`, not raw table writes), so the server can validate L1, ownership, and versions in one place (ADR-044).
 
 ## 2. Change capture (client)
 
@@ -19,18 +19,22 @@ Multiple pending edits of the same aggregate are coalesced to the latest payload
 **Push** (batches of ≤ 200 changes):
 ```
 → { device_id, schema_version, changes: [{change_id, entity, id, op, base_server_version, payload, hlc}] }
-← { results: [{change_id, status: applied|duplicate|conflict|rejected, server_version, reason?}] }
+← { results: [{change_id, status: applied|duplicate|conflict|rejected, server_version?, reason?,
+               first_status?, server_deleted?, server_hlc?, server_payload?}] }
 ```
-- `duplicate`: `change_id` already processed. Treated as success (**idempotent retries**).
-- Server validates ownership (RLS + function check), schema, and L1 for transaction aggregates. Invalid input is `rejected` and goes to `sync_conflicts` with a reason. It is never silently dropped.
+- `duplicate`: `change_id` already processed. The first answer is repeated with `first_status` (**idempotent retries**). A repeated conflict does not resend the server copy; pull for it.
+- `conflict`: `base_server_version` is not the server's (null means "new": a record that exists is a conflict, and so is a version for a record the server lacks). The server keeps its version and returns it (`server_version`, `server_deleted`, `server_hlc`, `server_payload`).
+- `rejected` reasons: `change_invalid`, `entity_unknown`, `id_invalid`, `op_invalid`, `base_invalid`, `hlc_invalid`, `payload_invalid`, `payload_too_large` (> 64 KiB), `payload_id_mismatch`, and for transactions `entries_missing`, `entries_too_few`, `entry_invalid`, `unbalanced`. A malformed call (not signed in, no device, schema < 1, not a list, > 200 changes) fails as a whole with an error and stores nothing.
+- Server validates ownership (RLS + function check), schema, and L1 for transaction aggregates. Invalid input is `rejected` with a reason, which the client stores in `sync_conflicts`. It is never silently dropped.
 - Server assigns `server_version` from a per-user monotonically increasing `bigint` sequence.
 
 **Pull:**
 ```
-→ { cursor: last_seen_seq, limit }
-← { changes: [...], next_cursor, has_more }
+→ { since: last_seen_server_version, page_size (1–1000, default 500) }
+← { changes: [{entity, id, op, server_version, payload, schema_version, hlc, device_id, server_updated_at}],
+    next_cursor, has_more, resync_required }
 ```
-The cursor is the server sequence, **not a device clock**. Applying pulled changes happens in one SQLite transaction per batch. Pulled changes do not create outbox rows.
+The cursor is the per-user server version, **not a device clock**. Each record appears once, at its latest version. `resync_required` (§6) means the device has missed pruned tombstones or holds a cursor the server never issued. Applying pulled changes happens in one SQLite transaction per batch. Pulled changes do not create outbox rows.
 
 Order per sync cycle: push → pull → push any newly resolved conflicts. Triggers: app start, resume, after local write (debounced 5 s), manual "Sync now", and periodic sync while open.
 
@@ -53,14 +57,15 @@ A conflict occurs when a push's `base_server_version` ≠ the current server ver
 
 ## 6. Deletion and tombstones
 
-Deletes are soft (`deleted_at`) and sync as ops. Tombstones are retained on the server for **180 days** and locally until acknowledged. A device offline longer than retention is forced into a **full resync** (verify + rebuild), never an incremental merge with missing tombstones.
+Deletes are soft (`deleted_at`) and sync as ops. Tombstones (no payload: a delete removes the data from the server) are retained on the server for **180 days** and locally until acknowledged. A device offline longer than retention is forced into a **full resync** (verify + rebuild), never an incremental merge with missing tombstones.
 
 ## 7. Server data model (Supabase Postgres)
 
-- Mirrors the [S] tables, plus `user_id` and `server_version` / `server_updated_at` columns.
-- **RLS on every table:** `user_id = auth.uid()`. Edge functions use the user's JWT. The service role is used only in server-side billing/deletion functions and never ships in the client.
-- `sync_changes(seq bigserial, user_id, entity, id, server_version, op)` is the pull feed.
-- `processed_changes(change_id PK, user_id, result)` is the idempotency ledger (pruned after 30 days).
+As built in M5.2 (ADR-044, migration `supabase/migrations/20261127000000_sync_server.sql`), in schema `centsy_sync`, which the API does not serve:
+- `records(user_id, entity, id, server_version, deleted, payload jsonb, schema_version, hlc, device_id, server_updated_at)`: the latest state of each aggregate, one JSON record each (not mirrored tables). Unique `(user_id, server_version)` is the pull feed.
+- `user_state(user_id, last_version, pruned_through)`: the per-user version counter and the highest pruned tombstone.
+- `processed_changes(user_id, change_id, result)`: the idempotency ledger (pruned after 30 days).
+- **RLS on every table** (`user_id = auth.uid()`, read only) and no grants to the client roles: only the two functions reach the data, with the user's JWT. The service role is used only in server-side billing/deletion functions and never ships in the client. Deleting the auth user deletes all of it.
 
 ## 8. Integrity verification
 
@@ -72,4 +77,4 @@ Encrypted snapshot (same format as local backup, SECURITY_REQUIREMENTS.md §4) u
 
 ## 10. Test matrix (Phase 5 acceptance)
 
-Android→Windows, Windows→Android, simultaneous edit of the same transaction, offline edits on both then reconnect, delete vs edit, interrupted push (kill mid-batch), duplicate retry of the same batch, guest migration (fresh / existing cloud), reinstall + recovery, clock skew ±2 days, offline > tombstone retention. The server sync functions get their own automated tests against a local Supabase instance.
+Android→Windows, Windows→Android, simultaneous edit of the same transaction, offline edits on both then reconnect, delete vs edit, interrupted push (kill mid-batch), duplicate retry of the same batch, guest migration (fresh / existing cloud), reinstall + recovery, clock skew ±2 days, offline > tombstone retention. The server sync functions get their own automated tests against a local Supabase instance: `supabase/tests/sync_server_test.sql` (pgTAP, `npx supabase test db`) and `test/cloud/sync_live_test.dart` (through the API, tag `cloud`).

@@ -47,7 +47,9 @@ Integration test with **networking disabled**: onboarding → accounts → trans
 
 Full matrix in CLOUD_SYNC_ARCHITECTURE §10, plus migration idempotency (kill at every step, rerun, compare digests).
 
-Tests against a running server are tagged `cloud` (`dart_test.yaml`). The gate leaves them out, and they skip themselves unless `CENTSY_SUPABASE_URL` and `CENTSY_SUPABASE_ANON_KEY` are set. Run them with `npx supabase start`, then `flutter test --tags cloud`. They read emailed codes from the local mail catcher (Mailpit, port 54324). Since M5.1a: `test/cloud/auth_live_test.dart` (sign-in, refresh after restart, sign-out revokes). Everything else about the auth client is tested against a stand-in server (`MockClient`) in the normal suite.
+Tests against a running server are tagged `cloud` (`dart_test.yaml`). The gate leaves them out, and they skip themselves unless `CENTSY_SUPABASE_URL` and `CENTSY_SUPABASE_ANON_KEY` are set. Run them with `npx supabase start`, then `flutter test --tags cloud`. They read emailed codes from the local mail catcher (Mailpit, port 54324). Since M5.1a: `test/cloud/auth_live_test.dart` (sign-in, refresh after restart, sign-out revokes). Since M5.2: `test/cloud/sync_live_test.dart` (push, retry, pull, conflict and isolation through the API with real tokens; closed when signed out; 8 simultaneous pushes get distinct versions in order); shared set-up in `test/cloud/cloud_support.dart`.
+
+The sync rules themselves are tested inside the database with pgTAP: `supabase/tests/sync_server_test.sql` (74 checks: versions and conflicts, idempotent retries, L1 and every rejection reason, delete and restore, pages, resync, isolation between users, privileges, pruning, account deletion). Run with `npx supabase test db`; each run is one transaction rolled back at the end. Everything else about the auth client is tested against a stand-in server (`MockClient`) in the normal suite.
 
 ## 6. Monetization tests (Phase 6)
 
