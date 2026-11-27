@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show TableUpdate;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/data_providers.dart';
+import '../../../core/database/centsy_database.dart' show SyncConflictRow;
 import '../../auth/application/auth_providers.dart';
 import '../../auth/application/auth_service.dart';
 import '../data/sync_api.dart';
@@ -142,6 +146,26 @@ class SyncController extends Notifier<SyncActivity> {
     if (ref.mounted) state = const SyncActivity();
   }
 
+  /// Applies the user's [choice] for the held item [issueId], then starts
+  /// a sync in the background so it reaches the server (its problems show
+  /// on the Sync card). Returns the copy's id with [SyncChoice.keepBoth].
+  Future<(SyncChoiceOutcome, String?)> resolve(
+    String issueId,
+    SyncChoice choice,
+  ) async {
+    final store = ref.read(syncStoreProvider);
+    final String? copyId;
+    try {
+      copyId = await store.resolve(issueId, choice);
+    } on StateError {
+      return (SyncChoiceOutcome.gone, null);
+    } on SyncFailure {
+      return (SyncChoiceOutcome.refused, null);
+    }
+    unawaited(syncNow());
+    return (SyncChoiceOutcome.done, copyId);
+  }
+
   Future<SyncProblem?> _run(Future<void> Function() sync) async {
     if (ref.mounted) {
       state = SyncActivity(running: true, problem: state.problem);
@@ -169,4 +193,84 @@ class SyncController extends Notifier<SyncActivity> {
     if (!ref.mounted) return;
     ref.read(dbProvider).notifyUpdates({const TableUpdate('sync_state')});
   }
+}
+
+/// A held item with this device's record as it is now (M5.4b).
+@immutable
+final class SyncIssue {
+  const SyncIssue({required this.row, required this.mine});
+
+  final SyncConflictRow row;
+
+  /// This device's record now (what keeping it sends); null when it is not
+  /// here.
+  final Map<String, Object?>? mine;
+
+  SyncEntity get entity => SyncEntity.byWire(row.entity)!;
+
+  /// The server's or other device's version; null when deleted or unknown.
+  Map<String, Object?>? get theirs => row.remotePayload == null
+      ? null
+      : (jsonDecode(row.remotePayload!) as Map).cast<String, Object?>();
+
+  Set<SyncChoice> get choices => SyncStore.choicesFor(row);
+}
+
+/// What the review page shows: the items waiting for the user, what
+/// settled by itself in the last [logDays] days, and the names both
+/// refer to.
+@immutable
+final class SyncReview {
+  const SyncReview({
+    required this.issues,
+    required this.settled,
+    required this.names,
+  });
+
+  /// How far back the log goes: settled items are kept 30 days.
+  static const logDays = 30;
+
+  final List<SyncIssue> issues;
+
+  /// Newest first.
+  final List<SyncConflictRow> settled;
+  final SyncNames names;
+}
+
+/// [SyncReview], read again after every write to the database.
+final syncReviewProvider = StreamProvider<SyncReview>((ref) async* {
+  final db = ref.watch(dbProvider);
+  final store = ref.watch(syncStoreProvider);
+  final clock = ref.watch(clockProvider);
+  Future<SyncReview> read() async {
+    final issues = await store.openIssues();
+    final since =
+        clock.nowMillis() - SyncReview.logDays * Duration.millisecondsPerDay;
+    return SyncReview(
+      issues: [
+        for (final row in issues)
+          if (SyncEntity.byWire(row.entity) != null)
+            SyncIssue(row: row, mine: await store.currentLocal(row)),
+      ],
+      settled: await store.settledAutomatically(since),
+      names: await store.names(),
+    );
+  }
+
+  yield await read();
+  await for (final _ in db.tableUpdates()) {
+    yield await read();
+  }
+});
+
+/// How a choice on a held item went.
+enum SyncChoiceOutcome {
+  /// Done; uploading it has started.
+  done,
+
+  /// The item was settled meanwhile (by a sync, or on another screen).
+  gone,
+
+  /// A rule on this device refuses the server's version: nothing changed.
+  refused,
 }

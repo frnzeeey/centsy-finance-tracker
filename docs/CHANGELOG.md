@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-27 M5.4b: **Conflict review screen.** M5.4 is complete.
+  - Settings → Account → Sync review, from the Sync card: each item sync could not settle shows this device's version and the other device's side by side, in words (names, amounts, dates), with the differences marked. Choose keep both (transactions), keep this device's or keep the other device's; send a refused change again or dismiss it. Choices that replace a version ask first, and the choice is uploaded straight away (ADR-048).
+  - The sync log on the same page lists what settled by itself in the last 30 days.
+  - Tests: `sync_item_text_test.dart` (9) and `sync_review_test.dart` (8).
+  - Gate: engine 363 + app 1140 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 53 ms, year report 87 ms. All checks passed.
 - 2026-11-27 M5.4a: **Conflict rules and choices** (data layer; the review screen comes in M5.4b).
   - Edits of the same item on two devices now settle by themselves where it is safe (ADR-047): for categories, budgets, goals, recurring items, exchange rates, the profile and account names and details, the later edit wins on every device; profile settings merge setting by setting.
   - Transactions, debts, goal allocations, reconciliations, and accounts whose currency or type changed or that one device deleted, wait for the user: keep mine, keep theirs, or for a transaction keep both (this device's version becomes a new transaction). A change the server refused can be sent again or dismissed.

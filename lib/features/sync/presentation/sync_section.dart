@@ -1,5 +1,6 @@
 import 'package:centsy_engine/centsy_engine.dart' show CalendarDate;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +10,7 @@ import '../../auth/application/auth_service.dart';
 import '../../shared/presentation/widgets.dart' show shortDate;
 import '../application/sync_providers.dart';
 import '../data/sync_api.dart';
+import 'sync_review_screen.dart' show syncReviewPath;
 
 /// What to tell the user about [problem], in words.
 String syncProblemMessage(SyncProblem problem) => switch (problem) {
@@ -208,11 +210,12 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
         const SizedBox(height: Space.sm),
         _Line(
           icon: Symbols.warning_rounded,
-          text:
-              '${c.openIssues == 1 ? '1 item' : '${c.openIssues} items'} '
-              "couldn't be synced (changed on two devices, or refused). "
-              'Both versions are kept; reviewing them comes in a later '
-              'version.',
+          text: c.openIssues == 1
+              ? '1 item needs your review: it changed on two devices, or '
+                    "couldn't be synced. Both versions are kept."
+              : '${c.openIssues} items need your review: they changed on '
+                    "two devices, or couldn't be synced. Both versions are "
+                    'kept.',
         ),
       ],
       _ProblemText(activity.problem),
@@ -222,7 +225,18 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
         runSpacing: Space.sm,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
+          if (c.openIssues > 0)
+            FilledButton(
+              onPressed: () => context.go(syncReviewPath),
+              child: const Text('Review'),
+            ),
           _BusyButton(label: 'Sync now', busy: working, onPressed: _syncNow),
+          // The review page also holds the log of what settled by itself.
+          if (c.openIssues == 0)
+            TextButton(
+              onPressed: () => context.go(syncReviewPath),
+              child: const Text('Sync log'),
+            ),
           TextButton(
             onPressed: working ? null : _turnOff,
             child: const Text('Turn off sync'),

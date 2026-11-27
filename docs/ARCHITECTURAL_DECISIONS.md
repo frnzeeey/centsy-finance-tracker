@@ -401,6 +401,15 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - **Log.** Settled items stay in `sync_conflicts` with their resolution (`auto_mine`, `auto_theirs`, `auto_merged`, `mine`, `theirs`, `both`, `retried`, `applied`, `dismissed`, `synced`) for 30 days, then are removed. Payloads never leave the encrypted database.
 - **Rejected:** keeping each record's last synced version to merge fields (a second copy of every record for little gain on low-risk data); settling transactions by time (a lost amount would go unnoticed).
 
+### ADR-048 Sync review screen
+**Status:** Accepted (2026-11-27, M5.4b). The screen for ADR-047's choices.
+- **Where:** Settings → Account → Sync review (`/settings/account/sync`), reached from the Sync card: a Review button when items are held, a Sync log button otherwise. No badge outside Settings yet (ADR-046 still holds); the card says how many items need review.
+- **What is compared:** this device's record **as it is now** (what keep mine would send, read by `SyncStore.currentLocal`) against the server's or other device's version kept on the item. Not the change as first sent: an edit made after the conflict is what keep mine uploads, so that is what the user must see.
+- **In words, not JSON:** a record is shown as labelled lines (`sync_item_text.dart`): names instead of ids for accounts, categories and goals (deleted ones too), amounts formatted in their currency (the account's or goal's when the record has none), dates in the user's date style, codes in words; ids, stamps, colours and sort orders are hidden. The lines that differ are marked by weight and a dot, and read out as "different". A reference to something not on this device says so. Side by side from 560 px, stacked below.
+- **Asking first:** keep mine, keep theirs and dismiss replace or drop a version, so each asks with what it does; keep both and retry lose nothing and do not ask. After a choice a sync starts in the background so the choice reaches the server; its problems show on the Sync card as usual. An item settled meanwhile says so; a server version a local rule refuses changes nothing and says so.
+- **The log** lists what settled by itself in the last 30 days (`auto_mine`, `auto_theirs`, `auto_merged`), newest first, named by the version kept. The user's own choices are not listed: they made them.
+- **Rejected for now:** choosing per field (needs the field merge ADR-047 declined); choosing for many items at once (few items are expected; each carries money).
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |

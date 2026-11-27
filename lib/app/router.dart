@@ -19,6 +19,7 @@ import '../features/recurring/presentation/recurring_form_screen.dart';
 import '../features/recurring/presentation/recurring_screen.dart';
 import '../features/settings/presentation/data_check_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
+import '../features/sync/presentation/sync_review_screen.dart';
 import '../features/transactions/presentation/add_transaction_screen.dart';
 import '../features/transactions/presentation/transactions_screen.dart';
 import 'destinations.dart';
@@ -169,6 +170,12 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
                     GoRoute(
                       path: 'account',
                       builder: (context, state) => const AccountScreen(),
+                      routes: [
+                        GoRoute(
+                          path: 'sync',
+                          builder: (context, state) => const SyncReviewScreen(),
+                        ),
+                      ],
                     ),
                 ],
               ),

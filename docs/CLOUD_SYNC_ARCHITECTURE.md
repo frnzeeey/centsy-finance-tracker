@@ -1,6 +1,6 @@
 # Centsy — Cloud Synchronization Architecture
 
-**Status:** Server built in M5.2 (ADR-044); client built in M5.3a (data layer, ADR-045) and M5.3b (Settings → Account → Sync and automatic syncing, ADR-046); conflict rules and choices built in M5.4a (ADR-047), their screen comes in M5.4b. Guest mode never touches this module.
+**Status:** Server built in M5.2 (ADR-044); client built in M5.3a (data layer, ADR-045) and M5.3b (Settings → Account → Sync and automatic syncing, ADR-046); conflict rules and choices built in M5.4a (ADR-047) and their review screen in M5.4b (ADR-048). Guest mode never touches this module.
 
 ## 1. Model
 
@@ -55,7 +55,7 @@ A conflict occurs when a push's `base_server_version` ≠ the current server ver
 | Categories, settings, budgets, goals, templates | Field-level last-writer-wins by HLC. Reported in sync log, not blocking |
 | Account / category deleted while referenced by a new transaction from another device | Deletion is converted to archive. Referential integrity wins |
 
-As built in M5.4a (ADR-047): held items carry both sides and their HLC stamps (schema v11). Debts, goal allocations and reconciliations are explicit like transactions; exchange rates, the profile and the other entities settle by the later edit. "Field-level" is record-level: the whole later version wins (the client keeps no common ancestor to merge fields against), except profile settings, which merge per setting by their own `updated_at`. "Keep both" exists for transactions only. A pulled deletion of an account or category still posted to here is applied as archiving and sent back. Settled items are kept 30 days as the sync log.
+As built in M5.4a (ADR-047): held items carry both sides and their HLC stamps (schema v11). Debts, goal allocations and reconciliations are explicit like transactions; exchange rates, the profile and the other entities settle by the later edit. "Field-level" is record-level: the whole later version wins (the client keeps no common ancestor to merge fields against), except profile settings, which merge per setting by their own `updated_at`. "Keep both" exists for transactions only. A pulled deletion of an account or category still posted to here is applied as archiving and sent back. Settled items are kept 30 days as the sync log. As built in M5.4b (ADR-048): Settings → Account → Sync review shows each held item with this device's current record and the other version side by side, in words with the differing lines marked, the choices it allows (asking first before one that replaces or drops a version), and the log of what settled by itself.
 
 ## 6. Deletion and tombstones
 

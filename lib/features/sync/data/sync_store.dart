@@ -99,6 +99,20 @@ final class PushReport {
   );
 }
 
+/// Names of the records a held item can point at, by id, with their
+/// currency where they have one (M5.4b).
+final class SyncNames {
+  const SyncNames({
+    this.accounts = const {},
+    this.categories = const {},
+    this.goals = const {},
+  });
+
+  final Map<String, (String, String?)> accounts;
+  final Map<String, (String, String?)> categories;
+  final Map<String, (String, String?)> goals;
+}
+
 /// What the user chose for a held item (M5.4, ADR-047).
 enum SyncChoice {
   /// A conflict: this device's version replaces the server's.
@@ -289,6 +303,34 @@ class SyncStore {
             )
             ..orderBy([(c) => OrderingTerm.desc(c.resolvedAt)]))
           .get();
+
+  /// This device's record of [c] as it is now, in the shape it is sent
+  /// in; null when it is not here. A deleted record has `deleted_at`.
+  /// What [SyncChoice.keepMine] would send (M5.4b shows it).
+  Future<Map<String, Object?>?> currentLocal(SyncConflictRow c) async {
+    final e = SyncEntity.byWire(c.entity);
+    if (e == null) return null;
+    return (await _read(e, c.entityId))?.payload;
+  }
+
+  /// The names of this device's accounts, categories and goals, deleted
+  /// ones too, for describing held items in words.
+  Future<SyncNames> names() async {
+    Future<Map<String, (String, String?)>> read(String sql) async => {
+      for (final r in await _db.customSelect(sql).get())
+        r.read<String>('id'): (
+          r.read<String>('name'),
+          r.read<String?>('currency_code'),
+        ),
+    };
+    return SyncNames(
+      accounts: await read('SELECT id, name, currency_code FROM accounts'),
+      categories: await read(
+        'SELECT id, name, NULL AS currency_code FROM categories',
+      ),
+      goals: await read('SELECT id, name, currency_code FROM savings_goals'),
+    );
+  }
 
   // ------------------------------------------------------------- turning on
 
