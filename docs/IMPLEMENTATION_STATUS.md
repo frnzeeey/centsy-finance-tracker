@@ -1112,7 +1112,7 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - As in M5.4a: no field-level merge, a removed setting can come back, dismissing a record that could not be written keeps the older version here.
 
 ## In progress
-- Nothing. Next: **M5.5 — Guest migration and merge choices** (joining an account that already holds another device's data, and what happens to the data of a device that has been used without an account).
+- Nothing. Next: **M5.4c — Field-by-field merge** (approved by the product owner 2026-11-27: keep the last version both devices agreed on, so two devices editing different fields of a self-settling record both keep their change; replaces the whole-record rule of ADR-047 where a base is known). Then **M5.5 — Guest migration and merge choices** (joining an account that already holds another device's data, and what happens to the data of a device that has been used without an account).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
