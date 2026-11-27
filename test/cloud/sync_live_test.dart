@@ -3,9 +3,18 @@ library;
 
 import 'dart:convert';
 
+import 'package:centsy_engine/centsy_engine.dart';
+import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
+import 'package:centsy_finance_tracker/core/database/encrypted_database.dart';
+import 'package:centsy_finance_tracker/features/sync/application/sync_service.dart';
+import 'package:centsy_finance_tracker/features/sync/data/sync_api.dart';
+import 'package:centsy_finance_tracker/features/sync/data/sync_store.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
+import '../support/ledger_harness.dart';
 import 'cloud_support.dart';
 
 /// The sync functions (M5.2, ADR-044) through the real API, with real
@@ -181,5 +190,70 @@ void main() {
             as Map;
     expect((page['changes'] as List).length, 40);
     expect(page['next_cursor'], 40);
+  }, skip: cloud.skip);
+
+  test('two local databases sync one account through the server '
+      '(M5.3a client)', () async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final auth = await cloud.signIn(Cloud.newEmail('m53-sync'));
+    final userId = auth.account!.userId;
+    SyncService service(SyncStore store) => SyncService(
+      store,
+      SupabaseSyncApi(cloud.config!, auth.accessToken),
+      currentUserId: () => auth.account?.userId,
+    );
+
+    final a = await LedgerHarness.create();
+    addTearDown(a.close);
+    await a.service.record(
+      a.profile,
+      ExpenseDraft(
+        accountId: a.acct['cash']!,
+        lines: [CategoryLine(a.cat['food']!, php(25000))],
+        occurredOn: day,
+      ),
+    );
+    final syncA = service(SyncStore(a.db, clock: a.clock, ids: a.ids));
+    final first = await syncA.turnOn(a.profile);
+    expect(first.pushed.applied, greaterThan(10));
+    expect(first.pushed.rejected, 0);
+
+    final b = CentsyDatabase(NativeDatabase.memory(setup: configureConnection));
+    addTearDown(b.close);
+    const clock = SystemClock();
+    final storeB = SyncStore(b, clock: clock, ids: UuidV7Generator());
+    await storeB.link(userId);
+    final pulled = await service(storeB).syncNow();
+    expect(pulled.pulled.failed, 0);
+    expect(pulled.pulled.applied, first.pushed.applied);
+
+    Future<List<Map<String, Object?>>> rows(
+      CentsyDatabase db,
+      String t,
+    ) async => [
+      for (final r
+          in await db.customSelect('SELECT * FROM $t ORDER BY id').get())
+        {...r.data}..remove('version'),
+    ];
+    for (final t in [
+      'profiles',
+      'accounts',
+      'categories',
+      'transactions',
+      'ledger_entries',
+    ]) {
+      expect(await rows(b, t), await rows(a.db, t), reason: t);
+    }
+
+    // An edit on B reaches A; nothing is queued afterwards.
+    await b.customStatement(
+      "UPDATE accounts SET name = 'Wallet', updated_at = updated_at + 1 "
+      'WHERE id = ?',
+      [a.acct['cash']],
+    );
+    expect((await service(storeB).syncNow()).pushed.applied, 1);
+    expect((await syncA.syncNow()).pulled.applied, 1);
+    expect(await rows(a.db, 'accounts'), await rows(b, 'accounts'));
+    expect(await b.select(b.syncOutboxTable).get(), isEmpty);
   }, skip: cloud.skip);
 }

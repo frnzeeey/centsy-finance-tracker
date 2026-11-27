@@ -47,7 +47,7 @@ User must choose. Nothing is silent:
 
 ## 5. Sign-out
 
-Sign-out keeps the local database (the user is asked: "Keep data on this device?" Yes by default). Choosing "Remove" exports a backup first unless explicitly skipped. Until sync exists (M5.3) nothing is linked to the account, so sign-out (M5.1b) only confirms and always keeps the data; the "Remove" choice arrives with sync.
+Sign-out keeps the local database (the user is asked: "Keep data on this device?" Yes by default). Choosing "Remove" exports a backup first unless explicitly skipped. Until sync can be turned on in the app (M5.3b) nothing is linked to the account, so sign-out (M5.1b) only confirms and always keeps the data; the "Remove" choice arrives with sync.
 
 ## 6. Account deletion
 

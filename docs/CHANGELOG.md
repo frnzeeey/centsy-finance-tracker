@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-27 M5.3a: **Sync client, data layer** (not reachable from the app until M5.3b).
+  - Schema v10: once sync is on for a profile, database triggers queue every changed record in the same transaction as the change, from every write path (ADR-045, chosen over writing the queue in each repository). Nothing is queued before.
+  - Turning sync on uploads every record once. A sync pushes the queue, pulls every page and writes it in one transaction, then pushes again. Retries after a lost answer are applied once.
+  - A record edited on two devices is held with both versions for review (M5.4); a change the server refuses, or a pulled record this device cannot store, is kept with the reason, and the rest still sync.
+  - Refuses an account that already holds another device's data (merging is M5.5).
 - 2026-11-27 M5.2: **Sync server** (on the local Supabase; nothing in the app uses it until M5.3).
   - Two database functions, `sync_push` and `sync_pull`, are the only way to synced data, called with the user's own sign-in. Each record (a transaction with its entries, an account, a budget…) is stored as JSON under the user, numbered by a per-user version (ADR-044, chosen over mirrored tables and Edge Functions).
   - Push: up to 200 changes in order, each applied, a duplicate of an earlier one (safe retries), a conflict (the server's copy comes back), or rejected with a reason. Transactions must balance in each currency in whole minor units.

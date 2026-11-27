@@ -14,7 +14,7 @@
 │                calculations, recurrence, allocation, integrity rules             │
 ├──────────────────────────────────────────────────────────────────────────────────┤
 │ Data           Repositories (interfaces in domain, impl here) · Drift DAOs       │
-│                Outbox writer (same SQLite txn as the change)                     │
+│                Outbox capture: SQLite triggers, same txn as the change           │
 ├──────────────────────────────────────────────────────────────────────────────────┤
 │ Infrastructure SQLite/Drift · secure storage · notifications · file I/O          │
 │                Sync client · Auth client · Billing client (Phase 5/6, optional)  │
@@ -60,7 +60,7 @@ Credit cards live under `accounts/` (they are accounts) with card-specific scree
 | Concern | Approach |
 |---|---|
 | State | Riverpod (code-gen optional, decided in M1.1). Streams from Drift `watch()` queries feed providers, so the UI reacts to DB changes, including sync-applied ones |
-| Writes | Only via use cases → repository → one Drift `transaction()` that writes the change and its outbox row together |
+| Writes | Only via use cases → repository → one Drift `transaction()`; with sync on, triggers mark the changed record pending in the outbox inside that transaction (ADR-045) |
 | Navigation | go_router with a `ShellRoute`. The shell picks bottom-nav or sidebar by window width (breakpoints in DESIGN_SYSTEM §6), not by platform |
 | DI | Riverpod providers as the composition root. Repositories overridable in tests |
 | Errors | Typed `Result`/sealed failures at use-case boundaries. No raw exceptions in UI |

@@ -197,7 +197,7 @@ void main() {
         }
         expect(
           actual.keys.where((k) => k.startsWith('trigger:')),
-          hasLength(36),
+          hasLength(66), // 36 integrity rules + 30 sync capture (v10)
         );
       },
     );

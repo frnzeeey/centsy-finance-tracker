@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-27
-**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes and M5.2 sync server done; M5.3 next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3a sync client data layer done; M5.3b next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1050,8 +1050,26 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - No per-user limit on the number or total size of records, or on push frequency, beyond the 200-change and 64 KiB limits (relevant for a hosted project).
   - The local database was reset (`npx supabase db reset`) while developing, which removed earlier local test sign-ins. No real data was involved.
 
+### M5.3a — Sync client, data layer ✅
+- **Choices (product owner, ADR-045):** changes captured by SQLite triggers rather than by each repository; M5.3 split into the data layer (M5.3a) and the screens with automatic syncing (M5.3b). CLOUD_SYNC_ARCHITECTURE §2 and §3, DATABASE_SCHEMA, SYSTEM_ARCHITECTURE and TESTING_STRATEGY are updated to match.
+- **Schema v10** (additive): `sync_outbox`, `sync_state`, `sync_conflicts` (partial unique index `sync_conflicts_open`) and 30 capture triggers in `lib/core/database/sync_triggers.drift`. Nothing is captured until sync is on for a profile (`profiles.cloud_enabled`).
+- **`lib/features/sync/data/sync_store.dart`:** turning sync on (links the account, queues every record once), building changes from the outbox (payload read from the record when sent, resent unchanged until answered), recording answers (applied, duplicate, conflict held with both sides, rejected with the reason), writing pulls (one transaction, things pointed at first, a savepoint per record, `apply_failed` kept instead of stopping, records changed here skipped), a hybrid logical clock, counts for the status.
+- **`sync_api.dart`:** `SupabaseSyncApi` calls `sync_push`/`sync_pull` with the user's token and reports failures by kind (offline, signed out, server); never the service key, and no data in error details.
+- **`application/sync_service.dart`:** `turnOn` (refuses an account that already holds another profile, which needs M5.5's merge choices, and another account) and `syncNow` (push, pull every page, push again; one at a time; a resync flag stops it).
+- **Tests:** `test/features/sync/sync_test.dart` (17) against `test/support/fake_sync_server.dart`, the server's rules in memory: one record of every synced kind reaches an empty second device exactly; edits, deletes and a restore both ways; a held conflict; a lost answer applied once; a rejected change retried after a fix; `apply_failed`; refusals; offline. `sync_api_test.dart` (5, `MockClient`). The v9 → v10 migration test. `test/cloud/sync_live_test.dart` gains two local databases syncing one account through the local Supabase: `flutter test --tags cloud` passed, 5 of 5.
+- Gate: engine 363 + app 1086 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 95.0%; benchmarks alone: dashboard 52 ms, year report 84 ms. All checks passed.
+- **Not done:**
+  - Nothing on screen and nothing syncs automatically: turning sync on, Sync now, status, syncing on start, resume and after edits, and the privacy wording for sync are M5.3b. The app never calls the sync code yet.
+  - Conflicts are only held (both sides kept, the local one shown); reviewing them is M5.4. A record with a held conflict or rejection does not take later server versions until then.
+  - A second device that already has its own profile cannot join (refused with `cloudHasOtherData`); merging is M5.5. An empty database can join (`SyncStore.link`), but the app always makes a profile at onboarding, so only the tests use that path today.
+  - `resync_required` is recorded and stops syncing; the full resync itself is not built.
+  - Attachments (files and their records) and devices are not synced.
+  - Other devices date a deletion by the deleting device's edit time from the HLC, not its exact `deleted_at`.
+  - A local backup includes the sync tables (device id, link, queue, cursor). Restoring one on another device would copy the device id and cursor; restore and sync are not reconciled yet (M5.5/M5.6).
+  - Turning sync off keeps the link and the queue; edits made while it is off are not captured, so turning it on again re-queues every record (more uploads, nothing lost).
+
 ## In progress
-- Nothing. Next: **M5.3 — Outbox and sync client** (no conflict review yet).
+- Nothing. Next: **M5.3b — Sync on screen** (turn on in Account, Sync now, status, automatic syncing, privacy wording).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

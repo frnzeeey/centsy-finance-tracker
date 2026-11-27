@@ -472,6 +472,47 @@ void main() {
     },
   );
 
+  test('v9 → v10 keeps every earlier row exactly; nothing is captured until '
+      'sync is on', () async {
+    final schema = await verifier.schemaAt(9);
+    final raw = schema.rawDatabase..execute('PRAGMA foreign_keys = ON');
+    seedV1(raw);
+    seedBudgetV2(raw);
+    const later = ['budgets', 'budget_lines'];
+    final before = dumpTables(raw, [...v1Tables, ...later]);
+
+    final db = CentsyDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 10);
+
+    expectSameV1Data(dumpTables(raw, v1Tables), before);
+    for (final t in later) {
+      expect(dumpTables(raw, [t])[t], before[t], reason: t);
+    }
+    expect(raw.userVersion, 10);
+    expect(await db.select(db.syncOutboxTable).get(), isEmpty);
+    expect(await db.select(db.syncStateTable).get(), isEmpty);
+    expect(await db.select(db.syncConflictTable).get(), isEmpty);
+
+    // Sync off: an edit is not captured. On: it is.
+    Future<void> rename(String name) => db.customStatement(
+      'UPDATE accounts SET name = ? WHERE id = ?',
+      [name, uid(2)],
+    );
+    await rename('Wallet');
+    expect(await db.select(db.syncOutboxTable).get(), isEmpty);
+    await db.customStatement(
+      'UPDATE profiles SET cloud_enabled = 1 WHERE id = ?',
+      [uid(1)],
+    );
+    await rename('Pocket');
+    final outbox = await db.select(db.syncOutboxTable).get();
+    expect(
+      {for (final r in outbox) '${r.entity}:${r.entityId}'},
+      {'profile:${uid(1)}', 'account:${uid(2)}'},
+    );
+  });
+
   test('an encrypted v1 file opened by the app: backed up, then migrated '
       'with its data intact', () async {
     final dir = Directory.systemTemp.createTempSync('centsy_migrate_');

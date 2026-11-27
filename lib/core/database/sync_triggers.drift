@@ -1,0 +1,370 @@
+-- Change capture for sync (schema v10, M5.3, ADR-045). Every change of a
+-- synced record of a profile with sync on (profiles.cloud_enabled) marks
+-- the record pending in sync_outbox, in the same SQLite transaction, from
+-- every write path. Writes of what the server sent run while sync_state
+-- holds `applying_remote` and are not captured. Postings, budget lines and
+-- profile settings are captured as their aggregate (transaction, budget,
+-- settings). Tests: test/features/sync/sync_capture_test.dart.
+import 'tables/tables.dart';
+
+-- At most one open item per record.
+CREATE UNIQUE INDEX sync_conflicts_open ON sync_conflicts (entity, entity_id)
+WHERE resolved_at IS NULL;
+
+-- The profile itself, once sync is on for it.
+
+CREATE TRIGGER sync_capture_profiles_insert
+AFTER INSERT ON profiles
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND NEW.cloud_enabled = 1
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('profile', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_profiles_update
+AFTER UPDATE ON profiles
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND NEW.cloud_enabled = 1
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('profile', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+-- accounts -> account.
+
+CREATE TRIGGER sync_capture_accounts_insert
+AFTER INSERT ON accounts
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('account', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_accounts_update
+AFTER UPDATE ON accounts
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('account', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+-- categories -> category.
+
+CREATE TRIGGER sync_capture_categories_insert
+AFTER INSERT ON categories
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('category', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_categories_update
+AFTER UPDATE ON categories
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('category', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+-- transactions -> transaction.
+
+CREATE TRIGGER sync_capture_transactions_insert
+AFTER INSERT ON transactions
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('transaction', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_transactions_update
+AFTER UPDATE ON transactions
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('transaction', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+-- debts -> debt.
+
+CREATE TRIGGER sync_capture_debts_insert
+AFTER INSERT ON debts
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('debt', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_debts_update
+AFTER UPDATE ON debts
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('debt', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+-- budgets -> budget.
+
+CREATE TRIGGER sync_capture_budgets_insert
+AFTER INSERT ON budgets
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('budget', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_budgets_update
+AFTER UPDATE ON budgets
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('budget', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+-- savings_goals -> savings_goal.
+
+CREATE TRIGGER sync_capture_savings_goals_insert
+AFTER INSERT ON savings_goals
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('savings_goal', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_savings_goals_update
+AFTER UPDATE ON savings_goals
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('savings_goal', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+-- recurring_templates -> recurring_template.
+
+CREATE TRIGGER sync_capture_recurring_templates_insert
+AFTER INSERT ON recurring_templates
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('recurring_template', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_recurring_templates_update
+AFTER UPDATE ON recurring_templates
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('recurring_template', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+-- reconciliations -> reconciliation.
+
+CREATE TRIGGER sync_capture_reconciliations_insert
+AFTER INSERT ON reconciliations
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('reconciliation', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_reconciliations_update
+AFTER UPDATE ON reconciliations
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('reconciliation', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+-- exchange_rates -> exchange_rate.
+
+CREATE TRIGGER sync_capture_exchange_rates_insert
+AFTER INSERT ON exchange_rates
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('exchange_rate', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_exchange_rates_update
+AFTER UPDATE ON exchange_rates
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('exchange_rate', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+-- Postings change with their transaction (editing replaces them).
+
+CREATE TRIGGER sync_capture_ledger_entries_insert
+AFTER INSERT ON ledger_entries
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM transactions t JOIN profiles p ON p.id = t.profile_id WHERE t.id = NEW.transaction_id AND p.cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('transaction', NEW.transaction_id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_ledger_entries_update
+AFTER UPDATE ON ledger_entries
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM transactions t JOIN profiles p ON p.id = t.profile_id WHERE t.id = NEW.transaction_id AND p.cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('transaction', NEW.transaction_id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_ledger_entries_delete
+AFTER DELETE ON ledger_entries
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM transactions t JOIN profiles p ON p.id = t.profile_id WHERE t.id = OLD.transaction_id AND p.cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('transaction', OLD.transaction_id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+-- Budget lines change with their budget.
+
+CREATE TRIGGER sync_capture_budget_lines_insert
+AFTER INSERT ON budget_lines
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM budgets b JOIN profiles p ON p.id = b.profile_id WHERE b.id = NEW.budget_id AND p.cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('budget', NEW.budget_id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_budget_lines_update
+AFTER UPDATE ON budget_lines
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM budgets b JOIN profiles p ON p.id = b.profile_id WHERE b.id = NEW.budget_id AND p.cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('budget', NEW.budget_id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+-- Allocations are records of their own (of the goal's profile).
+
+CREATE TRIGGER sync_capture_goal_allocations_insert
+AFTER INSERT ON goal_allocations
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM savings_goals g JOIN profiles p ON p.id = g.profile_id WHERE g.id = NEW.goal_id AND p.cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('goal_allocation', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_goal_allocations_update
+AFTER UPDATE ON goal_allocations
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND EXISTS (SELECT 1 FROM savings_goals g JOIN profiles p ON p.id = g.profile_id WHERE g.id = NEW.goal_id AND p.cloud_enabled = 1)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('goal_allocation', NEW.id)
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+-- Profile-scope settings are one record per profile (id: the profile's).
+
+CREATE TRIGGER sync_capture_app_settings_insert
+AFTER INSERT ON app_settings
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND (NEW.scope = 'profile') AND EXISTS (SELECT 1 FROM profiles WHERE cloud_enabled = 1 AND deleted_at IS NULL)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('settings', (SELECT id FROM profiles WHERE cloud_enabled = 1 AND deleted_at IS NULL ORDER BY created_at LIMIT 1))
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_app_settings_update
+AFTER UPDATE ON app_settings
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND (NEW.scope = 'profile' OR OLD.scope = 'profile') AND EXISTS (SELECT 1 FROM profiles WHERE cloud_enabled = 1 AND deleted_at IS NULL)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('settings', (SELECT id FROM profiles WHERE cloud_enabled = 1 AND deleted_at IS NULL ORDER BY created_at LIMIT 1))
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;
+
+CREATE TRIGGER sync_capture_app_settings_delete
+AFTER DELETE ON app_settings
+WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = 'applying_remote')
+  AND (OLD.scope = 'profile') AND EXISTS (SELECT 1 FROM profiles WHERE cloud_enabled = 1 AND deleted_at IS NULL)
+BEGIN
+  INSERT INTO sync_outbox (entity, entity_id) VALUES ('settings', (SELECT id FROM profiles WHERE cloud_enabled = 1 AND deleted_at IS NULL ORDER BY created_at LIMIT 1))
+  ON CONFLICT (entity, entity_id) DO UPDATE SET
+    generation = generation + 1,
+    state = CASE WHEN state = 'rejected' THEN 'pending' ELSE state END;
+END;

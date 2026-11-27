@@ -35,8 +35,11 @@ part 'centsy_database.g.dart';
     ExchangeRateTable,
     AttachmentTable,
     AttachmentContentTable,
+    SyncOutboxTable,
+    SyncStateTable,
+    SyncConflictTable,
   ],
-  include: {'schema_triggers.drift'},
+  include: {'schema_triggers.drift', 'sync_triggers.drift'},
 )
 class CentsyDatabase extends _$CentsyDatabase {
   CentsyDatabase(super.e);
@@ -64,7 +67,7 @@ class CentsyDatabase extends _$CentsyDatabase {
     return db;
   }
 
-  static const latestSchemaVersion = 9;
+  static const latestSchemaVersion = 10;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -190,6 +193,49 @@ class CentsyDatabase extends _$CentsyDatabase {
           schema.attachmentsImmutable,
           schema.attachmentContentsInsert,
           schema.attachmentContentsNoUpdate,
+        ]) {
+          await m.createTrigger(trigger);
+        }
+      },
+      from9To10: (m, schema) async {
+        // Sync bookkeeping (M5.3, ADR-045): three local tables, an index
+        // and the capture triggers. Nothing existing changes, and nothing
+        // is captured until sync is turned on for a profile.
+        await m.createTable(schema.syncOutbox);
+        await m.createTable(schema.syncState);
+        await m.createTable(schema.syncConflicts);
+        await m.createIndex(schema.syncConflictsOpen);
+        for (final trigger in [
+          schema.syncCaptureProfilesInsert,
+          schema.syncCaptureProfilesUpdate,
+          schema.syncCaptureAccountsInsert,
+          schema.syncCaptureAccountsUpdate,
+          schema.syncCaptureCategoriesInsert,
+          schema.syncCaptureCategoriesUpdate,
+          schema.syncCaptureTransactionsInsert,
+          schema.syncCaptureTransactionsUpdate,
+          schema.syncCaptureDebtsInsert,
+          schema.syncCaptureDebtsUpdate,
+          schema.syncCaptureBudgetsInsert,
+          schema.syncCaptureBudgetsUpdate,
+          schema.syncCaptureSavingsGoalsInsert,
+          schema.syncCaptureSavingsGoalsUpdate,
+          schema.syncCaptureRecurringTemplatesInsert,
+          schema.syncCaptureRecurringTemplatesUpdate,
+          schema.syncCaptureReconciliationsInsert,
+          schema.syncCaptureReconciliationsUpdate,
+          schema.syncCaptureExchangeRatesInsert,
+          schema.syncCaptureExchangeRatesUpdate,
+          schema.syncCaptureLedgerEntriesInsert,
+          schema.syncCaptureLedgerEntriesUpdate,
+          schema.syncCaptureLedgerEntriesDelete,
+          schema.syncCaptureBudgetLinesInsert,
+          schema.syncCaptureBudgetLinesUpdate,
+          schema.syncCaptureGoalAllocationsInsert,
+          schema.syncCaptureGoalAllocationsUpdate,
+          schema.syncCaptureAppSettingsInsert,
+          schema.syncCaptureAppSettingsUpdate,
+          schema.syncCaptureAppSettingsDelete,
         ]) {
           await m.createTrigger(trigger);
         }

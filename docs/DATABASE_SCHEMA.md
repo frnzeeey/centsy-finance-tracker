@@ -166,10 +166,10 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
 ### devices [S]
 `id`, `profile_id`, `name`, `platform`, `created_at`, `last_seen_at`.
 
-### Sync infrastructure [L]
-- `sync_outbox`: `seq INTEGER PK AUTOINCREMENT`, `change_id TEXT UNIQUE` (UUIDv7, idempotency key), `entity`, `entity_id`, `op` (`upsert, delete`), `base_server_version`, `payload JSON`, `hlc`, `attempts`, `last_error`.
-- `sync_state`: key/value (`device_id`, `pull_cursor`, `last_success_at`).
-- `sync_conflicts`: `id`, `entity`, `entity_id`, `local_payload`, `remote_payload`, `detected_at`, `resolved_at NULL`, `resolution NULL`.
+### Sync infrastructure [L] (implemented in schema v10, M5.3a, ADR-045)
+- `sync_outbox`: one row per record changed here and not yet confirmed. `seq INTEGER PK AUTOINCREMENT`, `entity` (the 12 captured sync entities), `entity_id`, `generation` (bumped by every change), `state` (`pending, conflict, rejected`), `sent_change_id`, `sent_generation`, `sent_change` (the change as sent, JSON; all three set together, while unanswered), `attempts`, `last_error`. `UNIQUE (entity, entity_id)`. Filled by the capture triggers (`sync_triggers.drift`, 30 triggers), never by repositories; the payload is read from the record when sent.
+- `sync_state`: key/value: `device_id`, `user_id` (the linked account), `pull_cursor`, `hlc`, `last_success_at`, `resync_required`, `settings_server_version`, and `applying_remote` (present only inside the transaction that writes what the server sent; the triggers skip those writes).
+- `sync_conflicts`: `id`, `entity`, `entity_id`, `kind` (`conflict, rejected, apply_failed`), `reason`, `local_payload`, `remote_payload` (JSON, null for a deletion), `remote_version`, `remote_deleted`, `detected_at`, `resolved_at NULL`, `resolution NULL` (set together). Partial UNIQUE index `sync_conflicts_open (entity, entity_id) WHERE resolved_at IS NULL`: one open item per record, refreshed by later events.
 
 ### subscription_entitlements [L cache]
 `id`, `entitlement` (e.g. `pro`), `source` (`play, msstore, server`), `product_id`, `status`, `expires_at NULL`, `grace_until NULL`, `signed_token`, `verified_at`. **This is a cache of a server-signed token, never a source of truth** (FREEMIUM §6).
@@ -188,6 +188,7 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
   - v7: adds `reconciliations` (index, partial unique index `reconciliations_one_open`, three triggers) and the nullable `ledger_entries.reconciliation_id` by `ALTER TABLE ADD COLUMN`, with its index and two triggers (M4.3, ADR-039). Nothing could be reconciled before, so every existing row satisfies the new CHECK. A v6 → v7 test keeps every earlier row (cleared flags too) and checks the new rules.
   - v8: adds `exchange_rates` and its partial unique index `exchange_rates_pair_day` (M4.4, ADR-040). Additive only. A v7 → v8 test keeps every earlier row and checks one live rate per pair and day, and the one-spelling CHECK.
   - v9: adds `attachments` (index `attachments_transaction`) and `attachment_contents`, with triggers `attachments_transaction_insert`, `attachments_immutable`, `attachment_contents_insert`, `attachment_contents_no_update` (M4.6, ADR-042). Additive only. A v8 → v9 test keeps every earlier row and checks an attachment and its bytes can be added to a live transaction only.
+  - v10: adds `sync_outbox`, `sync_state`, `sync_conflicts` (index `sync_conflicts_open`) and the 30 `sync_capture_*` triggers (M5.3a, ADR-045). Additive only, and nothing is captured until sync is turned on for a profile. A v9 → v10 test keeps every earlier row and checks an edit is captured only after `cloud_enabled` is set.
 - **Migration tests** (`test/drift/centsy/migration_test.dart`):
   - every older version upgrades to the latest (Drift's check);
   - the upgraded schema SQL (CHECKs, triggers, indexes) equals a fresh install;

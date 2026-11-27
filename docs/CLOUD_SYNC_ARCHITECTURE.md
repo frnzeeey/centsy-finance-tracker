@@ -1,6 +1,6 @@
 # Centsy — Cloud Synchronization Architecture
 
-**Status:** Design, with the server built in M5.2 (ADR-044). The client comes in M5.3. Guest mode never touches this module.
+**Status:** Server built in M5.2 (ADR-044); client data layer built in M5.3a (ADR-045), its screens and automatic syncing come in M5.3b. Guest mode never touches this module.
 
 ## 1. Model
 
@@ -10,9 +10,9 @@
 
 ## 2. Change capture (client)
 
-Every write in the data layer appends an `sync_outbox` row **in the same SQLite transaction**, holding `change_id` (UUIDv7), entity, id, op, `base_server_version`, full aggregate payload, and HLC timestamp. Outbox rows exist only when `cloud_enabled = 1`. Before that, nothing is queued (migration uploads a snapshot).
+As built in M5.3a (ADR-045): SQLite triggers mark every changed record pending in `sync_outbox` **in the same SQLite transaction** as the change, from every write path, but only while its profile has `cloud_enabled = 1`. Before that, nothing is queued; turning sync on queues every record once (the first upload).
 
-Multiple pending edits of the same aggregate are coalesced to the latest payload, keeping the oldest `base_server_version`.
+The change (`change_id` UUIDv7, entity, id, op, `base_server_version` = the record's `server_version`, full aggregate payload, HLC) is built from the record when it is pushed, so pending edits of the same aggregate are one change with the latest payload. A sent change is stored on its outbox row and resent unchanged until answered; an edit made while it is in flight is sent next, from the version the answer gives. Writes of pulled records run while `sync_state` holds `applying_remote`, which the triggers skip.
 
 ## 3. Push / pull protocol
 
@@ -34,9 +34,9 @@ Multiple pending edits of the same aggregate are coalesced to the latest payload
 ← { changes: [{entity, id, op, server_version, payload, schema_version, hlc, device_id, server_updated_at}],
     next_cursor, has_more, resync_required }
 ```
-The cursor is the per-user server version, **not a device clock**. Each record appears once, at its latest version. `resync_required` (§6) means the device has missed pruned tombstones or holds a cursor the server never issued. Applying pulled changes happens in one SQLite transaction per batch. Pulled changes do not create outbox rows.
+The cursor is the per-user server version, **not a device clock**. Each record appears once, at its latest version. `resync_required` (§6) means the device has missed pruned tombstones or holds a cursor the server never issued. The client fetches every page, then writes them in one SQLite transaction, ordered so that records come after what they point at, each in a savepoint: a record a local rule refuses is kept in `sync_conflicts` (`apply_failed`) and the rest are written. A record with a pending local change is skipped (the push settles it). Pulled changes do not create outbox rows. A deletion carries no payload, so other devices date it by the change's HLC.
 
-Order per sync cycle: push → pull → push any newly resolved conflicts. Triggers: app start, resume, after local write (debounced 5 s), manual "Sync now", and periodic sync while open.
+Order per sync cycle: push → pull → push any newly resolved conflicts (`SyncService.syncNow`, one at a time). Triggers (M5.3b): app start, resume, after local write (debounced 5 s), manual "Sync now", and periodic sync while open.
 
 ## 4. Clocks
 

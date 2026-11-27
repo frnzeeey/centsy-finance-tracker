@@ -6359,6 +6359,1247 @@ i1.GeneratedColumn<i2.Uint8List> _column_96(String aliasedName) =>
       type: i1.DriftSqlType.blob,
       $customConstraints: 'NOT NULL',
     );
+
+final class Schema10 extends i0.VersionedSchema {
+  Schema10({required super.database}) : super(version: 10);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    syncConflicts,
+    syncConflictsOpen,
+    currencies,
+    profiles,
+    syncState,
+    syncOutbox,
+    syncCaptureProfilesInsert,
+    syncCaptureProfilesUpdate,
+    accounts,
+    syncCaptureAccountsInsert,
+    syncCaptureAccountsUpdate,
+    categories,
+    syncCaptureCategoriesInsert,
+    syncCaptureCategoriesUpdate,
+    recurringTemplates,
+    transactions,
+    syncCaptureTransactionsInsert,
+    syncCaptureTransactionsUpdate,
+    debts,
+    syncCaptureDebtsInsert,
+    syncCaptureDebtsUpdate,
+    budgets,
+    syncCaptureBudgetsInsert,
+    syncCaptureBudgetsUpdate,
+    savingsGoals,
+    syncCaptureSavingsGoalsInsert,
+    syncCaptureSavingsGoalsUpdate,
+    syncCaptureRecurringTemplatesInsert,
+    syncCaptureRecurringTemplatesUpdate,
+    reconciliations,
+    syncCaptureReconciliationsInsert,
+    syncCaptureReconciliationsUpdate,
+    exchangeRates,
+    syncCaptureExchangeRatesInsert,
+    syncCaptureExchangeRatesUpdate,
+    ledgerEntries,
+    syncCaptureLedgerEntriesInsert,
+    syncCaptureLedgerEntriesUpdate,
+    syncCaptureLedgerEntriesDelete,
+    budgetLines,
+    syncCaptureBudgetLinesInsert,
+    syncCaptureBudgetLinesUpdate,
+    goalAllocations,
+    syncCaptureGoalAllocationsInsert,
+    syncCaptureGoalAllocationsUpdate,
+    appSettings,
+    syncCaptureAppSettingsInsert,
+    syncCaptureAppSettingsUpdate,
+    syncCaptureAppSettingsDelete,
+    attachments,
+    attachmentContents,
+    accountsProfileOrder,
+    categoriesProfileKind,
+    transactionsProfileDate,
+    transactionsRefundOf,
+    transactionsRecurringOccurrence,
+    ledgerEntriesAccount,
+    ledgerEntriesCategory,
+    budgetsProfile,
+    budgetLinesCategory,
+    savingsGoalsProfile,
+    goalAllocationsGoal,
+    recurringTemplatesProfile,
+    debtsProfile,
+    reconciliationsAccount,
+    attachmentsTransaction,
+    accountsCurrencyClassImmutable,
+    ledgerEntriesCurrencyInsert,
+    ledgerEntriesCurrencyUpdate,
+    categoriesParentInsert,
+    categoriesParentUpdate,
+    categoriesKindImmutable,
+    categoriesSystemNoDelete,
+    categoriesSystemNoSoftDelete,
+    ledgerEntriesCopyCheckInsert,
+    ledgerEntriesCopyCheckUpdate,
+    transactionsPropagateToEntries,
+    ledgerEntriesLiveAccountBalance,
+    ledgerEntriesLiveCategoryPeriod,
+    budgetLinesCategoryInsert,
+    budgetLinesCategoryUpdate,
+    budgetLinesNoOverlapInsert,
+    budgetLinesNoOverlapUpdate,
+    budgetsCurrencyImmutable,
+    savingsGoalsLinkedAccountInsert,
+    savingsGoalsLinkedAccountUpdate,
+    savingsGoalsModeCurrencyImmutable,
+    goalAllocationsInsert,
+    goalAllocationsUpdate,
+    recurringTemplatesRefsInsert,
+    recurringTemplatesRefsUpdate,
+    transactionsRecurringInsert,
+    transactionsRecurringUpdate,
+    debtsAccountInsert,
+    debtsAccountUpdate,
+    reconciliationsOneOpen,
+    ledgerEntriesReconciliation,
+    reconciliationsAccountInsert,
+    reconciliationsAccountImmutable,
+    reconciliationsEntriesFirst,
+    ledgerEntriesReconciliationInsert,
+    ledgerEntriesReconciliationUpdate,
+    exchangeRatesPairDay,
+    attachmentsTransactionInsert,
+    attachmentsImmutable,
+    attachmentContentsInsert,
+    attachmentContentsNoUpdate,
+  ];
+  late final Shape20 syncConflicts = Shape20(
+    source: i0.VersionedTable(
+      entityName: 'sync_conflicts',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(entity IN (\'profile\', \'account\', \'category\', \'transaction\', \'debt\', \'budget\', \'savings_goal\', \'goal_allocation\', \'recurring_template\', \'reconciliation\', \'exchange_rate\', \'settings\'))',
+        'CHECK(length(entity_id) = 36)',
+        'CHECK(kind IN (\'conflict\', \'rejected\', \'apply_failed\'))',
+        'CHECK((resolved_at IS NULL)=(resolution IS NULL))',
+      ],
+      columns: [
+        _column_4,
+        _column_97,
+        _column_98,
+        _column_16,
+        _column_99,
+        _column_100,
+        _column_101,
+        _column_102,
+        _column_103,
+        _column_104,
+        _column_105,
+        _column_106,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index syncConflictsOpen = i1.Index(
+    'sync_conflicts_open',
+    'CREATE UNIQUE INDEX sync_conflicts_open ON sync_conflicts (entity, entity_id) WHERE resolved_at IS NULL',
+  );
+  late final Shape0 currencies = Shape0(
+    source: i0.VersionedTable(
+      entityName: 'currencies',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(code)'],
+      columns: [_column_0, _column_1, _column_2, _column_3],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape1 profiles = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'profiles',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_10,
+        _column_11,
+        _column_12,
+        _column_13,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape21 syncState = Shape21(
+    source: i0.VersionedTable(
+      entityName: 'sync_state',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY("key")'],
+      columns: [_column_52, _column_54],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape22 syncOutbox = Shape22(
+    source: i0.VersionedTable(
+      entityName: 'sync_outbox',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'CHECK(entity IN (\'profile\', \'account\', \'category\', \'transaction\', \'debt\', \'budget\', \'savings_goal\', \'goal_allocation\', \'recurring_template\', \'reconciliation\', \'exchange_rate\', \'settings\'))',
+        'CHECK(length(entity_id) = 36)',
+        'CHECK(state IN (\'pending\', \'conflict\', \'rejected\'))',
+        'CHECK((sent_change_id IS NULL)=(sent_change IS NULL)AND(sent_change IS NULL)=(sent_generation IS NULL))',
+        'UNIQUE(entity, entity_id)',
+      ],
+      columns: [
+        _column_107,
+        _column_97,
+        _column_98,
+        _column_108,
+        _column_109,
+        _column_110,
+        _column_111,
+        _column_112,
+        _column_113,
+        _column_114,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger syncCaptureProfilesInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_profiles_insert AFTER INSERT ON profiles WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND NEW.cloud_enabled = 1 BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'profile\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_profiles_insert',
+  );
+  final i1.Trigger syncCaptureProfilesUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_profiles_update AFTER UPDATE ON profiles WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND NEW.cloud_enabled = 1 BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'profile\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_profiles_update',
+  );
+  late final Shape14 accounts = Shape14(
+    source: i0.VersionedTable(
+      entityName: 'accounts',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(kind IN (\'cash\', \'bank\', \'ewallet\', \'savings\', \'investment\', \'receivable\', \'other_asset\', \'credit_card\', \'loan\', \'other_liability\'))',
+        'CHECK((account_class = \'asset\' AND kind IN (\'cash\', \'bank\', \'ewallet\', \'savings\', \'investment\', \'receivable\', \'other_asset\'))OR(account_class = \'liability\' AND kind IN (\'credit_card\', \'loan\', \'other_liability\')))',
+        'CHECK(kind = \'credit_card\' OR(credit_limit_minor IS NULL AND statement_day IS NULL AND due_day IS NULL))',
+        'CHECK(credit_limit_minor IS NULL OR credit_limit_minor >= 0)',
+        'CHECK(statement_day IS NULL OR statement_day BETWEEN 1 AND 31)',
+        'CHECK(due_day IS NULL OR due_day BETWEEN 1 AND 31)',
+        'CHECK(color IS NULL OR color BETWEEN 0 AND 4294967295)',
+        'CHECK(notes IS NULL OR length(notes) <= 1000)',
+        'CHECK(institution IS NULL OR length(institution) <= 100)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_15,
+        _column_16,
+        _column_17,
+        _column_18,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_22,
+        _column_23,
+        _column_24,
+        _column_25,
+        _column_26,
+        _column_27,
+        _column_28,
+        _column_29,
+        _column_78,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger syncCaptureAccountsInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_accounts_insert AFTER INSERT ON accounts WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'account\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_accounts_insert',
+  );
+  final i1.Trigger syncCaptureAccountsUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_accounts_update AFTER UPDATE ON accounts WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'account\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_accounts_update',
+  );
+  late final Shape4 categories = Shape4(
+    source: i0.VersionedTable(
+      entityName: 'categories',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(kind IN (\'income\', \'expense\', \'equity\'))',
+        'CHECK(system_key IS NULL OR system_key IN (\'opening_balance\', \'adjustment\', \'fx_clearing\'))',
+        'CHECK((kind = \'equity\')=(system_key IS NOT NULL))',
+        'CHECK(system_key IS NULL OR parent_id IS NULL)',
+        'CHECK(parent_id IS NULL OR parent_id <> id)',
+        'CHECK(color IS NULL OR color BETWEEN 0 AND 4294967295)',
+        'UNIQUE(profile_id, system_key)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_37,
+        _column_15,
+        _column_16,
+        _column_38,
+        _column_20,
+        _column_21,
+        _column_26,
+        _column_22,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger syncCaptureCategoriesInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_categories_insert AFTER INSERT ON categories WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'category\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_categories_insert',
+  );
+  final i1.Trigger syncCaptureCategoriesUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_categories_update AFTER UPDATE ON categories WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'category\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_categories_update',
+  );
+  late final Shape11 recurringTemplates = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'recurring_templates',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(type IN (\'expense\', \'income\', \'transfer\'))',
+        'CHECK((type = \'transfer\')=(to_account_id IS NOT NULL))',
+        'CHECK((type = \'transfer\')=(category_id IS NULL))',
+        'CHECK(to_account_id IS NULL OR to_account_id <> account_id)',
+        'CHECK(amount_minor > 0)',
+        'CHECK(payee IS NULL OR length(payee) <= 200)',
+        'CHECK(memo IS NULL OR length(memo) <= 1000)',
+        'CHECK(length(rule) BETWEEN 6 AND 200 AND rule LIKE \'FREQ=%\')',
+        'CHECK(length(starts_on) = 10 AND date(starts_on) IS starts_on)',
+        'CHECK(ends_on IS NULL OR(length(ends_on) = 10 AND date(ends_on) IS ends_on AND ends_on >= starts_on))',
+        'CHECK(next_due_on IS NULL OR(length(next_due_on) = 10 AND date(next_due_on) IS next_due_on AND next_due_on >= starts_on))',
+        'CHECK(remind_days_before IS NULL OR remind_days_before BETWEEN 0 AND 30)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_15,
+        _column_30,
+        _column_63,
+        _column_64,
+        _column_42,
+        _column_43,
+        _column_18,
+        _column_33,
+        _column_34,
+        _column_65,
+        _column_47,
+        _column_66,
+        _column_67,
+        _column_68,
+        _column_69,
+        _column_70,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape12 transactions = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'transactions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(type IN (\'income\', \'expense\', \'transfer\', \'refund\', \'adjustment\', \'opening_balance\', \'card_payment\', \'debt_lend\', \'debt_collect\', \'debt_borrow\', \'debt_repay\', \'fx\'))',
+        'CHECK(status IN (\'posted\', \'pending\'))',
+        'CHECK(length(occurred_on) = 10 AND date(occurred_on) IS occurred_on)',
+        'CHECK(occurred_time IS NULL OR(length(occurred_time) = 5 AND time(occurred_time || \':00\') IS occurred_time || \':00\' AND occurred_time < \'24:00\'))',
+        'CHECK(payee IS NULL OR length(payee) <= 200)',
+        'CHECK(memo IS NULL OR length(memo) <= 1000)',
+        'CHECK(refund_of_id IS NULL OR type = \'refund\')',
+        'CHECK(refund_of_id IS NULL OR refund_of_id <> id)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_30,
+        _column_31,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_36,
+        _column_71,
+        _column_72,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger syncCaptureTransactionsInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_transactions_insert AFTER INSERT ON transactions WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'transaction\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_transactions_insert',
+  );
+  final i1.Trigger syncCaptureTransactionsUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_transactions_update AFTER UPDATE ON transactions WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'transaction\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_transactions_update',
+  );
+  late final Shape13 debts = Shape13(
+    source: i0.VersionedTable(
+      entityName: 'debts',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(direction IN (\'owed_to_me\', \'i_owe\'))',
+        'CHECK(interest_rate_bps IS NULL OR interest_rate_bps BETWEEN 0 AND 100000)',
+        'CHECK(due_on IS NULL OR(length(due_on) = 10 AND date(due_on) IS due_on))',
+        'CHECK(notes IS NULL OR length(notes) <= 1000)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_73,
+        _column_74,
+        _column_75,
+        _column_76,
+        _column_77,
+        _column_23,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger syncCaptureDebtsInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_debts_insert AFTER INSERT ON debts WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'debt\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_debts_insert',
+  );
+  final i1.Trigger syncCaptureDebtsUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_debts_update AFTER UPDATE ON debts WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'debt\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_debts_update',
+  );
+  late final Shape6 budgets = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'budgets',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(period_type IN (\'monthly\', \'weekly\', \'custom\'))',
+        'CHECK(length(starts_on) = 10 AND date(starts_on) IS starts_on)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_15,
+        _column_46,
+        _column_47,
+        _column_18,
+        _column_48,
+        _column_26,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger syncCaptureBudgetsInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_budgets_insert AFTER INSERT ON budgets WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'budget\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_budgets_insert',
+  );
+  final i1.Trigger syncCaptureBudgetsUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_budgets_update AFTER UPDATE ON budgets WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'budget\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_budgets_update',
+  );
+  late final Shape9 savingsGoals = Shape9(
+    source: i0.VersionedTable(
+      entityName: 'savings_goals',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(target_minor > 0)',
+        'CHECK(mode IN (\'linked_account\', \'allocations\'))',
+        'CHECK(status IN (\'active\', \'achieved\', \'archived\'))',
+        'CHECK((mode = \'linked_account\')=(linked_account_id IS NOT NULL))',
+        'CHECK(target_on IS NULL OR(length(target_on) = 10 AND date(target_on) IS target_on))',
+        'CHECK(color IS NULL OR color BETWEEN 0 AND 4294967295)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_15,
+        _column_56,
+        _column_18,
+        _column_57,
+        _column_58,
+        _column_59,
+        _column_60,
+        _column_20,
+        _column_21,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger syncCaptureSavingsGoalsInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_savings_goals_insert AFTER INSERT ON savings_goals WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'savings_goal\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_savings_goals_insert',
+  );
+  final i1.Trigger syncCaptureSavingsGoalsUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_savings_goals_update AFTER UPDATE ON savings_goals WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'savings_goal\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_savings_goals_update',
+  );
+  final i1.Trigger syncCaptureRecurringTemplatesInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_recurring_templates_insert AFTER INSERT ON recurring_templates WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'recurring_template\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_recurring_templates_insert',
+  );
+  final i1.Trigger syncCaptureRecurringTemplatesUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_recurring_templates_update AFTER UPDATE ON recurring_templates WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'recurring_template\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_recurring_templates_update',
+  );
+  late final Shape15 reconciliations = Shape15(
+    source: i0.VersionedTable(
+      entityName: 'reconciliations',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(length(statement_on) = 10 AND date(statement_on) IS statement_on)',
+        'CHECK(status IN (\'in_progress\', \'completed\'))',
+        'CHECK((status = \'completed\')=(completed_at IS NOT NULL))',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_63,
+        _column_79,
+        _column_80,
+        _column_60,
+        _column_81,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger syncCaptureReconciliationsInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_reconciliations_insert AFTER INSERT ON reconciliations WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'reconciliation\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_reconciliations_insert',
+  );
+  final i1.Trigger syncCaptureReconciliationsUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_reconciliations_update AFTER UPDATE ON reconciliations WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'reconciliation\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_reconciliations_update',
+  );
+  late final Shape17 exchangeRates = Shape17(
+    source: i0.VersionedTable(
+      entityName: 'exchange_rates',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(base_code <> quote_code)',
+        'CHECK(length(as_of) = 10 AND date(as_of) IS as_of)',
+        'CHECK(source IN (\'manual\'))',
+        'CHECK(length(rate) BETWEEN 1 AND 40 AND rate NOT GLOB \'*[^0-9.]*\' AND rate GLOB \'[0-9]*\' AND rate NOT GLOB \'*.\' AND rate NOT GLOB \'*.*.*\' AND rate GLOB \'*[1-9]*\' AND(rate NOT GLOB \'0*\' OR rate GLOB \'0.*\')AND NOT(rate GLOB \'*.*\' AND rate GLOB \'*0\'))',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_83,
+        _column_84,
+        _column_85,
+        _column_86,
+        _column_87,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger syncCaptureExchangeRatesInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_exchange_rates_insert AFTER INSERT ON exchange_rates WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'exchange_rate\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_exchange_rates_insert',
+  );
+  final i1.Trigger syncCaptureExchangeRatesUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_exchange_rates_update AFTER UPDATE ON exchange_rates WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM profiles WHERE id = NEW.profile_id AND cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'exchange_rate\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_exchange_rates_update',
+  );
+  late final Shape16 ledgerEntries = Shape16(
+    source: i0.VersionedTable(
+      entityName: 'ledger_entries',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK((account_id IS NULL)<>(category_id IS NULL))',
+        'CHECK(amount_minor <> 0)',
+        'CHECK(clear_status IN (\'uncleared\', \'cleared\', \'reconciled\'))',
+        'CHECK(account_id IS NOT NULL OR clear_status = \'uncleared\')',
+        'CHECK(memo IS NULL OR length(memo) <= 500)',
+        'UNIQUE(transaction_id, line_no)',
+      ],
+      columns: [
+        _column_4,
+        _column_39,
+        _column_40,
+        _column_41,
+        _column_42,
+        _column_43,
+        _column_18,
+        _column_34,
+        _column_44,
+        _column_31,
+        _column_45,
+        _column_82,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger syncCaptureLedgerEntriesInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_ledger_entries_insert AFTER INSERT ON ledger_entries WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM transactions AS t JOIN profiles AS p ON p.id = t.profile_id WHERE t.id = NEW.transaction_id AND p.cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'transaction\', NEW.transaction_id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_ledger_entries_insert',
+  );
+  final i1.Trigger syncCaptureLedgerEntriesUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_ledger_entries_update AFTER UPDATE ON ledger_entries WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM transactions AS t JOIN profiles AS p ON p.id = t.profile_id WHERE t.id = NEW.transaction_id AND p.cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'transaction\', NEW.transaction_id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_ledger_entries_update',
+  );
+  final i1.Trigger syncCaptureLedgerEntriesDelete = i1.Trigger(
+    'CREATE TRIGGER sync_capture_ledger_entries_delete AFTER DELETE ON ledger_entries WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM transactions AS t JOIN profiles AS p ON p.id = t.profile_id WHERE t.id = OLD.transaction_id AND p.cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'transaction\', OLD.transaction_id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_ledger_entries_delete',
+  );
+  late final Shape7 budgetLines = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'budget_lines',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(limit_minor > 0)',
+        'UNIQUE(budget_id, category_id)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_49,
+        _column_50,
+        _column_51,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger syncCaptureBudgetLinesInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_budget_lines_insert AFTER INSERT ON budget_lines WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM budgets AS b JOIN profiles AS p ON p.id = b.profile_id WHERE b.id = NEW.budget_id AND p.cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'budget\', NEW.budget_id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_budget_lines_insert',
+  );
+  final i1.Trigger syncCaptureBudgetLinesUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_budget_lines_update AFTER UPDATE ON budget_lines WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM budgets AS b JOIN profiles AS p ON p.id = b.profile_id WHERE b.id = NEW.budget_id AND p.cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'budget\', NEW.budget_id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_budget_lines_update',
+  );
+  late final Shape10 goalAllocations = Shape10(
+    source: i0.VersionedTable(
+      entityName: 'goal_allocations',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(amount_minor <> 0)',
+        'CHECK(length(occurred_on) = 10 AND date(occurred_on) IS occurred_on)',
+        'CHECK(note IS NULL OR length(note) <= 200)',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_61,
+        _column_43,
+        _column_31,
+        _column_62,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger syncCaptureGoalAllocationsInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_goal_allocations_insert AFTER INSERT ON goal_allocations WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM savings_goals AS g JOIN profiles AS p ON p.id = g.profile_id WHERE g.id = NEW.goal_id AND p.cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'goal_allocation\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_goal_allocations_insert',
+  );
+  final i1.Trigger syncCaptureGoalAllocationsUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_goal_allocations_update AFTER UPDATE ON goal_allocations WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND EXISTS (SELECT 1 FROM savings_goals AS g JOIN profiles AS p ON p.id = g.profile_id WHERE g.id = NEW.goal_id AND p.cloud_enabled = 1) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'goal_allocation\', NEW.id) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_goal_allocations_update',
+  );
+  late final Shape8 appSettings = Shape8(
+    source: i0.VersionedTable(
+      entityName: 'app_settings',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY("key")',
+        'CHECK(scope IN (\'device\', \'profile\'))',
+      ],
+      columns: [_column_52, _column_53, _column_54, _column_55],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger syncCaptureAppSettingsInsert = i1.Trigger(
+    'CREATE TRIGGER sync_capture_app_settings_insert AFTER INSERT ON app_settings WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND(NEW.scope = \'profile\')AND EXISTS (SELECT 1 FROM profiles WHERE cloud_enabled = 1 AND deleted_at IS NULL) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'settings\', (SELECT id FROM profiles WHERE cloud_enabled = 1 AND deleted_at IS NULL ORDER BY created_at LIMIT 1)) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_app_settings_insert',
+  );
+  final i1.Trigger syncCaptureAppSettingsUpdate = i1.Trigger(
+    'CREATE TRIGGER sync_capture_app_settings_update AFTER UPDATE ON app_settings WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND(NEW.scope = \'profile\' OR OLD.scope = \'profile\')AND EXISTS (SELECT 1 FROM profiles WHERE cloud_enabled = 1 AND deleted_at IS NULL) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'settings\', (SELECT id FROM profiles WHERE cloud_enabled = 1 AND deleted_at IS NULL ORDER BY created_at LIMIT 1)) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_app_settings_update',
+  );
+  final i1.Trigger syncCaptureAppSettingsDelete = i1.Trigger(
+    'CREATE TRIGGER sync_capture_app_settings_delete AFTER DELETE ON app_settings WHEN NOT EXISTS (SELECT 1 FROM sync_state WHERE "key" = \'applying_remote\') AND(OLD.scope = \'profile\')AND EXISTS (SELECT 1 FROM profiles WHERE cloud_enabled = 1 AND deleted_at IS NULL) BEGIN INSERT INTO sync_outbox (entity, entity_id) VALUES (\'settings\', (SELECT id FROM profiles WHERE cloud_enabled = 1 AND deleted_at IS NULL ORDER BY created_at LIMIT 1)) ON CONFLICT (entity, entity_id) DO UPDATE SET generation = generation + 1, state = CASE WHEN state = \'rejected\' THEN \'pending\' ELSE state END;END',
+    'sync_capture_app_settings_delete',
+  );
+  late final Shape18 attachments = Shape18(
+    source: i0.VersionedTable(
+      entityName: 'attachments',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'CHECK(length(trim(file_name)) BETWEEN 1 AND 255 AND file_name NOT GLOB \'*[/\\]*\' AND file_name NOT GLOB \'*[\' || char(1) || \'-\' || char(31) || char(127) || \']*\')',
+        'CHECK(mime_type IN (\'image/jpeg\', \'image/png\', \'image/webp\', \'image/gif\', \'image/heic\', \'application/pdf\'))',
+        'CHECK(size_bytes BETWEEN 1 AND 10485760)',
+        'CHECK(length(sha256) = 64 AND sha256 NOT GLOB \'*[^0-9a-f]*\')',
+        'CHECK(upload_state IN (\'local\'))',
+      ],
+      columns: [
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_14,
+        _column_88,
+        _column_89,
+        _column_90,
+        _column_91,
+        _column_92,
+        _column_93,
+        _column_94,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape19 attachmentContents = Shape19(
+    source: i0.VersionedTable(
+      entityName: 'attachment_contents',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(attachment_id)'],
+      columns: [_column_95, _column_96],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index accountsProfileOrder = i1.Index(
+    'accounts_profile_order',
+    'CREATE INDEX accounts_profile_order ON accounts (profile_id, is_archived, sort_order)',
+  );
+  final i1.Index categoriesProfileKind = i1.Index(
+    'categories_profile_kind',
+    'CREATE INDEX categories_profile_kind ON categories (profile_id, kind, is_archived)',
+  );
+  final i1.Index transactionsProfileDate = i1.Index(
+    'transactions_profile_date',
+    'CREATE INDEX transactions_profile_date ON transactions (profile_id, occurred_on)',
+  );
+  final i1.Index transactionsRefundOf = i1.Index(
+    'transactions_refund_of',
+    'CREATE INDEX transactions_refund_of ON transactions (refund_of_id)',
+  );
+  final i1.Index transactionsRecurringOccurrence = i1.Index(
+    'transactions_recurring_occurrence',
+    'CREATE UNIQUE INDEX transactions_recurring_occurrence ON transactions (recurring_occurrence_key)',
+  );
+  final i1.Index ledgerEntriesAccount = i1.Index(
+    'ledger_entries_account',
+    'CREATE INDEX ledger_entries_account ON ledger_entries (account_id)',
+  );
+  final i1.Index ledgerEntriesCategory = i1.Index(
+    'ledger_entries_category',
+    'CREATE INDEX ledger_entries_category ON ledger_entries (category_id)',
+  );
+  final i1.Index budgetsProfile = i1.Index(
+    'budgets_profile',
+    'CREATE INDEX budgets_profile ON budgets (profile_id, is_archived)',
+  );
+  final i1.Index budgetLinesCategory = i1.Index(
+    'budget_lines_category',
+    'CREATE INDEX budget_lines_category ON budget_lines (category_id)',
+  );
+  final i1.Index savingsGoalsProfile = i1.Index(
+    'savings_goals_profile',
+    'CREATE INDEX savings_goals_profile ON savings_goals (profile_id, status)',
+  );
+  final i1.Index goalAllocationsGoal = i1.Index(
+    'goal_allocations_goal',
+    'CREATE INDEX goal_allocations_goal ON goal_allocations (goal_id)',
+  );
+  final i1.Index recurringTemplatesProfile = i1.Index(
+    'recurring_templates_profile',
+    'CREATE INDEX recurring_templates_profile ON recurring_templates (profile_id)',
+  );
+  final i1.Index debtsProfile = i1.Index(
+    'debts_profile',
+    'CREATE INDEX debts_profile ON debts (profile_id)',
+  );
+  final i1.Index reconciliationsAccount = i1.Index(
+    'reconciliations_account',
+    'CREATE INDEX reconciliations_account ON reconciliations (account_id)',
+  );
+  final i1.Index attachmentsTransaction = i1.Index(
+    'attachments_transaction',
+    'CREATE INDEX attachments_transaction ON attachments (transaction_id)',
+  );
+  final i1.Trigger accountsCurrencyClassImmutable = i1.Trigger(
+    'CREATE TRIGGER accounts_currency_class_immutable BEFORE UPDATE OF currency_code, account_class ON accounts WHEN(NEW.currency_code <> OLD.currency_code OR NEW.account_class <> OLD.account_class)AND EXISTS (SELECT 1 FROM ledger_entries WHERE account_id = OLD.id) BEGIN SELECT RAISE (ABORT, \'account currency/class is immutable once it has entries\');END',
+    'accounts_currency_class_immutable',
+  );
+  final i1.Trigger ledgerEntriesCurrencyInsert = i1.Trigger(
+    'CREATE TRIGGER ledger_entries_currency_insert BEFORE INSERT ON ledger_entries WHEN NEW.account_id IS NOT NULL AND NEW.currency_code <> (SELECT currency_code FROM accounts WHERE id = NEW.account_id) BEGIN SELECT RAISE (ABORT, \'entry currency must match account currency\');END',
+    'ledger_entries_currency_insert',
+  );
+  final i1.Trigger ledgerEntriesCurrencyUpdate = i1.Trigger(
+    'CREATE TRIGGER ledger_entries_currency_update BEFORE UPDATE OF account_id, currency_code ON ledger_entries WHEN NEW.account_id IS NOT NULL AND NEW.currency_code <> (SELECT currency_code FROM accounts WHERE id = NEW.account_id) BEGIN SELECT RAISE (ABORT, \'entry currency must match account currency\');END',
+    'ledger_entries_currency_update',
+  );
+  final i1.Trigger categoriesParentInsert = i1.Trigger(
+    'CREATE TRIGGER categories_parent_insert BEFORE INSERT ON categories WHEN NEW.parent_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM categories AS p WHERE p.id = NEW.parent_id AND p.parent_id IS NULL AND p.system_key IS NULL AND p.kind = NEW.kind AND p.profile_id = NEW.profile_id) BEGIN SELECT RAISE (ABORT, \'invalid parent category\');END',
+    'categories_parent_insert',
+  );
+  final i1.Trigger categoriesParentUpdate = i1.Trigger(
+    'CREATE TRIGGER categories_parent_update BEFORE UPDATE OF parent_id, kind, profile_id ON categories WHEN NEW.parent_id IS NOT NULL AND(NOT EXISTS (SELECT 1 FROM categories AS p WHERE p.id = NEW.parent_id AND p.parent_id IS NULL AND p.system_key IS NULL AND p.kind = NEW.kind AND p.profile_id = NEW.profile_id) OR EXISTS (SELECT 1 FROM categories AS c WHERE c.parent_id = NEW.id))BEGIN SELECT RAISE (ABORT, \'invalid parent category\');END',
+    'categories_parent_update',
+  );
+  final i1.Trigger categoriesKindImmutable = i1.Trigger(
+    'CREATE TRIGGER categories_kind_immutable BEFORE UPDATE OF kind ON categories WHEN NEW.kind <> OLD.kind AND(EXISTS (SELECT 1 FROM categories AS c WHERE c.parent_id = OLD.id) OR EXISTS (SELECT 1 FROM ledger_entries AS e WHERE e.category_id = OLD.id))BEGIN SELECT RAISE (ABORT, \'category kind is immutable once used\');END',
+    'categories_kind_immutable',
+  );
+  final i1.Trigger categoriesSystemNoDelete = i1.Trigger(
+    'CREATE TRIGGER categories_system_no_delete BEFORE DELETE ON categories WHEN OLD.system_key IS NOT NULL BEGIN SELECT RAISE (ABORT, \'system categories cannot be deleted\');END',
+    'categories_system_no_delete',
+  );
+  final i1.Trigger categoriesSystemNoSoftDelete = i1.Trigger(
+    'CREATE TRIGGER categories_system_no_soft_delete BEFORE UPDATE OF deleted_at, system_key ON categories WHEN OLD.system_key IS NOT NULL AND(NEW.deleted_at IS NOT NULL OR NEW.system_key IS NOT OLD.system_key)BEGIN SELECT RAISE (ABORT, \'system categories cannot be deleted or changed\');END',
+    'categories_system_no_soft_delete',
+  );
+  final i1.Trigger ledgerEntriesCopyCheckInsert = i1.Trigger(
+    'CREATE TRIGGER ledger_entries_copy_check_insert BEFORE INSERT ON ledger_entries WHEN NEW.occurred_on IS NOT (SELECT occurred_on FROM transactions WHERE id = NEW.transaction_id) OR NEW.is_live IS NOT (SELECT deleted_at IS NULL FROM transactions WHERE id = NEW.transaction_id) BEGIN SELECT RAISE (ABORT, \'entry date/live flag must match its transaction\');END',
+    'ledger_entries_copy_check_insert',
+  );
+  final i1.Trigger ledgerEntriesCopyCheckUpdate = i1.Trigger(
+    'CREATE TRIGGER ledger_entries_copy_check_update BEFORE UPDATE OF occurred_on, is_live, transaction_id ON ledger_entries WHEN NEW.occurred_on IS NOT (SELECT occurred_on FROM transactions WHERE id = NEW.transaction_id) OR NEW.is_live IS NOT (SELECT deleted_at IS NULL FROM transactions WHERE id = NEW.transaction_id) BEGIN SELECT RAISE (ABORT, \'entry date/live flag must match its transaction\');END',
+    'ledger_entries_copy_check_update',
+  );
+  final i1.Trigger transactionsPropagateToEntries = i1.Trigger(
+    'CREATE TRIGGER transactions_propagate_to_entries AFTER UPDATE OF occurred_on, deleted_at ON transactions BEGIN UPDATE ledger_entries SET occurred_on = NEW.occurred_on, is_live =(NEW.deleted_at IS NULL)WHERE transaction_id = NEW.id;END',
+    'transactions_propagate_to_entries',
+  );
+  final i1.Index ledgerEntriesLiveAccountBalance = i1.Index(
+    'ledger_entries_live_account_balance',
+    'CREATE INDEX ledger_entries_live_account_balance ON ledger_entries (account_id, occurred_on, amount_minor) WHERE is_live = 1 AND account_id IS NOT NULL',
+  );
+  final i1.Index ledgerEntriesLiveCategoryPeriod = i1.Index(
+    'ledger_entries_live_category_period',
+    'CREATE INDEX ledger_entries_live_category_period ON ledger_entries (occurred_on, category_id, currency_code, amount_minor) WHERE is_live = 1 AND category_id IS NOT NULL',
+  );
+  final i1.Trigger budgetLinesCategoryInsert = i1.Trigger(
+    'CREATE TRIGGER budget_lines_category_insert BEFORE INSERT ON budget_lines WHEN NOT EXISTS (SELECT 1 FROM categories AS c JOIN budgets AS b ON b.id = NEW.budget_id WHERE c.id = NEW.category_id AND c.kind = \'expense\' AND c.system_key IS NULL AND c.profile_id = b.profile_id AND c.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'budget line needs an expense category of the same profile\');END',
+    'budget_lines_category_insert',
+  );
+  final i1.Trigger budgetLinesCategoryUpdate = i1.Trigger(
+    'CREATE TRIGGER budget_lines_category_update BEFORE UPDATE OF category_id, budget_id ON budget_lines WHEN NOT EXISTS (SELECT 1 FROM categories AS c JOIN budgets AS b ON b.id = NEW.budget_id WHERE c.id = NEW.category_id AND c.kind = \'expense\' AND c.system_key IS NULL AND c.profile_id = b.profile_id AND c.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'budget line needs an expense category of the same profile\');END',
+    'budget_lines_category_update',
+  );
+  final i1.Trigger budgetLinesNoOverlapInsert = i1.Trigger(
+    'CREATE TRIGGER budget_lines_no_overlap_insert BEFORE INSERT ON budget_lines WHEN NEW.deleted_at IS NULL AND EXISTS (SELECT 1 FROM budget_lines AS l JOIN categories AS c ON c.id = l.category_id WHERE l.budget_id = NEW.budget_id AND l.deleted_at IS NULL AND l.id <> NEW.id AND(c.parent_id = NEW.category_id OR c.id = (SELECT parent_id FROM categories WHERE id = NEW.category_id))) BEGIN SELECT RAISE (ABORT, \'budget lines must not overlap\');END',
+    'budget_lines_no_overlap_insert',
+  );
+  final i1.Trigger budgetLinesNoOverlapUpdate = i1.Trigger(
+    'CREATE TRIGGER budget_lines_no_overlap_update BEFORE UPDATE OF deleted_at, category_id, budget_id ON budget_lines WHEN NEW.deleted_at IS NULL AND EXISTS (SELECT 1 FROM budget_lines AS l JOIN categories AS c ON c.id = l.category_id WHERE l.budget_id = NEW.budget_id AND l.deleted_at IS NULL AND l.id <> NEW.id AND(c.parent_id = NEW.category_id OR c.id = (SELECT parent_id FROM categories WHERE id = NEW.category_id))) BEGIN SELECT RAISE (ABORT, \'budget lines must not overlap\');END',
+    'budget_lines_no_overlap_update',
+  );
+  final i1.Trigger budgetsCurrencyImmutable = i1.Trigger(
+    'CREATE TRIGGER budgets_currency_immutable BEFORE UPDATE OF currency_code ON budgets WHEN NEW.currency_code <> OLD.currency_code AND EXISTS (SELECT 1 FROM budget_lines WHERE budget_id = OLD.id) BEGIN SELECT RAISE (ABORT, \'budget currency is immutable once it has lines\');END',
+    'budgets_currency_immutable',
+  );
+  final i1.Trigger savingsGoalsLinkedAccountInsert = i1.Trigger(
+    'CREATE TRIGGER savings_goals_linked_account_insert BEFORE INSERT ON savings_goals WHEN NEW.linked_account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.linked_account_id AND a.profile_id = NEW.profile_id AND a.account_class = \'asset\' AND a.currency_code = NEW.currency_code AND a.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'goal account must be an asset account in the goal currency\');END',
+    'savings_goals_linked_account_insert',
+  );
+  final i1.Trigger savingsGoalsLinkedAccountUpdate = i1.Trigger(
+    'CREATE TRIGGER savings_goals_linked_account_update BEFORE UPDATE OF linked_account_id, currency_code, profile_id ON savings_goals WHEN NEW.linked_account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.linked_account_id AND a.profile_id = NEW.profile_id AND a.account_class = \'asset\' AND a.currency_code = NEW.currency_code AND a.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'goal account must be an asset account in the goal currency\');END',
+    'savings_goals_linked_account_update',
+  );
+  final i1.Trigger savingsGoalsModeCurrencyImmutable = i1.Trigger(
+    'CREATE TRIGGER savings_goals_mode_currency_immutable BEFORE UPDATE OF mode, currency_code ON savings_goals WHEN(NEW.mode <> OLD.mode OR NEW.currency_code <> OLD.currency_code)AND EXISTS (SELECT 1 FROM goal_allocations WHERE goal_id = OLD.id) BEGIN SELECT RAISE (ABORT, \'goal mode/currency is immutable once it has allocations\');END',
+    'savings_goals_mode_currency_immutable',
+  );
+  final i1.Trigger goalAllocationsInsert = i1.Trigger(
+    'CREATE TRIGGER goal_allocations_insert BEFORE INSERT ON goal_allocations WHEN (SELECT mode FROM savings_goals WHERE id = NEW.goal_id) IS NOT \'allocations\' OR(NEW.deleted_at IS NULL AND (SELECT COALESCE(SUM(amount_minor), 0) FROM goal_allocations WHERE goal_id = NEW.goal_id AND deleted_at IS NULL) + NEW.amount_minor < 0)BEGIN SELECT RAISE (ABORT, \'goal allocations must stay at or above zero\');END',
+    'goal_allocations_insert',
+  );
+  final i1.Trigger goalAllocationsUpdate = i1.Trigger(
+    'CREATE TRIGGER goal_allocations_update BEFORE UPDATE OF amount_minor, deleted_at, goal_id ON goal_allocations WHEN (SELECT COALESCE(SUM(amount_minor), 0) FROM goal_allocations WHERE goal_id = NEW.goal_id AND deleted_at IS NULL AND id <> NEW.id) +(CASE WHEN NEW.deleted_at IS NULL THEN NEW.amount_minor ELSE 0 END)< 0 BEGIN SELECT RAISE (ABORT, \'goal allocations must stay at or above zero\');END',
+    'goal_allocations_update',
+  );
+  final i1.Trigger recurringTemplatesRefsInsert = i1.Trigger(
+    'CREATE TRIGGER recurring_templates_refs_insert BEFORE INSERT ON recurring_templates WHEN NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.account_id AND a.profile_id = NEW.profile_id AND a.currency_code = NEW.currency_code AND a.deleted_at IS NULL) OR(NEW.to_account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.to_account_id AND a.profile_id = NEW.profile_id AND a.currency_code = NEW.currency_code AND a.deleted_at IS NULL))OR(NEW.category_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM categories AS c WHERE c.id = NEW.category_id AND c.profile_id = NEW.profile_id AND c.kind = NEW.type AND c.system_key IS NULL AND c.deleted_at IS NULL))BEGIN SELECT RAISE (ABORT, \'recurring template references must match its profile, currency and type\');END',
+    'recurring_templates_refs_insert',
+  );
+  final i1.Trigger recurringTemplatesRefsUpdate = i1.Trigger(
+    'CREATE TRIGGER recurring_templates_refs_update BEFORE UPDATE OF profile_id, type, account_id, to_account_id, category_id, currency_code ON recurring_templates WHEN NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.account_id AND a.profile_id = NEW.profile_id AND a.currency_code = NEW.currency_code AND a.deleted_at IS NULL) OR(NEW.to_account_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.to_account_id AND a.profile_id = NEW.profile_id AND a.currency_code = NEW.currency_code AND a.deleted_at IS NULL))OR(NEW.category_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM categories AS c WHERE c.id = NEW.category_id AND c.profile_id = NEW.profile_id AND c.kind = NEW.type AND c.system_key IS NULL AND c.deleted_at IS NULL))BEGIN SELECT RAISE (ABORT, \'recurring template references must match its profile, currency and type\');END',
+    'recurring_templates_refs_update',
+  );
+  final i1.Trigger transactionsRecurringInsert = i1.Trigger(
+    'CREATE TRIGGER transactions_recurring_insert BEFORE INSERT ON transactions WHEN(NEW.recurring_template_id IS NULL)<>(NEW.recurring_occurrence_key IS NULL)OR(NEW.recurring_template_id IS NOT NULL AND(length(NEW.recurring_occurrence_key) <> 47 OR substr(NEW.recurring_occurrence_key, 1, 37) <> NEW.recurring_template_id || \':\' OR date(substr(NEW.recurring_occurrence_key, 38)) IS NOT substr(NEW.recurring_occurrence_key, 38) OR NOT EXISTS (SELECT 1 FROM recurring_templates AS r WHERE r.id = NEW.recurring_template_id AND r.profile_id = NEW.profile_id)))BEGIN SELECT RAISE (ABORT, \'invalid recurring occurrence\');END',
+    'transactions_recurring_insert',
+  );
+  final i1.Trigger transactionsRecurringUpdate = i1.Trigger(
+    'CREATE TRIGGER transactions_recurring_update BEFORE UPDATE OF recurring_template_id, recurring_occurrence_key, profile_id ON transactions WHEN(NEW.recurring_template_id IS NULL)<>(NEW.recurring_occurrence_key IS NULL)OR(NEW.recurring_template_id IS NOT NULL AND(length(NEW.recurring_occurrence_key) <> 47 OR substr(NEW.recurring_occurrence_key, 1, 37) <> NEW.recurring_template_id || \':\' OR date(substr(NEW.recurring_occurrence_key, 38)) IS NOT substr(NEW.recurring_occurrence_key, 38) OR NOT EXISTS (SELECT 1 FROM recurring_templates AS r WHERE r.id = NEW.recurring_template_id AND r.profile_id = NEW.profile_id)))BEGIN SELECT RAISE (ABORT, \'invalid recurring occurrence\');END',
+    'transactions_recurring_update',
+  );
+  final i1.Trigger debtsAccountInsert = i1.Trigger(
+    'CREATE TRIGGER debts_account_insert BEFORE INSERT ON debts WHEN NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.account_id AND a.profile_id = NEW.profile_id AND a.deleted_at IS NULL AND a.kind = CASE NEW.direction WHEN \'owed_to_me\' THEN \'receivable\' ELSE \'loan\' END) BEGIN SELECT RAISE (ABORT, \'debt account must be a receivable (owed to me) or a loan (I owe) of the profile\');END',
+    'debts_account_insert',
+  );
+  final i1.Trigger debtsAccountUpdate = i1.Trigger(
+    'CREATE TRIGGER debts_account_update BEFORE UPDATE OF account_id, direction, profile_id ON debts WHEN NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.account_id AND a.profile_id = NEW.profile_id AND a.kind = CASE NEW.direction WHEN \'owed_to_me\' THEN \'receivable\' ELSE \'loan\' END) BEGIN SELECT RAISE (ABORT, \'debt account must be a receivable (owed to me) or a loan (I owe) of the profile\');END',
+    'debts_account_update',
+  );
+  final i1.Index reconciliationsOneOpen = i1.Index(
+    'reconciliations_one_open',
+    'CREATE UNIQUE INDEX reconciliations_one_open ON reconciliations (account_id) WHERE status = \'in_progress\' AND deleted_at IS NULL',
+  );
+  final i1.Index ledgerEntriesReconciliation = i1.Index(
+    'ledger_entries_reconciliation',
+    'CREATE INDEX ledger_entries_reconciliation ON ledger_entries (reconciliation_id) WHERE reconciliation_id IS NOT NULL',
+  );
+  final i1.Trigger reconciliationsAccountInsert = i1.Trigger(
+    'CREATE TRIGGER reconciliations_account_insert BEFORE INSERT ON reconciliations WHEN NOT EXISTS (SELECT 1 FROM accounts AS a WHERE a.id = NEW.account_id AND a.profile_id = NEW.profile_id AND a.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'reconciliation account must be a live account of the profile\');END',
+    'reconciliations_account_insert',
+  );
+  final i1.Trigger reconciliationsAccountImmutable = i1.Trigger(
+    'CREATE TRIGGER reconciliations_account_immutable BEFORE UPDATE OF account_id, profile_id ON reconciliations WHEN NEW.account_id IS NOT OLD.account_id OR NEW.profile_id IS NOT OLD.profile_id BEGIN SELECT RAISE (ABORT, \'reconciliation account cannot change\');END',
+    'reconciliations_account_immutable',
+  );
+  final i1.Trigger reconciliationsEntriesFirst = i1.Trigger(
+    'CREATE TRIGGER reconciliations_entries_first BEFORE UPDATE OF status, deleted_at, statement_on ON reconciliations WHEN(NEW.status <> \'completed\' OR NEW.deleted_at IS NOT NULL OR NEW.statement_on IS NOT OLD.statement_on)AND EXISTS (SELECT 1 FROM ledger_entries AS e WHERE e.reconciliation_id = NEW.id) BEGIN SELECT RAISE (ABORT, \'reconciliation has reconciled entries\');END',
+    'reconciliations_entries_first',
+  );
+  final i1.Trigger ledgerEntriesReconciliationInsert = i1.Trigger(
+    'CREATE TRIGGER ledger_entries_reconciliation_insert BEFORE INSERT ON ledger_entries WHEN NEW.reconciliation_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM reconciliations AS r WHERE r.id = NEW.reconciliation_id AND r.account_id = NEW.account_id AND r.status = \'completed\' AND r.deleted_at IS NULL AND NEW.occurred_on <= r.statement_on) BEGIN SELECT RAISE (ABORT, \'reconciled entry must belong to a completed reconciliation of its account\');END',
+    'ledger_entries_reconciliation_insert',
+  );
+  final i1.Trigger ledgerEntriesReconciliationUpdate = i1.Trigger(
+    'CREATE TRIGGER ledger_entries_reconciliation_update BEFORE UPDATE OF reconciliation_id, account_id ON ledger_entries WHEN NEW.reconciliation_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM reconciliations AS r WHERE r.id = NEW.reconciliation_id AND r.account_id = NEW.account_id AND r.status = \'completed\' AND r.deleted_at IS NULL AND NEW.occurred_on <= r.statement_on) BEGIN SELECT RAISE (ABORT, \'reconciled entry must belong to a completed reconciliation of its account\');END',
+    'ledger_entries_reconciliation_update',
+  );
+  final i1.Index exchangeRatesPairDay = i1.Index(
+    'exchange_rates_pair_day',
+    'CREATE UNIQUE INDEX exchange_rates_pair_day ON exchange_rates (profile_id, base_code, quote_code, as_of) WHERE deleted_at IS NULL',
+  );
+  final i1.Trigger attachmentsTransactionInsert = i1.Trigger(
+    'CREATE TRIGGER attachments_transaction_insert BEFORE INSERT ON attachments WHEN NOT EXISTS (SELECT 1 FROM transactions AS t WHERE t.id = NEW.transaction_id AND t.profile_id = NEW.profile_id AND t.deleted_at IS NULL) BEGIN SELECT RAISE (ABORT, \'attachment must belong to a live transaction of the profile\');END',
+    'attachments_transaction_insert',
+  );
+  final i1.Trigger attachmentsImmutable = i1.Trigger(
+    'CREATE TRIGGER attachments_immutable BEFORE UPDATE OF profile_id, transaction_id, mime_type, size_bytes, sha256 ON attachments WHEN NEW.profile_id IS NOT OLD.profile_id OR NEW.transaction_id IS NOT OLD.transaction_id OR NEW.mime_type IS NOT OLD.mime_type OR NEW.size_bytes IS NOT OLD.size_bytes OR NEW.sha256 IS NOT OLD.sha256 BEGIN SELECT RAISE (ABORT, \'attachment content cannot change\');END',
+    'attachments_immutable',
+  );
+  final i1.Trigger attachmentContentsInsert = i1.Trigger(
+    'CREATE TRIGGER attachment_contents_insert BEFORE INSERT ON attachment_contents WHEN NOT EXISTS (SELECT 1 FROM attachments AS a WHERE a.id = NEW.attachment_id AND a.deleted_at IS NULL AND a.size_bytes = length(NEW.bytes) AND typeof(NEW.bytes) = \'blob\') BEGIN SELECT RAISE (ABORT, \'attachment bytes must match a live attachment\');END',
+    'attachment_contents_insert',
+  );
+  final i1.Trigger attachmentContentsNoUpdate = i1.Trigger(
+    'CREATE TRIGGER attachment_contents_no_update BEFORE UPDATE ON attachment_contents BEGIN SELECT RAISE (ABORT, \'attachment bytes cannot change\');END',
+    'attachment_contents_no_update',
+  );
+}
+
+class Shape20 extends i0.VersionedTable {
+  Shape20({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get entity =>
+      columnsByName['entity']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get entityId =>
+      columnsByName['entity_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get kind =>
+      columnsByName['kind']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get reason =>
+      columnsByName['reason']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get localPayload =>
+      columnsByName['local_payload']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get remotePayload =>
+      columnsByName['remote_payload']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get remoteVersion =>
+      columnsByName['remote_version']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get remoteDeleted =>
+      columnsByName['remote_deleted']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get detectedAt =>
+      columnsByName['detected_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get resolvedAt =>
+      columnsByName['resolved_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get resolution =>
+      columnsByName['resolution']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<String> _column_97(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'entity',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_98(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'entity_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_99(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'reason',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_100(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'local_payload',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_101(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'remote_payload',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_102(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'remote_version',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_103(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'remote_deleted',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 0 CHECK (remote_deleted IN (0, 1))',
+      defaultValue: const i1.CustomExpression('0'),
+    );
+i1.GeneratedColumn<int> _column_104(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'detected_at',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<int> _column_105(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'resolved_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_106(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'resolution',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+
+class Shape21 extends i0.VersionedTable {
+  Shape21({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get key =>
+      columnsByName['key']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get value =>
+      columnsByName['value']! as i1.GeneratedColumn<String>;
+}
+
+class Shape22 extends i0.VersionedTable {
+  Shape22({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get seq =>
+      columnsByName['seq']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get entity =>
+      columnsByName['entity']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get entityId =>
+      columnsByName['entity_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get generation =>
+      columnsByName['generation']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get state =>
+      columnsByName['state']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get sentChangeId =>
+      columnsByName['sent_change_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get sentGeneration =>
+      columnsByName['sent_generation']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get sentChange =>
+      columnsByName['sent_change']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get attempts =>
+      columnsByName['attempts']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get lastError =>
+      columnsByName['last_error']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<int> _column_107(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'seq',
+      aliasedName,
+      false,
+      hasAutoIncrement: true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+    );
+i1.GeneratedColumn<int> _column_108(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'generation',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 1 CHECK (generation >= 1)',
+      defaultValue: const i1.CustomExpression('1'),
+    );
+i1.GeneratedColumn<String> _column_109(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'state',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL DEFAULT \'pending\'',
+      defaultValue: const i1.CustomExpression('\'pending\''),
+    );
+i1.GeneratedColumn<String> _column_110(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'sent_change_id',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_111(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'sent_generation',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_112(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'sent_change',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_113(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'attempts',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 0',
+      defaultValue: const i1.CustomExpression('0'),
+    );
+i1.GeneratedColumn<String> _column_114(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'last_error',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
@@ -6368,6 +7609,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
   required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
   required Future<void> Function(i1.Migrator m, Schema9 schema) from8To9,
+  required Future<void> Function(i1.Migrator m, Schema10 schema) from9To10,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -6411,6 +7653,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from8To9(migrator, schema);
         return 9;
+      case 9:
+        final schema = Schema10(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from9To10(migrator, schema);
+        return 10;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -6426,6 +7673,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
   required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
   required Future<void> Function(i1.Migrator m, Schema9 schema) from8To9,
+  required Future<void> Function(i1.Migrator m, Schema10 schema) from9To10,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
@@ -6436,5 +7684,6 @@ i1.OnUpgrade stepByStep({
     from6To7: from6To7,
     from7To8: from7To8,
     from8To9: from8To9,
+    from9To10: from9To10,
   ),
 );

@@ -3,7 +3,8 @@
 
 // Centsy schema tables (v1; budgets added in v2; savings goals in v3;
 // recurring templates in v4; debts in v5; card reminders in v6;
-// reconciliations in v7; exchange rates in v8; attachments in v9).
+// reconciliations in v7; exchange rates in v8; attachments in v9; sync
+// bookkeeping in v10).
 // See docs/DATABASE_SCHEMA.md.
 //
 // Rules:
@@ -712,4 +713,117 @@ class AttachmentContentTable extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {attachmentId};
+}
+
+/// Records changed on this device and not yet confirmed by the server
+/// (schema v10, M5.3, ADR-045). Triggers add a row, in the same SQLite
+/// transaction as the change, whenever a synced record of a profile with
+/// sync on changes; the payload is read from the record when it is sent,
+/// so several edits become one change. Local only.
+@DataClassName('SyncOutboxRow')
+class SyncOutboxTable extends Table {
+  @override
+  String get tableName => 'sync_outbox';
+
+  IntColumn get seq => integer().autoIncrement()();
+  TextColumn get entity => text()();
+  TextColumn get entityId => text()();
+
+  /// Bumped by every change of the record; compared with [sentGeneration]
+  /// to know whether it changed again while a push was in flight.
+  IntColumn get generation => integer()
+      .withDefault(const Constant(1))
+      .check(generation.isBiggerOrEqualValue(1))();
+
+  /// `pending` (to push), `conflict` (held for review, M5.4) or `rejected`
+  /// (the server refused it; a new edit retries it).
+  TextColumn get state => text().withDefault(const Constant('pending'))();
+
+  /// The change sent but not yet answered: resent byte for byte (same
+  /// change id) until an answer arrives, so a lost answer is never applied
+  /// twice or mistaken for a newer edit.
+  TextColumn get sentChangeId => text().nullable()();
+  IntColumn get sentGeneration => integer().nullable()();
+  TextColumn get sentChange => text().nullable()();
+
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+  TextColumn get lastError => text().nullable()();
+
+  @override
+  List<String> get customConstraints => [
+    // The sync entities (CLOUD_SYNC_ARCHITECTURE section 2); the server
+    // also knows `attachment` and `device`, not captured yet (ADR-045).
+    // Literal: the migration snapshot cannot read a constant.
+    "CHECK (entity IN ('profile','account','category','transaction',"
+        "'debt','budget','savings_goal','goal_allocation',"
+        "'recurring_template','reconciliation','exchange_rate',"
+        "'settings'))",
+    'CHECK (length(entity_id) = 36)',
+    "CHECK (state IN ('pending','conflict','rejected'))",
+    'CHECK ((sent_change_id IS NULL) = (sent_change IS NULL) AND '
+        '(sent_change IS NULL) = (sent_generation IS NULL))',
+    'UNIQUE (entity, entity_id)',
+  ];
+}
+
+/// Sync bookkeeping, key/value (schema v10): `device_id`, `pull_cursor`,
+/// `hlc`, `last_success_at`, `resync_required`, `settings_server_version`,
+/// and `applying_remote`, present only inside the transaction that writes
+/// what the server sent (the capture triggers skip those writes). Local.
+@DataClassName('SyncStateRow')
+class SyncStateTable extends Table {
+  @override
+  String get tableName => 'sync_state';
+
+  TextColumn get key => text().check(key.length.isBetweenValues(1, 100))();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
+}
+
+/// Changes that could not simply sync (schema v10): a `conflict` (made
+/// from an older version than the server's), `rejected` by the server, or
+/// a pulled record that could not be `apply_failed` here. Kept with both
+/// sides until resolved (review: M5.4); nothing is dropped silently. At
+/// most one unresolved per record (partial unique index). Local.
+@DataClassName('SyncConflictRow')
+class SyncConflictTable extends Table {
+  @override
+  String get tableName => 'sync_conflicts';
+
+  TextColumn get id => text().check(id.length.equals(36))();
+  TextColumn get entity => text()();
+  TextColumn get entityId => text()();
+  TextColumn get kind => text()();
+
+  /// The server's reason (rejected) or the local error (apply_failed).
+  TextColumn get reason => text().nullable()();
+
+  /// JSON; null for a deletion.
+  TextColumn get localPayload => text().nullable()();
+  TextColumn get remotePayload => text().nullable()();
+  IntColumn get remoteVersion => integer().nullable()();
+  BoolColumn get remoteDeleted =>
+      boolean().withDefault(const Constant(false))();
+  IntColumn get detectedAt => integer()();
+  IntColumn get resolvedAt => integer().nullable()();
+  TextColumn get resolution => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+    // The sync entities (CLOUD_SYNC_ARCHITECTURE section 2); the server
+    // also knows `attachment` and `device`, not captured yet (ADR-045).
+    // Literal: the migration snapshot cannot read a constant.
+    "CHECK (entity IN ('profile','account','category','transaction',"
+        "'debt','budget','savings_goal','goal_allocation',"
+        "'recurring_template','reconciliation','exchange_rate',"
+        "'settings'))",
+    'CHECK (length(entity_id) = 36)',
+    "CHECK (kind IN ('conflict','rejected','apply_failed'))",
+    'CHECK ((resolved_at IS NULL) = (resolution IS NULL))',
+  ];
 }
