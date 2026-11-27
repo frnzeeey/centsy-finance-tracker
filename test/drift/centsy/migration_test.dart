@@ -543,6 +543,46 @@ void main() {
     expect(raw.userVersion, 11);
   });
 
+  test('v11 → v12 keeps every earlier row and held sync item exactly; the '
+      'last agreed versions start empty and take only self-settling '
+      'records', () async {
+    final schema = await verifier.schemaAt(11);
+    final raw = schema.rawDatabase..execute('PRAGMA foreign_keys = ON');
+    seedV1(raw);
+    raw.execute(
+      'INSERT INTO sync_conflicts (id, entity, entity_id, kind, '
+      "local_payload, detected_at, local_hlc) VALUES (?, 'account', ?, "
+      "'conflict', '{}', 5, 'h')",
+      [uid(90), uid(2)],
+    );
+    const later = ['sync_conflicts'];
+    final before = dumpTables(raw, [...v1Tables, ...later]);
+
+    final db = CentsyDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 12);
+
+    expectSameV1Data(dumpTables(raw, v1Tables), before);
+    expect(dumpTables(raw, later), {for (final t in later) t: before[t]});
+    expect(await db.select(db.syncBaseTable).get(), isEmpty);
+    expect(raw.userVersion, 12);
+
+    await db.customStatement(
+      'INSERT INTO sync_base (entity, entity_id, server_version, payload) '
+      "VALUES ('category', ?, 3, '{}')",
+      [uid(3)],
+    );
+    await expectLater(
+      db.customStatement(
+        'INSERT INTO sync_base (entity, entity_id, server_version, payload) '
+        "VALUES ('transaction', ?, 3, '{}')",
+        [uid(4)],
+      ),
+      throwsA(isA<SqliteException>()),
+      reason: 'money records are never merged',
+    );
+  });
+
   test('an encrypted v1 file opened by the app: backed up, then migrated '
       'with its data intact', () async {
     final dir = Directory.systemTemp.createTempSync('centsy_migrate_');

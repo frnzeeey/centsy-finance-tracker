@@ -5,6 +5,7 @@ import 'package:centsy_engine/centsy_engine.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/database/centsy_database.dart';
+import 'field_merge.dart';
 import 'sync_api.dart';
 
 /// What syncs, in the order pulled records are written: everything a
@@ -496,6 +497,12 @@ class SyncStore {
               continue;
             }
             await _setServerVersion(entity, row.entityId, version);
+            await _rememberAgreed(
+              entity,
+              row.entityId,
+              version,
+              sent['op'] == 'delete' ? null : sent['payload'],
+            );
             if (row.generation == row.sentGeneration) {
               await _deleteOutbox(row.seq);
             } else {
@@ -807,9 +814,61 @@ class SyncStore {
 
   // -------------------------------------------------------------- settling
 
+  /// The entities whose last agreed version is kept for merging (ADR-049):
+  /// those that settle by themselves, settings excepted.
+  static const mergeable = {
+    SyncEntity.profile,
+    SyncEntity.account,
+    SyncEntity.category,
+    SyncEntity.budget,
+    SyncEntity.savingsGoal,
+    SyncEntity.recurringTemplate,
+    SyncEntity.exchangeRate,
+  };
+
+  /// Remembers [payload] as the version of [id] both sides agree on at
+  /// server [version] (a push of it was applied, or it was written here
+  /// from the server); a null payload (deleted) forgets it.
+  Future<void> _rememberAgreed(
+    SyncEntity e,
+    String id,
+    int version,
+    Object? payload,
+  ) async {
+    if (!mergeable.contains(e)) return;
+    if (payload == null) {
+      await _db.customStatement(
+        'DELETE FROM sync_base WHERE entity = ? AND entity_id = ?',
+        [e.wire, id],
+      );
+      return;
+    }
+    await _db.customStatement(
+      'INSERT INTO sync_base (entity, entity_id, server_version, payload) '
+      'VALUES (?, ?, ?, ?) ON CONFLICT (entity, entity_id) DO UPDATE SET '
+      'server_version = excluded.server_version, payload = excluded.payload',
+      [e.wire, id, version, jsonEncode(payload)],
+    );
+  }
+
+  /// The last agreed version of [id], or null when there is none yet.
+  Future<Map<String, Object?>?> agreedVersion(SyncEntity e, String id) async =>
+      _json(
+        (await _db
+                .customSelect(
+                  'SELECT payload FROM sync_base WHERE entity = ? '
+                  'AND entity_id = ?',
+                  variables: [Variable(e.wire), Variable(id)],
+                )
+                .getSingleOrNull())
+            ?.read<String>('payload'),
+      );
+
   /// Settles by itself every held conflict whose rule allows it and whose
-  /// two sides are known (ADR-047): the later edit wins, or profile
-  /// settings merge. Runs inside a transaction marked `applying_remote`.
+  /// two sides are known (ADR-047, ADR-049): the two versions merge field
+  /// by field when the last agreed version is known, else the later edit
+  /// wins; profile settings merge per setting. Runs inside a transaction
+  /// marked `applying_remote`.
   Future<void> _settleAll() async {
     final open = await (_db.select(
       _db.syncConflictTable,
@@ -826,7 +885,9 @@ class SyncStore {
           final mine = c.localHlc;
           final theirs = c.remoteHlc;
           if (mine == null || theirs == null) continue; // held before v11
-          if (mine.compareTo(theirs) > 0) {
+          final localLater = mine.compareTo(theirs) > 0;
+          if (await _tryMerge(c, e, localLater: localLater)) continue;
+          if (localLater) {
             await _keepMine(c, 'auto_mine');
           } else if (!await _tryKeepTheirs(c, 'auto_theirs')) {
             continue; // a local rule refuses it: left for review
@@ -835,6 +896,70 @@ class SyncStore {
           await _mergeSettings(c, local, remote);
       }
     }
+  }
+
+  /// Merges this device's record and the server's field by field against
+  /// their last agreed version (ADR-049) and settles [c]; false, with
+  /// nothing changed, when that version is unknown, a side is deleted, or
+  /// a local rule refuses the merged record (the whole-record rule then
+  /// applies). A merge equal to one side keeps that side.
+  Future<bool> _tryMerge(
+    SyncConflictRow c,
+    SyncEntity e, {
+    required bool localLater,
+  }) async {
+    final remote = _json(c.remotePayload);
+    final version = c.remoteVersion;
+    if (remote == null || version == null || !mergeable.contains(e)) {
+      return false;
+    }
+    final base = await agreedVersion(e, c.entityId);
+    final current = await _read(e, c.entityId);
+    if (base == null || current == null || current.deleted) return false;
+    final merged = mergeFields(
+      base: base,
+      local: current.payload,
+      remote: remote,
+      localLater: localLater,
+    );
+    if (sameRecord(merged, remote)) {
+      return _tryKeepTheirs(c, 'auto_theirs');
+    }
+    if (sameRecord(merged, current.payload)) {
+      await _keepMine(c, 'auto_mine');
+      return true;
+    }
+    await _db.customStatement('SAVEPOINT sync_merge');
+    try {
+      await _applyOne(
+        e,
+        RemoteRecord(
+          entity: e.wire,
+          id: c.entityId,
+          serverVersion: version,
+          deleted: false,
+          hlc: c.remoteHlc ?? '',
+          payload: merged,
+        ),
+        force: true,
+      );
+      await _db.customStatement('RELEASE sync_merge');
+    } on Object {
+      await _db.customStatement('ROLLBACK TO sync_merge');
+      await _db.customStatement('RELEASE sync_merge');
+      return false;
+    }
+    // Agreed with the server's version until the merge is sent and taken.
+    await _rememberAgreed(e, c.entityId, version, remote);
+    await _requeue(e, c.entityId);
+    // The log names what was kept: the combined record.
+    await (_db.update(
+      _db.syncConflictTable,
+    )..where((r) => r.id.equals(c.id))).write(
+      SyncConflictTableCompanion(localPayload: Value(jsonEncode(merged))),
+    );
+    await _closeIssue(e, c.entityId, 'auto_merged');
+    return true;
   }
 
   /// Each profile setting takes the later of its two values (by its
@@ -952,6 +1077,11 @@ class SyncStore {
         'UPDATE ${e.table} SET server_version = ? WHERE id = ?',
         [version, c.entityId],
       );
+    }
+    // This device has now seen the server's version: the next conflict is
+    // merged against it.
+    if (version != null && (c.remotePayload != null || c.remoteDeleted)) {
+      await _rememberAgreed(e, c.entityId, version, _json(c.remotePayload));
     }
     await _requeue(e, c.entityId);
     await _closeIssue(e, c.entityId, resolution);
@@ -1085,6 +1215,12 @@ class SyncStore {
       if (have != null && have >= r.serverVersion) return false;
     }
     _touched.addAll(_tablesOf(e));
+    await _rememberAgreed(
+      e,
+      r.id,
+      r.serverVersion,
+      r.deleted ? null : r.payload,
+    );
 
     if (r.deleted) {
       if (e == SyncEntity.settings) {

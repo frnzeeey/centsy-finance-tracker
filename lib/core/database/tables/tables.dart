@@ -834,3 +834,35 @@ class SyncConflictTable extends Table {
     'CHECK ((resolved_at IS NULL) = (resolution IS NULL))',
   ];
 }
+
+/// The last version of a record both sides agreed on (schema v12, M5.4c,
+/// ADR-049): the server's payload at [serverVersion], saved when a push of
+/// the record is applied or a pulled version is written here, and removed
+/// with the record's deletion. Kept only for the records whose conflicts
+/// settle by themselves, so such a conflict merges field by field: a field
+/// changed on one side keeps that change. Local; never sent.
+@DataClassName('SyncBaseRow')
+class SyncBaseTable extends Table {
+  @override
+  String get tableName => 'sync_base';
+
+  TextColumn get entity => text()();
+  TextColumn get entityId => text()();
+  IntColumn get serverVersion => integer()();
+
+  /// JSON, in the shape the record is sent in.
+  TextColumn get payload => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {entity, entityId};
+
+  @override
+  List<String> get customConstraints => [
+    // The entities that settle by themselves (ADR-047), settings excepted
+    // (merged per setting by its own time). Literal: the migration
+    // snapshot cannot read a constant.
+    "CHECK (entity IN ('profile','account','category','budget',"
+        "'savings_goal','recurring_template','exchange_rate'))",
+    'CHECK (length(entity_id) = 36)',
+  ];
+}

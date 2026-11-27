@@ -335,6 +335,187 @@ void main() {
     });
   });
 
+  group('merged field by field (M5.4c, ADR-049)', () {
+    String food() => a.cat['food']!;
+
+    Future<void> syncAll() async {
+      await syncA.syncNow();
+      final report = await syncB.syncNow();
+      expect(report.pushed.conflicts, 1);
+      await syncA.syncNow();
+    }
+
+    test('different fields of a category: both devices keep both changes, '
+        'and it is logged as combined', () async {
+      await edit(a.db, 'categories', food(), "name = 'Meals'", at: 2);
+      await edit(dbB, 'categories', food(), 'color = 255', at: 1);
+      await syncAll();
+
+      for (final db in [a.db, dbB]) {
+        final r = await row(db, 'categories', food());
+        expect((r['name'], r['color']), ('Meals', 255));
+      }
+      expect(await storeB.openIssues(), isEmpty);
+      final settled = (await storeB.settledAutomatically(0)).single;
+      expect(settled.resolution, 'auto_merged');
+      expect(
+        jsonDecode(settled.localPayload!),
+        allOf(containsPair('name', 'Meals'), containsPair('color', 255)),
+        reason: 'the log keeps the combined record',
+      );
+      expect(await rows(dbB, 'categories'), await rows(a.db, 'categories'));
+    });
+
+    test('a field changed on both takes the later edit; the others still '
+        'combine', () async {
+      await edit(
+        a.db,
+        'categories',
+        food(),
+        "name = 'Meals', icon = 'restaurant'",
+        at: 1,
+      );
+      await edit(dbB, 'categories', food(), "name = 'Dining'", at: 2);
+      await syncAll();
+
+      for (final db in [a.db, dbB]) {
+        final r = await row(db, 'categories', food());
+        expect((r['name'], r['icon']), ('Dining', 'restaurant'));
+      }
+      expect(await rows(dbB, 'categories'), await rows(a.db, 'categories'));
+    });
+
+    test('without a last agreed version the later whole record wins, as '
+        'before', () async {
+      await dbB.customStatement('DELETE FROM sync_base');
+      await edit(a.db, 'categories', food(), "name = 'Meals'", at: 2);
+      await edit(dbB, 'categories', food(), 'color = 255', at: 1);
+      await syncAll();
+
+      final r = await row(dbB, 'categories', food());
+      expect((r['name'], r['color']), ('Meals', null));
+      expect(
+        (await storeB.settledAutomatically(0)).single.resolution,
+        'auto_theirs',
+      );
+    });
+
+    test('the last agreed version is saved by applied pushes and pulls, '
+        'only for records that settle by themselves, and forgotten with a '
+        'deletion', () async {
+      expect(
+        await storeA.agreedVersion(SyncEntity.category, food()),
+        containsPair('name', 'food'),
+        reason: 'pushed',
+      );
+      expect(
+        await storeB.agreedVersion(SyncEntity.category, food()),
+        containsPair('name', 'food'),
+        reason: 'pulled',
+      );
+      expect(
+        await storeB.agreedVersion(SyncEntity.transaction, expense),
+        isNull,
+        reason: 'money waits for the user, never merged',
+      );
+      final rewards = a.cat['rewards']!;
+      await edit(a.db, 'categories', rewards, 'deleted_at = 1', at: 1);
+      await syncA.syncNow();
+      await syncB.syncNow();
+      expect(await storeA.agreedVersion(SyncEntity.category, rewards), isNull);
+      expect(await storeB.agreedVersion(SyncEntity.category, rewards), isNull);
+
+      await edit(a.db, 'categories', food(), "name = 'Meals'", at: 2);
+      await syncA.syncNow();
+      await syncB.syncNow();
+      expect(
+        await storeB.agreedVersion(SyncEntity.category, food()),
+        containsPair('name', 'Meals'),
+        reason: 'moves with each version',
+      );
+    });
+
+    test('budget lines combine line by line', () async {
+      for (final (category, limit) in [('food', 800000), ('shopping', 50000)]) {
+        await a.budgets.setLimit(
+          profileId: a.profile,
+          categoryId: a.cat[category]!,
+          limit: php(limit),
+          today: day,
+        );
+      }
+      await syncA.syncNow();
+      await syncB.syncNow();
+      Future<String> line(String category) async =>
+          (await dbB
+                  .customSelect(
+                    'SELECT id FROM budget_lines WHERE category_id = ?',
+                    variables: [Variable(a.cat[category]!)],
+                  )
+                  .getSingle())
+              .read<String>('id');
+      final foodLine = await line('food');
+      final shopLine = await line('shopping');
+
+      await edit(a.db, 'budget_lines', foodLine, 'limit_minor = 900000', at: 1);
+      await edit(dbB, 'budget_lines', shopLine, 'limit_minor = 30000', at: 2);
+      await syncAll();
+
+      for (final db in [a.db, dbB]) {
+        expect(
+          (await row(db, 'budget_lines', foodLine))['limit_minor'],
+          900000,
+        );
+        expect((await row(db, 'budget_lines', shopLine))['limit_minor'], 30000);
+      }
+      expect(
+        (await storeB.settledAutomatically(0)).single.resolution,
+        'auto_merged',
+      );
+      expect(await rows(dbB, 'budget_lines'), await rows(a.db, 'budget_lines'));
+    });
+
+    test('a combined record a local rule refuses falls back to the whole '
+        'record rule', () async {
+      await a.budgets.setLimit(
+        profileId: a.profile,
+        categoryId: food(),
+        limit: php(800000),
+        today: day,
+      );
+      await syncA.syncNow();
+      await syncB.syncNow();
+      final budget =
+          (await dbB.customSelect('SELECT id FROM budgets').getSingle())
+              .read<String>('id');
+      // Both devices give groceries a limit: two lines for one category,
+      // which a budget cannot hold.
+      Future<void> addLine(CentsyDatabase db, String id, int at) =>
+          db.customStatement(
+            'INSERT INTO budget_lines (id, created_at, updated_at, budget_id, '
+            'category_id, limit_minor) VALUES (?, ?, ?, ?, ?, 1000)',
+            [id, at, at, budget, a.cat['groceries']!],
+          );
+      await addLine(a.db, a.ids.newId(), a.clock.millis + 1000001);
+      await addLine(
+        dbB,
+        '0190bbbb-0000-7000-8000-000000000009',
+        a.clock.millis + 1000002,
+      );
+      await edit(dbB, 'budgets', budget, "name = 'Later'", at: 3);
+      await syncA.syncNow();
+      final report = await syncB.syncNow();
+      expect(report.pushed.conflicts, 1);
+
+      expect(await storeB.openIssues(), isEmpty);
+      expect(
+        (await storeB.settledAutomatically(0)).single.resolution,
+        'auto_mine',
+        reason: "this device's edit is later",
+      );
+    });
+  });
+
   group('the user chooses', () {
     test('a transaction is held for review with its choices', () async {
       final issue = await transactionConflict();

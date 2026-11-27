@@ -237,6 +237,26 @@ void main() {
     expect(await cell('categories', 'name', category), 'Theirs');
   });
 
+  testWidgets('different fields changed on both devices are combined and '
+      'logged as such (M5.4c)', (tester) async {
+    await pump(tester);
+    final category = (await app.db.select(app.db.categoryTable).get()).first.id;
+    await edit(tester, app.db, 'categories', category, 'color = 255', at: 1);
+    await edit(tester, other, 'categories', category, "name = 'Theirs'", at: 2);
+    await tester.runAsync(otherSync.syncNow);
+    await tap(tester, button('Sync now'));
+    expect(find.textContaining('needs your review'), findsNothing);
+
+    await tap(tester, find.widgetWithText(TextButton, 'Sync log'));
+    expect(find.text('Category · Theirs'), findsOneWidget);
+    expect(
+      find.textContaining('Combined the changes from both devices, just now'),
+      findsOneWidget,
+    );
+    expect(await cell('categories', 'name', category), 'Theirs');
+    expect(await cell('categories', 'color', category), 255);
+  });
+
   testWidgets('a refused change can be dismissed', (tester) async {
     await pump(tester);
     final account = app.accountIds.values.first;

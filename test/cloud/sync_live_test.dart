@@ -295,5 +295,25 @@ void main() {
       )).firstWhere((r) => r['id'] == food)['name'],
       'Dining',
     );
+
+    // M5.4c: different fields of a category edited on both are combined
+    // against the last agreed version, through the server's JSON (which
+    // does not keep key order).
+    final shopping = a.cat['shopping']!;
+    await edit(a.db, 'categories', shopping, "name = 'Shops'", 3000);
+    await edit(b, 'categories', shopping, 'color = 255', 2500);
+    await syncA.syncNow();
+    expect((await service(storeB).syncNow()).pushed.conflicts, 1);
+    await syncA.syncNow();
+    expect(await rows(b, 'categories'), await rows(a.db, 'categories'));
+    final combined = (await rows(
+      a.db,
+      'categories',
+    )).firstWhere((r) => r['id'] == shopping);
+    expect((combined['name'], combined['color']), ('Shops', 255));
+    expect(
+      (await storeB.settledAutomatically(0)).map((c) => c.resolution),
+      contains('auto_merged'),
+    );
   }, skip: cloud.skip);
 }

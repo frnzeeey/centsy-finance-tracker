@@ -38,6 +38,7 @@ part 'centsy_database.g.dart';
     SyncOutboxTable,
     SyncStateTable,
     SyncConflictTable,
+    SyncBaseTable,
   ],
   include: {'schema_triggers.drift', 'sync_triggers.drift'},
 )
@@ -67,7 +68,7 @@ class CentsyDatabase extends _$CentsyDatabase {
     return db;
   }
 
-  static const latestSchemaVersion = 11;
+  static const latestSchemaVersion = 12;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -246,6 +247,13 @@ class CentsyDatabase extends _$CentsyDatabase {
         // v10 have none and are left for review.
         await m.addColumn(schema.syncConflicts, schema.syncConflicts.localHlc);
         await m.addColumn(schema.syncConflicts, schema.syncConflicts.remoteHlc);
+      },
+      from11To12: (m, schema) async {
+        // Field-by-field merge (M5.4c, ADR-049): a new local table of the
+        // last agreed versions. Nothing existing changes; it fills as
+        // records sync, and a record without one settles by the later
+        // whole record as before.
+        await m.createTable(schema.syncBase);
       },
     ),
     beforeOpen: (details) async {

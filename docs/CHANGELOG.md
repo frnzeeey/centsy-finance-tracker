@@ -5,6 +5,12 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-27 M5.4c: **Field-by-field merge.**
+  - When two devices edit different details of the same category, account, budget, goal, recurring item, exchange rate or profile, both changes are now kept. A detail changed on both still takes the later edit. The sync log says "Combined the changes from both devices" (ADR-049, approved by the product owner).
+  - Transactions and other money records, and accounts whose currency or type changed, still wait for the user. A record last synced before this version keeps the whole later edit on its first conflict.
+  - Schema v12: a local table of the last version both devices agreed on (additive).
+  - Tests: `field_merge_test.dart` (11), six more in `conflict_test.dart`, one in `sync_review_test.dart`, a v11 → v12 migration test, and the live test through the local Supabase (5 of 5 passed).
+  - Gate: engine 363 + app 1170 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 53 ms, year report 81 ms. All checks passed.
 - 2026-11-27 M5.4b: **Conflict review screen.** M5.4 is complete.
   - Settings → Account → Sync review, from the Sync card: each item sync could not settle shows this device's version and the other device's side by side, in words (names, amounts, dates), with the differences marked. Choose keep both (transactions), keep this device's or keep the other device's; send a refused change again or dismiss it. Choices that replace a version ask first, and the choice is uploaded straight away (ADR-048).
   - The sync log on the same page lists what settled by itself in the last 30 days.

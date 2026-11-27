@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-27
-**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, and M5.4 conflict rules with their review screen done; M5.5 next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, and M5.4 conflict rules with their review screen and field-by-field merge done; M5.5 next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1093,7 +1093,7 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
 - Gate: engine 363 + app 1123 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 95.1%; benchmarks alone: dashboard 52 ms, year report 85 ms. All checks passed.
 - **Not done:**
   - No screen yet: held items are counted on the Sync card, but choosing is M5.4b. The card's wording still says review comes later.
-  - Field-level merging (two devices editing different fields of the same category: the later whole record wins, the other field edit is lost).
+  - ~~Field-level merging (two devices editing different fields of the same category: the later whole record wins, the other field edit is lost).~~ Done in M5.4c.
   - A setting removed on one device comes back if the other device changed settings at the same time.
   - Dismissing a record that could not be written leaves this device on its older version until the record changes again on the server.
 
@@ -1109,10 +1109,23 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - Not tried by hand on a device; the widget tests drive the real app against the fake server.
   - No badge or notice outside Settings when items are held (ADR-046).
   - A recurring rule is shown as its stored text (for example `FREQ=MONTHLY`), and settings by their key; both only appear for items sync could not settle by itself.
-  - As in M5.4a: no field-level merge, a removed setting can come back, dismissing a record that could not be written keeps the older version here.
+  - As in M5.4a: no field-level merge (done in M5.4c), a removed setting can come back, dismissing a record that could not be written keeps the older version here.
+
+### M5.4c — Field-by-field merge ✅
+- **What changes for the user:** two devices editing different fields of the same category, account, budget, goal, recurring item, exchange rate or profile now both keep their change (approved by the product owner 2026-11-27). A field changed on both still takes the later edit. The sync log says "Combined the changes from both devices". Money records and accounts whose currency or class differs still wait for the user.
+- **Schema v12:** `sync_base`, the last version each self-settling record's two sides agreed on (additive; starts empty). ADR-049 replaces ADR-047's record-level rule where that version is known; CLOUD_SYNC_ARCHITECTURE §5, DATABASE_SCHEMA and TESTING_STRATEGY are updated.
+- **Code:** `lib/features/sync/data/field_merge.dart` (`mergeFields`, three-way, budget lines by id; `sameRecord`, ignoring key order and `updated_at`). `SyncStore` saves the agreed version on an applied push, a written pull, keep mine and keep theirs, forgets it on deletion, and tries the merge before the later-edit rule (`_tryMerge`, `agreedVersion`, `mergeable`). A merge equal to one side keeps that side; otherwise the merged record is written at the server's version and sent in the same sync (`auto_merged`).
+- **Falls back to the whole later record** when no agreed version is known yet (every record last synced before v12, until its next sync), on a deletion, or when a local rule refuses the merged record.
+- **Tests:** `field_merge_test.dart` (11), six more in `conflict_test.dart` (one mutation checked: with the merge disabled, three fail), a log wording test in `sync_review_test.dart`, the v11 → v12 migration test, and the live test combining a category through the real server: `flutter test --tags cloud` passed, 5 of 5.
+- Gate: engine 363 + app 1170 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 53 ms, year report 81 ms. All checks passed.
+- **Not done:**
+  - Not tried by hand on two devices; the tests use two databases against the fake server and the local Supabase.
+  - Records last synced before this version have no agreed version until they sync again, so their first conflict still keeps the whole later record.
+  - Two devices adding a limit for the same category with different lines: the merge is refused and the later budget wins on the device that settles it. The other device then cannot store the incoming line, since its own line has the same category, and holds it as "could not be saved here", as before M5.4c. That second device's outcome follows from the code but no test covers it.
+  - Choosing per field on the review screen (ADR-048) is still not offered; money records are never merged.
 
 ## In progress
-- Nothing. Next: **M5.4c — Field-by-field merge** (approved by the product owner 2026-11-27: keep the last version both devices agreed on, so two devices editing different fields of a self-settling record both keep their change; replaces the whole-record rule of ADR-047 where a base is known). Then **M5.5 — Guest migration and merge choices** (joining an account that already holds another device's data, and what happens to the data of a device that has been used without an account).
+- Nothing. Next: **M5.5 — Guest migration and merge choices** (joining an account that already holds another device's data, and what happens to the data of a device that has been used without an account).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

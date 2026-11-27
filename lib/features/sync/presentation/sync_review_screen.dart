@@ -509,7 +509,9 @@ class _LogLine extends StatelessWidget {
     final what = switch (row.resolution) {
       'auto_mine' => "Kept this device's later edit",
       'auto_theirs' => "Kept the other device's later edit",
-      'auto_merged' => 'Combined the settings from both devices',
+      'auto_merged' when e == SyncEntity.settings =>
+        'Combined the settings from both devices',
+      'auto_merged' => 'Combined the changes from both devices',
       _ => 'Settled',
     };
     final at = row.resolvedAt;
@@ -548,7 +550,10 @@ class _LogLine extends StatelessWidget {
   String? _titleOf(SyncEntity e) {
     Map<String, Object?>? decode(String? text) =>
         text == null ? null : (jsonDecode(text) as Map).cast<String, Object?>();
-    final kept = row.resolution == 'auto_mine'
+    // A combined record is kept as this device's side (ADR-049).
+    final kept =
+        row.resolution == 'auto_mine' ||
+            (row.resolution == 'auto_merged' && e != SyncEntity.settings)
         ? decode(row.localPayload) ?? decode(row.remotePayload)
         : decode(row.remotePayload) ?? decode(row.localPayload);
     return describeSyncRecord(e, kept, names).title;

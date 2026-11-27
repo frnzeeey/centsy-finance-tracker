@@ -14466,6 +14466,331 @@ class AttachmentContentTableCompanion
   }
 }
 
+class $SyncBaseTableTable extends SyncBaseTable
+    with TableInfo<$SyncBaseTableTable, SyncBaseRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncBaseTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _entityMeta = const VerificationMeta('entity');
+  @override
+  late final GeneratedColumn<String> entity = GeneratedColumn<String>(
+    'entity',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entityIdMeta = const VerificationMeta(
+    'entityId',
+  );
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _serverVersionMeta = const VerificationMeta(
+    'serverVersion',
+  );
+  @override
+  late final GeneratedColumn<int> serverVersion = GeneratedColumn<int>(
+    'server_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  @override
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    entity,
+    entityId,
+    serverVersion,
+    payload,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_base';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncBaseRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('entity')) {
+      context.handle(
+        _entityMeta,
+        entity.isAcceptableOrUnknown(data['entity']!, _entityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityMeta);
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(
+        _entityIdMeta,
+        entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('server_version')) {
+      context.handle(
+        _serverVersionMeta,
+        serverVersion.isAcceptableOrUnknown(
+          data['server_version']!,
+          _serverVersionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_serverVersionMeta);
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {entity, entityId};
+  @override
+  SyncBaseRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncBaseRow(
+      entity: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity'],
+      )!,
+      entityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_id'],
+      )!,
+      serverVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}server_version'],
+      )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload'],
+      )!,
+    );
+  }
+
+  @override
+  $SyncBaseTableTable createAlias(String alias) {
+    return $SyncBaseTableTable(attachedDatabase, alias);
+  }
+}
+
+class SyncBaseRow extends DataClass implements Insertable<SyncBaseRow> {
+  final String entity;
+  final String entityId;
+  final int serverVersion;
+
+  /// JSON, in the shape the record is sent in.
+  final String payload;
+  const SyncBaseRow({
+    required this.entity,
+    required this.entityId,
+    required this.serverVersion,
+    required this.payload,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['entity'] = Variable<String>(entity);
+    map['entity_id'] = Variable<String>(entityId);
+    map['server_version'] = Variable<int>(serverVersion);
+    map['payload'] = Variable<String>(payload);
+    return map;
+  }
+
+  SyncBaseTableCompanion toCompanion(bool nullToAbsent) {
+    return SyncBaseTableCompanion(
+      entity: Value(entity),
+      entityId: Value(entityId),
+      serverVersion: Value(serverVersion),
+      payload: Value(payload),
+    );
+  }
+
+  factory SyncBaseRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncBaseRow(
+      entity: serializer.fromJson<String>(json['entity']),
+      entityId: serializer.fromJson<String>(json['entityId']),
+      serverVersion: serializer.fromJson<int>(json['serverVersion']),
+      payload: serializer.fromJson<String>(json['payload']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'entity': serializer.toJson<String>(entity),
+      'entityId': serializer.toJson<String>(entityId),
+      'serverVersion': serializer.toJson<int>(serverVersion),
+      'payload': serializer.toJson<String>(payload),
+    };
+  }
+
+  SyncBaseRow copyWith({
+    String? entity,
+    String? entityId,
+    int? serverVersion,
+    String? payload,
+  }) => SyncBaseRow(
+    entity: entity ?? this.entity,
+    entityId: entityId ?? this.entityId,
+    serverVersion: serverVersion ?? this.serverVersion,
+    payload: payload ?? this.payload,
+  );
+  SyncBaseRow copyWithCompanion(SyncBaseTableCompanion data) {
+    return SyncBaseRow(
+      entity: data.entity.present ? data.entity.value : this.entity,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      serverVersion: data.serverVersion.present
+          ? data.serverVersion.value
+          : this.serverVersion,
+      payload: data.payload.present ? data.payload.value : this.payload,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncBaseRow(')
+          ..write('entity: $entity, ')
+          ..write('entityId: $entityId, ')
+          ..write('serverVersion: $serverVersion, ')
+          ..write('payload: $payload')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(entity, entityId, serverVersion, payload);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncBaseRow &&
+          other.entity == this.entity &&
+          other.entityId == this.entityId &&
+          other.serverVersion == this.serverVersion &&
+          other.payload == this.payload);
+}
+
+class SyncBaseTableCompanion extends UpdateCompanion<SyncBaseRow> {
+  final Value<String> entity;
+  final Value<String> entityId;
+  final Value<int> serverVersion;
+  final Value<String> payload;
+  final Value<int> rowid;
+  const SyncBaseTableCompanion({
+    this.entity = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.serverVersion = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncBaseTableCompanion.insert({
+    required String entity,
+    required String entityId,
+    required int serverVersion,
+    required String payload,
+    this.rowid = const Value.absent(),
+  }) : entity = Value(entity),
+       entityId = Value(entityId),
+       serverVersion = Value(serverVersion),
+       payload = Value(payload);
+  static Insertable<SyncBaseRow> custom({
+    Expression<String>? entity,
+    Expression<String>? entityId,
+    Expression<int>? serverVersion,
+    Expression<String>? payload,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (entity != null) 'entity': entity,
+      if (entityId != null) 'entity_id': entityId,
+      if (serverVersion != null) 'server_version': serverVersion,
+      if (payload != null) 'payload': payload,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncBaseTableCompanion copyWith({
+    Value<String>? entity,
+    Value<String>? entityId,
+    Value<int>? serverVersion,
+    Value<String>? payload,
+    Value<int>? rowid,
+  }) {
+    return SyncBaseTableCompanion(
+      entity: entity ?? this.entity,
+      entityId: entityId ?? this.entityId,
+      serverVersion: serverVersion ?? this.serverVersion,
+      payload: payload ?? this.payload,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (entity.present) {
+      map['entity'] = Variable<String>(entity.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (serverVersion.present) {
+      map['server_version'] = Variable<int>(serverVersion.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncBaseTableCompanion(')
+          ..write('entity: $entity, ')
+          ..write('entityId: $entityId, ')
+          ..write('serverVersion: $serverVersion, ')
+          ..write('payload: $payload, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$CentsyDatabase extends GeneratedDatabase {
   _$CentsyDatabase(QueryExecutor e) : super(e);
   $CentsyDatabaseManager get managers => $CentsyDatabaseManager(this);
@@ -14631,6 +14956,7 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
   );
   late final $AttachmentContentTableTable attachmentContentTable =
       $AttachmentContentTableTable(this);
+  late final $SyncBaseTableTable syncBaseTable = $SyncBaseTableTable(this);
   late final Index accountsProfileOrder = Index(
     'accounts_profile_order',
     'CREATE INDEX accounts_profile_order ON accounts (profile_id, is_archived, sort_order)',
@@ -14911,6 +15237,7 @@ abstract class _$CentsyDatabase extends GeneratedDatabase {
     syncCaptureAppSettingsDelete,
     attachmentTable,
     attachmentContentTable,
+    syncBaseTable,
     accountsProfileOrder,
     categoriesProfileKind,
     transactionsProfileDate,
@@ -28969,6 +29296,191 @@ typedef $$AttachmentContentTableTableProcessedTableManager =
       AttachmentContentRow,
       PrefetchHooks Function({bool attachmentId})
     >;
+typedef $$SyncBaseTableTableCreateCompanionBuilder =
+    SyncBaseTableCompanion Function({
+      required String entity,
+      required String entityId,
+      required int serverVersion,
+      required String payload,
+      Value<int> rowid,
+    });
+typedef $$SyncBaseTableTableUpdateCompanionBuilder =
+    SyncBaseTableCompanion Function({
+      Value<String> entity,
+      Value<String> entityId,
+      Value<int> serverVersion,
+      Value<String> payload,
+      Value<int> rowid,
+    });
+
+class $$SyncBaseTableTableFilterComposer
+    extends Composer<_$CentsyDatabase, $SyncBaseTableTable> {
+  $$SyncBaseTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get entity => $composableBuilder(
+    column: $table.entity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SyncBaseTableTableOrderingComposer
+    extends Composer<_$CentsyDatabase, $SyncBaseTableTable> {
+  $$SyncBaseTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get entity => $composableBuilder(
+    column: $table.entity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SyncBaseTableTableAnnotationComposer
+    extends Composer<_$CentsyDatabase, $SyncBaseTableTable> {
+  $$SyncBaseTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get entity =>
+      $composableBuilder(column: $table.entity, builder: (column) => column);
+
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumn<int> get serverVersion => $composableBuilder(
+    column: $table.serverVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+}
+
+class $$SyncBaseTableTableTableManager
+    extends
+        RootTableManager<
+          _$CentsyDatabase,
+          $SyncBaseTableTable,
+          SyncBaseRow,
+          $$SyncBaseTableTableFilterComposer,
+          $$SyncBaseTableTableOrderingComposer,
+          $$SyncBaseTableTableAnnotationComposer,
+          $$SyncBaseTableTableCreateCompanionBuilder,
+          $$SyncBaseTableTableUpdateCompanionBuilder,
+          (
+            SyncBaseRow,
+            BaseReferences<_$CentsyDatabase, $SyncBaseTableTable, SyncBaseRow>,
+          ),
+          SyncBaseRow,
+          PrefetchHooks Function()
+        > {
+  $$SyncBaseTableTableTableManager(
+    _$CentsyDatabase db,
+    $SyncBaseTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncBaseTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncBaseTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncBaseTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> entity = const Value.absent(),
+                Value<String> entityId = const Value.absent(),
+                Value<int> serverVersion = const Value.absent(),
+                Value<String> payload = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncBaseTableCompanion(
+                entity: entity,
+                entityId: entityId,
+                serverVersion: serverVersion,
+                payload: payload,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String entity,
+                required String entityId,
+                required int serverVersion,
+                required String payload,
+                Value<int> rowid = const Value.absent(),
+              }) => SyncBaseTableCompanion.insert(
+                entity: entity,
+                entityId: entityId,
+                serverVersion: serverVersion,
+                payload: payload,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SyncBaseTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$CentsyDatabase,
+      $SyncBaseTableTable,
+      SyncBaseRow,
+      $$SyncBaseTableTableFilterComposer,
+      $$SyncBaseTableTableOrderingComposer,
+      $$SyncBaseTableTableAnnotationComposer,
+      $$SyncBaseTableTableCreateCompanionBuilder,
+      $$SyncBaseTableTableUpdateCompanionBuilder,
+      (
+        SyncBaseRow,
+        BaseReferences<_$CentsyDatabase, $SyncBaseTableTable, SyncBaseRow>,
+      ),
+      SyncBaseRow,
+      PrefetchHooks Function()
+    >;
 
 class $CentsyDatabaseManager {
   final _$CentsyDatabase _db;
@@ -29019,4 +29531,6 @@ class $CentsyDatabaseManager {
         _db,
         _db.attachmentContentTable,
       );
+  $$SyncBaseTableTableTableManager get syncBaseTable =>
+      $$SyncBaseTableTableTableManager(_db, _db.syncBaseTable);
 }
