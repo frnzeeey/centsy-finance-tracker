@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-27
-**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing done; M5.4 next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, and M5.4a conflict rules done; M5.4b next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1085,8 +1085,20 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - Turning sync off and on again still re-queues every record (more uploads, nothing lost).
   - The privacy wording, including the new sync point, needs the product owner's review.
 
+### M5.4a — Conflict rules and choices (data layer) ✅
+- **Choices (ADR-047):** transactions, debts, goal allocations, reconciliations, and accounts whose currency or class differs or that one side deleted are reviewed by the user. Everything else settles by itself: the later edit wins by the HLC stamps, for the whole record (no common ancestor is kept to merge fields, a deviation from CLOUD_SYNC §5 recorded there); profile settings merge per setting by their own `updated_at`. CLOUD_SYNC_ARCHITECTURE §5, DATABASE_SCHEMA and TESTING_STRATEGY are updated to match.
+- **Schema v11:** `sync_conflicts.local_hlc` and `remote_hlc` (ALTER TABLE ADD COLUMN; additive). Items held under v10 have no stamps and wait for the user.
+- **`SyncStore`:** `settleRule`, settling after every push answer and every pull; `resolve(issue, choice)` with keep mine / keep theirs / keep both (transactions; the copy gets new ids, no recurring link, uncleared entries) / retry / dismiss, and `choicesFor`; `openIssues`, `settledAutomatically` (the log, kept 30 days). A lost conflict answer moves the pull cursor back so the server copy arrives in the same sync. A pulled deletion of an account or category still posted to here is applied as archiving and sent back. Records that could not be written are tried again after each pull. A rejected change edited and accepted closes its item. `PushResult.serverHlc`.
+- **Tests:** `test/features/sync/conflict_test.dart` (15; two mutations checked: each fails a test), the v10 → v11 migration test, and the live test extended with a later-edit category and keep both through the real server: `flutter test --tags cloud` passed, 5 of 5. `sync_store.dart` coverage 625/644 lines.
+- Gate: engine 363 + app 1123 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 95.1%; benchmarks alone: dashboard 52 ms, year report 85 ms. All checks passed.
+- **Not done:**
+  - No screen yet: held items are counted on the Sync card, but choosing is M5.4b. The card's wording still says review comes later.
+  - Field-level merging (two devices editing different fields of the same category: the later whole record wins, the other field edit is lost).
+  - A setting removed on one device comes back if the other device changed settings at the same time.
+  - Dismissing a record that could not be written leaves this device on its older version until the record changes again on the server.
+
 ## In progress
-- Nothing. Next: **M5.4 — Conflict review** (detect and show conflicts, keep mine / keep theirs / keep both).
+- Nothing. Next: **M5.4b — Conflict review screen** (the held items with both versions side by side and the choices, the sync log of what settled by itself).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

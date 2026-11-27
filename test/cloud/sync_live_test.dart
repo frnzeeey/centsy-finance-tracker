@@ -205,7 +205,7 @@ void main() {
 
     final a = await LedgerHarness.create();
     addTearDown(a.close);
-    await a.service.record(
+    final expense = await a.service.record(
       a.profile,
       ExpenseDraft(
         accountId: a.acct['cash']!,
@@ -255,5 +255,45 @@ void main() {
     expect((await syncA.syncNow()).pulled.applied, 1);
     expect(await rows(a.db, 'accounts'), await rows(b, 'accounts'));
     expect(await b.select(b.syncOutboxTable).get(), isEmpty);
+
+    // M5.4: a category edited on both settles by the later edit; a
+    // transaction edited on both is held, and keep both makes a copy.
+    Future<void> edit(
+      CentsyDatabase db,
+      String t,
+      String id,
+      String set,
+      int at,
+    ) => db.customStatement('UPDATE $t SET $set, updated_at = ? WHERE id = ?', [
+      clock.nowMillis() + at,
+      id,
+    ]);
+    final food = a.cat['food']!;
+    await edit(a.db, 'categories', food, "name = 'Meals'", 1000);
+    await edit(b, 'categories', food, "name = 'Dining'", 2000);
+    await edit(a.db, 'transactions', expense, "memo = 'A'", 1000);
+    await edit(b, 'transactions', expense, "memo = 'B'", 2000);
+    await syncA.syncNow();
+    expect((await service(storeB).syncNow()).pushed.conflicts, 2);
+    final held = (await storeB.openIssues()).single;
+    expect(held.entityId, expense);
+    expect(held.remoteHlc, isNotNull);
+    final copy = await storeB.resolve(held.id, SyncChoice.keepBoth);
+    await service(storeB).syncNow();
+    await syncA.syncNow();
+    for (final t in ['categories', 'transactions', 'ledger_entries']) {
+      expect(await rows(b, t), await rows(a.db, t), reason: t);
+    }
+    final names = {
+      for (final r in await rows(a.db, 'transactions')) r['id']: r['memo'],
+    };
+    expect((names[expense], names[copy]), ('A', 'B'));
+    expect(
+      (await rows(
+        a.db,
+        'categories',
+      )).firstWhere((r) => r['id'] == food)['name'],
+      'Dining',
+    );
   }, skip: cloud.skip);
 }

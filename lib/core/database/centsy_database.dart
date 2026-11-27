@@ -67,7 +67,7 @@ class CentsyDatabase extends _$CentsyDatabase {
     return db;
   }
 
-  static const latestSchemaVersion = 10;
+  static const latestSchemaVersion = 11;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -239,6 +239,13 @@ class CentsyDatabase extends _$CentsyDatabase {
         ]) {
           await m.createTrigger(trigger);
         }
+      },
+      from10To11: (m, schema) async {
+        // Conflict settling (M5.4, ADR-047): the two sides' clock stamps,
+        // two nullable columns (ALTER TABLE ADD COLUMN). Held items from
+        // v10 have none and are left for review.
+        await m.addColumn(schema.syncConflicts, schema.syncConflicts.localHlc);
+        await m.addColumn(schema.syncConflicts, schema.syncConflicts.remoteHlc);
       },
     ),
     beforeOpen: (details) async {

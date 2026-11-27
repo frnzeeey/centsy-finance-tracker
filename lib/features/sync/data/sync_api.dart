@@ -50,6 +50,7 @@ final class PushResult {
     this.reason,
     this.firstStatus,
     this.serverDeleted,
+    this.serverHlc,
     this.serverPayload,
   });
 
@@ -60,6 +61,7 @@ final class PushResult {
     reason: json['reason'] as String?,
     firstStatus: json['first_status'] as String?,
     serverDeleted: json['server_deleted'] as bool?,
+    serverHlc: json['server_hlc'] as String?,
     serverPayload: json['server_payload'] as Map<String, Object?>?,
   );
 
@@ -73,6 +75,9 @@ final class PushResult {
   /// For a duplicate: the status of the first answer.
   final String? firstStatus;
   final bool? serverDeleted;
+
+  /// For a conflict: the hybrid logical clock stamp of the server's copy.
+  final String? serverHlc;
   final Map<String, Object?>? serverPayload;
 
   /// The outcome, looking through a duplicate to its first answer.

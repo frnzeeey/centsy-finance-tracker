@@ -138,6 +138,28 @@ class $SyncConflictTableTable extends SyncConflictTable
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _localHlcMeta = const VerificationMeta(
+    'localHlc',
+  );
+  @override
+  late final GeneratedColumn<String> localHlc = GeneratedColumn<String>(
+    'local_hlc',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remoteHlcMeta = const VerificationMeta(
+    'remoteHlc',
+  );
+  @override
+  late final GeneratedColumn<String> remoteHlc = GeneratedColumn<String>(
+    'remote_hlc',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -152,6 +174,8 @@ class $SyncConflictTableTable extends SyncConflictTable
     detectedAt,
     resolvedAt,
     resolution,
+    localHlc,
+    remoteHlc,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -256,6 +280,18 @@ class $SyncConflictTableTable extends SyncConflictTable
         resolution.isAcceptableOrUnknown(data['resolution']!, _resolutionMeta),
       );
     }
+    if (data.containsKey('local_hlc')) {
+      context.handle(
+        _localHlcMeta,
+        localHlc.isAcceptableOrUnknown(data['local_hlc']!, _localHlcMeta),
+      );
+    }
+    if (data.containsKey('remote_hlc')) {
+      context.handle(
+        _remoteHlcMeta,
+        remoteHlc.isAcceptableOrUnknown(data['remote_hlc']!, _remoteHlcMeta),
+      );
+    }
     return context;
   }
 
@@ -313,6 +349,14 @@ class $SyncConflictTableTable extends SyncConflictTable
         DriftSqlType.string,
         data['${effectivePrefix}resolution'],
       ),
+      localHlc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_hlc'],
+      ),
+      remoteHlc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_hlc'],
+      ),
     );
   }
 
@@ -339,6 +383,12 @@ class SyncConflictRow extends DataClass implements Insertable<SyncConflictRow> {
   final int detectedAt;
   final int? resolvedAt;
   final String? resolution;
+
+  /// The hybrid logical clock stamps of the two sides (schema v11, M5.4):
+  /// which edit came later, for the entities settled by it (ADR-047).
+  /// Last: the migration adds them with ALTER TABLE.
+  final String? localHlc;
+  final String? remoteHlc;
   const SyncConflictRow({
     required this.id,
     required this.entity,
@@ -352,6 +402,8 @@ class SyncConflictRow extends DataClass implements Insertable<SyncConflictRow> {
     required this.detectedAt,
     this.resolvedAt,
     this.resolution,
+    this.localHlc,
+    this.remoteHlc,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -379,6 +431,12 @@ class SyncConflictRow extends DataClass implements Insertable<SyncConflictRow> {
     }
     if (!nullToAbsent || resolution != null) {
       map['resolution'] = Variable<String>(resolution);
+    }
+    if (!nullToAbsent || localHlc != null) {
+      map['local_hlc'] = Variable<String>(localHlc);
+    }
+    if (!nullToAbsent || remoteHlc != null) {
+      map['remote_hlc'] = Variable<String>(remoteHlc);
     }
     return map;
   }
@@ -409,6 +467,12 @@ class SyncConflictRow extends DataClass implements Insertable<SyncConflictRow> {
       resolution: resolution == null && nullToAbsent
           ? const Value.absent()
           : Value(resolution),
+      localHlc: localHlc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localHlc),
+      remoteHlc: remoteHlc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteHlc),
     );
   }
 
@@ -430,6 +494,8 @@ class SyncConflictRow extends DataClass implements Insertable<SyncConflictRow> {
       detectedAt: serializer.fromJson<int>(json['detectedAt']),
       resolvedAt: serializer.fromJson<int?>(json['resolvedAt']),
       resolution: serializer.fromJson<String?>(json['resolution']),
+      localHlc: serializer.fromJson<String?>(json['localHlc']),
+      remoteHlc: serializer.fromJson<String?>(json['remoteHlc']),
     );
   }
   @override
@@ -448,6 +514,8 @@ class SyncConflictRow extends DataClass implements Insertable<SyncConflictRow> {
       'detectedAt': serializer.toJson<int>(detectedAt),
       'resolvedAt': serializer.toJson<int?>(resolvedAt),
       'resolution': serializer.toJson<String?>(resolution),
+      'localHlc': serializer.toJson<String?>(localHlc),
+      'remoteHlc': serializer.toJson<String?>(remoteHlc),
     };
   }
 
@@ -464,6 +532,8 @@ class SyncConflictRow extends DataClass implements Insertable<SyncConflictRow> {
     int? detectedAt,
     Value<int?> resolvedAt = const Value.absent(),
     Value<String?> resolution = const Value.absent(),
+    Value<String?> localHlc = const Value.absent(),
+    Value<String?> remoteHlc = const Value.absent(),
   }) => SyncConflictRow(
     id: id ?? this.id,
     entity: entity ?? this.entity,
@@ -481,6 +551,8 @@ class SyncConflictRow extends DataClass implements Insertable<SyncConflictRow> {
     detectedAt: detectedAt ?? this.detectedAt,
     resolvedAt: resolvedAt.present ? resolvedAt.value : this.resolvedAt,
     resolution: resolution.present ? resolution.value : this.resolution,
+    localHlc: localHlc.present ? localHlc.value : this.localHlc,
+    remoteHlc: remoteHlc.present ? remoteHlc.value : this.remoteHlc,
   );
   SyncConflictRow copyWithCompanion(SyncConflictTableCompanion data) {
     return SyncConflictRow(
@@ -510,6 +582,8 @@ class SyncConflictRow extends DataClass implements Insertable<SyncConflictRow> {
       resolution: data.resolution.present
           ? data.resolution.value
           : this.resolution,
+      localHlc: data.localHlc.present ? data.localHlc.value : this.localHlc,
+      remoteHlc: data.remoteHlc.present ? data.remoteHlc.value : this.remoteHlc,
     );
   }
 
@@ -527,7 +601,9 @@ class SyncConflictRow extends DataClass implements Insertable<SyncConflictRow> {
           ..write('remoteDeleted: $remoteDeleted, ')
           ..write('detectedAt: $detectedAt, ')
           ..write('resolvedAt: $resolvedAt, ')
-          ..write('resolution: $resolution')
+          ..write('resolution: $resolution, ')
+          ..write('localHlc: $localHlc, ')
+          ..write('remoteHlc: $remoteHlc')
           ..write(')'))
         .toString();
   }
@@ -546,6 +622,8 @@ class SyncConflictRow extends DataClass implements Insertable<SyncConflictRow> {
     detectedAt,
     resolvedAt,
     resolution,
+    localHlc,
+    remoteHlc,
   );
   @override
   bool operator ==(Object other) =>
@@ -562,7 +640,9 @@ class SyncConflictRow extends DataClass implements Insertable<SyncConflictRow> {
           other.remoteDeleted == this.remoteDeleted &&
           other.detectedAt == this.detectedAt &&
           other.resolvedAt == this.resolvedAt &&
-          other.resolution == this.resolution);
+          other.resolution == this.resolution &&
+          other.localHlc == this.localHlc &&
+          other.remoteHlc == this.remoteHlc);
 }
 
 class SyncConflictTableCompanion extends UpdateCompanion<SyncConflictRow> {
@@ -578,6 +658,8 @@ class SyncConflictTableCompanion extends UpdateCompanion<SyncConflictRow> {
   final Value<int> detectedAt;
   final Value<int?> resolvedAt;
   final Value<String?> resolution;
+  final Value<String?> localHlc;
+  final Value<String?> remoteHlc;
   final Value<int> rowid;
   const SyncConflictTableCompanion({
     this.id = const Value.absent(),
@@ -592,6 +674,8 @@ class SyncConflictTableCompanion extends UpdateCompanion<SyncConflictRow> {
     this.detectedAt = const Value.absent(),
     this.resolvedAt = const Value.absent(),
     this.resolution = const Value.absent(),
+    this.localHlc = const Value.absent(),
+    this.remoteHlc = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SyncConflictTableCompanion.insert({
@@ -607,6 +691,8 @@ class SyncConflictTableCompanion extends UpdateCompanion<SyncConflictRow> {
     required int detectedAt,
     this.resolvedAt = const Value.absent(),
     this.resolution = const Value.absent(),
+    this.localHlc = const Value.absent(),
+    this.remoteHlc = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        entity = Value(entity),
@@ -626,6 +712,8 @@ class SyncConflictTableCompanion extends UpdateCompanion<SyncConflictRow> {
     Expression<int>? detectedAt,
     Expression<int>? resolvedAt,
     Expression<String>? resolution,
+    Expression<String>? localHlc,
+    Expression<String>? remoteHlc,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -641,6 +729,8 @@ class SyncConflictTableCompanion extends UpdateCompanion<SyncConflictRow> {
       if (detectedAt != null) 'detected_at': detectedAt,
       if (resolvedAt != null) 'resolved_at': resolvedAt,
       if (resolution != null) 'resolution': resolution,
+      if (localHlc != null) 'local_hlc': localHlc,
+      if (remoteHlc != null) 'remote_hlc': remoteHlc,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -658,6 +748,8 @@ class SyncConflictTableCompanion extends UpdateCompanion<SyncConflictRow> {
     Value<int>? detectedAt,
     Value<int?>? resolvedAt,
     Value<String?>? resolution,
+    Value<String?>? localHlc,
+    Value<String?>? remoteHlc,
     Value<int>? rowid,
   }) {
     return SyncConflictTableCompanion(
@@ -673,6 +765,8 @@ class SyncConflictTableCompanion extends UpdateCompanion<SyncConflictRow> {
       detectedAt: detectedAt ?? this.detectedAt,
       resolvedAt: resolvedAt ?? this.resolvedAt,
       resolution: resolution ?? this.resolution,
+      localHlc: localHlc ?? this.localHlc,
+      remoteHlc: remoteHlc ?? this.remoteHlc,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -716,6 +810,12 @@ class SyncConflictTableCompanion extends UpdateCompanion<SyncConflictRow> {
     if (resolution.present) {
       map['resolution'] = Variable<String>(resolution.value);
     }
+    if (localHlc.present) {
+      map['local_hlc'] = Variable<String>(localHlc.value);
+    }
+    if (remoteHlc.present) {
+      map['remote_hlc'] = Variable<String>(remoteHlc.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -737,6 +837,8 @@ class SyncConflictTableCompanion extends UpdateCompanion<SyncConflictRow> {
           ..write('detectedAt: $detectedAt, ')
           ..write('resolvedAt: $resolvedAt, ')
           ..write('resolution: $resolution, ')
+          ..write('localHlc: $localHlc, ')
+          ..write('remoteHlc: $remoteHlc, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -15354,6 +15456,8 @@ typedef $$SyncConflictTableTableCreateCompanionBuilder =
       required int detectedAt,
       Value<int?> resolvedAt,
       Value<String?> resolution,
+      Value<String?> localHlc,
+      Value<String?> remoteHlc,
       Value<int> rowid,
     });
 typedef $$SyncConflictTableTableUpdateCompanionBuilder =
@@ -15370,6 +15474,8 @@ typedef $$SyncConflictTableTableUpdateCompanionBuilder =
       Value<int> detectedAt,
       Value<int?> resolvedAt,
       Value<String?> resolution,
+      Value<String?> localHlc,
+      Value<String?> remoteHlc,
       Value<int> rowid,
     });
 
@@ -15439,6 +15545,16 @@ class $$SyncConflictTableTableFilterComposer
 
   ColumnFilters<String> get resolution => $composableBuilder(
     column: $table.resolution,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localHlc => $composableBuilder(
+    column: $table.localHlc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteHlc => $composableBuilder(
+    column: $table.remoteHlc,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -15511,6 +15627,16 @@ class $$SyncConflictTableTableOrderingComposer
     column: $table.resolution,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get localHlc => $composableBuilder(
+    column: $table.localHlc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteHlc => $composableBuilder(
+    column: $table.remoteHlc,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SyncConflictTableTableAnnotationComposer
@@ -15571,6 +15697,12 @@ class $$SyncConflictTableTableAnnotationComposer
     column: $table.resolution,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get localHlc =>
+      $composableBuilder(column: $table.localHlc, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteHlc =>
+      $composableBuilder(column: $table.remoteHlc, builder: (column) => column);
 }
 
 class $$SyncConflictTableTableTableManager
@@ -15625,6 +15757,8 @@ class $$SyncConflictTableTableTableManager
                 Value<int> detectedAt = const Value.absent(),
                 Value<int?> resolvedAt = const Value.absent(),
                 Value<String?> resolution = const Value.absent(),
+                Value<String?> localHlc = const Value.absent(),
+                Value<String?> remoteHlc = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncConflictTableCompanion(
                 id: id,
@@ -15639,6 +15773,8 @@ class $$SyncConflictTableTableTableManager
                 detectedAt: detectedAt,
                 resolvedAt: resolvedAt,
                 resolution: resolution,
+                localHlc: localHlc,
+                remoteHlc: remoteHlc,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -15655,6 +15791,8 @@ class $$SyncConflictTableTableTableManager
                 required int detectedAt,
                 Value<int?> resolvedAt = const Value.absent(),
                 Value<String?> resolution = const Value.absent(),
+                Value<String?> localHlc = const Value.absent(),
+                Value<String?> remoteHlc = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncConflictTableCompanion.insert(
                 id: id,
@@ -15669,6 +15807,8 @@ class $$SyncConflictTableTableTableManager
                 detectedAt: detectedAt,
                 resolvedAt: resolvedAt,
                 resolution: resolution,
+                localHlc: localHlc,
+                remoteHlc: remoteHlc,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -20,7 +20,8 @@ final class SyncReport {
 /// [SyncFailure]; whatever finished before stays done (the queue and
 /// cursor only move on answers), so the next sync carries on.
 ///
-/// No conflict review yet (M5.4): conflicts are held, both sides kept.
+/// Conflicts settle by themselves where their rule allows (ADR-047); the
+/// rest are held, both sides kept, for SyncStore.resolve.
 class SyncService {
   SyncService(
     this._store,

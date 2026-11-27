@@ -5,6 +5,13 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-27 M5.4a: **Conflict rules and choices** (data layer; the review screen comes in M5.4b).
+  - Edits of the same item on two devices now settle by themselves where it is safe (ADR-047): for categories, budgets, goals, recurring items, exchange rates, the profile and account names and details, the later edit wins on every device; profile settings merge setting by setting.
+  - Transactions, debts, goal allocations, reconciliations, and accounts whose currency or type changed or that one device deleted, wait for the user: keep mine, keep theirs, or for a transaction keep both (this device's version becomes a new transaction). A change the server refused can be sent again or dismissed.
+  - An account or category deleted on one device while a transaction on another still uses it ends up archived everywhere, not deleted. Records that could not be stored are tried again after each sync. Settled items are kept 30 days as a log.
+  - Schema v11: two columns on held items (additive).
+  - Tests: `conflict_test.dart` (15), a v10 → v11 migration test, and the live test through the local Supabase (5 of 5 passed).
+  - Gate: engine 363 + app 1123 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 95.1%; benchmarks alone: dashboard 52 ms, year report 85 ms. All checks passed.
 - 2026-11-27 M5.3b: **Sync on screen** (builds with a backend only).
   - Settings → Account → Sync: turn sync on after a dialog that says what is uploaded (records, not attached files) and that the copy is not end to end encrypted; see the last sync, changes waiting and items held; Sync now; turn sync off (the data stays). The privacy notice gains a point about sync.
   - The app syncs by itself while open: on start, on resume, on sign-in, every 5 minutes and a few seconds after edits (ADR-046). Problems never interrupt; they show on the Sync card.

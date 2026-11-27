@@ -99,6 +99,63 @@ final class PushReport {
   );
 }
 
+/// What the user chose for a held item (M5.4, ADR-047).
+enum SyncChoice {
+  /// A conflict: this device's version replaces the server's.
+  keepMine,
+
+  /// A conflict: the server's version replaces this device's.
+  keepTheirs,
+
+  /// A transaction conflict: the server's version stays, and this
+  /// device's is kept as a new transaction beside it.
+  keepBoth,
+
+  /// A rejected change: send it again. A record that could not be written
+  /// here: try writing it again.
+  retry,
+
+  /// A rejected change or a record that could not be written here: stop
+  /// showing it. This device keeps what it has.
+  dismiss,
+}
+
+/// How a conflict settles by itself (ADR-047), or [review] when the user
+/// has to choose (CLOUD_SYNC_ARCHITECTURE §5).
+enum SettleRule {
+  /// Money, or a change of what an account is: the user chooses.
+  review,
+
+  /// The later edit wins, by the two sides' clock stamps.
+  laterWins,
+
+  /// Profile settings: the later value of each setting wins.
+  mergeSettings,
+}
+
+/// The rule for a conflict on [entity] between [local] and [remote] (a
+/// null payload is a deletion).
+SettleRule settleRule(
+  SyncEntity entity, {
+  required Map<String, Object?>? local,
+  required Map<String, Object?>? remote,
+}) => switch (entity) {
+  SyncEntity.transaction ||
+  SyncEntity.debt ||
+  SyncEntity.goalAllocation ||
+  SyncEntity.reconciliation => SettleRule.review,
+  SyncEntity.account =>
+    (local == null) != (remote == null) ||
+            (local != null &&
+                remote != null &&
+                (local['currency_code'] != remote['currency_code'] ||
+                    local['account_class'] != remote['account_class']))
+        ? SettleRule.review
+        : SettleRule.laterWins,
+  SyncEntity.settings => SettleRule.mergeSettings,
+  _ => SettleRule.laterWins,
+};
+
 /// The local side of sync (CLOUD_SYNC_ARCHITECTURE, ADR-045): turning it
 /// on for a profile, building changes from the outbox the capture triggers
 /// fill, recording the server's answers, and writing pulled records.
@@ -213,6 +270,25 @@ class SyncStore {
           )
           .getSingleOrNull() !=
       null;
+
+  /// The items waiting for the user, oldest first.
+  Future<List<SyncConflictRow>> openIssues() =>
+      (_db.select(_db.syncConflictTable)
+            ..where((c) => c.resolvedAt.isNull())
+            ..orderBy([(c) => OrderingTerm.asc(c.detectedAt)]))
+          .get();
+
+  /// Items settled without the user (`auto_…`) since [sinceMillis]: what
+  /// sync changed on its own, for the sync log.
+  Future<List<SyncConflictRow>> settledAutomatically(int sinceMillis) =>
+      (_db.select(_db.syncConflictTable)
+            ..where(
+              (c) =>
+                  c.resolution.like('auto_%') &
+                  c.resolvedAt.isBiggerOrEqualValue(sinceMillis),
+            )
+            ..orderBy([(c) => OrderingTerm.desc(c.resolvedAt)]))
+          .get();
 
   // ------------------------------------------------------------- turning on
 
@@ -383,20 +459,32 @@ class SyncStore {
             } else {
               await _clearSent(row.seq, state: 'pending');
             }
+            // A rejected change edited and sent again is settled.
+            await _closeIssue(entity, row.entityId, 'synced');
             report += const PushReport(applied: 1);
           case 'conflict':
             await _clearSent(row.seq, state: 'conflict');
+            final remoteDeleted = result.serverDeleted ?? false;
             await _recordIssue(
               entity,
               row.entityId,
               kind: 'conflict',
               localPayload: sent['payload'],
-              // A repeated answer does not carry the server copy: the
-              // next pull fills it in.
+              localHlc: sent['hlc'] as String?,
               remotePayload: result.serverPayload,
               remoteVersion: result.serverVersion,
-              remoteDeleted: result.serverDeleted ?? false,
+              remoteDeleted: remoteDeleted,
+              remoteHlc: result.serverHlc,
             );
+            // A repeated answer does not carry the server copy: pull it
+            // again (the pull skips what this device already has).
+            final version = result.serverVersion;
+            if (result.serverPayload == null &&
+                !remoteDeleted &&
+                version != null &&
+                version <= await pullCursor()) {
+              await _setState('pull_cursor', '${version - 1}');
+            }
             report += const PushReport(conflicts: 1);
           case 'rejected':
             await _clearSent(row.seq, state: 'rejected', error: result.reason);
@@ -412,9 +500,10 @@ class SyncStore {
             report += const PushReport(unanswered: 1);
         }
       }
+      await _settleAll();
       return report;
     },
-  );
+  ).whenComplete(_announce);
 
   Future<void> _clearSent(int seq, {required String state, String? error}) =>
       (_db.update(_db.syncOutboxTable)..where((o) => o.seq.equals(seq))).write(
@@ -433,9 +522,11 @@ class SyncStore {
     required String kind,
     String? reason,
     Object? localPayload,
+    String? localHlc,
     Object? remotePayload,
     int? remoteVersion,
     bool remoteDeleted = false,
+    String? remoteHlc,
   }) async {
     final open =
         await (_db.select(_db.syncConflictTable)..where(
@@ -456,6 +547,8 @@ class SyncStore {
       ),
       remoteVersion: Value(remoteVersion),
       remoteDeleted: Value(remoteDeleted),
+      localHlc: Value(localHlc),
+      remoteHlc: Value(remoteHlc),
       detectedAt: Value(_clock.nowMillis()),
     );
     if (open == null) {
@@ -483,10 +576,42 @@ class SyncStore {
           remoteVersion: remoteVersion == null
               ? const Value.absent()
               : companion.remoteVersion,
+          localHlc: localHlc == null
+              ? const Value.absent()
+              : companion.localHlc,
+          remoteHlc: remoteHlc == null
+              ? const Value.absent()
+              : companion.remoteHlc,
           reason: reason == null ? const Value.absent() : companion.reason,
         ),
       );
     }
+  }
+
+  /// Marks the open item of a record, if any, resolved with [resolution].
+  Future<void> _closeIssue(SyncEntity e, String id, String resolution) =>
+      (_db.update(_db.syncConflictTable)..where(
+            (c) =>
+                c.entity.equals(e.wire) &
+                c.entityId.equals(id) &
+                c.resolvedAt.isNull(),
+          ))
+          .write(
+            SyncConflictTableCompanion(
+              resolvedAt: Value(_clock.nowMillis()),
+              resolution: Value(resolution),
+            ),
+          );
+
+  /// Tables written by what the server sent or a choice, announced once
+  /// their transaction is over (plain SQL is invisible to drift streams).
+  final _touched = <String>{};
+
+  void _announce() {
+    if (_touched.isEmpty) return;
+    final tables = {..._touched, 'sync_conflicts', 'sync_outbox'};
+    _touched.clear();
+    _db.notifyUpdates({for (final t in tables) TableUpdate(t)});
   }
 
   // ------------------------------------------------------------------ pull
@@ -502,7 +627,6 @@ class SyncStore {
     List<RemoteRecord> records, {
     required int nextCursor,
   }) async {
-    final touched = <String>{};
     final report = await _applyingRemote(() async {
       var applied = 0;
       var skipped = 0;
@@ -536,7 +660,6 @@ class SyncStore {
             errors.remove(r);
             if (wrote) {
               applied++;
-              touched.addAll(_tablesOf(e));
             } else {
               skipped++;
             }
@@ -560,22 +683,317 @@ class SyncStore {
           remotePayload: r.payload,
           remoteVersion: r.serverVersion,
           remoteDeleted: r.deleted,
+          remoteHlc: r.hlc,
         );
       }
       for (final r in records) {
         await _receive(r.hlc, device);
       }
       await _setState('pull_cursor', '$nextCursor');
+      await _retryFailed(skip: errors.keys.map((r) => r.id).toSet());
+      await _settleAll();
+      await _pruneResolved();
       return ApplyReport(
         applied: applied,
         skipped: skipped,
         failed: errors.length,
       );
-    });
-    if (touched.isNotEmpty) {
-      _db.notifyUpdates({for (final t in touched) TableUpdate(t)});
-    }
+    }).whenComplete(_announce);
     return report;
+  }
+
+  /// Writes again the records earlier pulls could not write (a record
+  /// they point at may have come since, or this app was updated). One
+  /// still refused stays held; one this device has since got a newer
+  /// version of, or changed itself, is settled.
+  Future<void> _retryFailed({required Set<String> skip}) async {
+    final failed =
+        await (_db.select(_db.syncConflictTable)..where(
+              (c) => c.kind.equals('apply_failed') & c.resolvedAt.isNull(),
+            ))
+            .get();
+    for (final f in failed) {
+      if (skip.contains(f.entityId)) continue;
+      final e = SyncEntity.byWire(f.entity)!;
+      if (await _outboxRow(e, f.entityId) != null) continue;
+      if (await _tryApply(e, _remoteOf(f))) {
+        await _closeIssue(e, f.entityId, 'applied');
+      }
+    }
+  }
+
+  /// Writes [r] in a savepoint; false (and nothing written) when a local
+  /// rule refuses it.
+  Future<bool> _tryApply(SyncEntity e, RemoteRecord r) async {
+    await _db.customStatement('SAVEPOINT sync_retry');
+    try {
+      await _applyOne(e, r);
+      await _db.customStatement('RELEASE sync_retry');
+      return true;
+    } on Object {
+      await _db.customStatement('ROLLBACK TO sync_retry');
+      await _db.customStatement('RELEASE sync_retry');
+      return false;
+    }
+  }
+
+  /// The server's side of a held item, as pulled.
+  static RemoteRecord _remoteOf(SyncConflictRow c) => RemoteRecord(
+    entity: c.entity,
+    id: c.entityId,
+    serverVersion: c.remoteVersion ?? 0,
+    deleted: c.remoteDeleted,
+    hlc: c.remoteHlc ?? '',
+    payload: c.remotePayload == null
+        ? null
+        : jsonDecode(c.remotePayload!) as Map<String, Object?>,
+  );
+
+  static Map<String, Object?>? _json(String? text) =>
+      text == null ? null : jsonDecode(text) as Map<String, Object?>;
+
+  Future<SyncOutboxRow?> _outboxRow(SyncEntity e, String id) =>
+      (_db.select(_db.syncOutboxTable)
+            ..where((o) => o.entity.equals(e.wire) & o.entityId.equals(id)))
+          .getSingleOrNull();
+
+  /// Resolved items are kept 30 days (the sync log), then removed.
+  Future<void> _pruneResolved() => _db.customStatement(
+    'DELETE FROM sync_conflicts WHERE resolved_at < ?',
+    [_clock.nowMillis() - const Duration(days: 30).inMilliseconds],
+  );
+
+  // -------------------------------------------------------------- settling
+
+  /// Settles by itself every held conflict whose rule allows it and whose
+  /// two sides are known (ADR-047): the later edit wins, or profile
+  /// settings merge. Runs inside a transaction marked `applying_remote`.
+  Future<void> _settleAll() async {
+    final open = await (_db.select(
+      _db.syncConflictTable,
+    )..where((c) => c.kind.equals('conflict') & c.resolvedAt.isNull())).get();
+    for (final c in open) {
+      if (c.remotePayload == null && !c.remoteDeleted) continue; // unknown
+      final e = SyncEntity.byWire(c.entity)!;
+      final local = _json(c.localPayload);
+      final remote = _json(c.remotePayload);
+      switch (settleRule(e, local: local, remote: remote)) {
+        case SettleRule.review:
+          continue;
+        case SettleRule.laterWins:
+          final mine = c.localHlc;
+          final theirs = c.remoteHlc;
+          if (mine == null || theirs == null) continue; // held before v11
+          if (mine.compareTo(theirs) > 0) {
+            await _keepMine(c, 'auto_mine');
+          } else if (!await _tryKeepTheirs(c, 'auto_theirs')) {
+            continue; // a local rule refuses it: left for review
+          }
+        case SettleRule.mergeSettings:
+          await _mergeSettings(c, local, remote);
+      }
+    }
+  }
+
+  /// Each profile setting takes the later of its two values (by its
+  /// `updated_at`); one set on one side only is kept.
+  Future<void> _mergeSettings(
+    SyncConflictRow c,
+    Map<String, Object?>? local,
+    Map<String, Object?>? remote,
+  ) async {
+    if (local == null || remote == null) {
+      await _tryKeepTheirs(c, 'auto_theirs');
+      return;
+    }
+    Map<String, Object?> valuesOf(Map<String, Object?> p) =>
+        (p['values'] as Map<String, Object?>?) ?? const {};
+    int at(Object? v) =>
+        ((v as Map<String, Object?>?)?['updated_at'] as num? ?? 0).toInt();
+    final theirs = valuesOf(remote);
+    final merged = {...theirs};
+    for (final MapEntry(:key, :value) in valuesOf(local).entries) {
+      if (!theirs.containsKey(key) || at(value) > at(theirs[key])) {
+        merged[key] = value;
+      }
+    }
+    if (jsonEncode(merged) == jsonEncode(theirs)) {
+      await _tryKeepTheirs(c, 'auto_theirs');
+      return;
+    }
+    final version = c.remoteVersion;
+    if (version == null) return;
+    await _applySettings({'id': c.entityId, 'values': merged}, version);
+    _touched.add('app_settings');
+    await _requeue(SyncEntity.settings, c.entityId);
+    await _closeIssue(SyncEntity.settings, c.entityId, 'auto_merged');
+  }
+
+  // --------------------------------------------------------------- choices
+
+  /// Applies the user's [choice] for the open item [issueId] (M5.4,
+  /// ADR-047). Returns the new transaction's id for [SyncChoice.keepBoth],
+  /// else null. Throws [StateError] for a choice the item does not allow
+  /// (see [choicesFor]), and [SyncFailure] (`server`) when a local rule
+  /// refuses the server's version; nothing is then changed.
+  Future<String?> resolve(String issueId, SyncChoice choice) async {
+    final c = await (_db.select(
+      _db.syncConflictTable,
+    )..where((r) => r.id.equals(issueId))).getSingleOrNull();
+    if (c == null || c.resolvedAt != null) {
+      throw StateError('No open item $issueId');
+    }
+    if (!choicesFor(c).contains(choice)) {
+      throw StateError('${choice.name} is not a choice for ${c.kind}');
+    }
+    final e = SyncEntity.byWire(c.entity)!;
+    try {
+      switch (choice) {
+        case SyncChoice.keepMine:
+          await _applyingRemote(() => _keepMine(c, 'mine'));
+        case SyncChoice.keepTheirs:
+          await _applyingRemote(() async {
+            if (!await _tryKeepTheirs(c, 'theirs')) {
+              throw const SyncFailure(SyncProblem.server, 'refused here');
+            }
+          });
+        case SyncChoice.keepBoth:
+          return await _keepBoth(c);
+        case SyncChoice.retry when c.kind == 'rejected':
+          await _requeue(e, c.entityId);
+          await _closeIssue(e, c.entityId, 'retried');
+        case SyncChoice.retry:
+          await _applyingRemote(() async {
+            if (await _outboxRow(e, c.entityId) != null ||
+                !await _tryApply(e, _remoteOf(c))) {
+              throw const SyncFailure(SyncProblem.server, 'refused here');
+            }
+            await _closeIssue(e, c.entityId, 'applied');
+          });
+        case SyncChoice.dismiss:
+          if (c.kind == 'rejected') {
+            await _db.customStatement(
+              'DELETE FROM sync_outbox WHERE entity = ? AND entity_id = ?',
+              [e.wire, c.entityId],
+            );
+          }
+          await _closeIssue(e, c.entityId, 'dismissed');
+      }
+      return null;
+    } finally {
+      _touched.add('sync_conflicts');
+      _announce();
+    }
+  }
+
+  /// What the user can choose for [c].
+  static Set<SyncChoice> choicesFor(SyncConflictRow c) {
+    if (c.kind != 'conflict') return {SyncChoice.retry, SyncChoice.dismiss};
+    final remoteKnown = c.remotePayload != null || c.remoteDeleted;
+    return {
+      SyncChoice.keepMine,
+      if (remoteKnown) SyncChoice.keepTheirs,
+      if (remoteKnown && c.entity == SyncEntity.transaction.wire)
+        SyncChoice.keepBoth,
+    };
+  }
+
+  /// This device's version is sent over the server's: from the server's
+  /// version, so the server takes it.
+  Future<void> _keepMine(SyncConflictRow c, String resolution) async {
+    final e = SyncEntity.byWire(c.entity)!;
+    final version = c.remoteVersion;
+    if (e == SyncEntity.settings) {
+      await _setState('settings_server_version', version?.toString());
+    } else {
+      await _db.customStatement(
+        'UPDATE ${e.table} SET server_version = ? WHERE id = ?',
+        [version, c.entityId],
+      );
+    }
+    await _requeue(e, c.entityId);
+    await _closeIssue(e, c.entityId, resolution);
+  }
+
+  /// The server's version is written here and this device's change is
+  /// dropped; false (nothing changed) when a local rule refuses it.
+  Future<bool> _tryKeepTheirs(SyncConflictRow c, String resolution) async {
+    final e = SyncEntity.byWire(c.entity)!;
+    final queued = await _outboxRow(e, c.entityId);
+    await _db.customStatement('SAVEPOINT sync_theirs');
+    try {
+      if (queued != null) await _deleteOutbox(queued.seq);
+      await _applyOne(e, _remoteOf(c), force: true);
+      await _db.customStatement('RELEASE sync_theirs');
+    } on Object {
+      await _db.customStatement('ROLLBACK TO sync_theirs');
+      await _db.customStatement('RELEASE sync_theirs');
+      return false;
+    }
+    await _closeIssue(e, c.entityId, resolution);
+    return true;
+  }
+
+  /// The server's version of a transaction is kept, and this device's is
+  /// copied to a new transaction (new ids; not a recurring occurrence and
+  /// not cleared, so it is never counted twice in a reconciliation or a
+  /// schedule). Attached files stay with the original.
+  Future<String?> _keepBoth(SyncConflictRow c) => _db.transaction(() async {
+    final mine = await _read(SyncEntity.transaction, c.entityId);
+    String? copyId;
+    await _applyingRemote(() async {
+      if (!await _tryKeepTheirs(c, 'both')) {
+        throw const SyncFailure(SyncProblem.server, 'refused here');
+      }
+    });
+    if (mine != null && !mine.deleted) {
+      // Written as an edit made here: captured, and sent as a new record.
+      copyId = _ids.newId();
+      final now = _clock.nowMillis();
+      final p = mine.payload;
+      await _upsertRow('transactions', {
+        ...p,
+        'id': copyId,
+        'recurring_template_id': null,
+        'recurring_occurrence_key': null,
+        'created_at': now,
+        'updated_at': now,
+      }, null);
+      for (final entry in p['entries']! as List<Object?>) {
+        await _insertRow('ledger_entries', {
+          ...(entry! as Map<String, Object?>),
+          'id': _ids.newId(),
+          'transaction_id': copyId,
+          'occurred_on': p['occurred_on'],
+          'is_live': 1,
+          'clear_status': 'uncleared',
+          'reconciliation_id': null,
+        });
+      }
+      _touched.addAll(_tablesOf(SyncEntity.transaction));
+    }
+    return copyId;
+  });
+
+  /// Queues [id] to be sent (again), from the record as it is now.
+  Future<void> _requeue(SyncEntity e, String id) async {
+    final row = await _outboxRow(e, id);
+    if (row == null) {
+      await _enqueue(e, id);
+      return;
+    }
+    await (_db.update(
+      _db.syncOutboxTable,
+    )..where((o) => o.seq.equals(row.seq))).write(
+      SyncOutboxTableCompanion(
+        state: const Value('pending'),
+        generation: Value(row.generation + 1),
+        sentChangeId: const Value(null),
+        sentGeneration: const Value(null),
+        sentChange: const Value(null),
+        lastError: const Value(null),
+      ),
+    );
   }
 
   static int _selfRefRank(RemoteRecord r) {
@@ -597,30 +1015,49 @@ class SyncStore {
     return text.length <= 300 ? text : text.substring(0, 300);
   }
 
-  Future<bool> _applyOne(SyncEntity e, RemoteRecord r) async {
-    final held =
-        await (_db.select(_db.syncOutboxTable)
-              ..where((o) => o.entity.equals(e.wire) & o.entityId.equals(r.id)))
-            .getSingleOrNull();
-    if (held != null) {
-      if (held.state != 'pending') {
-        await _recordIssue(
-          e,
-          r.id,
-          kind: held.state,
-          remotePayload: r.payload,
-          remoteVersion: r.serverVersion,
-          remoteDeleted: r.deleted,
-        );
+  /// Writes [r] here; false when skipped. [force] (the user or a rule chose
+  /// the server's version) writes it over a local change and whatever
+  /// version this device has.
+  Future<bool> _applyOne(
+    SyncEntity e,
+    RemoteRecord r, {
+    bool force = false,
+  }) async {
+    if (!force) {
+      final held = await _outboxRow(e, r.id);
+      if (held != null) {
+        if (held.state != 'pending') {
+          await _recordIssue(
+            e,
+            r.id,
+            kind: held.state,
+            remotePayload: r.payload,
+            remoteVersion: r.serverVersion,
+            remoteDeleted: r.deleted,
+            remoteHlc: r.hlc,
+          );
+        }
+        return false;
       }
-      return false;
+      final have = await _serverVersionOf(e, r.id);
+      if (have != null && have >= r.serverVersion) return false;
     }
-    final have = await _serverVersionOf(e, r.id);
-    if (have != null && have >= r.serverVersion) return false;
+    _touched.addAll(_tablesOf(e));
 
     if (r.deleted) {
       if (e == SyncEntity.settings) {
         await _setState('settings_server_version', '${r.serverVersion}');
+      } else if ((e == SyncEntity.account || e == SyncEntity.category) &&
+          await _stillUsed(e, r.id)) {
+        // Deleted on another device while a transaction here uses it
+        // (CLOUD_SYNC_ARCHITECTURE §5): archived instead, and sent back
+        // so every device archives it.
+        await _db.customStatement(
+          'UPDATE ${e.table} SET is_archived = 1, updated_at = MAX(updated_at, '
+          '?), server_version = ? WHERE id = ?',
+          [_clock.nowMillis(), r.serverVersion, r.id],
+        );
+        await _requeue(e, r.id);
       } else {
         // A deletion carries no data: its time is the deleting device's
         // edit time, from the change's HLC (approximate, ADR-045).
@@ -678,6 +1115,18 @@ class SyncStore {
     }
     return true;
   }
+
+  /// Whether a live transaction here posts to account or category [id].
+  Future<bool> _stillUsed(SyncEntity e, String id) async =>
+      await _db
+          .customSelect(
+            'SELECT 1 FROM ledger_entries WHERE '
+            '${e == SyncEntity.account ? 'account_id' : 'category_id'} = ? '
+            'AND is_live = 1 LIMIT 1',
+            variables: [Variable(id)],
+          )
+          .getSingleOrNull() !=
+      null;
 
   Future<void> _applySettings(Map<String, Object?> payload, int version) async {
     final values = payload['values']! as Map<String, Object?>;

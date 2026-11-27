@@ -785,8 +785,9 @@ class SyncStateTable extends Table {
 /// Changes that could not simply sync (schema v10): a `conflict` (made
 /// from an older version than the server's), `rejected` by the server, or
 /// a pulled record that could not be `apply_failed` here. Kept with both
-/// sides until resolved (review: M5.4); nothing is dropped silently. At
-/// most one unresolved per record (partial unique index). Local.
+/// sides until resolved (M5.4, ADR-047: settled by itself or reviewed);
+/// nothing is dropped silently. At most one unresolved per record (partial
+/// unique index). Local.
 @DataClassName('SyncConflictRow')
 class SyncConflictTable extends Table {
   @override
@@ -809,6 +810,12 @@ class SyncConflictTable extends Table {
   IntColumn get detectedAt => integer()();
   IntColumn get resolvedAt => integer().nullable()();
   TextColumn get resolution => text().nullable()();
+
+  /// The hybrid logical clock stamps of the two sides (schema v11, M5.4):
+  /// which edit came later, for the entities settled by it (ADR-047).
+  /// Last: the migration adds them with ALTER TABLE.
+  TextColumn get localHlc => text().nullable()();
+  TextColumn get remoteHlc => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

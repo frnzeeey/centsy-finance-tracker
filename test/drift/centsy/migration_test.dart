@@ -513,6 +513,36 @@ void main() {
     );
   });
 
+  test('v10 → v11 keeps every earlier row and held sync item exactly; the '
+      'new clock columns are empty', () async {
+    final schema = await verifier.schemaAt(10);
+    final raw = schema.rawDatabase..execute('PRAGMA foreign_keys = ON');
+    seedV1(raw);
+    raw.execute(
+      'INSERT INTO sync_conflicts (id, entity, entity_id, kind, '
+      "local_payload, detected_at) VALUES (?, 'account', ?, 'conflict', "
+      "'{}', 5)",
+      [uid(90), uid(2)],
+    );
+    const later = ['sync_conflicts'];
+    final before = dumpTables(raw, [...v1Tables, ...later]);
+
+    final db = CentsyDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 11);
+
+    expectSameV1Data(dumpTables(raw, v1Tables), before);
+    final after = dumpTables(raw, later)['sync_conflicts']!;
+    expect(after, hasLength(1));
+    final row = Map<String, Object?>.of(after.single)
+      ..remove('local_hlc')
+      ..remove('remote_hlc');
+    expect(row, before['sync_conflicts']!.single);
+    final held = await db.select(db.syncConflictTable).getSingle();
+    expect((held.localHlc, held.remoteHlc), (null, null));
+    expect(raw.userVersion, 11);
+  });
+
   test('an encrypted v1 file opened by the app: backed up, then migrated '
       'with its data intact', () async {
     final dir = Directory.systemTemp.createTempSync('centsy_migrate_');
