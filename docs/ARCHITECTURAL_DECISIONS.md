@@ -379,6 +379,16 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - **Turning on** links the profile to the account and queues every record once (the first upload). It refuses when the account already holds another profile (merging is M5.5) or when the profile or database is linked to another account.
 - **Rejected:** writing outbox rows with payloads in each repository (about 18 write paths; one that forgets is silently never synced); a change log of every edit (more rows and upload for no gain, since the server keeps latest states only).
 
+### ADR-046 Sync on screen: when the app syncs and what it says
+**Status:** Accepted (2026-11-27, M5.3b). Completes CLOUD_SYNC_ARCHITECTURE §3 (triggers) on top of ADR-045.
+- **Only while the app is open** (`SyncRunner`, like recurring generation): when it starts, when it comes back to the foreground, when the user signs in, every 5 minutes, and 5 seconds after writes pause. The write trigger syncs only when a change is waiting to be pushed, so a sync's own writes never start another. No OS background jobs.
+- **Only when it can:** the build has a backend, someone is signed in, and sync is on for the profile. Guest builds create no runner work at all. Signed out, edits are still queued (capture follows `cloud_enabled`, not the sign-in) and go up after signing in again with the same account.
+- **Problems are quiet unless asked.** `SyncController` keeps how the last sync ended; Settings → Account's Sync card shows it. Automatic syncs never interrupt; Sync now answers with a toast. Offline is not logged.
+- **Turning on asks first** and says what is uploaded (records, not attached files) and that the copy is encrypted in transit and at rest but not end to end (SECURITY_REQUIREMENTS). The privacy notice gains the same point. A refusal (another profile on the account, M5.5) leaves sync off and says why.
+- **Turning off** keeps the data here and in the account, and the link and queue; edits made while off are not captured.
+- **Status** (on or off, waiting changes, held items, last success) is read again after every database write; the queries are small.
+- **Rejected for now:** OS background sync (WorkManager / Task Scheduler), and a sync indicator outside Settings; both can come with conflict review (M5.4) if needed.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |

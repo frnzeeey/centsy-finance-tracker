@@ -22,6 +22,7 @@ final class FakeSyncServer {
   bool resync = false;
 
   var pushCalls = 0;
+  var pullCalls = 0;
 
   SyncApi api(String userId) => _FakeApi(this, userId);
 
@@ -189,6 +190,8 @@ final class _FakeApi implements SyncApi {
   }) async => _server._push(_user, changes);
 
   @override
-  Future<PullPage> pull({required int since, int pageSize = 500}) async =>
-      _server._pull(_user, since, pageSize);
+  Future<PullPage> pull({required int since, int pageSize = 500}) async {
+    _server.pullCalls++;
+    return _server._pull(_user, since, pageSize);
+  }
 }

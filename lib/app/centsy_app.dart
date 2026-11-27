@@ -7,6 +7,7 @@ import '../features/backup/presentation/restore_flow.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/recurring/presentation/recurring_runner.dart';
 import '../features/settings/application/preferences.dart';
+import '../features/sync/presentation/sync_runner.dart';
 import 'data_providers.dart';
 import 'destinations.dart';
 import 'router.dart';
@@ -140,7 +141,9 @@ class _RouterAppState extends ConsumerState<_RouterApp> {
             router: router,
             child: RecurringRunner(
               router: router,
-              child: _NoticeToast(child: child ?? const SizedBox()),
+              child: SyncRunner(
+                child: _NoticeToast(child: child ?? const SizedBox()),
+              ),
             ),
           ),
         ),

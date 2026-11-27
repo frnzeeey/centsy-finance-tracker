@@ -1,0 +1,311 @@
+import 'package:centsy_engine/centsy_engine.dart' show CalendarDate;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/data_providers.dart';
+import '../../../design_system/design_system.dart';
+import '../../auth/application/auth_service.dart';
+import '../../shared/presentation/widgets.dart' show shortDate;
+import '../application/sync_providers.dart';
+import '../data/sync_api.dart';
+
+/// What to tell the user about [problem], in words.
+String syncProblemMessage(SyncProblem problem) => switch (problem) {
+  SyncProblem.offline =>
+    "Couldn't reach the server. Centsy will try again when you're online.",
+  SyncProblem.signedOut => 'You were signed out. Sign in again to sync.',
+  SyncProblem.otherAccount =>
+    "This device's data syncs with another account. Sign in with that "
+        'account to sync.',
+  SyncProblem.cloudHasOtherData =>
+    'Your account already holds data from another device. Joining it '
+        "isn't available yet, so nothing was uploaded from this device.",
+  SyncProblem.resyncRequired =>
+    'This device needs to download everything again, which this version '
+        "can't do yet. Your data on this device is safe.",
+  SyncProblem.server =>
+    'Something went wrong while syncing. Centsy will try again later.',
+};
+
+/// "just now", "5 min ago", "3 h ago", else "on Nov 25" (from Unix
+/// milliseconds; [now] likewise).
+String lastSyncedLabel(int at, int now) {
+  final minutes = (now - at) ~/ 60000;
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return '$minutes min ago';
+  if (minutes < 24 * 60) return '${minutes ~/ 60} h ago';
+  final d = DateTime.fromMillisecondsSinceEpoch(at);
+  return 'on ${shortDate(CalendarDate(d.year, d.month, d.day))}';
+}
+
+/// The sync part of Settings → Account (M5.3b): turning sync on (after
+/// saying what it uploads), its status, Sync now, and turning it off.
+class SyncSection extends ConsumerStatefulWidget {
+  const SyncSection({required this.account, super.key});
+
+  final SignedInAccount account;
+
+  @override
+  ConsumerState<SyncSection> createState() => _SyncSectionState();
+}
+
+class _SyncSectionState extends ConsumerState<SyncSection> {
+  /// Turning on or off is in progress (a sync shows through the
+  /// controller's state).
+  var _busy = false;
+
+  Future<void> _turnOn() async {
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      builder: (dialogContext) => GlassDialog(
+        title: 'Turn on sync?',
+        message:
+            'Your accounts, transactions, budgets, goals, recurring items '
+            'and settings will be copied to your account, so your other '
+            'devices can have them. Attached files stay on this device.\n\n'
+            'Your data is encrypted on the way and in storage, but not end '
+            'to end: it can be read on the server. You can turn sync off '
+            'at any time.',
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Turn on sync'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    final problem = await ref.read(syncControllerProvider.notifier).turnOn();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    // A refused turn-on leaves sync off; its reason shows in the card.
+    if (problem == null) {
+      showToast(context, 'Sync is on', tone: ToastTone.success);
+    }
+  }
+
+  Future<void> _syncNow() async {
+    final problem = await ref.read(syncControllerProvider.notifier).syncNow();
+    if (!mounted) return;
+    showToast(
+      context,
+      problem == null ? 'Synced' : syncProblemMessage(problem),
+      tone: problem == null ? ToastTone.success : ToastTone.problem,
+    );
+  }
+
+  Future<void> _turnOff() async {
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      builder: (dialogContext) => GlassDialog(
+        title: 'Turn off sync?',
+        message:
+            'This device stops syncing. Your data stays on this device and '
+            'in your account. Changes you make here are no longer '
+            'uploaded.',
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Turn off sync'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    await ref.read(syncControllerProvider.notifier).turnOff();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    showToast(context, 'Sync is off');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = ref.watch(syncStatusProvider);
+    final activity = ref.watch(syncControllerProvider);
+    final s = status.value;
+    if (s == null) {
+      return const SectionCard(
+        title: 'Sync',
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final otherAccount =
+        s.linkedUser != null && s.linkedUser != widget.account.userId;
+    return SectionCard(
+      title: 'Sync',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (otherAccount)
+            _Line(
+              icon: Symbols.sync_disabled_rounded,
+              text: syncProblemMessage(SyncProblem.otherAccount),
+            )
+          else if (s.on)
+            ..._on(context, s, activity)
+          else
+            ..._off(context, activity),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _off(BuildContext context, SyncActivity activity) {
+    final t = Theme.of(context).textTheme;
+    final working = _busy || activity.running;
+    return [
+      Text(
+        'Sync is off. Turn it on to keep your data on your other devices '
+        'and have it back if you lose this one.',
+        style: t.bodyMedium?.copyWith(color: context.centsy.textSecondary),
+      ),
+      _ProblemText(activity.problem),
+      const SizedBox(height: Space.lg),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: _BusyButton(
+          label: 'Turn on sync',
+          busy: working,
+          onPressed: _turnOn,
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _on(BuildContext context, SyncStatus s, SyncActivity activity) {
+    final c = s.counts;
+    final now = ref.read(clockProvider).nowMillis();
+    final last = c.lastSuccessAt;
+    final working = _busy || activity.running;
+    return [
+      _Line(
+        icon: Symbols.cloud_done_rounded,
+        text: last == null
+            ? 'Sync is on. Not synced yet.'
+            : 'Sync is on. Last synced ${lastSyncedLabel(last, now)}.',
+      ),
+      if (c.pending > 0) ...[
+        const SizedBox(height: Space.sm),
+        _Line(
+          icon: Symbols.cloud_upload_rounded,
+          text: c.pending == 1
+              ? '1 change waiting to upload.'
+              : '${c.pending} changes waiting to upload.',
+        ),
+      ],
+      if (c.openIssues > 0) ...[
+        const SizedBox(height: Space.sm),
+        _Line(
+          icon: Symbols.warning_rounded,
+          text:
+              '${c.openIssues == 1 ? '1 item' : '${c.openIssues} items'} '
+              "couldn't be synced (changed on two devices, or refused). "
+              'Both versions are kept; reviewing them comes in a later '
+              'version.',
+        ),
+      ],
+      _ProblemText(activity.problem),
+      const SizedBox(height: Space.lg),
+      Wrap(
+        spacing: Space.sm,
+        runSpacing: Space.sm,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _BusyButton(label: 'Sync now', busy: working, onPressed: _syncNow),
+          TextButton(
+            onPressed: working ? null : _turnOff,
+            child: const Text('Turn off sync'),
+          ),
+        ],
+      ),
+    ];
+  }
+}
+
+class _Line extends StatelessWidget {
+  const _Line({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    return MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Icon(icon, size: IconSizes.md, color: c.textSecondary),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Why the last sync did not complete, read out when it appears.
+class _ProblemText extends StatelessWidget {
+  const _ProblemText(this.problem);
+
+  final SyncProblem? problem;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = problem;
+    if (p == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.md),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          syncProblemMessage(p),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: context.centsy.error),
+        ),
+      ),
+    );
+  }
+}
+
+class _BusyButton extends StatelessWidget {
+  const _BusyButton({
+    required this.label,
+    required this.busy,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool busy;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: busy ? null : onPressed,
+    child: busy
+        ? Semantics(
+            label: '$label, working',
+            child: const SizedBox.square(
+              dimension: IconSizes.sm,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          )
+        : Text(label),
+  );
+}

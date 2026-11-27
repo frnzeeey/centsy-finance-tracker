@@ -18,6 +18,8 @@ import 'package:centsy_finance_tracker/features/ledger/data/ledger_repository.da
 import 'package:centsy_finance_tracker/features/profile/data/profile_repository.dart';
 import 'package:centsy_finance_tracker/features/settings/data/settings_repository.dart';
 import 'package:centsy_finance_tracker/features/shared/presentation/view_models.dart';
+import 'package:centsy_finance_tracker/features/sync/application/sync_providers.dart';
+import 'package:centsy_finance_tracker/features/sync/data/sync_api.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -200,6 +202,7 @@ List<Override> appOverrides(
   FakeUptime? uptime,
   Clock? clock,
   AuthService? auth,
+  SyncApi? syncApi,
 }) => [
   databaseProvider.overrideWith((ref) async => db),
   todayProvider.overrideWithValue(sampleToday),
@@ -217,6 +220,7 @@ List<Override> appOverrides(
   pinIterationsProvider.overrideWithValue(1),
   // Builds have no backend unless a test gives one (ADR-043).
   if (auth != null) authServiceProvider.overrideWithValue(auth),
+  if (syncApi != null) syncApiProvider.overrideWithValue(syncApi),
   if (location != null)
     routerProvider.overrideWithValue(buildRouter(initialLocation: location)),
 ];

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
 import '../../shared/presentation/widgets.dart' show PageBody;
+import '../../sync/presentation/sync_section.dart';
 import '../application/auth_providers.dart';
 import '../application/auth_service.dart';
 import 'privacy_notice.dart';
@@ -28,8 +29,8 @@ String authProblemMessage(AuthProblem problem) => switch (problem) {
 
 /// Settings → Account (M5.1b, ACCOUNT_AND_AUTHENTICATION §1–2): the
 /// privacy notice, then signing in with a code sent by email; once signed
-/// in, who is signed in and signing out. Signing in links and uploads
-/// nothing yet (guest migration is M5.5).
+/// in, who is signed in, signing out, and sync (M5.3b, SyncSection).
+/// Signing in alone links and uploads nothing; turning sync on does.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
@@ -79,7 +80,7 @@ class _SignedIn extends ConsumerWidget {
         title: 'Sign out?',
         message:
             'Your data stays on this device, and you can sign in again at '
-            'any time.',
+            'any time. Sync, if it is on, pauses until you do.',
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -106,40 +107,40 @@ class _SignedIn extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
-    return SectionCard(
-      title: 'Signed in',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionCard(
+          title: 'Signed in',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(
-                Symbols.account_circle_rounded,
-                size: IconSizes.lg,
-                color: c.primary,
+              Row(
+                children: [
+                  Icon(
+                    Symbols.account_circle_rounded,
+                    size: IconSizes.lg,
+                    color: c.primary,
+                  ),
+                  const SizedBox(width: Space.md),
+                  Expanded(child: Text(account.email, style: t.titleMedium)),
+                ],
               ),
-              const SizedBox(width: Space.md),
-              Expanded(child: Text(account.email, style: t.titleMedium)),
+              const SizedBox(height: Space.lg),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  onPressed: () => _signOut(context, ref),
+                  icon: const Icon(Symbols.logout_rounded),
+                  label: const Text('Sign out'),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: Space.md),
-          Text(
-            'Nothing is uploaded: your data stays on this device. Sync and '
-            'cloud backup will come in a later version and will ask you '
-            'first.',
-            style: t.bodyMedium?.copyWith(color: c.textSecondary),
-          ),
-          const SizedBox(height: Space.lg),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton.icon(
-              onPressed: () => _signOut(context, ref),
-              icon: const Icon(Symbols.logout_rounded),
-              label: const Text('Sign out'),
-            ),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: Space.lg),
+        SyncSection(account: account),
+      ],
     );
   }
 }

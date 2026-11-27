@@ -204,6 +204,16 @@ class SyncStore {
     );
   }
 
+  /// Whether the next push has anything to send (held conflicts and
+  /// rejections do not count: they wait for review).
+  Future<bool> hasChangesToPush() async =>
+      await _db
+          .customSelect(
+            "SELECT 1 FROM sync_outbox WHERE state = 'pending' LIMIT 1",
+          )
+          .getSingleOrNull() !=
+      null;
+
   // ------------------------------------------------------------- turning on
 
   /// Links this database to [userId] without turning capture on: a pulled

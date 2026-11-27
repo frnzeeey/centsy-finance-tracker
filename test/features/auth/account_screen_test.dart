@@ -133,7 +133,7 @@ void main() {
       expect(find.text('Signed in as ana@mail.ph'), findsOneWidget);
       expect(find.widgetWithText(SectionCard, 'Signed in'), findsOneWidget);
       expect(find.text('ana@mail.ph'), findsOneWidget);
-      expect(find.textContaining('Nothing is uploaded'), findsOneWidget);
+      expect(find.textContaining('Sync is off'), findsOneWidget);
     });
 
     testWidgets('a code that is not 6 to 10 digits is not sent', (

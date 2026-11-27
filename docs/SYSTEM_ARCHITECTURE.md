@@ -69,7 +69,7 @@ Credit cards live under `accounts/` (they are accounts) with card-specific scree
 | Logging | Structured logger with a redaction policy: amounts, payees, and memos never logged in release |
 | Feature flags / entitlements | `EntitlementService.can(Feature.x)`, checked in use cases and read by UI for affordances. UI never checks product IDs |
 | Notifications | Local notifications for bills/recurring/budget alerts. Scheduled from the domain's "upcoming" query |
-| Background work | Recurring generation runs on app start/resume (idempotent by deterministic IDs), not in an OS background job. OS jobs are optional later |
+| Background work | Recurring generation runs on app start/resume (idempotent by deterministic IDs), and sync on start, resume, every 5 minutes and after edits (ADR-046), not in an OS background job. OS jobs are optional later |
 
 ## 4. Candidate dependencies (to validate in the milestone that introduces each)
 

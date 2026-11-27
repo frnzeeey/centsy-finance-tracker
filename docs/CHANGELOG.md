@@ -5,6 +5,9 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-27 M5.3b: **Sync on screen** (builds with a backend only).
+  - Settings → Account → Sync: turn sync on after a dialog that says what is uploaded (records, not attached files) and that the copy is not end to end encrypted; see the last sync, changes waiting and items held; Sync now; turn sync off (the data stays). The privacy notice gains a point about sync.
+  - The app syncs by itself while open: on start, on resume, on sign-in, every 5 minutes and a few seconds after edits (ADR-046). Problems never interrupt; they show on the Sync card.
 - 2026-11-27 M5.3a: **Sync client, data layer** (not reachable from the app until M5.3b).
   - Schema v10: once sync is on for a profile, database triggers queue every changed record in the same transaction as the change, from every write path (ADR-045, chosen over writing the queue in each repository). Nothing is queued before.
   - Turning sync on uploads every record once. A sync pushes the queue, pulls every page and writes it in one transaction, then pushes again. Retries after a lost answer are applied once.

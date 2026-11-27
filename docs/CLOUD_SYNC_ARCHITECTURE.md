@@ -1,6 +1,6 @@
 # Centsy — Cloud Synchronization Architecture
 
-**Status:** Server built in M5.2 (ADR-044); client data layer built in M5.3a (ADR-045), its screens and automatic syncing come in M5.3b. Guest mode never touches this module.
+**Status:** Server built in M5.2 (ADR-044); client built in M5.3a (data layer, ADR-045) and M5.3b (Settings → Account → Sync and automatic syncing, ADR-046); conflict review comes in M5.4. Guest mode never touches this module.
 
 ## 1. Model
 
@@ -36,7 +36,7 @@ The change (`change_id` UUIDv7, entity, id, op, `base_server_version` = the reco
 ```
 The cursor is the per-user server version, **not a device clock**. Each record appears once, at its latest version. `resync_required` (§6) means the device has missed pruned tombstones or holds a cursor the server never issued. The client fetches every page, then writes them in one SQLite transaction, ordered so that records come after what they point at, each in a savepoint: a record a local rule refuses is kept in `sync_conflicts` (`apply_failed`) and the rest are written. A record with a pending local change is skipped (the push settles it). Pulled changes do not create outbox rows. A deletion carries no payload, so other devices date it by the change's HLC.
 
-Order per sync cycle: push → pull → push any newly resolved conflicts (`SyncService.syncNow`, one at a time). Triggers (M5.3b): app start, resume, after local write (debounced 5 s), manual "Sync now", and periodic sync while open.
+Order per sync cycle: push → pull → push any newly resolved conflicts (`SyncService.syncNow`, one at a time). Triggers (M5.3b, ADR-046, `SyncRunner`): app start, resume, sign-in, 5 s after writes pause (when a change is waiting), manual "Sync now", and every 5 minutes while open. No OS background jobs.
 
 ## 4. Clocks
 

@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-27
-**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3a sync client data layer done; M5.3b next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing done; M5.4 next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1030,7 +1030,7 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
 - **Tests:** `account_screen_test.dart` (13) against `test/support/fake_auth_service.dart`: notice first, address checked before going online, sign-in with a spaced code, wrong code, short code, offline and rate-limit messages, new code and change of address, one tap one code, signed-in page and confirmed sign-out, no-backend page, the Settings section with and without a backend. `appOverrides` takes an `auth` service.
 - Gate: engine 363 + app 1054 tests (2 skipped, as before; the `cloud` test is excluded); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 52 ms, year report 82 ms. All checks passed.
 - **Not done:**
-  - The privacy wording needs review, and before a public release: a contact address for data requests and in-app account deletion (M5.7). The notice says what is true now and must change when sync (M5.3) and cloud backup (M5.6) arrive.
+  - The privacy wording needs review, and before a public release: a contact address for data requests and in-app account deletion (M5.7). The notice says what is true now and must change when cloud backup (M5.6) arrives (sync was added in M5.3b).
   - No wait between "Send a new code" taps on the device; the server's rate limit answers with "Too many tries".
   - Not tried by hand against the local Supabase from the running app (the live test covers the same calls); not tried on the emulator.
   - The `INTERNET` permission is present in every Android build, including those without a backend (they still make no connections).
@@ -1068,8 +1068,25 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - A local backup includes the sync tables (device id, link, queue, cursor). Restoring one on another device would copy the device id and cursor; restore and sync are not reconciled yet (M5.5/M5.6).
   - Turning sync off keeps the link and the queue; edits made while it is off are not captured, so turning it on again re-queues every record (more uploads, nothing lost).
 
+### M5.3b — Sync on screen ✅
+- **Choices (ADR-046):** sync only while the app is open: on start, on resume, on sign-in, every 5 minutes, and 5 seconds after writes pause, when a change is waiting. Automatic syncs never interrupt; problems show in Settings → Account; Sync now answers with a toast. CLOUD_SYNC_ARCHITECTURE §3, SYSTEM_ARCHITECTURE, ACCOUNT_AND_AUTHENTICATION and TESTING_STRATEGY are updated to match.
+- **Settings → Account → Sync** (`lib/features/sync/presentation/sync_section.dart`): off, a Turn on sync button behind a dialog that says what is uploaded (records, not attached files) and that the copy is not end to end encrypted; on, the last sync, changes waiting, held items (review is M5.4), the last problem, Sync now and a confirmed Turn off sync. Data linked to another account says so and offers nothing. The sign-out dialog says sync pauses.
+- **`application/sync_providers.dart`:** the store, the API (null without a backend; token failures mapped so an offline refresh is "offline", not "signed out"), the service, `syncStatusProvider` (read again after every write) and `SyncController` (turn on, sync now, turn off; never throws, keeps the last problem).
+- **`presentation/sync_runner.dart`:** wraps the app beside `RecurringRunner`. Does nothing in a build without a backend, while signed out, or with sync off.
+- **Privacy notice:** a new point, "If you turn on sync". **Awaiting the product owner's review** with the rest of the wording.
+- `SyncStore.hasChangesToPush`; `SupabaseSyncApi` keeps a `SyncFailure` its token function throws.
+- **Tests:** `test/features/sync/sync_screen_test.dart` (11) in the running app against `FakeSyncServer`: turning on after the dialog (cancel changes nothing), refused when the account holds another profile, sync on start, Sync now offline then online, an edit pushed after the pause and not before (and no sync loop after), sync on resume and every 5 minutes, nothing while signed out, turning off (edits no longer sent), another account's data, wording and token mapping. `appOverrides` takes a `syncApi`. `flutter test --tags cloud` passed, 5 of 5.
+- Gate: engine 363 + app 1097 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 95.1% (new files: runner 32/32, card 119/126, providers 61/64 lines); benchmarks alone: dashboard 53 ms, year report 91 ms. All checks passed.
+- **Not done:**
+  - Not tried by hand in the running app against the local Supabase, nor on the emulator (the live test covers the calls; the widget tests cover the screen with the fake server).
+  - Conflict review (M5.4); joining an account that holds another device's data (M5.5); the full resync; syncing attachments and devices: as in M5.3a.
+  - No sync indicator outside Settings, and no syncing in the background when the app is closed.
+  - Sign-out always keeps the data; the "Remove data from this device" choice of ACCOUNT_AND_AUTHENTICATION §5 is not built (it deletes data, so it needs its own decision).
+  - Turning sync off and on again still re-queues every record (more uploads, nothing lost).
+  - The privacy wording, including the new sync point, needs the product owner's review.
+
 ## In progress
-- Nothing. Next: **M5.3b — Sync on screen** (turn on in Account, Sync now, status, automatic syncing, privacy wording).
+- Nothing. Next: **M5.4 — Conflict review** (detect and show conflicts, keep mine / keep theirs / keep both).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

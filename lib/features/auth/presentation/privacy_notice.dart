@@ -5,8 +5,8 @@ import 'package:material_symbols_icons/symbols.dart';
 /// ACCOUNT_AND_AUTHENTICATION and SECURITY_REQUIREMENTS for the product
 /// owner to review; kept here, apart from the screen, so the wording can
 /// be read and changed in one place. Every sentence must stay true of the
-/// build it ships in: update it when sync (M5.3), cloud backup (M5.6) and
-/// account deletion (M5.7) arrive.
+/// build it ships in: updated for sync (M5.3b); update it again when
+/// cloud backup (M5.6) and account deletion (M5.7) arrive.
 abstract final class PrivacyNotice {
   static const title = 'Before you sign in';
 
@@ -32,11 +32,21 @@ abstract final class PrivacyNotice {
           'encrypted on this device.',
     ),
     (
+      icon: Symbols.sync_rounded,
+      heading: 'If you turn on sync',
+      body:
+          'Sync is off until you turn it on. Then your records (not your '
+          'attached files) are copied to your account at Supabase so your '
+          'other devices can have them. They are encrypted on the way and '
+          'in storage, but not end to end, so they can be read on the '
+          'server. You can turn sync off at any time.',
+    ),
+    (
       icon: Symbols.block_rounded,
       heading: 'What we never do',
       body:
-          'No ads, no analytics and no tracking. Your email is never '
-          'sold or shared for marketing.',
+          'No ads, no analytics and no tracking. Your email and your '
+          'data are never sold or shared for marketing.',
     ),
     (
       icon: Symbols.gavel_rounded,

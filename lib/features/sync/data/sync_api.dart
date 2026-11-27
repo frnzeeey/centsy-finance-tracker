@@ -146,7 +146,8 @@ abstract interface class SyncApi {
 }
 
 /// [SyncApi] through Supabase's RPC endpoint with the user's access token
-/// ([token]; it throws when signed out). Never sends the service key.
+/// ([token]; it throws when signed out: a [SyncFailure] it throws is kept,
+/// anything else means signed out). Never sends the service key.
 final class SupabaseSyncApi implements SyncApi {
   SupabaseSyncApi(
     this._config,
@@ -201,6 +202,8 @@ final class SupabaseSyncApi implements SyncApi {
     final String token;
     try {
       token = await _token();
+    } on SyncFailure {
+      rethrow;
     } on Object catch (e) {
       throw SyncFailure(SyncProblem.signedOut, '$e');
     }
