@@ -7,6 +7,7 @@ import '../design_system/gallery/design_gallery_page.dart';
 import '../features/accounts/presentation/account_form_screen.dart';
 import '../features/accounts/presentation/accounts_screens.dart';
 import '../features/analytics/presentation/analytics_screen.dart';
+import '../features/auth/presentation/account_screen.dart';
 import '../features/backup/presentation/your_data_screen.dart';
 import '../features/budgets/presentation/budgets_screen.dart';
 import '../features/dashboard/presentation/dashboard_screen.dart';
@@ -163,6 +164,11 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
                     GoRoute(
                       path: 'data',
                       builder: (context, state) => const YourDataScreen(),
+                    ),
+                  if (d == AppDestination.settings)
+                    GoRoute(
+                      path: 'account',
+                      builder: (context, state) => const AccountScreen(),
                     ),
                 ],
               ),

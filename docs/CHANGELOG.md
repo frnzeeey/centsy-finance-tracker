@@ -5,6 +5,14 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-27 M5.1b: **Sign-in on screen.** M5.1 (emailed codes) is complete; Google sign-in has its own milestone.
+  - **Settings → Account**, only in builds given a backend. First the privacy notice (what is kept: the email; what stays on the device: everything else; no ads, analytics or tracking; rights under RA 10173), then "Agree and continue", the email address, and the code from the email. Send a new code or change the address from the code step. Once signed in, the page shows the address and that nothing is uploaded; **Sign out** asks first and keeps all data on the device.
+  - Problems say what to do: a mistyped address or a short code is caught before going online; a wrong or expired code, too many tries, no connection and server failures each have their own message. One tap sends one code.
+  - Settings shows an **Account** section at the top (the address, or "Sign in") when the build has a backend, and its privacy text no longer says Centsy has no account in such builds. Builds without a backend look exactly as before.
+  - Android: the `INTERNET` permission in the app (no connection is made without a backend). Debug builds only may use plain http to the local backend (`10.0.2.2`, `localhost`, `127.0.0.1`); release builds keep Android's no-cleartext default.
+  - The privacy wording lives in `lib/features/auth/presentation/privacy_notice.dart`, drafted for the product owner's review.
+  - `account_screen_test.dart` (13). No golden changed (builds in tests have no backend).
+  - Gate: engine 363 + app 1054 tests (2 skipped, as before; the `cloud` test is excluded); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 52 ms, year report 82 ms. All checks passed.
 - 2026-11-27 M5.1a: **Sign-in, as code** (no screen yet; that is M5.1b). Phase 5 starts.
   - Sign in with a one-time code sent by email (Supabase Auth through Supabase's pure-Dart `gotrue` client, ADR-043). Send a code, check it, stay signed in across restarts, sign out.
   - Only the user id, email and refresh token are kept, in the platform's secure storage. The access token stays in memory and is refreshed only when something asks for it, so start-up stays offline and a signed-in app makes no background network calls.

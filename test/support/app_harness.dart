@@ -9,6 +9,8 @@ import 'package:centsy_finance_tracker/features/app_lock/application/app_lock.da
 import 'package:centsy_finance_tracker/features/app_lock/data/app_lock_store.dart';
 import 'package:centsy_finance_tracker/features/app_lock/data/device_auth.dart';
 import 'package:centsy_finance_tracker/features/app_lock/data/window_privacy.dart';
+import 'package:centsy_finance_tracker/features/auth/application/auth_providers.dart';
+import 'package:centsy_finance_tracker/features/auth/application/auth_service.dart';
 import 'package:centsy_finance_tracker/features/budgets/data/budget_repository.dart';
 import 'package:centsy_finance_tracker/features/categories/data/category_repository.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
@@ -197,6 +199,7 @@ List<Override> appOverrides(
   WindowPrivacy? windowPrivacy,
   FakeUptime? uptime,
   Clock? clock,
+  AuthService? auth,
 }) => [
   databaseProvider.overrideWith((ref) async => db),
   todayProvider.overrideWithValue(sampleToday),
@@ -212,6 +215,8 @@ List<Override> appOverrides(
   uptimeProvider.overrideWithValue((uptime ?? FakeUptime()).call),
   // A PIN hashes in microseconds (the real cost is tested in pin_hash_test).
   pinIterationsProvider.overrideWithValue(1),
+  // Builds have no backend unless a test gives one (ADR-043).
+  if (auth != null) authServiceProvider.overrideWithValue(auth),
   if (location != null)
     routerProvider.overrideWithValue(buildRouter(initialLocation: location)),
 ];

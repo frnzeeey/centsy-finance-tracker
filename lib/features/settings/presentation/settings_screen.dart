@@ -12,6 +12,8 @@ import '../../app_lock/application/app_lock.dart';
 import '../../app_lock/data/device_auth.dart';
 import '../../app_lock/presentation/app_lock_screen.dart' show quickUnlockName;
 import '../../app_lock/presentation/pin_setup_screen.dart';
+import '../../auth/application/auth_providers.dart';
+import '../../auth/presentation/account_screen.dart' show accountPath;
 import '../../backup/presentation/your_data_screen.dart' show yourDataPath;
 import '../../exchange_rates/presentation/exchange_rates_screen.dart'
     show exchangeRatesPath;
@@ -39,6 +41,8 @@ class SettingsScreen extends ConsumerWidget {
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
     final secondary = t.bodyMedium?.copyWith(color: c.textSecondary);
+    final hasAccounts = ref.watch(authServiceProvider) != null;
+    final email = ref.watch(signedInAccountProvider).value?.email;
     const gap = SizedBox(height: Space.lg);
 
     return Scaffold(
@@ -48,6 +52,20 @@ class SettingsScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (hasAccounts) ...[
+              SectionCard(
+                title: 'Account',
+                child: _NavTile(
+                  icon: Symbols.account_circle_rounded,
+                  title: email ?? 'Sign in',
+                  value: email == null
+                      ? 'Optional. Your data stays on this device.'
+                      : 'Signed in',
+                  onTap: () => context.go(accountPath),
+                ),
+              ),
+              gap,
+            ],
             SectionCard(
               title: 'Appearance',
               child: Column(
@@ -194,9 +212,15 @@ class SettingsScreen extends ConsumerWidget {
                       const SizedBox(width: Space.md),
                       Expanded(
                         child: Text(
-                          'Centsy has no account, no ads and no analytics. Your '
-                          'data is encrypted on this device and only leaves it '
-                          'when you save a backup or an export.',
+                          hasAccounts
+                              ? 'Centsy has no ads and no analytics. Your data '
+                                    'is encrypted on this device and only leaves '
+                                    'it when you save a backup or an export. '
+                                    'Signing in uploads none of it.'
+                              : 'Centsy has no account, no ads and no '
+                                    'analytics. Your data is encrypted on this '
+                                    'device and only leaves it when you save a '
+                                    'backup or an export.',
                           style: secondary,
                         ),
                       ),

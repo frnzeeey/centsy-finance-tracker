@@ -7,7 +7,7 @@
 | **Guest** (default) | First launch. No prompts | Everything in Free + any locally-unlocked Pro (store purchase). No network calls at all |
 | **Registered** | User chooses "Sign in to back up & sync" | Cloud backup, multi-device sync, recovery, cross-platform Pro |
 
-Registration is never a modal gate. Entry points are Settings → Account, the sync/cloud-backup screens, and one dismissible dashboard tip after ~2 weeks of use.
+Registration is never a modal gate. Entry points are Settings → Account, the sync/cloud-backup screens, and one dismissible dashboard tip after ~2 weeks of use. Settings → Account exists since M5.1b, only in builds with a backend; it shows the privacy notice (`privacy_notice.dart`) before every sign-in.
 
 ## 2. Authentication provider
 
@@ -47,7 +47,7 @@ User must choose. Nothing is silent:
 
 ## 5. Sign-out
 
-Sign-out keeps the local database (the user is asked: "Keep data on this device?" Yes by default). Choosing "Remove" exports a backup first unless explicitly skipped.
+Sign-out keeps the local database (the user is asked: "Keep data on this device?" Yes by default). Choosing "Remove" exports a backup first unless explicitly skipped. Until sync exists (M5.3) nothing is linked to the account, so sign-out (M5.1b) only confirms and always keeps the data; the "Remove" choice arrives with sync.
 
 ## 6. Account deletion
 

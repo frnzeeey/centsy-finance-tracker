@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-27
-**Current phase:** Phase 5 in progress (M5.1a sign-in as code done; M5.1b next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes done; M5.2 next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1022,8 +1022,21 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - Sign-out revokes on the server only when the session was used since the app started. Otherwise the refresh token is just deleted from the device and expires on the server by itself.
   - No hosted Supabase project; production SMTP, rate limits and templates are set when one is created.
 
+### M5.1b — Sign-in on screen ✅
+- **Settings → Account** (`lib/features/auth/presentation/account_screen.dart`, route `/settings/account`): privacy notice → email → code; signed-in state; sign-out with a confirmation (local data untouched, ACCOUNT_AND_AUTHENTICATION §5 as it applies before sync). A build without a backend shows a one-line page if the address is reached, and Settings hides the way there.
+- **Privacy notice** (`privacy_notice.dart`): shown before every sign-in, not only the first (no stored consent flag to keep in step). Drafted from ACCOUNT_AND_AUTHENTICATION and SECURITY_REQUIREMENTS; **awaiting the product owner's review.**
+- **Settings:** an Account section at the top when there is a backend; the privacy text adapts.
+- **Android:** `INTERNET` in the main manifest; `src/debug/res/xml/network_security_config.xml` allows cleartext to `10.0.2.2`, `localhost` and `127.0.0.1` in debug builds only.
+- **Tests:** `account_screen_test.dart` (13) against `test/support/fake_auth_service.dart`: notice first, address checked before going online, sign-in with a spaced code, wrong code, short code, offline and rate-limit messages, new code and change of address, one tap one code, signed-in page and confirmed sign-out, no-backend page, the Settings section with and without a backend. `appOverrides` takes an `auth` service.
+- Gate: engine 363 + app 1054 tests (2 skipped, as before; the `cloud` test is excluded); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 52 ms, year report 82 ms. All checks passed.
+- **Not done:**
+  - The privacy wording needs review, and before a public release: a contact address for data requests and in-app account deletion (M5.7). The notice says what is true now and must change when sync (M5.3) and cloud backup (M5.6) arrive.
+  - No wait between "Send a new code" taps on the device; the server's rate limit answers with "Too many tries".
+  - Not tried by hand against the local Supabase from the running app (the live test covers the same calls); not tried on the emulator.
+  - The `INTERNET` permission is present in every Android build, including those without a backend (they still make no connections).
+
 ## In progress
-- **M5.1b — Sign-in on screen** (next): Settings → Account with the privacy notice before the first sign-in, email and code entry, the signed-in state and sign-out; the Android `INTERNET` permission (main manifest) and a debug-only cleartext rule for the local Supabase on the emulator.
+- Nothing. Next: **M5.2 — Supabase schema, row-level security and push/pull functions** with server tests.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
