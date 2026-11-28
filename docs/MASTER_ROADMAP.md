@@ -59,7 +59,7 @@ M5.1 Auth (email OTP, Google) on both platforms · M5.2 Supabase schema + RLS + 
 Acceptance: CLOUD_SYNC §10 matrix passes, and guest mode still opens zero sockets when signed out.
 
 ## Phase 6 — Monetization
-M6.1 `EntitlementService` + feature table + use-case gates (Free limits enforced) · M6.2 Verification server + signed tokens · M6.3 Play Billing (subs + lifetime), restore, grace, RTDN · M6.4 Windows entitlement via account (Store IAP later) · M6.5 Upgrade UX + downgrade behaviour.
+M6.1 ✅ `EntitlementService` + feature table + use-case gates (built and tested enforced; switched on in the app with M6.3, ADR-055) · M6.2 Verification server + signed tokens · M6.3 Play Billing (subs + lifetime), restore, grace, RTDN · M6.4 Windows entitlement via account (Store IAP later) · M6.5 Upgrade UX + downgrade behaviour.
 Acceptance: FREEMIUM §3 behaviour verified by tests. Pricing finalized (D-3).
 
 ## Phase 7 — QA & Release

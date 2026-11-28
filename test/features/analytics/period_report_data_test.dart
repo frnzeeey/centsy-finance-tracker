@@ -233,7 +233,6 @@ void main() {
     expect(stub.allows(Feature.advancedReports), isTrue);
     const strict = EntitlementService(enforcesLimits: true);
     expect(strict.allows(Feature.advancedReports), isFalse);
-    expect(strict.allows(Feature.activeGoals), isTrue);
     const pro = EntitlementService(tier: Tier.pro, enforcesLimits: true);
     expect(pro.allows(Feature.advancedReports), isTrue);
   });

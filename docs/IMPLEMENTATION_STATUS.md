@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-28
-**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8 the sync test matrix, full resync and integrity digests done; Phase 6 (M6.1 entitlements) next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 6 in progress (M6.1 entitlements, the feature table and Free limits done, not yet enforced in the app; M6.2 signed tokens next). Phase 5 is complete (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8 the sync test matrix, full resync and integrity digests done). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1001,7 +1001,7 @@ Verified 2026-11-23. ADR-042 (addendum "On screen"). **M4.6 is complete.**
   - Account registers and the dashboard's recent list don't show the paperclip (only Transactions does).
   - Not tried on a device: the Android picker with HEIC and PDFs, and the Windows dialogs.
 
-### Phase 5 — Optional Accounts & Cloud (in progress)
+### Phase 5 — Optional Accounts & Cloud ✅
 
 ### M5.1a — Sign-in, as code ✅
 Decided with the product owner (2026-11-27): a local Supabase for now (a hosted project later), emailed codes only (Google later), privacy wording drafted from the docs for review in M5.1b. Recorded in ADR-043.
@@ -1297,8 +1297,43 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - **A deletion whose tombstone was dropped** is dated when the device learns of it, never before the record's last edit.
   - **Still open from M5.8a:** the product owner to confirm what a held transaction shows (§5). Not tried by hand, nor on an Android device.
 
+### Phase 6 — Monetization (in progress)
+
+### M6.1 — Entitlements, feature table and Free limits ✅
+Enforcing limits before Pro can be bought would only take features away, so the gates are built and tested enforced, and the app keeps enforcement off until M6.3 (ADR-055).
+- **`EntitlementService`** (`lib/features/entitlements/entitlement_service.dart`):
+  - one table of `Feature` × `Tier` (free, lifetime, pro);
+  - counted features: `activeAccounts` 5, `activeGoals` 3, `activeRecurring` 3;
+  - included features: `advancedReports`, `cloudSync` and `cloudBackup` (the last two Pro only, not lifetime, D-3);
+  - `canCreate`, `allows`, `isPro`, `usage` (`LimitUsage`: `full`, `over`), and `countedAccountKinds` (D-1: cash, bank, e-wallet, savings, investment, other asset).
+  - `entitlementServiceProvider` is Free with `enforcesLimits: EntitlementService.enforcedInApp`, which is false unless built with `--dart-define=CENTSY_ENFORCE_LIMITS=true`.
+- **Gates in the use cases:**
+  - **Accounts:** `AccountRepository.create` and un-archiving refuse with `AccountViolation.limitReached` before writing; `activeCount`. The form, debts and onboarding all go through it, and debts are never limited.
+  - **Sync:** `SyncService.turnOn` and every sync, and `GuestMigrationService.look`, refuse with `SyncProblem.notIncluded` before anything is sent or read.
+  - **Cloud backup:** `CloudBackupService.turnOn` and `backUp` refuse with `CloudBackupProblem.notIncluded`. Listing, restoring and turning off are always allowed.
+  - Goals, recurring templates and advanced reports were already gated.
+- **Screens:**
+  - **Accounts:** "4 of 5 free accounts" under Add account (`AccountPlanCounter`, `account_limit.dart`), with what to do when full and "Extra accounts keep working" when over.
+  - **Refusals:** the account form and Unarchive say why; undoing an archive that can't come back says so.
+  - **Sync and Cloud backup cards:** PRO badge and "Part of Centsy Pro. Open to everyone until Pro is available." (`plan_note.dart`). When the plan excludes them, the turn-on and Back up now buttons give way to the reason.
+- **Docs:** ADR-055; FREEMIUM_STRATEGY §6; MASTER_ROADMAP; SYSTEM_ARCHITECTURE; CHANGELOG.
+- **Tests:**
+  - `entitlement_service_test.dart` (11): the table per plan, enforced and not, asserts, counted kinds, usage.
+  - `account_limit_test.dart` (7): counting, the 6th refused with nothing written, free kinds and debts, rollback of an opening balance, archive and unarchive, over the limit after a downgrade, Pro, lifetime and not enforced.
+  - `sync_test` (2): no push or pull for Free and lifetime, then Pro sends the queue; refused before reading.
+  - `guest_migration_test` (1), `cloud_backup_test` (1): no upload; list and restore still work; Pro backs up.
+  - Screens: `account_screens_test` (3), `sync_screen_test` (3), `cloud_backup_screen_test` (2).
+  - The four Accounts goldens were regenerated for the counter; their diffs show only the counter and what moved below it.
+  - Mutation: dropping the un-archive check fails the archive test.
+- Gate: engine 363 + app 1328 tests (2 skipped, as before); engine coverage 99.5%, app coverage 95.2%; benchmarks alone: dashboard 112 ms, year report 218 ms (within limits, slower than last run, no change in those paths). All checks passed. Live: 14 of 14.
+- **Not done / found:**
+  - **Enforcement is off in the app** until purchases exist (M6.3). Product-owner decision: confirm, or switch it on now.
+  - **The plan is always Free** until signed tokens (M6.2). The client check is not a security boundary: the server refusing cloud for accounts without an entitlement is M6.2.
+  - No upgrade sheet or downgrade banner yet (M6.5). A device that syncs on a plan without sync shows the refusal on the Sync card at each attempt.
+  - The daily cloud backup on such a plan records the refusal on the card every 30 minutes; it sends nothing.
+
 ## In progress
-- Nothing. Phase 5 is built. Next: **M6.1 — `EntitlementService`, feature table and Free limits** (MASTER_ROADMAP Phase 6).
+- Nothing. M6.1 is built. Next: **M6.2 — Verification server and signed entitlement tokens** (MASTER_ROADMAP Phase 6).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

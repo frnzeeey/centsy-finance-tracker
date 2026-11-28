@@ -8,6 +8,8 @@ import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../debts/presentation/debt_screens.dart';
 import '../../debts/presentation/debt_view_model.dart';
+import '../../entitlements/entitlement_service.dart';
+import '../../goals/presentation/goal_sheets.dart' show runUndo;
 import '../../reconciliation/presentation/reconcile_providers.dart';
 import '../../reconciliation/presentation/reconcile_screen.dart'
     show reconcilePath;
@@ -18,6 +20,8 @@ import '../../shared/presentation/view_models.dart';
 import '../../shared/presentation/widgets.dart';
 import '../../transactions/presentation/add_transaction_screen.dart'
     show payIntoLocation;
+import '../data/account_repository.dart';
+import 'account_limit.dart';
 import 'card_view_model.dart';
 
 /// Accounts grouped into what you have and what you owe, each account a
@@ -37,6 +41,9 @@ class AccountsScreen extends ConsumerWidget {
         _AccountsBody(
           all,
           debts,
+          limit: ref
+              .watch(entitlementServiceProvider)
+              .limit(Feature.activeAccounts),
           base: ref.watch(baseCurrencyProvider).value,
           // Group totals count other currencies at today's rates (M4.4b).
           rates: (ref.watch(rateBookProvider).value ?? RateBook.empty).on(
@@ -64,10 +71,14 @@ class _AccountsBody extends StatelessWidget {
   const _AccountsBody(
     this.all,
     this.debts, {
+    required this.limit,
     required this.base,
     required this.rates,
   });
   final List<AccountSummary> all;
+
+  /// The plan's limit of active asset accounts; null when unlimited.
+  final int? limit;
 
   /// The main currency group totals are in; null while it loads (no
   /// totals shown).
@@ -105,6 +116,7 @@ class _AccountsBody extends StatelessWidget {
       for (final a in all)
         if (!a.isArchived && !debtAccounts.contains(a.id)) a,
     ];
+    final counter = AccountPlanCounter(LimitUsage(countedAccounts(all), limit));
     final debtsSection = DebtsSection(debts);
     final archived = [
       for (final a in all)
@@ -154,6 +166,10 @@ class _AccountsBody extends StatelessWidget {
                 owe,
                 const SizedBox(height: Space.xl),
                 addButton,
+                if (limit != null) ...[
+                  const SizedBox(height: Space.md),
+                  counter,
+                ],
                 const SizedBox(height: Space.xxl),
                 debtsSection,
                 if (archivedSection != null) ...[
@@ -176,6 +192,7 @@ class _AccountsBody extends StatelessWidget {
               ),
               const SizedBox(height: Space.xl),
               Align(alignment: Alignment.centerLeft, child: addButton),
+              if (limit != null) ...[const SizedBox(height: Space.md), counter],
               const SizedBox(height: Space.xxl),
               debtsSection,
               if (archivedSection != null) ...[
@@ -345,6 +362,10 @@ class _AccountDetail extends ConsumerWidget {
     final a = vm.account;
     final repo = ref.read(accountRepositoryProvider);
     final profile = ref.read(profileIdProvider);
+    final limit = ref
+        .read(entitlementServiceProvider)
+        .limit(Feature.activeAccounts);
+    final messenger = ScaffoldMessenger.of(context);
     switch (action) {
       case _AccountAction.edit:
         await context.push('/accounts/${a.id}/edit');
@@ -356,10 +377,28 @@ class _AccountDetail extends ConsumerWidget {
           '${a.name} archived',
           tone: ToastTone.success,
           actionLabel: 'Undo',
-          onAction: () => repo.setArchived(profile, a.id, archived: false),
+          onAction: () => runUndo(
+            messenger,
+            () => repo.setArchived(profile, a.id, archived: false),
+            failed: limit == null
+                ? "Couldn't undo. Nothing was changed."
+                : "Couldn't bring it back. ${accountLimitText(limit)}",
+          ),
         );
       case _AccountAction.unarchive:
-        await repo.setArchived(profile, a.id, archived: false);
+        try {
+          await repo.setArchived(profile, a.id, archived: false);
+        } on AccountValidationException catch (e) {
+          if (!context.mounted) return;
+          showToast(
+            context,
+            e.violation == AccountViolation.limitReached
+                ? accountLimitText(limit)
+                : "Couldn't bring it back. Nothing was changed.",
+            tone: ToastTone.problem,
+          );
+          return;
+        }
         if (!context.mounted) return;
         showToast(context, '${a.name} is back in your lists');
       case _AccountAction.delete:

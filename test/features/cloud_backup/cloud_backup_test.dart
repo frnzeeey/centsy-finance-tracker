@@ -14,6 +14,7 @@ import 'package:centsy_finance_tracker/features/cloud_backup/application/cloud_b
 import 'package:centsy_finance_tracker/features/cloud_backup/data/cloud_backup_api.dart';
 import 'package:centsy_finance_tracker/features/cloud_backup/data/cloud_backup_key_store.dart';
 import 'package:centsy_finance_tracker/features/cloud_backup/data/cloud_backup_retention.dart';
+import 'package:centsy_finance_tracker/features/entitlements/entitlement_service.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -578,6 +579,71 @@ void main() {
       expect(BackupService.applyPendingRestore(dbFile, clock: clock), isTrue);
       db = await CentsyDatabase.open(dbFile, deviceKeys);
       expect(await dump(db), before);
+    });
+
+    test('the plan (M6.1): turning on and backing up need cloud backup; '
+        'turning off, listing and restoring never do', () async {
+      await service.turnOn(passphrase);
+      final result = await service.backUp(db);
+      final uploads = server.uploads;
+
+      for (final plan in const [
+        EntitlementService(enforcesLimits: true),
+        EntitlementService(tier: Tier.lifetime, enforcesLimits: true),
+      ]) {
+        final free = CloudBackupService(
+          backups: backups,
+          api: server,
+          keys: keys,
+          currentUserId: () => user,
+          databaseFile: dbFile,
+          clock: clock,
+          entitlements: plan,
+        );
+        expect(
+          await problemOf(() => free.backUp(db)),
+          CloudBackupProblem.notIncluded,
+        );
+        expect(
+          await problemOf(() => free.turnOn(passphrase)),
+          CloudBackupProblem.notIncluded,
+        );
+        expect(server.uploads, uploads, reason: 'nothing sent');
+        expect(workLeft(), isFalse);
+        // The user's own backups stay theirs.
+        expect((await free.list()).single.name, result.entry.name);
+        final staged = await free.stageRestore(result.entry);
+        expect(staged.integrity.isHealthy, isTrue);
+        backups.discard(staged);
+        expect(await free.isOn(), isTrue);
+      }
+      final free = CloudBackupService(
+        backups: backups,
+        api: server,
+        keys: keys,
+        currentUserId: () => user,
+        databaseFile: dbFile,
+        entitlements: const EntitlementService(enforcesLimits: true),
+      );
+      await free.turnOff();
+      expect(await service.isOn(), isFalse);
+
+      // Pro: as before.
+      final pro = CloudBackupService(
+        backups: backups,
+        api: server,
+        keys: keys,
+        currentUserId: () => user,
+        databaseFile: dbFile,
+        clock: FixedClock(clock.millis + 1000),
+        entitlements: const EntitlementService(
+          tier: Tier.pro,
+          enforcesLimits: true,
+        ),
+      );
+      await pro.turnOn(passphrase);
+      await pro.backUp(db);
+      expect(server.uploads, uploads + 1);
     });
 
     test('another device asks for the passphrase', () async {

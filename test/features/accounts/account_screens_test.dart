@@ -2,6 +2,7 @@ import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/app/data_providers.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
+import 'package:centsy_finance_tracker/features/entitlements/entitlement_service.dart';
 import 'package:centsy_finance_tracker/features/onboarding/application/onboarding_service.dart';
 import 'package:centsy_finance_tracker/features/shared/presentation/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +14,11 @@ import '../../support/app_harness.dart';
 
 const phone = Size(390, 1400);
 
-Future<SeededApp> pumpAt(WidgetTester tester, String location) async {
+Future<SeededApp> pumpAt(
+  WidgetTester tester,
+  String location, {
+  EntitlementService? entitlements,
+}) async {
   tester.view
     ..physicalSize = phone
     ..devicePixelRatio = 1;
@@ -22,7 +27,11 @@ Future<SeededApp> pumpAt(WidgetTester tester, String location) async {
   addTearDown(app.db.close);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: appOverrides(app.db, location: app.location(location)),
+      overrides: [
+        ...appOverrides(app.db, location: app.location(location)),
+        if (entitlements != null)
+          entitlementServiceProvider.overrideWithValue(entitlements),
+      ],
       child: const CentsyApp(),
     ),
   );
@@ -106,6 +115,98 @@ void main() {
     final archived = tester.getRect(find.text('Archived'));
     final maya = tester.getRect(find.widgetWithText(WalletCard, 'Maya'));
     expect(maya.top, greaterThan(archived.top), reason: 'listed under it');
+  });
+
+  group('the plan\'s account limit (M6.1)', () {
+    const strict = EntitlementService(enforcesLimits: true);
+
+    Future<void> addAccount(
+      WidgetTester tester,
+      String kind,
+      String name,
+    ) async {
+      // The last toast covers the Save bar until it goes (Known issues).
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Add account'));
+      await tap(tester, find.widgetWithText(CategoryTile, kind));
+      await tester.enterText(find.byType(TextField).first, name);
+      await tap(tester, find.widgetWithText(FilledButton, 'Add account'));
+    }
+
+    testWidgets('the counter shows what counts before the limit is hit', (
+      tester,
+    ) async {
+      // Cash, GCash, Maya and BPI Savings count; the credit card doesn't.
+      await pumpAt(tester, '/accounts');
+      expect(find.text('4 of 5 free accounts'), findsOneWidget);
+      expect(find.text("Cards, loans and debts don't count."), findsOneWidget);
+      await addAccount(tester, 'Savings', 'Emergency fund');
+      expect(find.text('5 of 5 free accounts'), findsOneWidget);
+      expect(
+        find.text(
+          "Archive an account to free a slot. Cards, loans and debts don't "
+          'count.',
+        ),
+        findsOneWidget,
+      );
+      // Not enforced until Pro can be bought: a 6th is added and counted.
+      await addAccount(tester, 'Savings', 'Travel');
+      expect(find.text('6 accounts'), findsOneWidget);
+      expect(
+        find.text('The free plan includes 5. Extra accounts keep working.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('enforced: a 6th is refused with a reason; a card is not', (
+      tester,
+    ) async {
+      await pumpAt(tester, '/accounts', entitlements: strict);
+      await addAccount(tester, 'Savings', 'Emergency fund');
+      await addAccount(tester, 'Savings', 'Travel');
+      expect(
+        find.text(
+          'The free plan includes 5 accounts you spend or save from. Cards, '
+          "loans and debts don't count. Archive an account first.",
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(AppBar, 'New account'),
+        findsOneWidget,
+        reason: 'the form stays, nothing lost',
+      );
+      await tap(tester, find.byTooltip('Close'));
+      expect(find.widgetWithText(WalletCard, 'Travel'), findsNothing);
+      await addAccount(tester, 'Credit card', 'Metrobank Card');
+      expect(find.widgetWithText(WalletCard, 'Metrobank Card'), findsOneWidget);
+      expect(find.text('5 of 5 free accounts'), findsOneWidget);
+    });
+
+    testWidgets('enforced: unarchiving into a full plan is refused', (
+      tester,
+    ) async {
+      await pumpAt(tester, '/accounts/{maya}', entitlements: strict);
+      await menu(tester, 'Archive');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await addAccount(tester, 'Savings', 'Emergency fund');
+      await addAccount(tester, 'Savings', 'Travel');
+      // Maya's slot is taken again.
+      expect(find.text('5 of 5 free accounts'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tap(tester, find.widgetWithText(WalletCard, 'Maya'));
+      await menu(tester, 'Unarchive');
+      expect(
+        find.textContaining('The free plan includes 5 accounts'),
+        findsOneWidget,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Archived'), findsOneWidget, reason: 'still archived');
+    });
   });
 
   testWidgets('an account with history cannot be deleted: archive offered', (

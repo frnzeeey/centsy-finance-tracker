@@ -15,6 +15,7 @@ import 'package:centsy_finance_tracker/features/cloud_backup/data/cloud_backup_a
 import 'package:centsy_finance_tracker/features/cloud_backup/data/cloud_backup_key_store.dart';
 import 'package:centsy_finance_tracker/features/cloud_backup/presentation/cloud_backup_messages.dart';
 import 'package:centsy_finance_tracker/features/cloud_backup/presentation/cloud_backup_runner.dart';
+import 'package:centsy_finance_tracker/features/entitlements/entitlement_service.dart';
 import 'package:centsy_finance_tracker/features/settings/data/settings_repository.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -91,6 +92,8 @@ void main() {
     bool on = false,
     bool runner = false,
     Future<void> Function(CentsyDatabase db)? spoil,
+    EntitlementService? entitlements,
+    Map<String, Uint8List> files = const {},
   }) async {
     tester.view
       ..physicalSize = const Size(390, 2400)
@@ -107,6 +110,7 @@ void main() {
       await db.close();
     });
     server = FakeCloudBackupApi();
+    server.files.addAll(files);
     cloudKeys = MemoryCloudBackupKeyStore();
     if (on) await cloudKeys.write((userId: user, passphrase: secret));
     auth = FakeAuthService(account: ana);
@@ -121,6 +125,8 @@ void main() {
         authServiceProvider.overrideWithValue(auth),
         cloudBackupApiProvider.overrideWithValue(server),
         cloudBackupKeyStoreProvider.overrideWithValue(cloudKeys),
+        if (entitlements != null)
+          entitlementServiceProvider.overrideWithValue(entitlements),
       ],
     );
     await tester.runAsync(() => container.read(databaseProvider.future));
@@ -219,6 +225,43 @@ void main() {
     await backUpNow(tester);
     expect(server.files, hasLength(2));
     expect(find.widgetWithText(TextButton, 'Restore'), findsNWidgets(2));
+  });
+
+  testWidgets('the card marks cloud backup as Pro, open to everyone until '
+      'Pro is available (M6.1)', (tester) async {
+    await start(tester);
+    expect(find.byType(ProBadge), findsOneWidget);
+    expect(
+      find.text('Part of Centsy Pro. Open to everyone until Pro is available.'),
+      findsOneWidget,
+    );
+    expect(button('Turn on cloud backup'), findsOneWidget);
+  });
+
+  testWidgets('a plan without cloud backup: no backing up, but turning off '
+      'and the account\'s backups stay', (tester) async {
+    final name = CloudBackupNames.forTime(DateTime.utc(2026, 11, 20, 9));
+    await start(
+      tester,
+      on: true,
+      entitlements: const EntitlementService(enforcesLimits: true),
+      files: {name: Uint8List(2048)},
+    );
+    expect(
+      find.text(
+        'Making cloud backups needs a Centsy Pro subscription. Backups '
+        'already in your account can still be restored.',
+      ),
+      findsOneWidget,
+    );
+    expect(button('Back up now'), findsNothing);
+    expect(button('Turn on cloud backup'), findsNothing);
+    expect(
+      find.widgetWithText(TextButton, 'Turn off cloud backup'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(TextButton, 'Restore'), findsOneWidget);
+    expect(server.uploads, 0);
   });
 
   testWidgets('a failed backup is explained, and the card says it was not '

@@ -185,6 +185,7 @@ final accountRepositoryProvider = Provider<AccountRepository>(
     ref.watch(dbProvider),
     clock: ref.watch(clockProvider),
     ids: ref.watch(idGeneratorProvider),
+    entitlements: ref.watch(entitlementServiceProvider),
   ),
 );
 
@@ -352,9 +353,13 @@ final budgetProgressServiceProvider = Provider<BudgetProgressService>(
   ),
 );
 
-/// What the plan allows. A Free stub until billing (Phase 6).
+/// What the plan allows (FREEMIUM_STRATEGY §6). Free until verified
+/// entitlements exist (M6.2); limits are enforced only when built with
+/// CENTSY_ENFORCE_LIMITS until Pro can be bought (M6.3).
 final entitlementServiceProvider = Provider<EntitlementService>(
-  (ref) => const EntitlementService(),
+  (ref) => const EntitlementService(
+    enforcesLimits: EntitlementService.enforcedInApp,
+  ),
 );
 
 final goalRepositoryProvider = Provider<GoalRepository>(

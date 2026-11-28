@@ -4,6 +4,7 @@ import 'package:centsy_engine/centsy_engine.dart';
 import 'package:drift/drift.dart';
 
 import '../../../core/database/centsy_database.dart';
+import '../../entitlements/entitlement_service.dart';
 
 /// Why an account write was refused.
 enum AccountViolation {
@@ -21,6 +22,10 @@ enum AccountViolation {
   /// Postings reference it (live or deleted-but-restorable): archive it
   /// instead, so history always points at a live account.
   inUse,
+
+  /// The plan's limit of active asset accounts is reached
+  /// (EntitlementService, decision D-1): archive one first.
+  limitReached,
 }
 
 final class AccountValidationException implements Exception {
@@ -35,12 +40,50 @@ final class AccountValidationException implements Exception {
 /// decide how postings are read (asset vs liability, currency of every
 /// entry), so changing them would rewrite history.
 class AccountRepository {
-  AccountRepository(this._db, {required this._clock, required this._ids});
+  AccountRepository(
+    this._db, {
+    required this._clock,
+    required this._ids,
+    this._entitlements = const EntitlementService(),
+  });
 
   final CentsyDatabase _db;
   final Clock _clock;
   final IdGenerator _ids;
+  final EntitlementService _entitlements;
 
+  /// Accounts counted against the plan's limit: live, not archived, of a
+  /// counted kind (EntitlementService.countedAccountKinds).
+  Future<int> activeCount(String profileId) async {
+    final kinds = EntitlementService.countedAccountKinds.map((k) => k.code);
+    final row = await _db
+        .customSelect(
+          'SELECT COUNT(*) AS n FROM accounts WHERE profile_id = ? '
+          'AND deleted_at IS NULL AND is_archived = 0 '
+          'AND kind IN (${List.filled(kinds.length, '?').join(', ')})',
+          variables: [
+            Variable.withString(profileId),
+            for (final k in kinds) Variable.withString(k),
+          ],
+          readsFrom: {_db.accountTable},
+        )
+        .getSingle();
+    return row.read<int>('n');
+  }
+
+  /// Refuses one more active [kind] account past the plan's limit.
+  Future<void> _checkLimit(String profileId, AccountKind kind) async {
+    if (!EntitlementService.countedAccountKinds.contains(kind)) return;
+    if (!_entitlements.canCreate(
+      Feature.activeAccounts,
+      await activeCount(profileId),
+    )) {
+      throw const AccountValidationException(AccountViolation.limitReached);
+    }
+  }
+
+  /// Creates an account; a counted kind past the plan's limit is refused
+  /// ([AccountViolation.limitReached]).
   Future<String> create({
     required String profileId,
     required String name,
@@ -63,6 +106,7 @@ class AccountRepository {
       dueDay,
       dueReminderDays,
     );
+    await _checkLimit(profileId, kind);
     final id = _ids.newId();
     final now = _clock.nowMillis();
     await _db
@@ -138,13 +182,15 @@ class AccountRepository {
       });
 
   /// Archived accounts keep their history and balance but leave pickers
-  /// and the main lists.
+  /// and the main lists. Bringing one back counts against the plan's
+  /// limit like a new account ([AccountViolation.limitReached]).
   Future<void> setArchived(
     String profileId,
     String id, {
     required bool archived,
   }) => _db.transaction(() async {
     final row = await _require(profileId, id);
+    if (!archived && row.isArchived) await _checkLimit(profileId, row.kind);
     await _write(row, AccountTableCompanion(isArchived: Value(archived)));
   });
 

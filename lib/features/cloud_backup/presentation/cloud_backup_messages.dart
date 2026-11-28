@@ -38,6 +38,11 @@ import '../data/cloud_backup_api.dart';
       'It may have been removed as newer backups were made. Choose '
           'another one. Nothing was changed.',
     ),
+    CloudBackupProblem.notIncluded => (
+      "Cloud backup isn't part of your plan",
+      'Backups already in your account can still be restored. Back up '
+          'to a file in Settings → Your data instead. Nothing was changed.',
+    ),
     CloudBackupProblem.server => (
       'Something went wrong on our side',
       'Try again in a while. Nothing was changed.',

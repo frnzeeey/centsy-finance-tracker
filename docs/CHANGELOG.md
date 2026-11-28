@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-28 M6.1: **Plans and Free limits, ready but not enforced yet.**
+  - **One feature table:** Free includes 5 accounts you spend or save from, 3 active goals and 3 active recurring transactions. Lifetime Pro includes everything on the device. A Pro subscription adds sync and cloud backup.
+  - **Cards, loans and debts never count** towards the account limit, and archived accounts don't either.
+  - **Accounts shows "4 of 5 free accounts"** under Add account. The Sync and Cloud backup cards carry a PRO badge: "Part of Centsy Pro. Open to everyone until Pro is available."
+  - **Nothing is blocked yet:** limits are enforced only once Pro can be bought. When they are, only creating more is refused, with the reason. Everything that exists keeps working, and backups already in your account can always be restored.
 - 2026-11-28 M5.8b: **Full resync and data checks against your account.**
   - **Offline for more than 180 days:** a device that comes back now downloads everything from your account by itself, instead of stopping.
     - What was deleted on another device meanwhile is deleted here too.

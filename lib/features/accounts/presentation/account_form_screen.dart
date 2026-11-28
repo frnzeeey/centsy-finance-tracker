@@ -8,6 +8,7 @@ import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../app_lock/application/app_lock.dart';
 import '../../debts/presentation/debt_form_screen.dart' show newDebtPath;
+import '../../entitlements/entitlement_service.dart';
 import '../../ledger/data/activity_query_repository.dart';
 import '../../recurring/application/reminders.dart';
 import '../../settings/application/preferences.dart';
@@ -15,6 +16,7 @@ import '../../shared/presentation/account_style.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/widgets.dart' show PageBody;
 import '../data/account_repository.dart';
+import 'account_limit.dart';
 
 /// Create an account (with its opening balance) or edit one. Type,
 /// currency and opening balance are set only at creation: they decide how
@@ -226,6 +228,9 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
           'Check the credit limit, statement day and due day.',
         AccountViolation.notFound => 'This account no longer exists.',
         AccountViolation.inUse => 'This account is in use.',
+        AccountViolation.limitReached => accountLimitText(
+          ref.read(entitlementServiceProvider).limit(Feature.activeAccounts),
+        ),
       }, tone: ToastTone.problem);
     } catch (_) {
       if (!mounted) return;

@@ -6,6 +6,7 @@ import 'package:centsy_finance_tracker/features/accounts/data/account_repository
 import 'package:centsy_finance_tracker/features/backup/application/backup_service.dart';
 import 'package:centsy_finance_tracker/features/categories/data/category_repository.dart';
 import 'package:centsy_finance_tracker/features/debts/data/debt_repository.dart';
+import 'package:centsy_finance_tracker/features/entitlements/entitlement_service.dart';
 import 'package:centsy_finance_tracker/features/exchange_rates/data/exchange_rate_repository.dart';
 import 'package:centsy_finance_tracker/features/settings/data/settings_repository.dart';
 import 'package:centsy_finance_tracker/features/sync/application/guest_migration_service.dart';
@@ -110,6 +111,32 @@ void main() {
       CategoryRepository(db, clock: sampleClock, ids: ids());
 
   group('looking and matching', () {
+    test('joining is turning sync on: a plan without sync is refused before '
+        'the account is read (M6.1)', () async {
+      final pulls = server.pullCalls;
+      final free = GuestMigrationService(
+        db: b.db,
+        api: server.api(user),
+        currentUserId: () => user,
+        databaseFile: File('unused.db'),
+        keyStore: FakeKeyStore(),
+        clock: sampleClock,
+        ids: ids(),
+        entitlements: const EntitlementService(enforcesLimits: true),
+      );
+      await expectLater(
+        free.look(),
+        throwsA(
+          isA<SyncFailure>().having(
+            (f) => f.problem,
+            'p',
+            SyncProblem.notIncluded,
+          ),
+        ),
+      );
+      expect(server.pullCalls, pulls);
+    });
+
     test('the account holds another profile; starter and equity '
         'categories combine by themselves, same-name accounts are '
         'offered', () async {

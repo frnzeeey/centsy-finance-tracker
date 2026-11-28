@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
 import 'package:centsy_finance_tracker/core/database/encrypted_database.dart';
+import 'package:centsy_finance_tracker/features/entitlements/entitlement_service.dart';
 import 'package:centsy_finance_tracker/features/recurring/data/recurring_repository.dart';
 import 'package:centsy_finance_tracker/features/settings/data/settings_repository.dart';
 import 'package:centsy_finance_tracker/features/sync/application/sync_service.dart';
@@ -609,6 +610,82 @@ void main() {
         (await c.db.select(c.db.profileTable).getSingle()).cloudEnabled,
         isFalse,
       );
+    });
+
+    test('a plan without sync (Free, lifetime; M6.1): nothing is sent or '
+        'read, and the data here is untouched', () async {
+      await syncA.turnOn(a.profile);
+      final changed = await a.service.record(
+        a.profile,
+        ExpenseDraft(
+          accountId: a.acct['cash']!,
+          lines: [CategoryLine(a.cat['food']!, php(1200))],
+          occurredOn: day,
+        ),
+      );
+      final queued = (await storeA.counts()).pending;
+      final calls = (server.pushCalls, server.pullCalls);
+      final notIncluded = throwsA(
+        isA<SyncFailure>().having(
+          (f) => f.problem,
+          'p',
+          SyncProblem.notIncluded,
+        ),
+      );
+      for (final plan in const [
+        EntitlementService(enforcesLimits: true),
+        EntitlementService(tier: Tier.lifetime, enforcesLimits: true),
+      ]) {
+        final free = SyncService(
+          storeA,
+          server.api(user),
+          currentUserId: () => user,
+          entitlements: plan,
+        );
+        await expectLater(free.syncNow(), notIncluded);
+        await expectLater(free.checkNow(), notIncluded);
+        await expectLater(free.turnOn(a.profile), notIncluded);
+      }
+      expect((server.pushCalls, server.pullCalls), calls);
+      expect((await storeA.counts()).pending, queued);
+      expect(await storeA.linkedUser(), user);
+
+      // Pro: the queued change goes.
+      final pro = SyncService(
+        storeA,
+        server.api(user),
+        currentUserId: () => user,
+        entitlements: const EntitlementService(
+          tier: Tier.pro,
+          enforcesLimits: true,
+        ),
+      );
+      await pro.syncNow();
+      expect((await storeA.counts()).pending, 0);
+      expect(server.pushCalls, greaterThan(calls.$1));
+      expect(changed, isNotEmpty);
+    });
+
+    test('a device that has not turned sync on is refused before it reads '
+        'the account', () async {
+      final free = SyncService(
+        storeB,
+        server.api(user),
+        currentUserId: () => user,
+        entitlements: const EntitlementService(enforcesLimits: true),
+      );
+      await expectLater(
+        free.turnOn('0190aaaa-0000-7000-8000-0000000000ff'),
+        throwsA(
+          isA<SyncFailure>().having(
+            (f) => f.problem,
+            'p',
+            SyncProblem.notIncluded,
+          ),
+        ),
+      );
+      expect(server.pullCalls, 0);
+      expect(await storeB.linkedUser(), isNull);
     });
 
     test('signed out, or signed in to another account: no sync', () async {

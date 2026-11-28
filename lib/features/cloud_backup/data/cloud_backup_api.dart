@@ -30,6 +30,10 @@ enum CloudBackupProblem {
   /// The backup is not in the account (any more).
   notFound,
 
+  /// The plan does not include making cloud backups (EntitlementService,
+  /// Feature.cloudBackup). Listing and restoring existing ones still work.
+  notIncluded,
+
   /// The server failed or answered something unexpected.
   server,
 }

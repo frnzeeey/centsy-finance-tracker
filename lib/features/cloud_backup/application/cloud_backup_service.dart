@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../../../core/database/centsy_database.dart';
 import '../../backup/application/backup_service.dart';
 import '../../backup/data/backup_format.dart';
+import '../../entitlements/entitlement_service.dart';
 import '../data/cloud_backup_api.dart';
 import '../data/cloud_backup_key_store.dart';
 import '../data/cloud_backup_retention.dart';
@@ -35,7 +36,13 @@ class CloudBackupService {
     required this._currentUserId,
     required this._databaseFile,
     this._clock = const SystemClock(),
+    this.entitlements = const EntitlementService(),
   });
+
+  /// Whether the plan includes making cloud backups (Feature.cloudBackup,
+  /// M6.1): [turnOn] and [backUp] need it; listing and restoring the
+  /// account's backups never do, as they are the user's own data.
+  final EntitlementService entitlements;
 
   final BackupService _backups;
   final CloudBackupApi _api;
@@ -55,6 +62,12 @@ class CloudBackupService {
     return user;
   }
 
+  void _checkPlan() {
+    if (!entitlements.allows(Feature.cloudBackup)) {
+      throw const CloudBackupFailure(CloudBackupProblem.notIncluded);
+    }
+  }
+
   /// The passphrase kept for the signed-in account, or null (signed out,
   /// cloud backup off, or it was turned on with another account).
   Future<String?> _passphrase() async {
@@ -69,8 +82,10 @@ class CloudBackupService {
 
   /// Turns cloud backup on for the signed-in account with [passphrase]
   /// (at least [BackupService.minPassphraseLength] characters), kept in
-  /// this device's secure storage. Makes no backup by itself.
+  /// this device's secure storage. Makes no backup by itself. Refuses with
+  /// [CloudBackupProblem.notIncluded] when the plan has no cloud backup.
   Future<void> turnOn(String passphrase) async {
+    _checkPlan();
     if (passphrase.length < BackupService.minPassphraseLength) {
       throw ArgumentError.value('(hidden)', 'passphrase', 'too short');
     }
@@ -94,11 +109,13 @@ class CloudBackupService {
   /// deleted. Deleting is best effort: the new backup is already safe.
   ///
   /// Throws [CloudBackupFailure] (with [CloudBackupProblem.notSetUp] when
-  /// cloud backup is off) or a [BackupException].
+  /// cloud backup is off), [CloudBackupProblem.notIncluded] when the plan
+  /// has no cloud backup or a [BackupException].
   Future<CloudBackupResult> backUp(
     CentsyDatabase db, {
     bool allowLedgerIssues = false,
   }) async {
+    _checkPlan();
     _user();
     final passphrase = await _passphrase();
     if (passphrase == null) {

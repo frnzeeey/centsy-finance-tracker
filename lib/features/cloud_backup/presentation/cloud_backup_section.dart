@@ -3,12 +3,15 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../attachments/presentation/attachments_section.dart'
     show fileSizeLabel;
 import '../../backup/application/backup_service.dart';
 import '../../backup/data/backup_exceptions.dart';
 import '../../backup/presentation/backup_dialogs.dart';
+import '../../entitlements/entitlement_service.dart';
+import '../../entitlements/plan_note.dart';
 import '../application/cloud_backup_controller.dart';
 import '../application/cloud_backup_providers.dart';
 import 'cloud_backup_messages.dart';
@@ -134,9 +137,12 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
     }
     final working = _busy || activity.running;
     final t = Theme.of(context).textTheme;
+    final plan = ref.watch(entitlementServiceProvider);
+    final included = plan.allows(Feature.cloudBackup);
     final c = context.centsy;
     return SectionCard(
       title: 'Cloud backup',
+      trailing: proBadgeFor(plan, Feature.cloudBackup),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -162,6 +168,13 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
               'passphrase, so you can restore it on a new device.',
               style: t.bodyMedium?.copyWith(color: c.textSecondary),
             ),
+          PlanNote(
+            plan,
+            Feature.cloudBackup,
+            locked:
+                'Making cloud backups needs a Centsy Pro subscription. '
+                'Backups already in your account can still be restored.',
+          ),
           if (activity.error case final error? when !activity.running)
             Padding(
               padding: const EdgeInsets.only(top: Space.md),
@@ -180,16 +193,17 @@ class _CloudBackupSectionState extends ConsumerState<CloudBackupSection> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (status.on) ...[
-                _BusyButton(
-                  label: 'Back up now',
-                  busy: working,
-                  onPressed: _backUpNow,
-                ),
+                if (included)
+                  _BusyButton(
+                    label: 'Back up now',
+                    busy: working,
+                    onPressed: _backUpNow,
+                  ),
                 TextButton(
                   onPressed: working ? null : _turnOff,
                   child: const Text('Turn off cloud backup'),
                 ),
-              ] else
+              ] else if (included)
                 _BusyButton(
                   label: 'Turn on cloud backup',
                   busy: working,

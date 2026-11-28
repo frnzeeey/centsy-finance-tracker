@@ -28,6 +28,11 @@ enum SyncProblem {
   /// finish it leaves it for the next.
   resyncRequired,
 
+  /// The plan does not include sync (EntitlementService, Feature.cloudSync).
+  /// Refused on the device before anything is sent; the data here stays
+  /// fully usable.
+  notIncluded,
+
   /// The server failed or answered something unexpected.
   server,
 }

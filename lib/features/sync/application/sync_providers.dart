@@ -57,6 +57,7 @@ final syncServiceProvider = Provider<SyncService?>((ref) {
     ref.watch(syncStoreProvider),
     api,
     currentUserId: () => auth.account?.userId,
+    entitlements: ref.watch(entitlementServiceProvider),
   );
 });
 
@@ -74,6 +75,7 @@ final guestMigrationServiceProvider = Provider<GuestMigrationService?>((ref) {
     keyStore: ref.watch(databaseKeyStoreProvider),
     clock: ref.watch(clockProvider),
     ids: ref.watch(idGeneratorProvider),
+    entitlements: ref.watch(entitlementServiceProvider),
   );
 });
 

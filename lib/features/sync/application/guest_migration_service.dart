@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../../../core/database/centsy_database.dart';
 import '../../../core/database/database_key_store.dart';
 import '../../backup/application/backup_service.dart';
+import '../../entitlements/entitlement_service.dart';
 import '../../ledger/application/ledger_integrity_service.dart';
 import '../data/migration_builder.dart';
 import '../data/sync_api.dart';
@@ -60,8 +61,13 @@ class GuestMigrationService {
     required this._keyStore,
     required this._clock,
     required this._ids,
+    this.entitlements = const EntitlementService(),
     Future<CentsyDatabase> Function(File, DatabaseKeyStore)? open,
   }) : _open = open ?? CentsyDatabase.open;
+
+  /// Joining an account is turning sync on: the plan must include it
+  /// (Feature.cloudSync, M6.1), checked before anything is read.
+  final EntitlementService entitlements;
 
   final CentsyDatabase _db;
   final SyncApi _api;
@@ -81,8 +87,12 @@ class GuestMigrationService {
   Directory get _workDir =>
       Directory(p.join(databaseFile.parent.path, 'migration-work'));
 
-  /// Reads everything the account holds (step 4).
+  /// Reads everything the account holds (step 4). Refuses with
+  /// [SyncProblem.notIncluded] when the plan has no sync.
   Future<CloudLook> look() async {
+    if (!entitlements.allows(Feature.cloudSync)) {
+      throw const SyncFailure(SyncProblem.notIncluded);
+    }
     _requireUser();
     final records = <RemoteRecord>[];
     var since = 0;

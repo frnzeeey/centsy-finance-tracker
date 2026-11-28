@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../auth/application/auth_service.dart';
+import '../../entitlements/entitlement_service.dart';
+import '../../entitlements/plan_note.dart';
 import '../../shared/presentation/widgets.dart' show shortDate;
 import '../application/sync_providers.dart';
 import '../data/sync_api.dart';
@@ -29,6 +31,9 @@ String syncProblemMessage(SyncProblem problem) => switch (problem) {
   SyncProblem.resyncRequired =>
     'This device needs to download everything from your account again. '
         'It will on the next sync. Your data on this device is safe.',
+  SyncProblem.notIncluded =>
+    "Sync isn't part of your plan, so nothing was sent. Everything on this "
+        'device works as before.',
   SyncProblem.server =>
     'Something went wrong while syncing. Centsy will try again later.',
 };
@@ -245,10 +250,12 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
         child: Center(child: CircularProgressIndicator()),
       );
     }
+    final plan = ref.watch(entitlementServiceProvider);
     final otherAccount =
         s.linkedUser != null && s.linkedUser != widget.account.userId;
     return SectionCard(
       title: 'Sync',
+      trailing: proBadgeFor(plan, Feature.cloudSync),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -268,13 +275,19 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
           ] else if (s.on)
             ..._on(context, s, activity)
           else
-            ..._off(context, activity),
+            ..._off(context, activity, plan),
         ],
       ),
     );
   }
 
-  List<Widget> _off(BuildContext context, SyncActivity activity) {
+  /// Sync is off: why to turn it on, and the button when the plan
+  /// includes sync (Feature.cloudSync).
+  List<Widget> _off(
+    BuildContext context,
+    SyncActivity activity,
+    EntitlementService plan,
+  ) {
     final t = Theme.of(context).textTheme;
     final working = _busy || activity.running;
     return [
@@ -283,16 +296,25 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
         'and have it back if you lose this one.',
         style: t.bodyMedium?.copyWith(color: context.centsy.textSecondary),
       ),
-      _ProblemText(activity.problem),
-      const SizedBox(height: Space.lg),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: _BusyButton(
-          label: 'Turn on sync',
-          busy: working,
-          onPressed: _turnOn,
-        ),
+      PlanNote(
+        plan,
+        Feature.cloudSync,
+        locked:
+            'Sync needs a Centsy Pro subscription. Everything on this '
+            'device keeps working.',
       ),
+      _ProblemText(activity.problem),
+      if (plan.allows(Feature.cloudSync)) ...[
+        const SizedBox(height: Space.lg),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _BusyButton(
+            label: 'Turn on sync',
+            busy: working,
+            onPressed: _turnOn,
+          ),
+        ),
+      ],
     ];
   }
 

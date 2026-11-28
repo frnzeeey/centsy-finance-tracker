@@ -1,9 +1,11 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
+import 'package:centsy_finance_tracker/app/data_providers.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:centsy_finance_tracker/features/accounts/data/account_repository.dart';
 import 'package:centsy_finance_tracker/features/auth/application/auth_service.dart';
 import 'package:centsy_finance_tracker/features/auth/presentation/account_screen.dart';
+import 'package:centsy_finance_tracker/features/entitlements/entitlement_service.dart';
 import 'package:centsy_finance_tracker/features/profile/data/profile_repository.dart';
 import 'package:centsy_finance_tracker/features/sync/application/sync_providers.dart';
 import 'package:centsy_finance_tracker/features/sync/application/sync_service.dart';
@@ -37,6 +39,7 @@ void main() {
     WidgetTester tester, {
     bool syncOn = false,
     String? linkedTo,
+    EntitlementService? entitlements,
   }) async {
     tester.view
       ..physicalSize = phone
@@ -49,12 +52,16 @@ void main() {
     if (syncOn) await store.enable(app.profileId, user);
     if (linkedTo != null) await store.link(linkedTo);
     final container = ProviderContainer(
-      overrides: appOverrides(
-        app.db,
-        location: accountPath,
-        auth: auth,
-        syncApi: server.api(user),
-      ),
+      overrides: [
+        ...appOverrides(
+          app.db,
+          location: accountPath,
+          auth: auth,
+          syncApi: server.api(user),
+        ),
+        if (entitlements != null)
+          entitlementServiceProvider.overrideWithValue(entitlements),
+      ],
     );
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
@@ -86,6 +93,62 @@ void main() {
               .getSingle())
           .read<int>('cloud_enabled') ==
       1;
+
+  testWidgets('the card marks sync as Pro, open to everyone until Pro is '
+      'available (M6.1)', (tester) async {
+    await pump(tester);
+    final card = find.widgetWithText(SectionCard, 'Sync');
+    expect(
+      find.descendant(of: card, matching: find.byType(ProBadge)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.text(
+          'Part of Centsy Pro. Open to everyone until Pro is available.',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(button('Turn on sync'), findsOneWidget);
+  });
+
+  testWidgets('a plan without sync explains instead of offering it; '
+      'nothing goes online', (tester) async {
+    await pump(
+      tester,
+      entitlements: const EntitlementService(enforcesLimits: true),
+    );
+    expect(
+      find.text(
+        'Sync needs a Centsy Pro subscription. Everything on this device '
+        'keeps working.',
+      ),
+      findsOneWidget,
+    );
+    expect(button('Turn on sync'), findsNothing);
+    await tester.pump(const Duration(minutes: 2));
+    await tester.pumpAndSettle();
+    expect(server.pullCalls, 0);
+    expect(server.pushCalls, 0);
+  });
+
+  testWidgets('a plan without sync on a device that syncs: the sync is '
+      'refused and says why', (tester) async {
+    await pump(
+      tester,
+      syncOn: true,
+      entitlements: const EntitlementService(enforcesLimits: true),
+    );
+    await tap(tester, button('Sync now'));
+    expect(
+      find.textContaining("Sync isn't part of your plan, so nothing was sent."),
+      findsWidgets,
+    );
+    expect(server.pullCalls, 0);
+    expect(server.pushCalls, 0);
+  });
 
   testWidgets('turns sync on after saying what it uploads', (tester) async {
     await pump(tester);

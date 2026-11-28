@@ -518,6 +518,33 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
   - The result (`sync_state.integrity`: time, result, names of the kinds that differed) is shown on the Sync card and logged by name only, never with amounts.
 - **Not built:** a server-side "history id" that would let the server itself say it was restored; the integrity check covers that case instead. The digest pulls everything again for a targeted repair (the API has no per-kind pull), but writes only the differing kinds.
 
+### ADR-055 One feature table, gates in the use cases, enforcement off until Pro can be bought
+**Status:** Accepted (2026-11-28, M6.1). Builds FREEMIUM_STRATEGY §2–3 and §6, decisions D-1 (account counting) and D-3 (lifetime is local Pro only).
+- **One table.** `EntitlementService` (`lib/features/entitlements/`) holds the only map from plans to features. A feature is either counted or included:
+
+  | Feature | Free | Lifetime | Pro (subscription) |
+  |---|---|---|---|
+  | `activeAccounts` | 5 | unlimited | unlimited |
+  | `activeGoals` | 3 | unlimited | unlimited |
+  | `activeRecurring` | 3 | unlimited | unlimited |
+  | `advancedReports` | — | ✓ | ✓ |
+  | `cloudSync` | — | — | ✓ |
+  | `cloudBackup` | — | — | ✓ |
+
+  `canCreate(feature, activeCount)` answers counted features, `allows(feature)` included ones (asking the wrong kind is an assertion), `isPro(feature)` whether Free lacks it (for the PRO badge), and `usage` gives the "3 of 5" counters. Nothing outside the service names a plan.
+- **Accounts (D-1).** Counted kinds are `EntitlementService.countedAccountKinds`: cash, bank, e-wallet, savings, investment and other asset. Credit cards, loans, other liabilities and receivables are never limited, so tracking debt stays free (a debt's account is a loan or a receivable). Archived and deleted accounts don't count.
+- **Gates live in the use cases**, whoever calls them:
+  - `AccountRepository.create` and un-archiving (`setArchived(archived: false)`), so the account form, debts and onboarding all go through it. The refusal is `AccountViolation.limitReached`, checked before anything is written. `AccountService.create` rolls back the opening balance with it.
+  - Goals and recurring templates were already gated (M3.5, M3.6): creating, reactivating and restoring.
+  - `SyncService.turnOn` and every sync, and `GuestMigrationService.look` (joining an account is turning sync on), refuse with `SyncProblem.notIncluded` before anything is sent or read.
+  - `CloudBackupService.turnOn` and `backUp` refuse with `CloudBackupProblem.notIncluded`. Listing and restoring the account's backups, and turning cloud backup off, never ask: they are the user's own data.
+  - Advanced reports: the Analytics screen shows the Pro card instead of the Year and Custom views (M4.5b).
+- **Only creating is refused** (FREEMIUM §3). What exists stays visible, editable, usable and exportable. Transactions can be recorded in every existing account. Records arriving by sync, guest migration or a restored backup are never refused. Over the limit after a downgrade, every item keeps working, and the counter reads "7 accounts" with "The free plan includes 5. Extra accounts keep working."
+- **Undo counts.** Undoing an archive, or bringing back a deleted goal, is checked like any other way back. When it fails, the toast says why, as goals already did.
+- **Enforcement stays off in the app until Pro can be bought (M6.3).** `entitlementServiceProvider` is Free with `enforcesLimits: EntitlementService.enforcedInApp`, which is false unless the app is built with `--dart-define=CENTSY_ENFORCE_LIMITS=true`. Refusing with no way to upgrade would only take features away. Tests run every gate enforced and not. Screens show the limits now: the counters, the PRO badge on the Sync and Cloud backup cards, and "Part of Centsy Pro. Open to everyone until Pro is available."
+- **The client check is not the security boundary.** The plan comes from a verified, signed entitlement token from M6.2. Until then it is always Free. M6.2 also makes the server refuse sync and backup uploads for accounts without a cloud entitlement (R-06), so a patched client gains nothing it could keep. That server check is not built yet.
+- **Not built:** the upgrade sheet and the downgrade banner (M6.5), and purchases (M6.3).
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |

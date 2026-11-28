@@ -1,4 +1,5 @@
 import '../../../core/database/centsy_database.dart';
+import '../../entitlements/entitlement_service.dart';
 import '../data/sync_api.dart';
 import '../data/sync_digest.dart';
 import '../data/sync_store.dart';
@@ -47,10 +48,15 @@ class SyncService {
     this._api, {
     required this.currentUserId,
     this.pageSize = 500,
+    this.entitlements = const EntitlementService(),
   });
 
   final SyncStore _store;
   final SyncApi _api;
+
+  /// Whether the plan includes sync (Feature.cloudSync, M6.1): checked
+  /// before anything is sent, by [turnOn] and by every sync.
+  final EntitlementService entitlements;
 
   /// The signed-in account's id, or null when signed out.
   final String? Function() currentUserId;
@@ -64,7 +70,9 @@ class SyncService {
   /// Turns sync on for [profileId] with the signed-in account, then syncs.
   /// Refuses an account that already holds another profile's data (the
   /// merge choices are M5.5), or a profile linked to another account.
+  /// Refuses with [SyncProblem.notIncluded] when the plan has no sync.
   Future<SyncReport> turnOn(String profileId) async {
+    _checkPlan();
     final user = currentUserId();
     if (user == null) throw const SyncFailure(SyncProblem.signedOut);
     final linked = await _store.linkedUser();
@@ -74,6 +82,12 @@ class SyncService {
     await _ensureCloudIsOurs(profileId);
     await _store.enable(profileId, user);
     return syncNow();
+  }
+
+  void _checkPlan() {
+    if (!entitlements.allows(Feature.cloudSync)) {
+      throw const SyncFailure(SyncProblem.notIncluded);
+    }
   }
 
   /// Looks through what the account holds for a profile record that is
@@ -133,6 +147,7 @@ class SyncService {
   }
 
   Future<SyncReport> _sync({required bool check}) async {
+    _checkPlan();
     final user = currentUserId();
     if (user == null) throw const SyncFailure(SyncProblem.signedOut);
     final linked = await _store.linkedUser();

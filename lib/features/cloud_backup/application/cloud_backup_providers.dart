@@ -57,6 +57,7 @@ final cloudBackupServiceProvider = Provider<CloudBackupService?>((ref) {
     currentUserId: () => auth.account?.userId,
     databaseFile: ref.watch(databaseFileProvider).requireValue,
     clock: ref.watch(clockProvider),
+    entitlements: ref.watch(entitlementServiceProvider),
   );
 });
 
