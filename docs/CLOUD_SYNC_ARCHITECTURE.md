@@ -77,6 +77,8 @@ After initial sync and periodically (weekly, or on demand): the client requests 
 
 Encrypted snapshot (same format as local backup, SECURITY_REQUIREMENTS.md §4) uploaded to Storage under `user_id/`. Retention is N = 7 daily + 4 weekly. Restore = download → validate → standard restore flow.
 
+As built (M5.6a, ADR-051): always encrypted on the device with the user's cloud backup passphrase, kept in this device's secure storage so backups can run by themselves; the server cannot read them. Private bucket `backups`, names `centsy-backup-YYYYMMDD-HHMMSS.centsy` (UTC). The server allows each user only their own folder, backup names, at most 30 files of 50 MiB, and no overwriting. The app deletes old backups after the new one is confirmed: the newest of each of the 7 latest days with a backup, then of the 4 weeks before. Screens and the daily schedule are M5.6b.
+
 ## 10. Test matrix (Phase 5 acceptance)
 
 Android→Windows, Windows→Android, simultaneous edit of the same transaction, offline edits on both then reconnect, delete vs edit, interrupted push (kill mid-batch), duplicate retry of the same batch, guest migration (fresh / existing cloud), reinstall + recovery, clock skew ±2 days, offline > tombstone retention. The server sync functions get their own automated tests against a local Supabase instance: `supabase/tests/sync_server_test.sql` (pgTAP, `npx supabase test db`) and `test/cloud/sync_live_test.dart` (through the API, tag `cloud`).

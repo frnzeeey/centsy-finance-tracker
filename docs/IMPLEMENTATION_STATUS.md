@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-28
-**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, and M5.5 joining an account with another device's data (data layer and screens) done; M5.6 cloud backup next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), and M5.6a cloud backup data layer done; M5.6b cloud backup screens next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1172,8 +1172,36 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - A device that has never been set up cannot choose "use my account's data" during onboarding: onboarding always creates a profile first, so it is offered later, from Settings → Account (a fresh install can replace its starter data that way).
   - As in M5.5a: no server-side verification; two monthly budgets possible after a merge.
 
+### M5.6a — Cloud backup, data layer ✅
+- **Choices (product owner, ADR-051):** always encrypted with a passphrase the user picks, kept in this device's secure storage so backups can run by themselves (the server can't read them; restoring elsewhere asks for it). A daily automatic backup plus Back up now (the schedule is M5.6b).
+- **Server** (`supabase/migrations/20261128000000_cloud_backups.sql`; Storage turned on in `supabase/config.jsonc`):
+  - The private bucket `backups`: 50 MiB per file, `application/octet-stream` only.
+  - Policies on `storage.objects`: own folder only (read, add, delete), backup names only, at most 30 files, no update policy, so no overwriting.
+- **Code** (`lib/features/cloud_backup/`):
+  - `data/cloud_backup_api.dart`: `CloudBackupApi` and `SupabaseCloudBackupApi` (Storage REST with the user's token: list, upload, streamed download with a size cap, delete), `CloudBackupProblem`/`CloudBackupFailure`, `CloudBackupEntry`, `CloudBackupNames` (UTC names to the second).
+  - `data/cloud_backup_key_store.dart`: the passphrase and its account in secure storage (`SecureCloudBackupKeyStore`, `MemoryCloudBackupKeyStore`).
+  - `data/cloud_backup_retention.dart`: 7 daily + 4 weekly.
+  - `application/cloud_backup_service.dart`:
+    - `turnOn`, `turnOff`, `isOn`, `list`;
+    - `backUp`: a local backup with the kept passphrase → upload → listed whole → prune, best effort;
+    - `stageRestore`: download → `BackupService.stage`, the kept passphrase tried first.
+  - `application/cloud_backup_providers.dart`: the key store, the API (null without a backend), the service and `cloudBackupToken`.
+- **Tests:**
+  - `test/features/cloud_backup/cloud_backup_test.dart` (23).
+  - `test/support/fake_cloud_backup_api.dart`.
+  - `supabase/tests/cloud_backup_test.sql` (22 checks; all 96 server checks pass).
+  - `test/cloud/cloud_backup_live_test.dart` (2). All 8 live tests pass against the local Supabase.
+- Gate: engine 363 + app 1212 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 94.8% (from 95.0%: the new providers are not used until the M5.6b screens, and the over-50-MiB branch of `backUp` is not tested); benchmarks alone: dashboard 97 ms, year report 182 ms. All checks passed.
+- **Not done:**
+  - Nothing on screen and nothing runs by itself: turning cloud backup on with a passphrase, the list, Back up now, restore, the daily backup, and the privacy wording are M5.6b.
+  - Deleting the account doesn't delete its backups yet (M5.7).
+  - A restored backup carries the sync device id and cursor of the device that made it, as a local restore does. After a reinstall that's harmless; restoring on a second device that still syncs isn't reconciled.
+  - Larger than 50 MiB (many attached files) can't be backed up to the cloud; a local backup still works.
+  - A backup passes through memory once on upload, as local backups do on save (ADR-034).
+  - Not gated behind Pro (billing doesn't exist yet), as with sync.
+
 ## In progress
-- Nothing. Next: **M5.6 — Cloud backup** (MASTER_ROADMAP Phase 5).
+- Nothing. Next: **M5.6b — Cloud backup on screen** (Settings → Account: turn on with a passphrase, the backups list, Back up now, restore, the daily backup).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

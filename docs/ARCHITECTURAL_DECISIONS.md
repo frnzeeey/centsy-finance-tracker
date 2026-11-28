@@ -445,6 +445,24 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
   - Rewriting `profile_id` in place in the current database. The profile and reconciliation triggers forbid it, and a failure halfway would leave a mixed database.
   - Two profiles on one device (one per account) needs profile switching, which the app does not have.
 
+### ADR-051 Cloud backups are passphrase-encrypted `.centsy` files in Supabase Storage
+**Status:** Accepted (2026-11-28, M5.6a data layer; screens and the daily schedule are M5.6b). Encryption and schedule chosen by the product owner. Builds CLOUD_SYNC_ARCHITECTURE §9.
+- **The same file as a local backup** (ADR-033): `CloudBackupService.backUp` runs `BackupService.create`, which does the full data check, the snapshot, the re-key and the read-back. So a cloud backup restores through the same checks as a local one (`BackupService.stage`), and either kind can be restored on any device.
+- **Always encrypted with a passphrase; the server cannot read it.** This differs from sync (readable on the server, SECURITY_REQUIREMENTS §5): a backup is restored as a whole file, so the server never needs its contents. The passphrase (8+ characters) is chosen when cloud backup is turned on. It is kept in platform secure storage (`SecureCloudBackupKeyStore`, beside the database key, the app lock and the sign-in) with the account it belongs to, so backups can run by themselves. Another account on the same device does not use it. It is never in the database, never logged and never sent. Restoring on another device asks for it.
+  - *The cost:* a forgotten passphrase makes the cloud backups useless. Synced data is unaffected. Turning cloud backup off forgets the passphrase on this device; the backups stay in the account.
+  - *Rejected:* no extra encryption (simplest, but the server could read every backup); a random key kept in the account (restoring needs only sign-in, but it protects only against a leaked bucket, not the server operator).
+- **Where:** the private bucket `backups`, folder `<user id>/`, names `centsy-backup-YYYYMMDD-HHMMSS.centsy` in UTC (`CloudBackupNames`), so they sort by time and devices in different time zones agree. The time in the name is the backup's time; the server's own times are not used.
+- **Server rules** (`supabase/migrations/20261128000000_cloud_backups.sql`, tested in `supabase/tests/cloud_backup_test.sql`). Policies on `storage.objects` for signed-in users only:
+  - read, add and delete only in the user's own folder;
+  - add only names in the backup format;
+  - add at most 30 files (`centsy_storage.backup_count()`, a security-definer helper that only counts the caller's own files, in a schema the API does not serve);
+  - no update policy, so an upload never replaces a backup.
+  - The bucket accepts only `application/octet-stream`, at most 50 MiB per file. That is also the free plan's global limit; a larger backup is refused before uploading (`tooLarge`).
+- **Retention** (`CloudBackupRetention`, the app's job): the newest backup of each of the 7 most recent days that have one, then the newest of each of the 4 weeks before them (Monday to Sunday, UTC). The newest is always kept. Old backups are deleted only after the new one is listed with its full size. A failed delete does not fail the backup; it is tried again after the next one. The server's limit of 30 bounds a client that never deletes.
+- **Client:** `SupabaseCloudBackupApi` calls Storage's REST API with the user's access token (the anon key as `apikey`, never the service key): list, upload (`x-upsert: false`), download (streamed to a `.partial` file with a size cap) and delete. Failures become `CloudBackupProblem`s (offline, signed out, not set up, too large, full, not found, server); details only in logs, without file contents. Work files live in `cloud-backup-work/` beside the database and are removed after every step.
+- **Separate from sync:** cloud backup needs a sign-in, not sync. A restored backup brings its sync tables with it, as a local restore does (the device id and cursor of the device that made it; IMPLEMENTATION_STATUS M5.3a).
+- **Not covered here:** deleting the account does not yet delete its backups (Storage objects are not tied to the auth user); M5.7 removes them. Pro gating waits for billing, as sync does.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |

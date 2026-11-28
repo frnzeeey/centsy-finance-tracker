@@ -8,9 +8,10 @@
   // Centsy (M5.1, M5.2): only Postgres, Auth, the API gateway and the local
   // mail catcher run. Realtime is never used (sync is push/pull,
   // CLOUD_SYNC_ARCHITECTURE section 1). Sync is Postgres functions in
-  // migrations/ (ADR-044), so Edge Functions stay off; Storage comes in
-  // M5.6; Studio and analytics can be turned on locally. Server tests:
-  // tests/ (npx supabase test db).
+  // migrations/ (ADR-044), so Edge Functions stay off. Storage holds cloud
+  // backups (M5.6, ADR-051): its bucket and policies are in migrations/, so
+  // the hosted project gets the same. Studio and analytics can be turned
+  // on locally. Server tests: tests/ (npx supabase test db).
 
   "api": {
     "enabled": true,
@@ -137,7 +138,7 @@
   },
 
   "storage": {
-    "enabled": false,
+    "enabled": true,
     // The maximum file size allowed (e.g. "5MB", "500KB").
     "file_size_limit": "50MiB",
 

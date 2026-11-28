@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-28 M5.6a: **Cloud backup, data layer** (nothing on screen yet).
+  - A cloud backup is the same checked `.centsy` file as a local backup, always encrypted with a passphrase on the device before upload, so the server can't read it. The passphrase is kept in this device's secure storage so backups can run by themselves.
+  - Backups are kept in the account's own folder on the server. Centsy keeps the newest of each of the last 7 days that have one and of the 4 weeks before, and deletes the rest only after a new backup is confirmed.
+  - Restoring downloads a backup and runs every check of a local restore; another device asks for the passphrase.
+  - The server allows each user only their own backups, at most 30 of 50 MiB each, and never replaces one.
 - 2026-11-28 M5.5b: **Merge choices on screen.**
   - Turning sync on with an account that already holds another device's data now asks what to do: merge both, use your account's data, or keep this device local only.
   - Merge both lists matching accounts and categories to tick, none ticked at first, then confirms what will be added and kept.
