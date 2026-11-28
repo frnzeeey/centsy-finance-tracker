@@ -5,6 +5,17 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-28 M5.5a: **Joining an account that already holds another device's data** (data layer; nothing on screen until M5.5b).
+  - Two choices, as approved by the product owner (ADR-050):
+    - **Merge both:** this device's records move into the account's profile.
+    - **Use cloud data on this device:** this device continues with the account's data only.
+  - Under "Merge both":
+    - Starter and system categories combine by themselves.
+    - Accounts with the same name, kind and currency, and other categories with the same name and type, are offered to combine one by one.
+    - Transactions are never deduplicated.
+  - Both choices build a new database beside the current one, which is not changed. The new one is checked (balances add up, every transaction is there, the full data check passes) and swapped in like a restore, keeping the replaced database under `backups/`.
+  - A failed data check on this device blocks a merge.
+  - Tests: `guest_migration_test.dart` (12) and a live merge through the local Supabase (6 of 6 live tests passed).
 - 2026-11-27 M5.4c: **Field-by-field merge.**
   - When two devices edit different details of the same category, account, budget, goal, recurring item, exchange rate or profile, both changes are now kept. A detail changed on both still takes the later edit. The sync log says "Combined the changes from both devices" (ADR-049, approved by the product owner).
   - Transactions and other money records, and accounts whose currency or type changed, still wait for the user. A record last synced before this version keeps the whole later edit on its first conflict.

@@ -2,11 +2,15 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
+import 'package:centsy_finance_tracker/core/database/database_key_store.dart';
 import 'package:centsy_finance_tracker/core/database/encrypted_database.dart';
+import 'package:centsy_finance_tracker/features/sync/application/guest_migration_service.dart';
 import 'package:centsy_finance_tracker/features/sync/application/sync_service.dart';
+import 'package:centsy_finance_tracker/features/sync/data/migration_builder.dart';
 import 'package:centsy_finance_tracker/features/sync/data/sync_api.dart';
 import 'package:centsy_finance_tracker/features/sync/data/sync_store.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -316,4 +320,104 @@ void main() {
       contains('auto_merged'),
     );
   }, skip: cloud.skip);
+
+  test('a device with its own data merges into the account (M5.5a)', () async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final auth = await cloud.signIn(Cloud.newEmail('m55-merge'));
+    final api = SupabaseSyncApi(cloud.config!, auth.accessToken);
+    String? user() => auth.account?.userId;
+
+    final a = await LedgerHarness.create();
+    addTearDown(a.close);
+    final syncA = SyncService(
+      SyncStore(a.db, clock: a.clock, ids: a.ids),
+      api,
+      currentUserId: user,
+    );
+    await syncA.turnOn(a.profile);
+
+    // Another device with its own ledger: same account names, other ids.
+    final b = await LedgerHarness.create();
+    addTearDown(b.close);
+    await b.service.record(
+      b.profile,
+      ExpenseDraft(
+        accountId: b.acct['cash']!,
+        lines: [CategoryLine(b.cat['food']!, php(4200))],
+        occurredOn: day,
+      ),
+    );
+    await expectLater(
+      SyncService(
+        SyncStore(b.db, clock: b.clock, ids: b.ids),
+        api,
+        currentUserId: user,
+      ).turnOn(b.profile),
+      throwsA(
+        isA<SyncFailure>().having(
+          (f) => f.problem,
+          'problem',
+          SyncProblem.cloudHasOtherData,
+        ),
+      ),
+    );
+
+    final migration = GuestMigrationService(
+      db: b.db,
+      api: api,
+      currentUserId: user,
+      databaseFile: File('unused.db'),
+      keyStore: _NoKeys(),
+      clock: b.clock,
+      ids: b.ids,
+    );
+    final look = await migration.look();
+    expect(look.profileId, a.profile);
+    final plan = await migration.plan(look, b.profile);
+    final cash = plan.offered.singleWhere((m) => m.localId == b.acct['cash']);
+
+    final merged = CentsyDatabase(
+      NativeDatabase.memory(setup: configureConnection),
+    );
+    addTearDown(merged.close);
+    final builder = MigrationBuilder(
+      source: b.db,
+      target: merged,
+      clock: b.clock,
+      ids: b.ids,
+    );
+    expect((await builder.fillFromCloud(look, user()!)).failed, 0);
+    await builder.addLocal(plan, chosen: {cash.localId});
+    final up = await SyncService(
+      SyncStore(merged, clock: b.clock, ids: b.ids),
+      api,
+      currentUserId: user,
+    ).syncNow();
+    expect(up.pushed.rejected, 0);
+    expect(up.pushed.conflicts, 0);
+
+    await syncA.syncNow();
+    Future<int> cashOf(CentsyDatabase db) async =>
+        (await db
+                .customSelect(
+                  'SELECT COALESCE(SUM(amount_minor), 0) AS b FROM ledger_entries '
+                  'WHERE is_live = 1 AND account_id = ?',
+                  variables: [Variable(a.acct['cash']!)],
+                )
+                .getSingle())
+            .read<int>('b');
+    expect(await cashOf(a.db), -4200);
+    expect(await cashOf(a.db), await cashOf(merged));
+    final count = await a.db
+        .customSelect('SELECT COUNT(*) AS n FROM transactions')
+        .getSingle();
+    expect(count.read<int>('n'), 1);
+  }, skip: cloud.skip);
+}
+
+class _NoKeys implements DatabaseKeyStore {
+  @override
+  Future<String?> readKey() async => null;
+  @override
+  Future<void> writeKey(String hexKey) async {}
 }

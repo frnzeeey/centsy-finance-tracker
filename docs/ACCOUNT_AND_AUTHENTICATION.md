@@ -45,6 +45,27 @@ User must choose. Nothing is silent:
 - **Use cloud data on this device.** Local guest DB is saved as a backup file first, then replaced by a cloud pull.
 - **Keep this device local only.** Sign-in is cancelled.
 
+As built (M5.5a, ADR-050, data layer only; the screens are M5.5b):
+- **Where the choice appears.** Sign-in links nothing (ADR-043), so the choice comes when sync is turned on and the account holds another profile. It is built by `GuestMigrationService` (`lib/features/sync/application/guest_migration_service.dart`) with `MigrationBuilder` (`lib/features/sync/data/migration_builder.dart`).
+- **How both choices are built.**
+  - The account is read in full (step 4).
+  - A new database is built beside this one, which is only read, and checked:
+    - every balance is the sum of both sides;
+    - every transaction is there;
+    - the full data check passes.
+  - It is then swapped in on the next open, like a restore. This device's previous database is kept under `backups/`.
+  - "Use cloud data on this device" therefore saves the replaced database rather than a `.centsy` file (product-owner choice).
+- **Merge both.**
+  - This device's records move into the account's profile, and the account's profile settings win.
+  - These combine by themselves: the equity categories, and starter categories under their starter name.
+  - These are offered one by one: accounts with the same name, kind and currency, and other categories with the same name and type.
+  - Accounts with a debt record or reconciliations are not offered.
+  - The full data check on this device runs first and blocks the merge on problems (step 3).
+- **Keep this device local only** leaves sync off and keeps the user signed in (product-owner choice).
+- **Steps 5–9 differ.**
+  - The upload is the normal first sync of the new database: its capture triggers queue every copied record.
+  - The server-side verification of step 7 (counts, id hash, balances) is not built. The first sync must apply every upload, and refusals show on the Sync card.
+
 ## 5. Sign-out
 
 Sign-out keeps the local database (the user is asked: "Keep data on this device?" Yes by default). Choosing "Remove" exports a backup first unless explicitly skipped. As built (M5.1b, M5.3b), sign-out only confirms and always keeps the data; with sync on, syncing pauses until the same account signs in again (edits are still queued). The "Remove" choice is not built yet.

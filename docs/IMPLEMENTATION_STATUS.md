@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
-**Last updated:** 2026-11-27
-**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, and M5.4 conflict rules with their review screen and field-by-field merge done; M5.5 next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Last updated:** 2026-11-28
+**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, and M5.5a joining an account with another device's data (data layer) done; M5.5b next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1124,8 +1124,39 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - Two devices adding a limit for the same category with different lines: the merge is refused and the later budget wins on the device that settles it. The other device then cannot store the incoming line, since its own line has the same category, and holds it as "could not be saved here", as before M5.4c. That second device's outcome follows from the code but no test covers it.
   - Choosing per field on the review screen (ADR-048) is still not offered; money records are never merged.
 
+### M5.5a — Joining an account with another device's data (data layer) ✅
+- **What changes for the user:** nothing on screen yet (M5.5b). The data layer for ACCOUNT_AND_AUTHENTICATION §4 is built, with the product owner's choices of 2026-11-27:
+  - "Merge both": combine matching accounts and categories.
+  - "Use cloud data on this device": keep the replaced data like a restore.
+  - "Keep this device local only": leave sync off and stay signed in.
+- **Decision record:** ADR-050. ACCOUNT_AND_AUTHENTICATION §4, CLOUD_SYNC_ARCHITECTURE and TESTING_STRATEGY are updated.
+- **Code:**
+  - `lib/features/sync/data/migration_builder.dart`:
+    - `CloudLook`: the account read in full.
+    - `MigrationBuilder.plan`: the matches, automatic or offered.
+    - `fillFromCloud`: the account's records through the normal pull, with this device's device settings, device id and clock.
+    - `addLocal`: this device's records copied into the account's profile in dependency order, matches combined. It then checks that each balance is the sum of both sides, that every transaction is there, and that the full data check passes.
+  - `lib/features/sync/application/guest_migration_service.dart`:
+    - `look`, `plan`, `stageMerge` (runs the full data check here first), `stageCloudCopy`, `commit` and `discard`.
+    - It builds the new database in `migration-work/` and marks it ready as a pending restore. The next open swaps it in (`BackupService.applyPendingRestore`).
+- **Tests:**
+  - `guest_migration_test.dart` (12): two full sample ledgers against the fake server, plus real encrypted files for the swap.
+  - Mutation check: with one posting left out of the copy, the balance check refuses the database.
+  - The live merge through the local Supabase: `flutter test --tags cloud` passed, 6 of 6.
+- Gate: engine 363 + app 1182 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 95.0%; benchmarks alone: dashboard 53 ms, year report 83 ms. All checks passed.
+- **Not done:**
+  - **Screens** (M5.5b):
+    - the choice when turning sync on meets another profile;
+    - the list of offered matches to tick;
+    - progress, confirmation and the reopen.
+    - Until then the app still refuses such an account with `cloudHasOtherData`.
+  - **Server-side verification.** §3 step 7's counts, id hash and balances on the server are not built. The checks run on the new database before the swap, and the first sync must apply every upload.
+  - **Edits during the build.** An edit made on this device while the new database is being built would not be in it; it is still in the replaced database under `backups/`. M5.5b runs the build behind a progress dialog.
+  - **Budgets.** A merge can leave two monthly budgets in one profile (both kept).
+  - **No hand testing yet.** Not tried by hand.
+
 ## In progress
-- Nothing. Next: **M5.5 — Guest migration and merge choices** (joining an account that already holds another device's data, and what happens to the data of a device that has been used without an account).
+- Nothing. Next: **M5.5b — Merge choices on screen** (the choice when turning sync on meets another device's data, ticking matches, building and swapping in the new database).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

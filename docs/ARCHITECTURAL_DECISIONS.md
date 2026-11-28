@@ -419,6 +419,32 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - **Falls back to ADR-047's whole-record rule** when there is no agreed version yet (records last synced before v12, until their next sync), when either side is a deletion, or when a local rule refuses the merged record (for example two lines for one category added on different devices). Accounts whose currency or class differs, and money records, still wait for the user.
 - **Rejected:** merging money records field by field. An amount from one side next to an account from the other would be a transaction neither device entered. Also rejected: filling `sync_base` at migration from records with no pending change, which assumes every column a pull ignored is absent. Bases fill naturally on the next sync of each record.
 
+### ADR-050 Joining an account that holds another device's data
+**Status:** Accepted (2026-11-27, M5.5a data layer, approved by the product owner). Builds ACCOUNT_AND_AUTHENTICATION §3–4.
+- **Why:** turning sync on refused an account that already holds another profile (`cloudHasOtherData`, ADR-045). A device used on its own first then had no way to join. §4 asks the user to choose: merge both, use cloud data on this device, or keep this device local only.
+- **One profile per account.** `profiles.remote_user_id` is unique, and the app works in one profile. So "Merge both" moves this device's records into the account's profile. The account's profile record and settings win. This device's profile settings fill only the keys the account does not have. Device settings (theme, lock, onboarding) stay this device's.
+- **Built beside, swapped like a restore.** Both choices build a new database next to the current one (`migration-work/`), from a full read of the account (`look`). The current database is only read. The new one is checked, then `commit` marks it ready as `centsy.restore-ready.db`, and the next open swaps it in and keeps the replaced database under `backups/` (ADR-033, `BackupService.applyPendingRestore`). A failure at any step leaves the device as it was. The product owner chose this over asking for a `.centsy` backup file first.
+- **Writing the account's data** reuses the pull (`SyncStore.link` + `applyPulled`) into the empty database, with this device's device id and clock carried over, so it is the same as an empty device joining (ADR-045).
+- **Adding this device's records** ("Merge both", `MigrationBuilder.addLocal`) copies them row by row, in dependency order, into the account's profile. Ids are kept, except where a match is combined. Server versions are cleared, and the capture triggers queue every copied record, so the next sync uploads them as new records.
+- **Matches** (`MigrationBuilder.plan`, product-owner choice "accounts + categories"):
+  - These combine by themselves: the three equity categories (by their system key) and starter categories still under their starter name, at the same level.
+  - These are offered and combine only if ticked:
+    - accounts with the same name (ignoring case and spacing), kind and currency;
+    - other categories with the same name and type at the same level.
+  - A subcategory matches only under a matched parent, and combines only when its parent does.
+  - An account with a debt record or reconciliations on either side is never offered: those belong to one account's statements and terms.
+  - Combining moves this device's postings, budget lines, goals and recurring items to the account's record, and drops this device's copy.
+  - Transactions are never deduplicated.
+- **Conflicts inside the copy:** an exchange rate this device has for a pair and day the account already has is not copied (the account's is kept). Budgets are kept side by side; one profile can then have two monthly budgets.
+- **Checks before swapping:**
+  - Before "Merge both", the full data check runs on this device; problems block the merge (`MigrationBlockedException`, §3 step 3).
+  - The new database must give every account the sum of both sides' balances (a combined account adds up), hold every transaction of both sides, and pass the full data check (`MigrationCheckException` otherwise).
+  - §3 step 7's server-side counts and hashes are not built. Instead, the first sync after the swap must apply every upload; refusals and conflicts show on the Sync card as usual.
+- **"Keep this device local only"** changes nothing: sync stays off and the user stays signed in (product-owner choice; §4 said sign-in is cancelled, but sign-in and sync are separate here, ADR-043).
+- **Rejected:**
+  - Rewriting `profile_id` in place in the current database. The profile and reconciliation triggers forbid it, and a failure halfway would leave a mixed database.
+  - Two profiles on one device (one per account) needs profile switching, which the app does not have.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |

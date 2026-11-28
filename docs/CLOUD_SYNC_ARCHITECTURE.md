@@ -1,6 +1,6 @@
 # Centsy — Cloud Synchronization Architecture
 
-**Status:** Server built in M5.2 (ADR-044); client built in M5.3a (data layer, ADR-045) and M5.3b (Settings → Account → Sync and automatic syncing, ADR-046); conflict rules and choices built in M5.4a (ADR-047) and their review screen in M5.4b (ADR-048). Guest mode never touches this module.
+**Status:** Server built in M5.2 (ADR-044); client built in M5.3a (data layer, ADR-045) and M5.3b (Settings → Account → Sync and automatic syncing, ADR-046); conflict rules and choices built in M5.4a (ADR-047) and their review screen in M5.4b (ADR-048); field-by-field merge in M5.4c (ADR-049); joining an account that holds another device's data in M5.5a (data layer, ADR-050). Guest mode never touches this module.
 
 ## 1. Model
 
