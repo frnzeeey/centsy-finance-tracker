@@ -1,9 +1,48 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-28
-**Current phase:** Phase 6 in progress (M6.1 entitlements and Free limits and M6.2 server-signed plan tokens done, neither enforced yet; M6.3 Play Billing next). Phase 5 is complete (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8 the sync test matrix, full resync and integrity digests done). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 6 in progress (M6.1 entitlements and Free limits and M6.2 server-signed plan tokens and M6.3 Play Billing done; limits and the cloud gate switch on at release; M6.4 Windows entitlement next). Phase 5 is complete (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8 the sync test matrix, full resync and integrity digests done). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
+
+### M6.3 — Play Billing: subscriptions and lifetime, restore, grace and notifications ✅
+Pro and lifetime can be bought in the Android app. A purchase counts once the server has read it from Google Play and recorded it for the signed-in account. Play's notifications keep it current (ADR-057). Product-owner decisions of 2026-11-28: buying needs an account, and the limits and the server's cloud gate switch on at release.
+- **Server:**
+  - `supabase/migrations/20261202000000_play_billing.sql`: entitlement rows per store purchase (`store_ref` = SHA-256 of the purchase token; `store_state`, `verified_at`). The M6.2 unique key became two partial unique indexes (store purchases, and operator grants per account and product). `billing_record_play`, `billing_play_owner` and `billing_revoke_play` can be run by the service role only. A purchase belongs to the first account that records it, and a refund is final.
+  - `supabase/functions/_shared/play.ts`: the product catalog (`centsy_pro_monthly`, `centsy_pro_yearly`, `centsy_lifetime`), the service-account sign-in (RS256 JWT bearer through WebCrypto), reading purchases (`subscriptionsv2`, `products`) and turning Play's state into a row, acknowledging, and the database calls.
+  - `billing-play`: verifies a purchase for the caller (Auth API), refuses another account's reference or a purchase another account recorded first, records it and acknowledges it. Pending payments are not recorded.
+  - `billing-play-rtdn`: Pub/Sub push with a secret in the URL. It reads the purchase from Play again for subscription and one-time notifications, revokes voided and revoked purchases, ignores unknown purchases, tests and other packages, and answers 503 so Pub/Sub sends again.
+  - `config.jsonc`: both functions with `verify_jwt` off (they check the caller themselves).
+  - `tool/entitlement_dev_key.dart` also writes the local Play settings: a throwaway service account and the notification secret, pointing at a fake Google Play on port 54390.
+- **App** (`lib/features/entitlements/`):
+  - `data/billing_store.dart`: `StoreItem`, and `BillingStore` with `PlayBillingStore` over `in_app_purchase` (Android only).
+  - `data/billing_api.dart`: `SupabaseBillingApi` (failures by kind) and `accountRef` (the SHA-256 of the user id, Play's obfuscated account id).
+  - `application/purchase_providers.dart`: `PurchaseController`. It buys, confirms with the server, finishes with the store only once recorded, then checks the plan. It quietly confirms unfinished purchases at start and runs Restore purchases.
+  - `presentation/purchase_runner.dart` keeps the controller listening while the app is open.
+  - **Plan card:** buy buttons with the store's prices (lifetime users still see the subscriptions), Restore purchases, what happened in words, and the Windows note ("buy on Android with this account, then Check again").
+- **Dependency:** `in_app_purchase` ^3.3.1 (BSD-3, Play Billing Library 9.1.0).
+- **Docs:** ADR-057 (and ADR-056's switch note); FREEMIUM_STRATEGY §6; DATABASE_SCHEMA; SECURITY_REQUIREMENTS; RISK_ASSESSMENT R-06 and R-08; ACCOUNT_AND_AUTHENTICATION; SYSTEM_ARCHITECTURE; TESTING_STRATEGY; MASTER_ROADMAP; CHANGELOG.
+- **Tests:**
+  - App: `purchase_test.dart` (25), `billing_api_test.dart` (5) and `plan_screen_test.dart` (+6), with `test/support/fake_billing.dart`.
+  - pgTAP `play_billing_test.sql` (31); all server tests pass, 224 of 224.
+  - Live `play_billing_live_test.dart` (13) against `test/cloud/fake_google_play.dart`. All live tests: 32 of 32 with `--concurrency=1`. The Android debug APK builds with the plugin.
+- Gate: engine 363 + app 1416 tests (2 skipped, as before); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 126 ms (budget 150), year report 189 ms (budget 500). Both are slower than M6.2's 61 and 86 ms, measured with the local Supabase containers running; nothing in M6.3 touches those paths. All checks passed.
+- **Before release** (needs the Play Console account; none of it can be done here):
+  1. Create the products `centsy_pro_monthly`, `centsy_pro_yearly` (subscriptions, one base plan each, with a billing grace period) and `centsy_lifetime` (one-time) at the chosen prices (FREEMIUM §4).
+  2. Create a Google Cloud service account, link it in Play Console with "View financial data" and "Manage orders", and set its JSON key as `CENTSY_PLAY_SERVICE_ACCOUNT`, together with `CENTSY_PLAY_PACKAGE` (the final application id, D-5; `app.centsy` is a placeholder), on the hosted project (`supabase secrets set`).
+  3. Create a Pub/Sub topic and give Play's publisher (google-play-developer-notifications@system.gserviceaccount.com) the right to publish to it. Add a push subscription to `…/functions/v1/billing-play-rtdn?secret=<CENTSY_PLAY_RTDN_SECRET>`, set the topic in Play Console (Monetization setup), and send a test notification.
+  4. Make the production signing key (M6.2) and build it into the release app.
+  5. Build the release with `--dart-define=CENTSY_ENFORCE_LIMITS=true` and set `centsy_billing.settings.enforce_cloud = true`, both at the same time.
+  6. Test on a device with a licence tester: buy each product, cancel, let a test subscription lapse into grace and hold, refund it, and restore on a second device.
+- **Not done / found:**
+  - **`PlayBillingStore` is untested on a device**: no Play Console account or licence tester here. Everything around it is tested with a fake store, and the server side runs against a fake Google Play that follows the API's documented shapes.
+  - **Guest purchases are not built** (deferred by the product owner).
+  - **Windows cannot buy** (M6.4), but a plan bought on Android reaches Windows through the account with Check again.
+  - **Billing grace:** Pro is extended 7 days from each read while Play reports grace. If every notification were lost, a subscription in grace could stay Pro up to 7 days after its grace ended.
+  - **Monthly ↔ yearly changes** record the new purchase as its own row, and the old one expires by its own notification. There is no proration UX (M6.5).
+  - The Free limits and the server gate are **still off** until release (decision above). PlanNote still says "Open to everyone until Pro is available", which is accurate for builds without enforcement.
+  - The notification endpoint trusts a URL secret, not Pub/Sub's OIDC token. A forged notification can only cause a re-read from Play.
+  - There is no rate limit on `billing-play` beyond the platform's own.
 
 ### Phase 0 — Discovery & Planning ✅ (approved 2026-11-21)
 Documentation set in `docs/`. Recommendations for D-1…D-8 approved, except D-5 (see below).
@@ -1365,7 +1404,7 @@ The plan now comes only from a token the server signs, verified on the device; t
   - Not tried on an Android device.
 
 ## In progress
-- Nothing. M6.2 is built. Next: **M6.3 — Play Billing (subscriptions and lifetime), restore, grace and RTDN** (MASTER_ROADMAP Phase 6).
+- Nothing. M6.3 is built. Next: **M6.4 — Windows entitlement via the account (Store purchases later)** (MASTER_ROADMAP Phase 6).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
@@ -1394,6 +1433,8 @@ The plan now comes only from a token the server signs, verified on the device; t
 | D-6 | Logo direction B "Balanced C" | **Done.** Concept B "Two-tone C + cent" on Sage 700 (BRAND_IDENTITY §6a) |
 | D-7 | Initialize git | Approved, **done** (no commits yet) |
 | D-8 | Windows Pro via account first, MS Store IAP later | Approved |
+| D-9 | Buying Pro or lifetime needs a Centsy account; guest purchases deferred (M6.3) | Approved 2026-11-28 |
+| D-10 | Free limits and the server's cloud gate switch on at release, once the Play products exist (M6.3) | Approved 2026-11-28 |
 
 ## Known issues
 - A toast sits over the bottom of the screen for about 4 seconds; opening Add straight away, its Save bar is under the toast until it goes (found in M3.4c tests). Fix: lift toasts above full-screen routes' bottom bars, or dismiss them when a new route opens.

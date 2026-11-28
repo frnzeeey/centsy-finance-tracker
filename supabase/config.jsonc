@@ -482,10 +482,18 @@
     // },
   },
 
-  // The function reads the claims with the caller's own token, so the API
-  // verifies the sign-in there; nothing in the request is trusted before.
+  // The functions check the caller themselves: entitlement and
+  // billing-play through the API with the caller's own token, and
+  // billing-play-rtdn (Google Play's Pub/Sub push) with the secret in its
+  // URL; nothing in a request is trusted before.
   "functions": {
     "entitlement": {
+      "verify_jwt": false
+    },
+    "billing-play": {
+      "verify_jwt": false
+    },
+    "billing-play-rtdn": {
       "verify_jwt": false
     }
   },

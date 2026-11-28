@@ -5,6 +5,14 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-28 M6.3: **Buy Centsy Pro on Android.**
+  - **Settings → Account → Plan** now offers Pro monthly, Pro yearly and Lifetime, at Google Play's prices in your currency. Buying needs a Centsy account, so what you buy follows you to your other devices.
+  - **Confirmed by the server before it counts:** your purchase is checked with Google Play and recorded for your account, then your plan updates. If the server can't be reached, the purchase is kept and confirmed when you're back online.
+  - **Restore purchases** brings back what your Google Play account has bought. A purchase made with another Centsy account stays with that account.
+  - **Subscriptions follow Google Play:** renewals, cancellations (Pro until the paid period ends), payment problems (Pro continues while Google Play retries), holds, expiry and refunds.
+  - **Payments that take time** (cash at a store, for example) start Pro as soon as Google Play has the money.
+  - **On Windows**, buy on Android with the same account, then Check again.
+  - **Limits stay off** until release: like the server's gate on the cloud, they switch on once the products are live in Google Play.
 - 2026-11-28 M6.2: **Your plan, signed by the server.**
   - **Settings → Account → Plan** shows your plan (Free, Centsy Pro, or Centsy Pro lifetime), when it was last checked, and **Check again**. For Pro it says until when it works offline. Pro can't be bought yet (M6.3), so everyone is Free for now.
   - **The plan comes only from the server.** It signs what your account has, the app checks the signature with a key built into the app, and the answer counts only for the account it was made for. An edited copy, or an answer for someone else, counts for nothing.

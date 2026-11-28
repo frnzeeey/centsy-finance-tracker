@@ -14,6 +14,9 @@ import 'package:centsy_finance_tracker/features/auth/application/auth_service.da
 import 'package:centsy_finance_tracker/features/budgets/data/budget_repository.dart';
 import 'package:centsy_finance_tracker/features/categories/data/category_repository.dart';
 import 'package:centsy_finance_tracker/features/entitlements/application/plan_providers.dart';
+import 'package:centsy_finance_tracker/features/entitlements/application/purchase_providers.dart';
+import 'package:centsy_finance_tracker/features/entitlements/data/billing_api.dart';
+import 'package:centsy_finance_tracker/features/entitlements/data/billing_store.dart';
 import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_api.dart';
 import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_store.dart';
 import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_token.dart';
@@ -210,6 +213,8 @@ List<Override> appOverrides(
   EntitlementApi? entitlementApi,
   EntitlementKeys? entitlementKeys,
   EntitlementStore? entitlementStore,
+  BillingStore? billingStore,
+  BillingApi? billingApi,
 }) => [
   databaseProvider.overrideWith((ref) async => db),
   todayProvider.overrideWithValue(sampleToday),
@@ -238,6 +243,10 @@ List<Override> appOverrides(
   ),
   if (entitlementApi != null)
     entitlementApiProvider.overrideWithValue(entitlementApi),
+  // No store unless a test gives one, so the store plugin is never called
+  // (M6.3).
+  billingStoreProvider.overrideWithValue(billingStore),
+  billingApiProvider.overrideWithValue(billingApi),
   if (location != null)
     routerProvider.overrideWithValue(buildRouter(initialLocation: location)),
 ];

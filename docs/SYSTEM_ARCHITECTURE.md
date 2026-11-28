@@ -67,7 +67,7 @@ Credit cards live under `accounts/` (they are accounts) with card-specific scree
 | Time | Injected `Clock` (testable), plus HLC for sync ordering |
 | IDs | `IdGenerator` (UUIDv7, UUIDv5 for recurring occurrences) |
 | Logging | Structured logger with a redaction policy: amounts, payees, and memos never logged in release |
-| Feature flags / entitlements | `EntitlementService.canCreate(Feature.x, count)` and `allows(Feature.x)` (one feature table, ADR-055), checked in use cases and read by UI for affordances. The plan is the signed-in account's server-signed token, verified on the device (ADR-056). UI never checks product IDs |
+| Feature flags / entitlements | `EntitlementService.canCreate(Feature.x, count)` and `allows(Feature.x)` (one feature table, ADR-055), checked in use cases and read by UI for affordances. The plan is the signed-in account's server-signed token, verified on the device (ADR-056). Purchases (Google Play on Android) count only once the `billing-play` Edge Function has verified and recorded them (ADR-057); product ids live only in `StoreItem` and the server's catalog, never in UI checks |
 | Notifications | Local notifications for bills/recurring/budget alerts. Scheduled from the domain's "upcoming" query |
 | Background work | Recurring generation runs on app start/resume (idempotent by deterministic IDs), and sync on start, resume, every 5 minutes and after edits (ADR-046), not in an OS background job. OS jobs are optional later |
 

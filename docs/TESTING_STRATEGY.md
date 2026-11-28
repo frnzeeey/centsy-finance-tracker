@@ -79,6 +79,17 @@ Fake billing adapter + fake verifier: free limits at boundary (5th vs 6th accoun
 Built so far:
 - **M6.1:** the feature table and every gate enforced and not (ADR-055).
 - **M6.2** (ADR-056): `entitlement_token_test.dart` (17: valid Free, Pro, lifetime and both; offline limits; unknown tiers; another account, unknown key, a forged key under a known id, edited payload and signature, malformed and wrong version; build key parsing) with `test/support/entitlement_signer.dart`, which signs like the Edge Function with a test key; `plan_test.dart` (21: kept tokens verified again, check, refusals keep what was kept, account switches, when the app asks by itself, offline, expiry, sign-out and back); `entitlement_api_test.dart` (4); `plan_screen_test.dart` (7); `sync_api_test` and `cloud_backup_test` (the server's `not_entitled` and a refused upload with room left). pgTAP `supabase/tests/entitlements_test.sql` (57 checks: privileges, the table's rules, the claims for each plan with billing grace, ended and refunded purchases, and the gate off and on for sync, pull, digest and backup uploads).
+- **M6.3** (ADR-057):
+  - Controller and screen tests:
+    - `purchase_test.dart` (25): nothing offered without a store, account or backend; products with store prices; buying made for the account's reference, confirmed, finished, then Pro; lifetime; offline kept unfinished and confirmed at the next start; another account never finished; pending payment, both from the store and from the server; never paid; canceled and failed in the store; the store refusing to start; finished purchases not re-sent at start; and restore: owned, nothing, why not, and store failure.
+    - `billing_api_test.dart` (5).
+    - `plan_screen_test.dart` (+6): the products and restore, buying Pro, lifetime still offering subscriptions, problems in words, nothing to restore, and the Windows note.
+    - The tests use `test/support/fake_billing.dart`.
+  - pgTAP `supabase/tests/play_billing_test.sql` (31 checks): only the service role records or looks up, references are SHA-256, operator grants stay unique, one row per purchase, another account refused, grace and hold, refunds final, and account deletion.
+  - Live `test/cloud/play_billing_live_test.dart` (13): the real `billing-play` and `billing-play-rtdn` functions against `test/cloud/fake_google_play.dart`, which checks the RS256 service-account sign-in and serves purchases on port 54390.
+    - Buying: a subscription recorded, acknowledged once, Pro in the plan token, and only the token's hash kept; lifetime; another account's reference; one purchase for two accounts; pending then paid; unknown products and tokens; signed out.
+    - Notifications: a wrong secret; canceled then expired; grace, on hold and recovered; a lifetime refund that is final; a revoked subscription; and unknown purchases, tests and other apps ignored.
+  - `PlayBillingStore`'s plugin calls are on the device checklist (a Play licence tester before release).
 
 ## 7. Platform
 

@@ -6,6 +6,8 @@ import '../../../design_system/design_system.dart';
 import '../../cloud_backup/presentation/cloud_backup_messages.dart'
     show cloudBackupTimeLabel;
 import '../application/plan_providers.dart';
+import '../application/purchase_providers.dart';
+import '../data/billing_store.dart';
 import '../data/entitlement_api.dart';
 import '../entitlement_service.dart';
 
@@ -29,9 +31,42 @@ String planProblemMessage(EntitlementProblem problem) => switch (problem) {
     "Couldn't check your plan right now. Your plan stays as it was.",
 };
 
+/// What to tell the user about buying or restoring (M6.3).
+String purchaseNoticeMessage(PurchaseNotice notice) => switch (notice) {
+  PurchaseNotice.confirming => 'Confirming your purchase…',
+  PurchaseNotice.pending =>
+    'Waiting for your payment. Pro starts as soon as Google Play has it.',
+  PurchaseNotice.bought => 'Thank you! Your purchase is confirmed.',
+  PurchaseNotice.restored => 'Your purchases are restored.',
+  PurchaseNotice.nothingToRestore =>
+    'This Google Play account has no Centsy purchases.',
+  PurchaseNotice.otherAccount =>
+    'This purchase belongs to another Centsy account. Sign in with that '
+        'account to use it.',
+  PurchaseNotice.offline =>
+    "Couldn't reach the server to confirm your purchase. It's kept and "
+        'confirmed once you are online (or tap Restore purchases).',
+  PurchaseNotice.failed =>
+    "Couldn't confirm your purchase right now. It's kept; tap Restore "
+        'purchases in a while.',
+  PurchaseNotice.invalid => "Google Play doesn't know this purchase.",
+  PurchaseNotice.signedOut => 'You were signed out. Sign in again.',
+  PurchaseNotice.canceled => 'Purchase canceled. Nothing was charged.',
+  PurchaseNotice.storeError =>
+    "Google Play couldn't complete the purchase. Nothing was charged.",
+};
+
+/// A store product's button label.
+String storeItemLabel(StoreProduct p) => switch (p.item) {
+  StoreItem.proMonthly => 'Pro monthly · ${p.price}',
+  StoreItem.proYearly => 'Pro yearly · ${p.price}',
+  StoreItem.lifetime => 'Lifetime · ${p.price}',
+};
+
 /// Settings → Account → Plan (M6.2, ADR-056): the signed-in account's
 /// plan as the verification server last signed it, when that was, and
-/// checking again. Buying Pro comes with M6.3.
+/// checking again; buying Pro, lifetime and restoring purchases where the
+/// device has a store (M6.3, ADR-057: Google Play on Android).
 class PlanSection extends ConsumerWidget {
   const PlanSection({super.key});
 
@@ -40,6 +75,8 @@ class PlanSection extends ConsumerWidget {
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
     final state = ref.watch(planControllerProvider);
+    final purchase = ref.watch(purchaseControllerProvider);
+    final hasStore = ref.watch(billingStoreProvider) != null;
     final tier = ref.watch(planTierProvider);
     final grant = state.grant;
     final proUntil = grant?.until(Tier.pro);
@@ -50,7 +87,11 @@ class PlanSection extends ConsumerWidget {
       Tier.lifetime =>
         'Everything on your devices, for good. Sync and cloud backup need '
             'a subscription.',
-      Tier.free => "Centsy Pro isn't available to buy yet.",
+      Tier.free when hasStore =>
+        "Pro adds sync, cloud backup and no limits on what you're tracking.",
+      Tier.free =>
+        'Buy Centsy Pro in Centsy for Android with this account, then '
+            'check again here.',
     };
     final ended = grant != null && grant.paid && tier == Tier.free;
     return SectionCard(
@@ -105,22 +146,87 @@ class PlanSection extends ConsumerWidget {
                 ),
               ),
             ),
+          if (purchase.notice case final notice?)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.sm),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  purchaseNoticeMessage(notice),
+                  style: t.bodyMedium?.copyWith(
+                    color: _troubles.contains(notice)
+                        ? c.error
+                        : c.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          if (purchase.available && tier != Tier.pro) ...[
+            const SizedBox(height: Space.lg),
+            Wrap(
+              spacing: Space.sm,
+              runSpacing: Space.sm,
+              children: [
+                for (final p in purchase.products)
+                  if (!(tier == Tier.lifetime && p.item == StoreItem.lifetime))
+                    FilledButton(
+                      onPressed: purchase.busy
+                          ? null
+                          : () => ref
+                                .read(purchaseControllerProvider.notifier)
+                                .buy(p),
+                      child: Text(storeItemLabel(p)),
+                    ),
+              ],
+            ),
+            if (tier == Tier.free &&
+                purchase.products.any((p) => p.item == StoreItem.lifetime))
+              Padding(
+                padding: const EdgeInsets.only(top: Space.sm),
+                child: Text(
+                  'Lifetime is everything on your devices, for good, paid '
+                  'once. Sync and cloud backup need a Pro subscription.',
+                  style: t.bodySmall?.copyWith(color: c.textSecondary),
+                ),
+              ),
+          ],
+          if (purchase.available && tier == Tier.pro)
+            Padding(
+              padding: const EdgeInsets.only(top: Space.sm),
+              child: Text(
+                'Manage or cancel your subscription in Google Play → '
+                'Payments & subscriptions.',
+                style: t.bodySmall?.copyWith(color: c.textSecondary),
+              ),
+            ),
           if (ref.watch(planServiceProvider).canCheck) ...[
             const SizedBox(height: Space.lg),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton.icon(
-                onPressed: state.checking
-                    ? null
-                    : () => ref.read(planControllerProvider.notifier).check(),
-                icon: state.checking
-                    ? const SizedBox.square(
-                        dimension: IconSizes.sm,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Symbols.refresh_rounded),
-                label: Text(state.checking ? 'Checking' : 'Check again'),
-              ),
+            Wrap(
+              spacing: Space.sm,
+              runSpacing: Space.sm,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: state.checking
+                      ? null
+                      : () => ref.read(planControllerProvider.notifier).check(),
+                  icon: state.checking
+                      ? const SizedBox.square(
+                          dimension: IconSizes.sm,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Symbols.refresh_rounded),
+                  label: Text(state.checking ? 'Checking' : 'Check again'),
+                ),
+                if (purchase.available)
+                  TextButton(
+                    onPressed: purchase.busy
+                        ? null
+                        : () => ref
+                              .read(purchaseControllerProvider.notifier)
+                              .restore(),
+                    child: const Text('Restore purchases'),
+                  ),
+              ],
             ),
           ],
         ],
@@ -128,3 +234,13 @@ class PlanSection extends ConsumerWidget {
     );
   }
 }
+
+/// Notices that say something went wrong.
+const _troubles = {
+  PurchaseNotice.otherAccount,
+  PurchaseNotice.offline,
+  PurchaseNotice.failed,
+  PurchaseNotice.invalid,
+  PurchaseNotice.signedOut,
+  PurchaseNotice.storeError,
+};

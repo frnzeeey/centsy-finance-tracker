@@ -2,6 +2,8 @@ import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/features/auth/application/auth_service.dart';
 import 'package:centsy_finance_tracker/features/auth/presentation/account_screen.dart';
+import 'package:centsy_finance_tracker/features/entitlements/data/billing_api.dart';
+import 'package:centsy_finance_tracker/features/entitlements/data/billing_store.dart';
 import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_api.dart';
 import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_store.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,9 +13,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/app_harness.dart';
 import '../../support/entitlement_signer.dart';
 import '../../support/fake_auth_service.dart';
+import '../../support/fake_billing.dart';
 
 const phone = Size(390, 2000);
 const openNote = 'Part of Centsy Pro. Open to everyone until Pro is available.';
+const windowsNote =
+    'Buy Centsy Pro in Centsy for Android with this account, then check '
+    'again here.';
 
 /// Settings → Account → Plan (M6.2, ADR-056) in the running app against
 /// a fake verification server signing with a test key.
@@ -35,7 +41,12 @@ void main() {
     store = MemoryEntitlementStore();
   });
 
-  Future<void> pump(WidgetTester tester, {bool backend = true}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    bool backend = true,
+    FakeBillingStore? billingStore,
+    FakeBillingApi? billingApi,
+  }) async {
     tester.view
       ..physicalSize = phone
       ..devicePixelRatio = 1;
@@ -53,6 +64,8 @@ void main() {
         entitlementApi: backend ? api : null,
         entitlementKeys: signer.keys,
         entitlementStore: store,
+        billingStore: billingStore,
+        billingApi: billingApi,
       ),
     );
     addTearDown(() async {
@@ -80,7 +93,7 @@ void main() {
     expect(api.calls, 1);
     expect(find.text('Plan'), findsOneWidget);
     expect(find.text('Free'), findsOneWidget);
-    expect(find.text("Centsy Pro isn't available to buy yet."), findsOneWidget);
+    expect(find.text(windowsNote), findsOneWidget);
     expect(find.textContaining('Checked '), findsOneWidget);
     expect(find.text('Check again'), findsOneWidget);
     expect(find.text(openNote), findsWidgets);
@@ -163,5 +176,112 @@ void main() {
     expect(find.text('Free'), findsOneWidget);
     expect(find.text('Not checked yet.'), findsOneWidget);
     expect(find.text('Check again'), findsNothing);
+  });
+
+  group('buying (M6.3)', () {
+    late FakeBillingStore shop;
+    late FakeBillingApi billing;
+
+    setUp(() {
+      shop = FakeBillingStore();
+      billing = FakeBillingApi()
+        ..onRecorded = (product) => api.tiers = [
+          if (product == 'centsy_lifetime')
+            ('lifetime', null)
+          else
+            ('pro', days(21)),
+        ];
+    });
+
+    Future<void> tapText(WidgetTester tester, String text) async {
+      final target = find.text(text);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Free: the three products with store prices, and restore', (
+      tester,
+    ) async {
+      await pump(tester, billingStore: shop, billingApi: billing);
+      expect(
+        find.text(
+          "Pro adds sync, cloud backup and no limits on what you're tracking.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Pro monthly · ₱59.00'), findsOneWidget);
+      expect(find.text('Pro yearly · ₱499.00'), findsOneWidget);
+      expect(find.text('Lifetime · ₱999.00'), findsOneWidget);
+      expect(find.textContaining('Lifetime is everything'), findsOneWidget);
+      expect(find.text('Restore purchases'), findsOneWidget);
+    });
+
+    testWidgets('buying Pro: confirmed, thanked, Pro', (tester) async {
+      await pump(tester, billingStore: shop, billingApi: billing);
+      await tapText(tester, 'Pro yearly · ₱499.00');
+      expect(shop.buys.single.item.productId, 'centsy_pro_yearly');
+      // Buttons wait while the store sheet is open.
+      final monthly = tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text('Pro monthly · ₱59.00'),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      expect(monthly.onPressed, isNull);
+
+      shop.emit([storePurchase('tok', item: StoreItem.proYearly)]);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Thank you! Your purchase is confirmed.'),
+        findsOneWidget,
+      );
+      expect(find.text('Centsy Pro'), findsOneWidget);
+      expect(find.textContaining('Google Play → Payments'), findsOneWidget);
+      expect(find.text('Pro monthly · ₱59.00'), findsNothing);
+      expect(shop.finished, ['tok']);
+    });
+
+    testWidgets('lifetime: subscriptions still offered for the cloud', (
+      tester,
+    ) async {
+      await pump(tester, billingStore: shop, billingApi: billing);
+      await tapText(tester, 'Lifetime · ₱999.00');
+      shop.emit([storePurchase('life', item: StoreItem.lifetime)]);
+      await tester.pumpAndSettle();
+      expect(find.text('Centsy Pro, lifetime'), findsOneWidget);
+      expect(find.text('Pro monthly · ₱59.00'), findsOneWidget);
+      expect(find.text('Lifetime · ₱999.00'), findsNothing);
+    });
+
+    testWidgets('problems are said in words', (tester) async {
+      billing.answers['other'] = BillingProblem.otherAccount;
+      await pump(tester, billingStore: shop, billingApi: billing);
+      shop.emit([storePurchase('other')]);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('belongs to another Centsy account'),
+        findsOneWidget,
+      );
+      expect(find.text('Free'), findsOneWidget);
+    });
+
+    testWidgets('restore with nothing to restore', (tester) async {
+      await pump(tester, billingStore: shop, billingApi: billing);
+      await tapText(tester, 'Restore purchases');
+      expect(
+        find.text('This Google Play account has no Centsy purchases.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no store on this device (Windows): how to buy instead', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(find.text(windowsNote), findsOneWidget);
+      expect(find.text('Restore purchases'), findsNothing);
+    });
   });
 }

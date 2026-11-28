@@ -560,8 +560,47 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
   - `PlanService` reads the kept token and checks with the server. `PlanController` reads the kept token at start and after signing in, without going online. It asks the server by itself only when nothing is kept for the account, or when a paid plan's token is due (`refresh_after`). A signed-in Free app that isn't syncing therefore makes one call ever, not one a day (ADR-043). **Check again** on the new Plan card asks on demand. A failed check keeps the plan as it was and says why.
   - `entitlementServiceProvider` takes its tier from `planTierProvider`. Enforcement stays as ADR-055 decided: off in the app until M6.3.
 - **The server's gate on the cloud (R-06).** `public.sync_push`, `sync_pull` and `sync_digest` moved unchanged into `centsy_sync` (their bodies qualify parameters with their names, so the names stay). They are no longer callable by clients, and new public functions of the same signature call `centsy_billing.require_cloud()` first. Without an active Pro subscription they raise `not_entitled` (P0001) before anything is read or written. The backup insert policy also requires `centsy_billing.cloud_allowed()`. Listing, downloading and deleting backups, deleting the account and asking for claims stay open. Lifetime has no cloud (D-3). The app maps `not_entitled` to `SyncProblem.notIncluded`. A refused upload with room left in the account is `CloudBackupProblem.notIncluded` (Storage answers the plan and a full account alike).
-- **The gate is off until Pro can be bought.** `centsy_billing.settings.enforce_cloud` is false, matching the app (ADR-055). The pgTAP and live tests run it both ways. M6.3 turns both on together.
+- **The gate is off until Pro can be bought.** `centsy_billing.settings.enforce_cloud` is false, matching the app (ADR-055). The pgTAP and live tests run it both ways. M6.3 kept both off until release (ADR-057, product-owner decision of 2026-11-28).
 - **Clock.** Offline limits use the device clock, so setting it back keeps a paid plan longer offline. That affects only features on the device; the cloud is decided by the server's clock.
+
+### ADR-057 Google Play Billing verified and recorded by the server, followed through Play's notifications
+**Status:** Accepted (M6.3). Builds on ADR-055 and ADR-056.
+- **Product-owner decisions (2026-11-28).** Buying needs a Centsy account: guests are asked to sign in first, and buying as a guest tied only to the Play account comes later, if at all. The Free limits and the server's cloud gate switch on **at release**, once the products exist in Play Console: everything is built and tested enforced, and the switches stay `--dart-define=CENTSY_ENFORCE_LIMITS=true` and `centsy_billing.settings.enforce_cloud` (ADR-055, ADR-056). Windows cannot buy until M6.4, and development builds have no products.
+- **Products.** Two subscriptions, `centsy_pro_monthly` and `centsy_pro_yearly` (Pro), and one one-time product, `centsy_lifetime` (lifetime, local only, D-3). Prices live in Play Console and the app shows the store's own price strings (FREEMIUM §4 has the proposal). The server keeps the same list (`supabase/functions/_shared/play.ts`) and decides what each gives. A product it does not know is refused.
+- **Buying (Android).** `PlayBillingStore` wraps `in_app_purchase`. Both kinds are bought with `buyNonConsumable`, with Play's obfuscated account id set to `accountRef(userId)`, the SHA-256 of the user id in hex. That way Play never learns the id, and the server can tell which account the purchase was made for. `PurchaseController` hears the store's updates while the app is open (`PurchaseRunner` keeps it alive). For a bought purchase it calls the `billing-play` function, then finishes (acknowledges) it with the store **only after the server recorded it**. Then it asks for a new plan token. A purchase the server never confirms is refunded by Play after three days. The plan still comes only from the signed token (ADR-056).
+- **Verification.** `billing-play` (`supabase/functions/billing-play/index.ts`):
+  - It asks the Auth API who the caller is, with the caller's own token.
+  - It reads the purchase from the Google Play Developer API with a service account: `purchases.subscriptionsv2.get` or `purchases.products.get`, signed in with an RS256 JWT bearer assertion through WebCrypto, so no Google library is needed.
+  - It refuses a purchase whose obfuscated account id is another account's (`409 other_account`). A purchase without one, such as a promo code redeemed in the Play Store, is accepted.
+  - It records the purchase, then acknowledges it with Play. The app acknowledges too; either is enough.
+  - What Play says decides the row:
+    - Active or canceled: Pro until `expiryTime`.
+    - In billing grace: Pro until the later of `expiryTime` and now, plus 7 days. This is renewed each time the purchase is read; Play's on-hold, recovered or expired notification ends it sooner.
+    - On hold, paused, expired or anything newer: not Pro.
+    - Pending payment: nothing is recorded (`202 pending`), and the app asks again once paid.
+    - A pending purchase that was never paid: nothing is recorded.
+    - A canceled one-time product: revoked.
+- **Recording.** `supabase/migrations/20261202000000_play_billing.sql`:
+  - Each store purchase is its own row in `centsy_billing.entitlements`, found by `store_ref`, the SHA-256 of Play's purchase token. **Tokens are never stored.**
+  - The rows also hold `store_state` and `verified_at`.
+  - The M6.2 unique key (account, source, product) became two partial unique indexes: one per store purchase, and one per account and product for operator grants.
+  - Three security-definer functions, executable only by `service_role`, which the billing functions hold. The app never holds that key, and the table itself stays closed even to `service_role`.
+    - `billing_record_play` inserts or updates a purchase's row. It refuses `purchase_owned_elsewhere` when another account recorded it first, so one Play purchase never gives two accounts Pro. A refund stays final.
+    - `billing_play_owner` finds the account for a reference.
+    - `billing_revoke_play` marks a purchase refunded.
+- **Notifications (RTDN).** Play publishes to a Pub/Sub topic. A push subscription posts to `billing-play-rtdn` with the secret `CENTSY_PLAY_RTDN_SECRET` in the URL, compared in constant time.
+  - A notification is only a hint. For a subscription or one-time product, the function reads the purchase from Play again and records what Play says now. A forged notification can cause at most a re-read.
+  - A voided purchase (refund or chargeback) or a revoked subscription is revoked.
+  - Purchases no account has recorded, test notifications and other packages are acknowledged and ignored.
+  - Failures answer 503, so Pub/Sub sends again.
+  - Verifying Pub/Sub's own OIDC token is a possible hardening, not needed while notifications only trigger re-reads.
+- **Restore purchases.** At start, while signed in with the store available, the app quietly confirms the purchases Play still has unfinished: paid after pending, or not confirmed because the server was unreachable. It never re-sends finished ones by itself. **Restore purchases** on the Plan card confirms everything the Play account owns for the signed-in account. A purchase recorded by another account is refused and explained.
+- **Lifecycle covered:** purchase, pending payment, restore, renewal (a re-read updates the period), cancellation (Pro until the period ends), billing grace, on hold, recovery, expiry, refund and revocation, and lifetime.
+- **Not covered:**
+  - Upgrades between monthly and yearly. Play replaces the purchase: the new token is recorded as its own row, and the old one expires by its own notification. Both are Pro, so the user never loses anything in between.
+  - Proration UX belongs to M6.5.
+- **Secrets** (`supabase/functions/.env` locally, written by `dart run tool/entitlement_dev_key.dart` for a fake Google Play on port 54390; `supabase secrets set` on the hosted project): `CENTSY_PLAY_PACKAGE`, `CENTSY_PLAY_SERVICE_ACCOUNT`, `CENTSY_PLAY_RTDN_SECRET`. `CENTSY_PLAY_API_URL` and `CENTSY_GOOGLE_TOKEN_URL` are for local tests only. The release setup is in IMPLEMENTATION_STATUS (M6.3, "Before release").
+- **Testing.** The database functions are tested with pgTAP (`play_billing_test.sql`). The real Edge Functions are tested live against `test/cloud/fake_google_play.dart`, which checks the RS256 sign-in and serves purchases. The controller and the Plan card are tested with a fake store and server. `PlayBillingStore`'s plugin calls cannot be unit tested; they are on the device checklist with a Play licence tester before release.
 
 ---
 ## Dependency log
@@ -596,3 +635,4 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 | `gotrue` | ^2.27.3 | MIT | M5.1a | Supabase's pure-Dart auth client: emailed-code sign-in, token refresh, sign-out (ADR-043). Brings `dart_jsonwebtoken`, `supabase_common` and `logging` |
 | `http` | ^1.6.0 | BSD-3 | M5.1a | Direct dependency for `package:http/testing.dart` in tests and the client `gotrue` uses (already transitive) |
 | `cryptography` | ^2.9.0 | Apache-2.0 | M6.2 | Pure-Dart Ed25519 to verify entitlement tokens on Android and Windows alike, and to make the local signing key (ADR-056). Uses `DartEd25519` only, no platform code. Brings `ffi` (already transitive) and nothing new else of note |
+| `in_app_purchase` | ^3.3.1 | BSD-3 | M6.3 | Official flutter.dev plugin for Google Play Billing (ADR-057). Only called on Android; Windows has no store until M6.4. Brings `in_app_purchase_android` (Play Billing Library 9.1.0, minSdk 23), `in_app_purchase_storekit` (unused) and the platform interface |

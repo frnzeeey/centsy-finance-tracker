@@ -18,6 +18,8 @@ Methods, in priority order:
 2. **Google sign-in**. Native on Android. On Windows it uses the system browser + loopback redirect. Deferred from M5.1 to its own milestone (needs OAuth client IDs).
 3. Passwords are not offered at launch (lower support burden and phishing risk).
 
+Buying Pro or lifetime needs a signed-in account (M6.3, ADR-057, product-owner decision of 2026-11-28): the purchase is made for the account (Play's obfuscated account id is the SHA-256 of the user id) and recorded for it on the server, so it follows the account to every device.
+
 Tokens: refresh token in platform secure storage (Android Keystore / Windows DPAPI via `flutter_secure_storage`), with the user id and email so the signed-in state shows offline. Access tokens in memory only, refreshed on demand rather than on a timer, so an idle signed-in app makes no network calls. Since M6.2 the plan is checked once for an account that has nothing kept, and again daily only while a paid plan is kept (ADR-056). A refused refresh signs the device out; being offline does not.
 
 ## 3. Guest → registered migration
