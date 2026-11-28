@@ -20,7 +20,7 @@ String syncProblemMessage(SyncProblem problem) => switch (problem) {
   SyncProblem.signedOut => 'You were signed out. Sign in again to sync.',
   SyncProblem.otherAccount =>
     "This device's data syncs with another account. Sign in with that "
-        'account to sync.',
+        'account to sync, or stop syncing with it to use this one.',
   SyncProblem.cloudHasOtherData =>
     'Your account already holds data from another device, so nothing was '
         'uploaded from this device. Turn on sync again to merge it or to '
@@ -141,6 +141,56 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
     showToast(context, 'Sync is off');
   }
 
+  /// Stops syncing with the account this device's data is linked to (it
+  /// was deleted, or the user moved to this one): M5.7.
+  Future<void> _unlink() async {
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      builder: (dialogContext) => GlassDialog(
+        title: 'Stop syncing with the other account?',
+        message:
+            'Your data stays on this device, and nothing in the other '
+            'account changes. You can then turn on sync with '
+            '${widget.account.email}. If you sign in to the other account '
+            'again later, Centsy offers to merge.',
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Stop syncing'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(syncControllerProvider.notifier).unlink();
+    } on Object catch (e) {
+      debugPrint('Sync: unlinking failed: $e');
+      if (mounted) {
+        setState(() => _busy = false);
+        showToast(
+          context,
+          "Couldn't stop syncing with the other account. Nothing was "
+          'changed.',
+          tone: ToastTone.problem,
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    showToast(
+      context,
+      'This device no longer syncs with the other account',
+      tone: ToastTone.success,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = ref.watch(syncStatusProvider);
@@ -159,12 +209,20 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (otherAccount)
+          if (otherAccount) ...[
             _Line(
               icon: Symbols.sync_disabled_rounded,
               text: syncProblemMessage(SyncProblem.otherAccount),
-            )
-          else if (s.on)
+            ),
+            const SizedBox(height: Space.lg),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                onPressed: _busy ? null : _unlink,
+                child: const Text('Stop syncing with that account'),
+              ),
+            ),
+          ] else if (s.on)
             ..._on(context, s, activity)
           else
             ..._off(context, activity),

@@ -399,6 +399,61 @@ class SyncStore {
     [profileId],
   );
 
+  /// The tables whose rows carry a server version (SyncRowColumns).
+  static const _serverVersionTables = [
+    'profiles',
+    'accounts',
+    'categories',
+    'transactions',
+    'budgets',
+    'budget_lines',
+    'savings_goals',
+    'goal_allocations',
+    'recurring_templates',
+    'debts',
+    'reconciliations',
+    'exchange_rates',
+    'attachments',
+  ];
+
+  /// Forgets the account this database synced with (M5.7, ADR-052): it
+  /// was deleted, or the user stops syncing with it. Sync is turned off
+  /// and every trace of that account goes: the link, the queue, held and
+  /// settled items, agreed versions, the cursor and each record's server
+  /// version. The data is as if it had never synced, so sync can then be
+  /// turned on with any account (the first upload sends everything). The
+  /// records themselves, this install's device id and clock stay.
+  Future<void> unlink() async {
+    await _applyingRemote(() async {
+      await _db.customStatement(
+        'UPDATE profiles SET cloud_enabled = 0, remote_user_id = NULL',
+      );
+      for (final table in _serverVersionTables) {
+        await _db.customStatement(
+          'UPDATE $table SET server_version = NULL '
+          'WHERE server_version IS NOT NULL',
+        );
+      }
+      await _db.customStatement('DELETE FROM sync_outbox');
+      await _db.customStatement('DELETE FROM sync_conflicts');
+      await _db.customStatement('DELETE FROM sync_base');
+      await _db.customStatement(
+        'DELETE FROM sync_state WHERE "key" NOT IN '
+        "('device_id', 'hlc', 'applying_remote')",
+      );
+    });
+    _db.notifyUpdates({
+      for (final t in [
+        ..._serverVersionTables,
+        'sync_outbox',
+        'sync_conflicts',
+        'sync_base',
+        'sync_state',
+      ])
+        TableUpdate(t),
+    });
+  }
+
   Future<void> _enqueue(SyncEntity e, String id) => _db.customStatement(
     'INSERT INTO sync_outbox (entity, entity_id) VALUES (?, ?) '
     'ON CONFLICT (entity, entity_id) DO UPDATE SET '

@@ -5,6 +5,14 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-28 M5.7: **Account deletion.**
+  - Settings → Account has a Delete account card. Its dialog says what happens and works only once you type your email address.
+  - Deleting removes your cloud backups, your account and all its synced data from the server at once. Your data on this device stays: the device stops syncing, forgets the cloud backup passphrase and signs out.
+  - Your other devices are signed out at their next token refresh and keep their data. If a device's data still syncs with another (for example a deleted) account, its Sync card now offers "Stop syncing with that account", so sync can be turned on with the signed-in one.
+  - A failure is explained and leaves the account; nothing on this device changes.
+  - A device whose access token outlives the account can no longer add a cloud backup.
+  - The privacy notice says how to delete the account.
+  - Tests: `account_deletion_test.dart` (22), `delete_account_screen_test.dart` (5), server tests `account_deletion_test.sql` (21) and the live test `account_deletion_live_test.dart`.
 - 2026-11-28 M5.6b: **Cloud backup on screen, and every day.**
   - Settings → Account has a Cloud backup card. Turning it on asks for a passphrase twice and warns that a forgotten one makes the backups useless; the first backup is made straight away.
   - Centsy then backs up once a day while it is open, and Back up now backs up at any time. Problems found by the data check are asked about (Back up now) or skip the daily backup with a note on the card. A backup that fails is explained.

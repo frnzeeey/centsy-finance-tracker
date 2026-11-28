@@ -8,8 +8,10 @@ import '../../cloud_backup/application/cloud_backup_providers.dart';
 import '../../cloud_backup/presentation/cloud_backup_section.dart';
 import '../../shared/presentation/widgets.dart' show PageBody;
 import '../../sync/presentation/sync_section.dart';
+import '../application/account_deletion_providers.dart';
 import '../application/auth_providers.dart';
 import '../application/auth_service.dart';
+import 'delete_account_section.dart';
 import 'privacy_notice.dart';
 
 /// Where Settings → Account lives.
@@ -31,7 +33,8 @@ String authProblemMessage(AuthProblem problem) => switch (problem) {
 
 /// Settings → Account (M5.1b, ACCOUNT_AND_AUTHENTICATION §1–2): the
 /// privacy notice, then signing in with a code sent by email; once signed
-/// in, who is signed in, signing out, and sync (M5.3b, SyncSection).
+/// in, who is signed in, signing out, sync (M5.3b, SyncSection), cloud
+/// backup (M5.6b) and deleting the account (M5.7).
 /// Signing in alone links and uploads nothing; turning sync on does.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -146,6 +149,10 @@ class _SignedIn extends ConsumerWidget {
         if (ref.watch(cloudBackupServiceProvider) != null) ...[
           const SizedBox(height: Space.lg),
           const CloudBackupSection(),
+        ],
+        if (ref.watch(accountDeletionServiceProvider) != null) ...[
+          const SizedBox(height: Space.lg),
+          DeleteAccountSection(account: account),
         ],
       ],
     );

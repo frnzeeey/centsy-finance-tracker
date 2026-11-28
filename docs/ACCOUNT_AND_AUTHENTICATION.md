@@ -84,3 +84,10 @@ Settings → Account → Delete cloud account. The screen states plainly:
 | Store subscriptions | **Must be cancelled in Google Play / Microsoft Store.** We link to it. Deletion does not cancel billing |
 
 Deletion is performed by a server function using the service role. It is never callable from the client with elevated keys. Data protection: aligns with the Philippine Data Privacy Act (RA 10173) and GDPR-style rights (access via export, erasure via deletion).
+
+As built (M5.7, ADR-052):
+- **Settings → Account → Delete account.** A dialog lists what happens. The Delete button works only once the account's email address is typed.
+- **Everything on the server goes at once,** not within 30 days. The app deletes the cloud backups through Storage with the user's own token, then calls `public.delete_account()`. That is a security-definer database function, not a service-role function, and it deletes only the caller. It refuses while a backup remains (the app deletes again and retries), then deletes the auth user; the sync data goes with it by cascade.
+- **On this device:** sync is unlinked from the account (the data stays, as if never synced), its cloud backup passphrase is forgotten, and the device is signed out.
+- **Other devices** are signed out at their next token refresh (at most an hour). Their data stays, still linked to the deleted account; their Sync card offers "Stop syncing with that account" once someone signs in.
+- **Not built:** "Erase this device"; the store subscription link (no billing yet). There are no attachments or shared records on the server.

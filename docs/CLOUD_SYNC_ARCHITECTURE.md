@@ -1,6 +1,6 @@
 # Centsy — Cloud Synchronization Architecture
 
-**Status:** Server built in M5.2 (ADR-044); client built in M5.3a (data layer, ADR-045) and M5.3b (Settings → Account → Sync and automatic syncing, ADR-046); conflict rules and choices built in M5.4a (ADR-047) and their review screen in M5.4b (ADR-048); field-by-field merge in M5.4c (ADR-049); joining an account that holds another device's data in M5.5a (data layer) and M5.5b (screens, ADR-050). Guest mode never touches this module.
+**Status:** Server built in M5.2 (ADR-044); client built in M5.3a (data layer, ADR-045) and M5.3b (Settings → Account → Sync and automatic syncing, ADR-046); conflict rules and choices built in M5.4a (ADR-047) and their review screen in M5.4b (ADR-048); field-by-field merge in M5.4c (ADR-049); joining an account that holds another device's data in M5.5a (data layer) and M5.5b (screens, ADR-050); cloud backup in M5.6 (ADR-051); account deletion and unlinking in M5.7 (ADR-052). Guest mode never touches this module.
 
 ## 1. Model
 
@@ -13,6 +13,8 @@
 As built in M5.3a (ADR-045): SQLite triggers mark every changed record pending in `sync_outbox` **in the same SQLite transaction** as the change, from every write path, but only while its profile has `cloud_enabled = 1`. Before that, nothing is queued; turning sync on queues every record once (the first upload).
 
 The change (`change_id` UUIDv7, entity, id, op, `base_server_version` = the record's `server_version`, full aggregate payload, HLC) is built from the record when it is pushed, so pending edits of the same aggregate are one change with the latest payload. A sent change is stored on its outbox row and resent unchanged until answered; an edit made while it is in flight is sent next, from the version the answer gives. Writes of pulled records run while `sync_state` holds `applying_remote`, which the triggers skip.
+
+**Unlinking** (M5.7, ADR-052): `SyncStore.unlink` forgets the account a device syncs with when it was deleted, or when the user stops syncing with it from the Sync card. It turns sync off and clears the profile link, the queue, held and settled items, agreed versions, the cursor and every server version, so the data is as if never synced. Turning sync on with any account is then a first upload. It waits for a running sync.
 
 ## 3. Push / pull protocol
 
@@ -67,7 +69,7 @@ As built in M5.2 (ADR-044, migration `supabase/migrations/20261127000000_sync_se
 - `records(user_id, entity, id, server_version, deleted, payload jsonb, schema_version, hlc, device_id, server_updated_at)`: the latest state of each aggregate, one JSON record each (not mirrored tables). Unique `(user_id, server_version)` is the pull feed.
 - `user_state(user_id, last_version, pruned_through)`: the per-user version counter and the highest pruned tombstone.
 - `processed_changes(user_id, change_id, result)`: the idempotency ledger (pruned after 30 days).
-- **RLS on every table** (`user_id = auth.uid()`, read only) and no grants to the client roles: only the two functions reach the data, with the user's JWT. The service role is used only in server-side billing/deletion functions and never ships in the client. Deleting the auth user deletes all of it.
+- **RLS on every table** (`user_id = auth.uid()`, read only) and no grants to the client roles: only the two functions reach the data, with the user's JWT. The service role never ships in the client; account deletion is the definer function `public.delete_account()` (M5.7, ADR-052), not a service-role function. Deleting the auth user deletes all of it.
 
 ## 8. Integrity verification
 
@@ -77,7 +79,7 @@ After initial sync and periodically (weekly, or on demand): the client requests 
 
 Encrypted snapshot (same format as local backup, SECURITY_REQUIREMENTS.md §4) uploaded to Storage under `user_id/`. Retention is N = 7 daily + 4 weekly. Restore = download → validate → standard restore flow.
 
-As built (M5.6a, ADR-051): always encrypted on the device with the user's cloud backup passphrase, kept in this device's secure storage so backups can run by themselves; the server cannot read them. Private bucket `backups`, names `centsy-backup-YYYYMMDD-HHMMSS.centsy` (UTC). The server allows each user only their own folder, backup names, at most 30 files of 50 MiB, and no overwriting. The app deletes old backups after the new one is confirmed: the newest of each of the 7 latest days with a backup, then of the 4 weeks before. Since M5.6b: turned on in Settings → Account with the passphrase (asked twice, with the warning), Back up now, restore from the account's list (the passphrase asked only when the kept one does not open it), and a daily backup while the app is open (CloudBackupRunner: on start, resume, sign-in and every hour, once per local day per account, 30 minutes after a failure, skipped with a note on the card when the data check finds problems).
+As built (M5.6a, ADR-051): always encrypted on the device with the user's cloud backup passphrase, kept in this device's secure storage so backups can run by themselves; the server cannot read them. Private bucket `backups`, names `centsy-backup-YYYYMMDD-HHMMSS.centsy` (UTC). The server allows each user only their own folder, backup names, at most 30 files of 50 MiB, and no overwriting. The app deletes old backups after the new one is confirmed: the newest of each of the 7 latest days with a backup, then of the 4 weeks before. Since M5.6b: turned on in Settings → Account with the passphrase (asked twice, with the warning), Back up now, restore from the account's list (the passphrase asked only when the kept one does not open it), and a daily backup while the app is open (CloudBackupRunner: on start, resume, sign-in and every hour, once per local day per account, 30 minutes after a failure, skipped with a note on the card when the data check finds problems). Deleting the account (M5.7) deletes its backups first, through Storage.
 
 ## 10. Test matrix (Phase 5 acceptance)
 

@@ -5,8 +5,8 @@ import 'package:material_symbols_icons/symbols.dart';
 /// ACCOUNT_AND_AUTHENTICATION and SECURITY_REQUIREMENTS for the product
 /// owner to review; kept here, apart from the screen, so the wording can
 /// be read and changed in one place. Every sentence must stay true of the
-/// build it ships in: updated for sync (M5.3b) and cloud backup (M5.6b);
-/// update it again when account deletion (M5.7) arrives.
+/// build it ships in: updated for sync (M5.3b), cloud backup (M5.6b) and
+/// account deletion (M5.7).
 abstract final class PrivacyNotice {
   static const title = 'Before you sign in';
 
@@ -64,8 +64,11 @@ abstract final class PrivacyNotice {
       heading: 'Your rights',
       body:
           'Under the Philippine Data Privacy Act (RA 10173) you can ask '
-          'to see, correct or delete what we keep about you. Signing '
-          'out keeps all your data on this device.',
+          'to see, correct or delete what we keep about you. You can '
+          'delete your account in Settings → Account at any time: your '
+          'synced data and cloud backups are deleted from the server at '
+          'once, and your data on this device stays. Signing out also '
+          'keeps all your data on this device.',
     ),
   ];
 

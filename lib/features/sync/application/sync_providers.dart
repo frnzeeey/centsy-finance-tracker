@@ -164,6 +164,18 @@ class SyncController extends Notifier<SyncActivity> {
     if (ref.mounted) state = const SyncActivity();
   }
 
+  /// Stops syncing with the account this device's data is linked to (it
+  /// was deleted, or the user moves to another account): SyncService.unlink.
+  /// The data stays here, and sync can then be turned on with the
+  /// signed-in account. Throws only if the database write fails.
+  Future<void> unlink() async {
+    final service = ref.read(syncServiceProvider);
+    if (service == null) return;
+    await service.unlink();
+    _changed();
+    if (ref.mounted) state = const SyncActivity();
+  }
+
   /// Applies the user's [choice] for the held item [issueId], then starts
   /// a sync in the background so it reaches the server (its problems show
   /// on the Sync card). Returns the copy's id with [SyncChoice.keepBoth].

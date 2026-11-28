@@ -77,6 +77,26 @@ class SyncService {
     _running = null;
   });
 
+  /// Forgets the account this device syncs with (SyncStore.unlink) once
+  /// a running sync has finished, so its answers cannot land afterwards.
+  /// A sync asked for later finds sync off. With [onlyFrom], only when
+  /// this device syncs with that account; returns whether it unlinked.
+  Future<bool> unlink({String? onlyFrom}) async {
+    for (var running = _running; running != null; running = _running) {
+      try {
+        await running;
+      } on Object {
+        // Its failure is the sync's own; unlinking goes ahead.
+      }
+    }
+    final linked = await _store.linkedUser();
+    if (linked == null || (onlyFrom != null && linked != onlyFrom)) {
+      return false;
+    }
+    await _store.unlink();
+    return true;
+  }
+
   Future<SyncReport> _sync() async {
     final user = currentUserId();
     if (user == null) throw const SyncFailure(SyncProblem.signedOut);

@@ -32,7 +32,7 @@
 - [ ] Errors shown to users are generic. Details go to the redacted local log only.
 - [ ] Least privilege: Android permissions are only `INTERNET` (Phase 5+), `POST_NOTIFICATIONS`, `USE_BIOMETRIC`, `SCHEDULE_EXACT_ALARM` if needed (justify).
 - [ ] Release builds: R8/obfuscation on Android, real signing keys stored outside the repo.
-- [ ] Account deletion server function audited.
+- [ ] Account deletion server function audited. Built in M5.7 (`public.delete_account()`, ADR-052: security definer, deletes only the caller, server tests in `supabase/tests/account_deletion_test.sql`); not yet reviewed by a third party.
 
 ## 4. Local backup format
 

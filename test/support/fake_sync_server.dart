@@ -34,6 +34,12 @@ final class FakeSyncServer {
 
   int lastVersion(String userId) => _user(userId).lastVersion;
 
+  /// Whether the server holds anything for [userId].
+  bool hasUser(String userId) => _users.containsKey(userId);
+
+  /// Deletes everything held for [userId] (its account was deleted).
+  void deleteUser(String userId) => _users.remove(userId);
+
   List<PushResult> _push(String userId, List<Map<String, Object?>> changes) {
     if (offline) throw const SyncFailure(SyncProblem.offline, 'fake');
     pushCalls++;
