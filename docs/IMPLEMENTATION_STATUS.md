@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-28
-**Current phase:** Phase 6 in progress (M6.1 entitlements, the feature table and Free limits done, not yet enforced in the app; M6.2 signed tokens next). Phase 5 is complete (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8 the sync test matrix, full resync and integrity digests done). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 6 in progress (M6.1 entitlements and Free limits and M6.2 server-signed plan tokens done, neither enforced yet; M6.3 Play Billing next). Phase 5 is complete (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8 the sync test matrix, full resync and integrity digests done). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1249,7 +1249,7 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
 - Gate: engine 363 + app 1279 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 95.1%; benchmarks alone: dashboard 54 ms, year report 82 ms. All checks passed. Live: 13 of 13; server: 117 checks.
 - **Not done / found:**
   - Offline longer than tombstone retention only stops safely; the full resync and the integrity digests (§8) are M5.8b, and so is migration idempotency against digests (TESTING_STRATEGY §5).
-  - Product owner to confirm: while a transaction is held, each device shows its own version and balances. The §5 table says "balances shown are the server version until resolved", which was never built.
+  - While a transaction is held, each device shows its own version and balances. Confirmed by the product owner on 2026-11-28; CLOUD_SYNC_ARCHITECTURE §5 now says so.
   - Concurrent edits of kinds that settle by themselves follow the device stamps, so a device whose clock runs ahead wins them (by design, §4).
   - The matrix runs on Windows only, with in-memory and file databases standing in for the two platforms (the sync code is the same). Not tried on an Android device or emulator, nor by hand.
 
@@ -1295,7 +1295,7 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - **A targeted re-pull downloads everything** (the API has no per-kind pull), though it writes only the differing kinds.
   - **No check while more than 1000 records wait** to be sent or reviewed (the digest's limit); it runs again at the next sync.
   - **A deletion whose tombstone was dropped** is dated when the device learns of it, never before the record's last edit.
-  - **Still open from M5.8a:** the product owner to confirm what a held transaction shows (§5). Not tried by hand, nor on an Android device.
+  - **Decided 2026-11-28 (from M5.8a):** a held transaction shows each device its own version (§5). Not tried by hand, nor on an Android device.
 
 ### Phase 6 — Monetization (in progress)
 
@@ -1327,13 +1327,45 @@ Enforcing limits before Pro can be bought would only take features away, so the 
   - Mutation: dropping the un-archive check fails the archive test.
 - Gate: engine 363 + app 1328 tests (2 skipped, as before); engine coverage 99.5%, app coverage 95.2%; benchmarks alone: dashboard 112 ms, year report 218 ms (within limits, slower than last run, no change in those paths). All checks passed. Live: 14 of 14.
 - **Not done / found:**
-  - **Enforcement is off in the app** until purchases exist (M6.3). Product-owner decision: confirm, or switch it on now.
-  - **The plan is always Free** until signed tokens (M6.2). The client check is not a security boundary: the server refusing cloud for accounts without an entitlement is M6.2.
+  - **Enforcement is off in the app** until purchases exist (M6.3). Confirmed by the product owner on 2026-11-28: it stays off until M6.3.
+  - **The plan is always Free** until signed tokens (M6.2). The client check is not a security boundary: the server refusing cloud for accounts without an entitlement is M6.2. (Both built in M6.2, below.)
   - No upgrade sheet or downgrade banner yet (M6.5). A device that syncs on a plan without sync shows the refusal on the Sync card at each attempt.
   - The daily cloud backup on such a plan records the refusal on the card every 30 minutes; it sends nothing.
 
+### M6.2 — Verification server and signed entitlement tokens ✅
+The plan now comes only from a token the server signs, verified on the device; the server's own gate on the cloud is built and tested both ways and stays off with the app's limits until M6.3 (ADR-056).
+- **Server** (`supabase/migrations/20261201000000_entitlements.sql`):
+  - `centsy_billing.entitlements` (one row per purchase; written only by the server) and `centsy_billing.settings.enforce_cloud` (false), in a schema the API does not serve.
+  - `public.entitlement_claims()`: `{v, sub, iat, refresh_after, tiers}` for the caller. Pro is trusted offline until the earlier of the period end (or billing grace) and a week, plus 14 days; lifetime always; Free has no tiers.
+  - The gate: `sync_push`, `sync_pull` and `sync_digest` moved unchanged into `centsy_sync`; the public functions call `centsy_billing.require_cloud()` first (`not_entitled`, P0001). The backup insert policy adds `centsy_billing.cloud_allowed()`. Listing, downloading and deleting backups and deleting the account stay open.
+- **Edge Function** `supabase/functions/entitlement/index.ts` (edge runtime turned on in `config.jsonc`, `verify_jwt` off): reads the claims through the API with the caller's token, adds `kid` and `typ`, signs with Ed25519. Never the service key. Its key: `supabase/functions/.env` (git-ignored), made by `dart run tool/entitlement_dev_key.dart`, which prints only the public key.
+- **App** (`lib/features/entitlements/`):
+  - `data/entitlement_token.dart`: `EntitlementKeys` (built in with `--dart-define=CENTSY_ENTITLEMENT_KEYS=kid:key`; none means no token is trusted), `verifyEntitlementToken`, `EntitlementGrant` (`tierAt`, `until`, `refreshDue`, `paid`).
+  - `data/entitlement_store.dart`: the last token and its account in secure storage. `data/entitlement_api.dart`: the function through HTTP, failures by kind.
+  - `application/plan_service.dart` and `plan_providers.dart`: the kept token verified again on every read; checks on demand; by itself only when nothing is kept for the account or a paid token is due. `entitlementServiceProvider` takes `planTierProvider`.
+  - `presentation/plan_section.dart`: **Settings → Account → Plan** (plan, offline limit, last check, Check again, why a check failed).
+  - `EntitlementService.includes`: PlanNote no longer says "open to everyone until Pro is available" to someone whose plan has it.
+  - Sync maps `not_entitled` to `SyncProblem.notIncluded`; a refused backup upload with room left is `CloudBackupProblem.notIncluded`.
+- **Dependency:** `cryptography` ^2.9.0 (Apache-2.0, pure-Dart Ed25519).
+- **Docs:** ADR-056 (and ADR-055's security note); FREEMIUM_STRATEGY §6; DATABASE_SCHEMA (the cache is secure storage, the truth is the server table); SECURITY_REQUIREMENTS; RISK_ASSESSMENT R-06; CLOUD_SYNC_ARCHITECTURE; ACCOUNT_AND_AUTHENTICATION (when the plan goes online); SYSTEM_ARCHITECTURE; TESTING_STRATEGY §5 and §6; MASTER_ROADMAP; CHANGELOG.
+- **Tests:**
+  - `entitlement_token_test.dart` (17), `plan_test.dart` (21), `entitlement_api_test.dart` (4), `plan_screen_test.dart` (7), with `test/support/entitlement_signer.dart` signing like the function; `entitlement_service_test` (+1), `sync_api_test` (+1), `cloud_backup_test` (+1).
+  - pgTAP `supabase/tests/entitlements_test.sql` (57); all server tests 193 of 193.
+  - Live `test/cloud/entitlement_live_test.dart` (5): the real function's tokens verify with the dev key, are refused for another account, and the gate refuses Free and lifetime and lets Pro sync and back up. All live tests 19 of 19 with `--concurrency=1`.
+  - Mutation: the public `sync_pull` without the plan check fails 2 pgTAP checks.
+- Gate: engine 363 + app 1380 tests (2 skipped, as before); engine coverage 99.5%, app coverage 95.1%; benchmarks alone: dashboard 61 ms, year report 86 ms. All checks passed.
+- **Not done / found:**
+  - **Nothing writes purchases yet:** that is store verification (M6.3). Until then rows come only from an operator, so everyone is Free.
+  - **Both gates are off** (the app's limits and the server's `enforce_cloud`); M6.3 turns them on together.
+  - **The production key pair** is made in Phase 7 (`supabase secrets set` and the release build's `CENTSY_ENTITLEMENT_KEYS`). Builds without keys are Free.
+  - **When the app checks by itself** (confirmed by the product owner on 2026-11-28): once for an account with nothing kept, then daily only while a paid plan is kept. A Free account that buys on another device sees it after **Check again**, or by itself once M6.3's purchase flow checks after buying.
+  - The plan is worked out when the app reads it: a Pro token passing its offline limit while the app stays open counts until the next start or check.
+  - Offline limits use the device clock (only on-device features; the cloud uses the server's).
+  - The live entitlement test turns the server gate on for a moment, so cloud tests now run with `--concurrency=1`.
+  - Not tried on an Android device.
+
 ## In progress
-- Nothing. M6.1 is built. Next: **M6.2 — Verification server and signed entitlement tokens** (MASTER_ROADMAP Phase 6).
+- Nothing. M6.2 is built. Next: **M6.3 — Play Billing (subscriptions and lifetime), restore, grace and RTDN** (MASTER_ROADMAP Phase 6).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

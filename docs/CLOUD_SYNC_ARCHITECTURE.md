@@ -6,7 +6,7 @@
 
 - Each device holds a **full local replica**. The server is the **sync hub and ordering authority**, not a source of live reads.
 - Unit of sync = **aggregate**: a transaction syncs together with all its ledger entries, a budget with its lines, a recurring template with its lines. This preserves invariant L1 across the network: a half-synced transaction can never exist.
-- Transport: HTTPS to the Postgres functions `sync_push` / `sync_pull` through Supabase's RPC endpoint (`/rest/v1/rpc/…`, not raw table writes), so the server can validate L1, ownership, and versions in one place (ADR-044).
+- Transport: HTTPS to the Postgres functions `sync_push` / `sync_pull` through Supabase's RPC endpoint (`/rest/v1/rpc/…`, not raw table writes), so the server can validate L1, ownership, and versions in one place (ADR-044). Since M6.2 the public functions check the account's cloud entitlement first and answer `not_entitled` without one, when the server gate is on (ADR-056).
 
 ## 2. Change capture (client)
 
@@ -52,7 +52,7 @@ A conflict occurs when a push's `base_server_version` ≠ the current server ver
 
 | Entity | Policy |
 |---|---|
-| Transactions (+entries) | **Explicit.** Server keeps its version. The client stores both in `sync_conflicts` and shows a "Review conflicts" item: keep mine / keep theirs / keep both (duplicate as new id). Balances shown are the server version until resolved |
+| Transactions (+entries) | **Explicit.** Server keeps its version. The client stores both in `sync_conflicts` and shows a "Review conflicts" item: keep mine / keep theirs / keep both (duplicate as new id). Until resolved, each device shows its own version and balances (product-owner decision, 2026-11-28; the original "server version until resolved" was never built) |
 | Edit vs delete of a transaction | Explicit, same UI ("deleted on Windows, edited on Android") |
 | Accounts | Field-level merge for non-financial fields (name, icon, color, sort) by HLC. `currency_code` and `class` changes are explicit conflicts |
 | Categories, settings, budgets, goals, templates | Field-level last-writer-wins by HLC. Reported in sync log, not blocking |

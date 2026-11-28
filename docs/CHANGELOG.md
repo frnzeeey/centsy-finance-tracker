@@ -5,6 +5,12 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-28 M6.2: **Your plan, signed by the server.**
+  - **Settings → Account → Plan** shows your plan (Free, Centsy Pro, or Centsy Pro lifetime), when it was last checked, and **Check again**. For Pro it says until when it works offline. Pro can't be bought yet (M6.3), so everyone is Free for now.
+  - **The plan comes only from the server.** It signs what your account has, the app checks the signature with a key built into the app, and the answer counts only for the account it was made for. An edited copy, or an answer for someone else, counts for nothing.
+  - **Works offline:** a subscription keeps working up to three weeks without a connection, and lifetime keeps working. If a check fails, your plan stays as it was and the card says why.
+  - **Few network calls:** your plan is checked once when you first sign in, again each day only if you have a paid plan, and whenever you tap Check again.
+  - **The server will enforce the cloud too:** once Pro can be bought, sync and new cloud backups need an active subscription on the server, whatever the app says. Your existing backups can always be listed, restored and deleted. Like the app's own limits, this is off until then.
 - 2026-11-28 M6.1: **Plans and Free limits, ready but not enforced yet.**
   - **One feature table:** Free includes 5 accounts you spend or save from, 3 active goals and 3 active recurring transactions. Lifetime Pro includes everything on the device. A Pro subscription adds sync and cloud backup.
   - **Cards, loans and debts never count** towards the account limit, and archived accounts don't either.

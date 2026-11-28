@@ -31,7 +31,8 @@ enum CloudBackupProblem {
   notFound,
 
   /// The plan does not include making cloud backups (EntitlementService,
-  /// Feature.cloudBackup). Listing and restoring existing ones still work.
+  /// Feature.cloudBackup), on the device or, from M6.2, on the server.
+  /// Listing and restoring existing ones still work.
   notIncluded,
 
   /// The server failed or answered something unexpected.
@@ -216,16 +217,28 @@ final class SupabaseCloudBackupApi implements CloudBackupApi {
     if (length > CloudBackupApi.maxBytes) {
       throw const CloudBackupFailure(CloudBackupProblem.tooLarge);
     }
-    await _send(
-      'POST',
-      '$_storage/object/$bucket/$path',
-      bytes: await file.readAsBytes(),
-      headers: {
-        'Content-Type': 'application/octet-stream',
-        'x-upsert': 'false',
-      },
-      transfer: true,
-    );
+    try {
+      await _send(
+        'POST',
+        '$_storage/object/$bucket/$path',
+        bytes: await file.readAsBytes(),
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'x-upsert': 'false',
+        },
+        transfer: true,
+      );
+    } on CloudBackupFailure catch (e) {
+      if (e.problem != CloudBackupProblem.full) rethrow;
+      // The insert policy refuses a full account and, from M6.2, an
+      // account without a cloud entitlement (ADR-056) with the same
+      // answer. Room left means it was the plan.
+      final count = (await list()).length;
+      if (count < CloudBackupApi.maxCount) {
+        throw CloudBackupFailure(CloudBackupProblem.notIncluded, e.detail);
+      }
+      rethrow;
+    }
   }
 
   @override

@@ -1,0 +1,167 @@
+import 'package:centsy_engine/centsy_engine.dart';
+import 'package:centsy_finance_tracker/app/centsy_app.dart';
+import 'package:centsy_finance_tracker/features/auth/application/auth_service.dart';
+import 'package:centsy_finance_tracker/features/auth/presentation/account_screen.dart';
+import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_api.dart';
+import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_store.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/app_harness.dart';
+import '../../support/entitlement_signer.dart';
+import '../../support/fake_auth_service.dart';
+
+const phone = Size(390, 2000);
+const openNote = 'Part of Centsy Pro. Open to everyone until Pro is available.';
+
+/// Settings → Account → Plan (M6.2, ADR-056) in the running app against
+/// a fake verification server signing with a test key.
+void main() {
+  late TestSigner signer;
+  late FixedClock clock;
+  late FakeEntitlementApi api;
+  late MemoryEntitlementStore store;
+
+  DateTime days(int n) => DateTime.fromMillisecondsSinceEpoch(
+    clock.millis,
+    isUtc: true,
+  ).add(Duration(days: n));
+
+  setUpAll(() async => signer = await TestSigner.create());
+  setUp(() {
+    clock = FixedClock(DateTime.utc(2026, 6, 15, 1).millisecondsSinceEpoch);
+    api = FakeEntitlementApi(signer, clock: clock);
+    store = MemoryEntitlementStore();
+  });
+
+  Future<void> pump(WidgetTester tester, {bool backend = true}) async {
+    tester.view
+      ..physicalSize = phone
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = await SeededApp.create();
+    final auth = FakeAuthService(
+      account: const SignedInAccount(userId: 'user-1', email: 'a@mail.ph'),
+    );
+    final container = ProviderContainer(
+      overrides: appOverrides(
+        app.db,
+        location: accountPath,
+        auth: auth,
+        clock: clock,
+        entitlementApi: backend ? api : null,
+        entitlementKeys: signer.keys,
+        entitlementStore: store,
+      ),
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      container.dispose();
+      auth.dispose();
+      await app.db.close();
+    });
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const CentsyApp()),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> checkAgain(WidgetTester tester) async {
+    final button = find.text('Check again');
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('first time signed in: checked by itself, Free', (tester) async {
+    await pump(tester);
+    expect(api.calls, 1);
+    expect(find.text('Plan'), findsOneWidget);
+    expect(find.text('Free'), findsOneWidget);
+    expect(find.text("Centsy Pro isn't available to buy yet."), findsOneWidget);
+    expect(find.textContaining('Checked '), findsOneWidget);
+    expect(find.text('Check again'), findsOneWidget);
+    expect(find.text(openNote), findsWidgets);
+  });
+
+  testWidgets('Check again picks up Pro; the Pro notes go', (tester) async {
+    await pump(tester);
+    api.tiers = [('pro', days(21))];
+    await checkAgain(tester);
+    expect(api.calls, 2);
+    expect(find.text('Centsy Pro'), findsOneWidget);
+    expect(find.textContaining('Works offline until'), findsOneWidget);
+    expect(find.text(openNote), findsNothing);
+    expect(store.entitlement, isNotNull);
+  });
+
+  testWidgets('lifetime says the cloud needs a subscription', (tester) async {
+    api.tiers = [('lifetime', null)];
+    await pump(tester);
+    expect(find.text('Centsy Pro, lifetime'), findsOneWidget);
+    expect(
+      find.textContaining('Sync and cloud backup need a subscription'),
+      findsOneWidget,
+    );
+    // Lifetime has no cloud (D-3): the Sync card still says so.
+    expect(find.text(openNote), findsWidgets);
+  });
+
+  testWidgets('offline: the plan stays and the card says why', (tester) async {
+    store.entitlement = (
+      userId: 'user-1',
+      token: await signer.token(
+        sub: 'user-1',
+        iat: days(0),
+        tiers: [('pro', days(21))],
+      ),
+    );
+    await pump(tester);
+    expect(api.calls, 0, reason: 'a fresh kept token is not asked again');
+    api.problem = EntitlementProblem.offline;
+    await checkAgain(tester);
+    expect(find.text('Centsy Pro'), findsOneWidget);
+    expect(
+      find.text("Couldn't reach the server. Your plan stays as it was."),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('an answer that does not verify is not used', (tester) async {
+    final forger = await TestSigner.create(seed: 9);
+    api.answer = await forger.token(
+      sub: 'user-1',
+      iat: days(0),
+      tiers: [('lifetime', null)],
+    );
+    await pump(tester);
+    expect(find.text('Free'), findsOneWidget);
+    expect(find.text('Not checked yet.'), findsOneWidget);
+    expect(find.textContaining("couldn't be verified"), findsOneWidget);
+    expect(store.entitlement, isNull);
+  });
+
+  testWidgets('an ended Pro plan asks to be checked again', (tester) async {
+    store.entitlement = (
+      userId: 'user-1',
+      token: await signer.token(
+        sub: 'user-1',
+        iat: days(-30),
+        tiers: [('pro', days(-9))],
+        refreshIn: const Duration(days: 365),
+      ),
+    );
+    await pump(tester);
+    expect(find.text('Free'), findsOneWidget);
+    expect(find.textContaining('needs checking again'), findsOneWidget);
+  });
+
+  testWidgets('without a backend: the plan, no button', (tester) async {
+    await pump(tester, backend: false);
+    expect(find.text('Free'), findsOneWidget);
+    expect(find.text('Not checked yet.'), findsOneWidget);
+    expect(find.text('Check again'), findsNothing);
+  });
+}

@@ -94,6 +94,24 @@ void main() {
     }
   });
 
+  test('includes: what the plan itself has, enforced or not (M6.2)', () {
+    for (final f in included) {
+      expect(const EntitlementService().includes(f), isFalse, reason: '$f');
+      expect(
+        const EntitlementService(tier: Tier.pro).includes(f),
+        isTrue,
+        reason: '$f',
+      );
+    }
+    const lifetime = EntitlementService(tier: Tier.lifetime);
+    expect(lifetime.includes(Feature.advancedReports), isTrue);
+    expect(lifetime.includes(Feature.cloudSync), isFalse);
+    expect(
+      () => lifetime.includes(Feature.activeGoals),
+      throwsA(isA<AssertionError>()),
+    );
+  });
+
   test('the app is not enforced unless built with CENTSY_ENFORCE_LIMITS', () {
     expect(EntitlementService.enforcedInApp, isFalse);
   });

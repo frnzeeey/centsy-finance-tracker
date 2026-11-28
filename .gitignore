@@ -49,3 +49,6 @@ coverage/
 
 # Golden-test failure diffs
 **/failures/
+
+# Edge Function secrets (M6.2): the local entitlement signing key.
+supabase/functions/.env

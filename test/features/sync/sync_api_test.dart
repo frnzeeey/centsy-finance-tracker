@@ -156,6 +156,29 @@ void main() {
     );
   });
 
+  test('the server refusing the plan is notIncluded (M6.2)', () async {
+    const refused =
+        '{"code":"P0001","message":"not_entitled",'
+        '"hint":"Sync and cloud backup need Centsy Pro."}';
+    for (final call in <Future<Object?> Function(SupabaseSyncApi)>[
+      (a) => a.pull(since: 0),
+      (a) => a.push(deviceId: 'd', schemaVersion: 10, changes: const []),
+      (a) => a.digest(),
+    ]) {
+      await expectLater(
+        call(api((_) async => http.Response(refused, 400))),
+        fails(SyncProblem.notIncluded),
+      );
+    }
+    // Another database error with the same code is still a server problem.
+    await expectLater(
+      api(
+        (_) async => http.Response('{"code":"P0001","message":"boom"}', 400),
+      ).pull(since: 0),
+      fails(SyncProblem.server),
+    );
+  });
+
   test('a server that does not answer in time is offline', () async {
     final slow = SupabaseSyncApi(
       config,

@@ -252,6 +252,38 @@ void main() {
       expect(seen.bodyBytes, [1, 2, 3]);
     });
 
+    test('a refused upload with room left is the plan, full is full '
+        '(M6.2)', () async {
+      final file = File(p.join(dir.path, 'b'))..writeAsBytesSync([1]);
+      Future<CloudBackupProblem?> refusedWith(int backups) => problemOf(
+        () => api((r) async {
+          if (r.url.path.contains('/object/list/')) {
+            return http.Response(
+              jsonEncode([
+                for (var i = 0; i < backups; i++)
+                  {
+                    'name':
+                        'centsy-backup-20261101-${i.toString().padLeft(6, '0')}.centsy',
+                    'metadata': {'size': 1},
+                  },
+              ]),
+              200,
+            );
+          }
+          return http.Response(
+            '{"statusCode":"403","error":"Unauthorized",'
+            '"message":"new row violates row-level security policy"}',
+            400,
+          );
+        }).upload('centsy-backup-20261128-090000.centsy', file),
+      );
+      expect(await refusedWith(3), CloudBackupProblem.notIncluded);
+      expect(
+        await refusedWith(CloudBackupApi.maxCount),
+        CloudBackupProblem.full,
+      );
+    });
+
     test('downloads to a file, refusing more than allowed', () async {
       final out = File(p.join(dir.path, 'out.centsy'));
       late http.Request seen;

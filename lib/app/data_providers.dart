@@ -24,6 +24,7 @@ import '../features/budgets/data/budget_repository.dart';
 import '../features/categories/data/category_repository.dart';
 import '../features/debts/application/debt_service.dart';
 import '../features/debts/data/debt_repository.dart';
+import '../features/entitlements/application/plan_providers.dart';
 import '../features/entitlements/entitlement_service.dart';
 import '../features/exchange_rates/application/currency_exchange_service.dart';
 import '../features/exchange_rates/data/exchange_rate_repository.dart';
@@ -353,11 +354,13 @@ final budgetProgressServiceProvider = Provider<BudgetProgressService>(
   ),
 );
 
-/// What the plan allows (FREEMIUM_STRATEGY §6). Free until verified
-/// entitlements exist (M6.2); limits are enforced only when built with
-/// CENTSY_ENFORCE_LIMITS until Pro can be bought (M6.3).
+/// What the plan allows (FREEMIUM_STRATEGY §6): the plan of the signed-in
+/// account's verified token (M6.2, ADR-056), Free otherwise. Limits are
+/// enforced only when built with CENTSY_ENFORCE_LIMITS until Pro can be
+/// bought (M6.3).
 final entitlementServiceProvider = Provider<EntitlementService>(
-  (ref) => const EntitlementService(
+  (ref) => EntitlementService(
+    tier: ref.watch(planTierProvider),
     enforcesLimits: EntitlementService.enforcedInApp,
   ),
 );

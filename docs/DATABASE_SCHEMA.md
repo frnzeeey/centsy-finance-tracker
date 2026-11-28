@@ -173,7 +173,7 @@ Not enforced: moving a category under a new parent (category editing, M3.9) coul
 - `sync_base` (from v12, M5.4c, ADR-049): the last version of a record both sides agreed on. `entity` (only the seven entities that settle by themselves: profile, account, category, budget, savings_goal, recurring_template, exchange_rate), `entity_id`, `server_version`, `payload` (JSON, as sent; a budget with its lines). `PRIMARY KEY (entity, entity_id)`. Saved when a push is applied or a server version is written here; removed with the record's deletion. Conflicts on these records merge field by field against it.
 
 ### subscription_entitlements [L cache]
-`id`, `entitlement` (e.g. `pro`), `source` (`play, msstore, server`), `product_id`, `status`, `expires_at NULL`, `grace_until NULL`, `signed_token`, `verified_at`. **This is a cache of a server-signed token, never a source of truth** (FREEMIUM §6).
+Not a table. Since M6.2 (ADR-056) the cache is the last signed token and its account id, kept in platform secure storage (`EntitlementStore`) and verified again on every read, so a backup never carries it. **It is a cache of a server-signed token, never a source of truth** (FREEMIUM §6). The source of truth is the server's `centsy_billing.entitlements`, one row per purchase: `user_id`, `tier` (lifetime or pro), `source` (play, msstore or server), `product_id`, `expires_at`, `grace_until`, `revoked_at`. Clients read it only as signed claims.
 
 ## 3. Migrations
 

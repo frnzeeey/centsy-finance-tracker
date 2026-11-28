@@ -6,12 +6,13 @@
   // working directory name when running `supabase init`.
   "project_id": "centsy_finance_tracker",
   // Centsy (M5.1, M5.2): only Postgres, Auth, the API gateway and the local
-  // mail catcher run. Realtime is never used (sync is push/pull,
-  // CLOUD_SYNC_ARCHITECTURE section 1). Sync is Postgres functions in
-  // migrations/ (ADR-044), so Edge Functions stay off. Storage holds cloud
-  // backups (M5.6, ADR-051): its bucket and policies are in migrations/, so
-  // the hosted project gets the same. Studio and analytics can be turned
-  // on locally. Server tests: tests/ (npx supabase test db).
+  // mail catcher run, and from M6.2 the edge runtime for the one function
+  // that signs plan tokens (functions/entitlement, ADR-056). Realtime is
+  // never used (sync is push/pull, CLOUD_SYNC_ARCHITECTURE section 1).
+  // Sync is Postgres functions in migrations/ (ADR-044). Storage holds
+  // cloud backups (M5.6, ADR-051): its bucket and policies are in
+  // migrations/, so the hosted project gets the same. Studio and analytics
+  // can be turned on locally. Server tests: tests/ (npx supabase test db).
 
   "api": {
     "enabled": true,
@@ -462,7 +463,11 @@
   },
 
   "edge_runtime": {
-    "enabled": false,
+    // Centsy (M6.2, ADR-056): the `entitlement` function signs plan tokens.
+    // Its signing key comes from supabase/functions/.env locally (written
+    // by `dart run tool/entitlement_dev_key.dart`, never in git) and from
+    // `supabase secrets set` on the hosted project.
+    "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.
     // `per_worker` (default) — enables hot reload during local development.
     // `oneshot` — fallback mode if hot reload causes issues (e.g. in large repos or with symlinks).
@@ -475,6 +480,14 @@
     // "secrets": {
     //   "secret_key": "env(SECRET_VALUE)"
     // },
+  },
+
+  // The function reads the claims with the caller's own token, so the API
+  // verifies the sign-in there; nothing in the request is trusted before.
+  "functions": {
+    "entitlement": {
+      "verify_jwt": false
+    }
   },
 
   "analytics": {

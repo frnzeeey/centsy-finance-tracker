@@ -84,6 +84,28 @@ final class Cloud {
     return auth;
   }
 
+  /// Runs [statement] as the database owner in the local Supabase's
+  /// database container (`CENTSY_SUPABASE_DB_CONTAINER`, by default the
+  /// one `npx supabase start` names for this project), for what only the
+  /// server may do, such as recording a purchase. Never through the API.
+  static Future<void> sql(String statement) async {
+    final container =
+        Platform.environment['CENTSY_SUPABASE_DB_CONTAINER'] ??
+        'supabase_db_centsy_finance_tracker';
+    final result = await Process.run('docker', [
+      'exec',
+      container,
+      'psql',
+      '-U',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-c',
+      statement,
+    ]);
+    if (result.exitCode != 0) fail('psql failed: ${result.stderr}');
+  }
+
   /// Calls the database function [name] through the API with [token] (the
   /// anon key when null, as a signed-out app would).
   Future<http.Response> rpc(

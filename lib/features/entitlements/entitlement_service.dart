@@ -80,8 +80,8 @@ final class LimitUsage {
 /// app until Pro can be bought (M6.3): refusing with no way to upgrade
 /// would only take features away. Build with
 /// `--dart-define=CENTSY_ENFORCE_LIMITS=true` to try the enforced app.
-/// The plan comes from a verified, signed entitlement from M6.2; until
-/// then it is always Free.
+/// The plan comes from the signed-in account's verified, signed
+/// entitlement token (M6.2, ADR-056, planTierProvider); Free otherwise.
 class EntitlementService {
   const EntitlementService({
     this.tier = Tier.free,
@@ -151,6 +151,14 @@ class EntitlementService {
   bool allows(Feature feature) {
     assert(!feature.counted, '$feature is counted: use canCreate');
     return !enforcesLimits || _of(feature, tier) != 0;
+  }
+
+  /// Whether the plan itself includes [feature], enforced or not (for
+  /// saying so: a Pro feature is open to Free only while limits are not
+  /// enforced). Only for features that are not counted.
+  bool includes(Feature feature) {
+    assert(!feature.counted, '$feature is counted: use limit');
+    return _of(feature, tier) != 0;
   }
 
   /// Whether Free lacks [feature] entirely (for a "Pro" label), enforced

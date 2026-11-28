@@ -29,7 +29,8 @@ enum SyncProblem {
   resyncRequired,
 
   /// The plan does not include sync (EntitlementService, Feature.cloudSync).
-  /// Refused on the device before anything is sent; the data here stays
+  /// Refused on the device before anything is sent, or by the server
+  /// (M6.2) when the account has no cloud entitlement; the data here stays
   /// fully usable.
   notIncluded,
 
@@ -273,6 +274,11 @@ final class SupabaseSyncApi implements SyncApi {
       throw SyncFailure(SyncProblem.signedOut, 'HTTP ${response.statusCode}');
     }
     if (response.statusCode != 200) {
+      // The server's gate on the plan (M6.2, ADR-056): the account has
+      // no cloud entitlement, whatever this device believes.
+      if (_errorMessage(response.body) == 'not_entitled') {
+        throw const SyncFailure(SyncProblem.notIncluded, 'server');
+      }
       // The body holds the database error (code and message): no data.
       throw SyncFailure(
         SyncProblem.server,
@@ -283,6 +289,14 @@ final class SupabaseSyncApi implements SyncApi {
       return jsonDecode(response.body) as Map<String, Object?>;
     } on Object {
       throw const SyncFailure(SyncProblem.server, 'not JSON');
+    }
+  }
+
+  static String? _errorMessage(String body) {
+    try {
+      return (jsonDecode(body) as Map<String, Object?>)['message'] as String?;
+    } on Object {
+      return null;
     }
   }
 

@@ -13,6 +13,10 @@ import 'package:centsy_finance_tracker/features/auth/application/auth_providers.
 import 'package:centsy_finance_tracker/features/auth/application/auth_service.dart';
 import 'package:centsy_finance_tracker/features/budgets/data/budget_repository.dart';
 import 'package:centsy_finance_tracker/features/categories/data/category_repository.dart';
+import 'package:centsy_finance_tracker/features/entitlements/application/plan_providers.dart';
+import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_api.dart';
+import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_store.dart';
+import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_token.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
 import 'package:centsy_finance_tracker/features/ledger/data/ledger_repository.dart';
 import 'package:centsy_finance_tracker/features/profile/data/profile_repository.dart';
@@ -203,6 +207,9 @@ List<Override> appOverrides(
   Clock? clock,
   AuthService? auth,
   SyncApi? syncApi,
+  EntitlementApi? entitlementApi,
+  EntitlementKeys? entitlementKeys,
+  EntitlementStore? entitlementStore,
 }) => [
   databaseProvider.overrideWith((ref) async => db),
   todayProvider.overrideWithValue(sampleToday),
@@ -221,6 +228,16 @@ List<Override> appOverrides(
   // Builds have no backend unless a test gives one (ADR-043).
   if (auth != null) authServiceProvider.overrideWithValue(auth),
   if (syncApi != null) syncApiProvider.overrideWithValue(syncApi),
+  // The plan's token is kept in memory, never in platform storage, and
+  // no build key is trusted unless a test gives one (ADR-056).
+  entitlementStoreProvider.overrideWithValue(
+    entitlementStore ?? MemoryEntitlementStore(),
+  ),
+  entitlementKeysProvider.overrideWithValue(
+    entitlementKeys ?? EntitlementKeys.none,
+  ),
+  if (entitlementApi != null)
+    entitlementApiProvider.overrideWithValue(entitlementApi),
   if (location != null)
     routerProvider.overrideWithValue(buildRouter(initialLocation: location)),
 ];
