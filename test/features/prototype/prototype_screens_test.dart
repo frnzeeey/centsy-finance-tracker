@@ -137,9 +137,11 @@ void main() {
       await pumpAt(tester, '/', phone);
       // PRODUCT_REQUIREMENTS §6: each figure under its own plain label.
       expect(find.text('Available to spend'), findsOneWidget);
-      expect(find.text('What you have'), findsOneWidget);
-      // Every sample asset is spendable: available equals what you have.
-      expect(find.text('₱52,000.00'), findsNWidgets(2));
+      // Every sample asset is spendable: what you have equals available
+      // to spend, so it is not repeated (redesign v2 D3; shown when they
+      // differ, dashboard_v2_test.dart).
+      expect(find.text('What you have'), findsNothing);
+      expect(find.text('₱52,000.00'), findsOneWidget);
       expect(find.text('Net worth'), findsOneWidget);
       expect(find.text('₱43,260.00'), findsOneWidget);
       expect(find.text('Owed on cards & loans'), findsOneWidget);
@@ -467,7 +469,7 @@ void main() {
       // It is on the dashboard at once (live), as the newest row.
       final recent = find.ancestor(
         of: find.text('Recent'),
-        matching: find.byType(SectionCard),
+        matching: find.byType(ListGroup),
       );
       expect(
         find.descendant(of: recent, matching: find.text('−₱289.00')),

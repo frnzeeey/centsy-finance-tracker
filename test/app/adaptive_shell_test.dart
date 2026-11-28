@@ -123,7 +123,7 @@ void main() {
       final lastCard = tester.getRect(
         find.ancestor(
           of: find.text('Recent'),
-          matching: find.byType(SectionCard),
+          matching: find.byType(ListGroup),
         ),
       );
       expect(lastCard.bottom, lessThanOrEqualTo(barTop));

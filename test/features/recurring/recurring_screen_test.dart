@@ -378,7 +378,7 @@ void main() {
     await pump(tester, location: '/');
     final card = find.ancestor(
       of: find.text('Coming up'),
-      matching: find.byType(SectionCard),
+      matching: find.byType(ListGroup),
     );
     expect(card, findsOneWidget);
     for (final caption in [

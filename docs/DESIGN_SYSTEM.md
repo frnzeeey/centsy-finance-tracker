@@ -201,3 +201,16 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 | More sheet | Glass, as navigation. Each place shows an icon tile, its name (700) and a one-line live summary (`more_summaries.dart`, built from the screens' own view models). The open place has a `primaryContainer` tile, the word **Open** (never colour alone) and `selected` semantics. Settings sits below a divider |
 | Summaries | Counts and shares only, never amounts: the sheet is glass (amounts stay on opaque surfaces, §13), and opening navigation should not put balances on screen. Accounts: open accounts and payments due within 7 days. Budgets: % of this month's limits used, and categories over. Goals: active · done. Recurring: due now · coming up (or paused). Loading shows a blank line, so rows never change height |
 | Wide sidebar | The logo sits at the top, above **New transaction**. The dashboard's app bar then shows "Dashboard" instead of the logo. The phone and the medium rail are unchanged |
+
+## 20. Canvas composition and the dashboard (redesign v2 D3, 2026-11-29)
+
+| Piece | Rule |
+|---|---|
+| `HeroStage` | A screen's one dominant figure on an object surface: label (`labelLarge` 600, secondary), the amount at `MoneySize.hero`, a caption saying what it counts, then a hairline and an optional footer of supporting figures. No glass, no gradient, no icon competing with the amount. Screen readers hear the label, then the amount |
+| `SplitSummary` | The split with its figures: the first side's label and amount at the start, the second's at the end, each marked with an 8 px dot in its side's colour, and the `SplitBar` below. Each figure is one spoken unit; the bar is left out of semantics because it would repeat them. When a half is narrower than 140 px × text growth, each label sits above its amount instead (at 200 % text a label beside a long amount wrapped a letter per line). Amounts shrink to fit; they are never cut off |
+| `ListGroup` | One continuous list: an optional `SectionHeader`, one object surface, rows separated by 1 px `border` hairlines. Dividers start under the rows' text (`ListGroup.iconRowIndent` for rows that start with a 40 px icon). Replaces a `SectionCard` around a list |
+| Dashboard hero | Available to spend, then Owed on cards & loans and Net worth in the order of the equation. **What you have** joins them only when it differs from Available to spend; when every asset is spendable it repeated the hero |
+| This month | A `SplitSummary` of money in (`success`) against spent (neutral `borderStrong`; expenses are not red), then the result: **Cash flow** with "Kept N% of money in" (nearest percent, never 100 while anything was spent nor 0 while anything was kept), or **Spent more than came in** in `error` with a trending-down icon. Then a hairline and Where it went |
+| Accounts (phones) | Wallet objects in a strip that runs to the window's edges (it undoes `PageBody.sidePadding`) and starts in line with the content. Cards are sized so two fit with 36 px of the third showing; at least 150 px × text growth, at most 320 px |
+| Lists | Recent, Budgets, Coming up and the wide-window Accounts are list groups. Rows with an icon use the transaction row's insets (8 px) and gap (12 px), so every list lines up |
+| Quick actions | Object surfaces like the hero, instead of flat tiles |

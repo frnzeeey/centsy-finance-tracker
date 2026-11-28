@@ -18,6 +18,7 @@ class DesignGalleryPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final sections = <Widget>[
       const _MoneySection(),
+      const _CompositionSection(),
       const _BudgetSection(),
       const _ColorSection(),
       const _TypeSection(),
@@ -137,6 +138,61 @@ class _MoneySection extends StatelessWidget {
         amount,
       ],
     ),
+  );
+}
+
+/// Canvas composition (redesign v2 D3): the hero stage, the split with
+/// its figures, and a list group, each on the canvas without a card.
+class _CompositionSection extends StatelessWidget {
+  const _CompositionSection();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: Space.lg,
+    children: [
+      HeroStage(
+        label: 'Available to spend',
+        amount: _php(5200000),
+        caption: 'Cash, e-wallets and bank accounts',
+        footer: StatGroup(
+          items: [
+            StatItem('Owed on cards & loans', _php(874000)),
+            StatItem('Net worth', _php(4326000)),
+          ],
+        ),
+      ),
+      ObjectSurface(
+        child: SplitSummary(
+          first: _php(3650000),
+          second: _php(731475),
+          firstLabel: 'Money in',
+          secondLabel: 'Spent',
+          firstRole: MoneyRole.income,
+          secondRole: MoneyRole.expense,
+        ),
+      ),
+      ListGroup(
+        title: 'Recent',
+        dividerIndent: ListGroup.iconRowIndent,
+        children: [
+          TransactionTile(
+            icon: Symbols.lunch_dining_rounded,
+            title: 'Jollibee',
+            subtitle: 'Dining Out · GCash',
+            amount: _php(28900),
+            kind: TileAmountKind.expense,
+          ),
+          TransactionTile(
+            icon: Symbols.payments_rounded,
+            title: 'Salary',
+            subtitle: 'Income · BPI Savings',
+            amount: _php(3000000),
+            kind: TileAmountKind.income,
+          ),
+        ],
+      ),
+    ],
   );
 }
 

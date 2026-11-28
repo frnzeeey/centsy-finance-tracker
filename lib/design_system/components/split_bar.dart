@@ -127,3 +127,139 @@ class SplitBar extends StatelessWidget {
     ),
   );
 }
+
+/// The split with its figures (redesign v2): [firstLabel] and its amount
+/// at the start, [secondLabel] and its amount at the end, each marked
+/// with its side's colour, and the [SplitBar] below them. On narrow
+/// widths or large text the two figures stack as label/amount rows.
+///
+/// Each figure is one spoken unit ("Money in, plus 36,500.00 Philippine
+/// Peso"); the bar repeats them, so it is left out of semantics here.
+class SplitSummary extends StatelessWidget {
+  const SplitSummary({
+    required this.first,
+    required this.second,
+    required this.firstLabel,
+    required this.secondLabel,
+    this.firstRole = MoneyRole.balance,
+    this.secondRole = MoneyRole.balance,
+    this.firstColor,
+    this.secondColor,
+    this.minFigureWidth = 140,
+    super.key,
+  });
+
+  final Money first;
+  final Money second;
+  final String firstLabel;
+  final String secondLabel;
+  final MoneyRole firstRole;
+  final MoneyRole secondRole;
+
+  /// As in [SplitBar].
+  final Color? firstColor;
+  final Color? secondColor;
+
+  /// Narrower halves than this (scaled with the text) stack the figures.
+  final double minFigureWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    final colors = (firstColor ?? c.success, secondColor ?? c.borderStrong);
+    final label = t.bodyMedium?.copyWith(color: c.textSecondary);
+    Widget dot(Color color) => Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+    Widget money(Money m, MoneyRole role, {required bool end}) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: end
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
+      child: MoneyText(m, role: role, size: MoneySize.title),
+    );
+    final sides = [
+      (firstLabel, first, firstRole, colors.$1),
+      (secondLabel, second, secondRole, colors.$2),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        LayoutBuilder(
+          builder: (context, box) {
+            final sideBySide =
+                box.maxWidth / 2 >= minFigureWidth * textGrowth(context);
+            if (sideBySide) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (i, (name, m, role, color)) in sides.indexed)
+                    Expanded(
+                      child: MergeSemantics(
+                        child: Column(
+                          crossAxisAlignment: i == 0
+                              ? CrossAxisAlignment.start
+                              : CrossAxisAlignment.end,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: Space.sm,
+                              children: [
+                                dot(color),
+                                Flexible(child: Text(name, style: label)),
+                              ],
+                            ),
+                            money(m, role, end: i == 1),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            }
+            // Stacked: each label above its amount, so a long amount never
+            // squeezes its label (it wrapped a letter a line at 200 %).
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Space.sm,
+              children: [
+                for (final (name, m, role, color) in sides)
+                  MergeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          spacing: Space.sm,
+                          children: [
+                            dot(color),
+                            Expanded(child: Text(name, style: label)),
+                          ],
+                        ),
+                        money(m, role, end: false),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: Space.md),
+        ExcludeSemantics(
+          child: SplitBar(
+            first: first,
+            second: second,
+            firstLabel: firstLabel,
+            secondLabel: secondLabel,
+            firstColor: colors.$1,
+            secondColor: colors.$2,
+          ),
+        ),
+      ],
+    );
+  }
+}

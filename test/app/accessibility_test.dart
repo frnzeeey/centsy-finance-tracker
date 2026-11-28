@@ -266,15 +266,19 @@ void walkthroughTests() {
       reason: 'the amount follows its label',
     );
     // Side-by-side figures and legend rows are each one spoken unit.
+    // ("What you have" equals the hero in the sample data, so it is not
+    // shown, redesign v2 D3.)
     for (final unit in [
-      'What you have\n52,000.00 Philippine Peso',
       'Net worth\n43,260.00 Philippine Peso',
       'Owed on cards & loans\n8,740.00 Philippine Peso',
       'Money in\nplus 36,500.00 Philippine Peso',
       'Spent\nminus 7,314.75 Philippine Peso',
+      // The month's result, in words and figures.
+      'Cash flow\nKept 80% of money in\n29,185.25 Philippine Peso',
     ]) {
       expect(labels, contains(unit));
     }
+    expect(labels.where((l) => l.startsWith('What you have')), isEmpty);
     // Each breakdown row: "Name, NN%, amount".
     expect(
       labels.where(

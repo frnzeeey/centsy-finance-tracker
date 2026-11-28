@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Redesign v2, D3: **a clearer dashboard.**
+  - **One big number, no repeats:** Available to spend stands alone, with what you owe and your net worth below it. "What you have" appears only when it differs from what you can spend, for example when you keep savings or investments apart. Before, it repeated the big number.
+  - **The month as one bar:** money in and spent sit at either end of a single bar, and the line under it says how much you kept ("Kept 80% of money in"), or that you spent more than came in.
+  - **Accounts run to the edge of the screen on phones**, with the next card peeking in, so it is clear the row scrolls. Before, it showed exactly two cards and nothing hinted at more.
+  - **Recent, Budgets and Coming up are tidy lists**: one card each, with fine lines between the rows.
 - 2026-11-29 Redesign v2, D2: **navigation that stays put.**
   - **One name for each place:** "Transactions" is now **Activity** and "Analytics" is now **Reports**, in the bar, the sidebar and the screen titles.
   - **The phone's fifth button always says More.** It is highlighted while you are in one of its places. It no longer takes that place's name ("Savings Goals" used to wrap onto two lines) or cuts off its icon.

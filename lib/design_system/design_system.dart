@@ -17,6 +17,8 @@ export 'components/feedback.dart';
 export 'components/filter_pills.dart';
 export 'components/glass.dart';
 export 'components/goal_ring.dart';
+export 'components/hero_stage.dart';
+export 'components/list_group.dart';
 export 'components/money_text.dart';
 export 'components/segmented.dart';
 export 'components/split_bar.dart';

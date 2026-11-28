@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:centsy_engine/centsy_engine.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -14,8 +17,9 @@ import '../../shared/presentation/widgets.dart';
 import '../../transactions/presentation/add_transaction_screen.dart'
     show addTransactionLocation;
 
-/// Dashboard (DESIGN_SYSTEM §4–5, §14). Hierarchy: one dominant balance,
-/// quick actions, this month, then lists. Figures are labelled distinctly
+/// Dashboard (DESIGN_SYSTEM §4–5, §14, §20). Hierarchy: one dominant balance
+/// on its stage, quick actions, the month as a split, then objects and list
+/// groups on the canvas (redesign v2 D3). Figures are labelled distinctly
 /// (PRODUCT_REQUIREMENTS §6).
 ///
 /// Layout by available width: one column on phones, two columns from
@@ -79,11 +83,11 @@ class _DashboardBody extends StatelessWidget {
             const DataCheckBanner(),
             // Only while a limit is over this month (M3.4c).
             _OverBudgetNotice(vm.budgets),
-            Entrance(child: _HeroCard(vm)),
+            Entrance(child: _Hero(vm)),
             groupGap,
             const Entrance(order: 1, child: _QuickActions()),
             sectionGap,
-            Entrance(order: 2, child: _ThisMonthCard(vm)),
+            Entrance(order: 2, child: _ThisMonth(vm)),
           ];
 
           if (box.maxWidth < 900) {
@@ -92,12 +96,12 @@ class _DashboardBody extends StatelessWidget {
               sectionGap,
               _AccountsStrip(accounts),
               sectionGap,
-              _RecentCard(vm),
+              _Recent(vm),
               if (hasBudgets) ...[
                 sectionGap,
-                _BudgetsCard(vm.budgets.take(3).toList()),
+                _Budgets(vm.budgets.take(3).toList()),
               ],
-              if (hasUpcoming) ...[sectionGap, _UpcomingCard(vm)],
+              if (hasUpcoming) ...[sectionGap, _Upcoming(vm)],
             ]);
           }
           if (box.maxWidth < 1150) {
@@ -106,7 +110,7 @@ class _DashboardBody extends StatelessWidget {
               children: [
                 Expanded(
                   flex: 3,
-                  child: column([...top, sectionGap, _RecentCard(vm)]),
+                  child: column([...top, sectionGap, _Recent(vm)]),
                 ),
                 sectionGap,
                 Expanded(
@@ -115,9 +119,9 @@ class _DashboardBody extends StatelessWidget {
                     _AccountsList(accounts),
                     if (hasBudgets) ...[
                       sectionGap,
-                      _BudgetsCard(vm.budgets.take(4).toList()),
+                      _Budgets(vm.budgets.take(4).toList()),
                     ],
-                    if (hasUpcoming) ...[sectionGap, _UpcomingCard(vm)],
+                    if (hasUpcoming) ...[sectionGap, _Upcoming(vm)],
                   ]),
                 ),
               ],
@@ -132,8 +136,8 @@ class _DashboardBody extends StatelessWidget {
               Expanded(
                 flex: 4,
                 child: column([
-                  _RecentCard(vm),
-                  if (hasUpcoming) ...[sectionGap, _UpcomingCard(vm)],
+                  _Recent(vm),
+                  if (hasUpcoming) ...[sectionGap, _Upcoming(vm)],
                 ]),
               ),
               sectionGap,
@@ -143,7 +147,7 @@ class _DashboardBody extends StatelessWidget {
                   _AccountsList(accounts),
                   if (hasBudgets) ...[
                     sectionGap,
-                    _BudgetsCard(vm.budgets.take(4).toList()),
+                    _Budgets(vm.budgets.take(4).toList()),
                   ],
                 ]),
               ),
@@ -155,47 +159,29 @@ class _DashboardBody extends StatelessWidget {
   }
 }
 
-/// The one dominant figure. A plain, borderless surface: nothing competes
-/// with the balance (no glass, no gradient).
-class _HeroCard extends StatelessWidget {
-  const _HeroCard(this.vm);
+/// The one dominant figure on its stage, with the figures that support it
+/// below a hairline: what is owed and net worth, in the order of the
+/// equation (PRODUCT_REQUIREMENTS §6). "What you have" joins them only
+/// when it differs from Available to spend (savings, investments or money
+/// owed to you that is not for spending); otherwise it repeated the hero.
+class _Hero extends StatelessWidget {
+  const _Hero(this.vm);
   final DashboardViewModel vm;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.centsy;
     final t = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(Space.xl),
-      decoration: BoxDecoration(color: c.surface, borderRadius: Radii.lgAll),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return HeroStage(
+      label: 'Available to spend',
+      amount: vm.availableToSpend,
+      caption: 'Cash, e-wallets and bank accounts',
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(
-                Symbols.account_balance_wallet_rounded,
-                size: IconSizes.sm,
-                color: c.textSecondary,
-              ),
-              const SizedBox(width: Space.xs),
-              Flexible(
-                child: Text(
-                  'Available to spend',
-                  style: t.labelLarge?.copyWith(color: c.textSecondary),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Space.sm),
-          MoneyText(vm.availableToSpend, size: MoneySize.hero, animate: true),
-          const SizedBox(height: Space.xs),
-          Text('Cash, e-wallets and bank accounts', style: t.bodySmall),
-          const SizedBox(height: Space.xl),
-          // The net-worth equation in reading order (PRODUCT_REQUIREMENTS §6).
           StatGroup(
             items: [
-              StatItem('What you have', vm.assets),
+              if (vm.assets != vm.availableToSpend)
+                StatItem('What you have', vm.assets),
               StatItem('Owed on cards & loans', vm.owed),
               StatItem('Net worth', vm.netWorth),
             ],
@@ -268,17 +254,15 @@ class _QuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.centsy;
     return Expanded(
       child: Semantics(
         button: true,
         label: semanticLabel,
         excludeSemantics: true,
-        child: Material(
-          color: c.surface,
-          borderRadius: Radii.mdAll,
+        // An object like the hero and the lists (redesign v2).
+        child: ObjectSurface(
+          padding: EdgeInsets.zero,
           child: InkWell(
-            borderRadius: Radii.mdAll,
             onTap: () => context.push(addTransactionLocation(kind)),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: Space.md),
@@ -297,8 +281,70 @@ class _QuickAction extends StatelessWidget {
   }
 }
 
-class _ThisMonthCard extends StatelessWidget {
-  const _ThisMonthCard(this.vm);
+/// The month as a split (redesign v2): money in against spent, the
+/// result in words and figures, then where the spending went.
+class _ThisMonth extends StatelessWidget {
+  const _ThisMonth(this.vm);
+  final DashboardViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: 'This month',
+          trailing: Text(
+            monthLabel(vm.today.year, vm.today.month),
+            style: t.bodySmall,
+          ),
+        ),
+        ObjectSurface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SplitSummary(
+                first: vm.monthIncome,
+                second: vm.monthExpenses,
+                firstLabel: 'Money in',
+                secondLabel: 'Spent',
+                firstRole: MoneyRole.income,
+                secondRole: MoneyRole.expense,
+              ),
+              const SizedBox(height: Space.md),
+              _MonthResult(vm),
+              const SizedBox(height: Space.lg),
+              Divider(height: 1, thickness: 1, color: c.border),
+              const SizedBox(height: Space.md),
+              Text('Where it went', style: t.labelMedium),
+              const SizedBox(height: Space.sm),
+              if (vm.spendingByCategory.isEmpty)
+                Text(
+                  'Nothing spent yet this month.',
+                  style: t.bodyMedium?.copyWith(color: c.textSecondary),
+                )
+              else
+                CategoryBreakdownBar(
+                  slices: [
+                    for (final s in vm.spendingByCategory)
+                      (s.category, s.amount),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The month's cash flow (PRODUCT_REQUIREMENTS §6), said in words as well
+/// as colour: how much of the money that came in was kept, or that more
+/// was spent than came in. One spoken unit.
+class _MonthResult extends StatelessWidget {
+  const _MonthResult(this.vm);
   final DashboardViewModel vm;
 
   @override
@@ -307,74 +353,54 @@ class _ThisMonthCard extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final net = vm.monthNet;
     final overspent = net.isNegative;
-    return SectionCard(
-      title: 'This month',
-      trailing: Text(
-        monthLabel(vm.today.year, vm.today.month),
-        style: t.bodySmall,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final kept = keptPercent(net, vm.monthIncome);
+    return MergeSemantics(
+      child: Row(
         children: [
-          StatGroup(
-            items: [
-              StatItem('Money in', vm.monthIncome, role: MoneyRole.income),
-              StatItem('Spent', vm.monthExpenses, role: MoneyRole.expense),
-            ],
+          Icon(
+            overspent
+                ? Symbols.trending_down_rounded
+                : Symbols.trending_up_rounded,
+            size: IconSizes.md,
+            color: overspent ? c.error : c.success,
           ),
-          const SizedBox(height: Space.md),
-          // The month's result, said in words as well as colour.
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Space.md,
-              vertical: Space.sm,
-            ),
-            decoration: BoxDecoration(
-              color: c.surfaceMuted,
-              borderRadius: Radii.smAll,
-            ),
-            child: Row(
+          const SizedBox(width: Space.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  overspent
-                      ? Symbols.trending_down_rounded
-                      : Symbols.trending_up_rounded,
-                  size: IconSizes.md,
-                  color: overspent ? c.error : c.success,
+                Text(
+                  overspent ? 'Spent more than came in' : 'Cash flow',
+                  style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(width: Space.sm),
-                Expanded(
-                  child: Text(
-                    overspent ? 'Spent more than came in' : 'Cash flow',
-                    style: t.bodyMedium,
+                if (kept != null)
+                  Text(
+                    'Kept $kept% of money in',
+                    style: t.bodySmall?.copyWith(color: c.textSecondary),
                   ),
-                ),
-                MoneyText(
-                  net,
-                  size: MoneySize.title,
-                  role: overspent ? MoneyRole.problem : MoneyRole.balance,
-                ),
               ],
             ),
           ),
-          const SizedBox(height: Space.lg),
-          Text('Where it went', style: t.labelMedium),
-          const SizedBox(height: Space.sm),
-          if (vm.spendingByCategory.isEmpty)
-            Text(
-              'Nothing spent yet this month.',
-              style: t.bodyMedium?.copyWith(color: c.textSecondary),
-            )
-          else
-            CategoryBreakdownBar(
-              slices: [
-                for (final s in vm.spendingByCategory) (s.category, s.amount),
-              ],
-            ),
+          const SizedBox(width: Space.sm),
+          MoneyText(
+            net,
+            size: MoneySize.title,
+            role: overspent ? MoneyRole.problem : MoneyRole.balance,
+          ),
         ],
       ),
     );
   }
+}
+
+/// Percent of [income] kept as [net], to the nearest whole percent, but
+/// never 100 while anything was spent nor 0 while anything was kept; null
+/// when nothing came in or nothing was kept. Exact integer arithmetic.
+int? keptPercent(Money net, Money income) {
+  if (!income.isPositive || !net.isPositive) return null;
+  if (net >= income) return 100;
+  final rounded = (BudgetCalculator.basisPoints(net, income) + 50) ~/ 100;
+  return rounded.clamp(1, 99);
 }
 
 class _AccountCard extends StatelessWidget {
@@ -386,112 +412,158 @@ class _AccountCard extends StatelessWidget {
       walletCardFor(context, a, onTap: () => context.go('/accounts/${a.id}'));
 }
 
+/// Phones: the accounts as objects in a strip that runs to the window's
+/// edges, sized so the next card peeks in and shows the strip scrolls.
 class _AccountsStrip extends StatelessWidget {
   const _AccountsStrip(this.accounts);
   final List<AccountSummary> accounts;
+
+  /// How much of the next card shows.
+  static const peek = 36.0;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                'Accounts',
-                style: Theme.of(context).textTheme.titleMedium,
+      SectionHeader(
+        title: 'Accounts',
+        trailing: TextButton(
+          onPressed: () => context.go('/accounts'),
+          child: const Text('See all'),
+        ),
+      ),
+      LayoutBuilder(
+        builder: (context, box) {
+          final bleed = PageBody.sidePadding(context);
+          final view = box.maxWidth + 2 * bleed;
+          // Two cards and a peek of the third; wider at large text sizes
+          // so nothing is clipped at 200 %.
+          final width = math.min(
+            math.max(
+              (view - bleed - 2 * Space.md - peek) / 2,
+              150 * textGrowth(context),
+            ),
+            320.0,
+          );
+          return OverflowBox(
+            fit: OverflowBoxFit.deferToChild,
+            minWidth: view,
+            maxWidth: view,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: bleed),
+              // As tall as the tallest card.
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: Space.md,
+                  children: [
+                    for (final a in accounts)
+                      SizedBox(width: width, child: _AccountCard(a)),
+                  ],
+                ),
               ),
             ),
-          ),
-          TextButton(
-            onPressed: () => context.go('/accounts'),
-            child: const Text('See all'),
-          ),
-        ],
-      ),
-      // As tall as the tallest card, and wider cards at large text sizes,
-      // so nothing is clipped at 200 % text.
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: Space.md,
-            children: [
-              for (final a in accounts)
-                SizedBox(
-                  width: (168 * textGrowth(context)).clamp(168, 320),
-                  child: _AccountCard(a),
-                ),
-            ],
-          ),
-        ),
+          );
+        },
       ),
     ],
   );
 }
 
+/// Wider windows: the accounts as one list group.
 class _AccountsList extends StatelessWidget {
   const _AccountsList(this.accounts);
   final List<AccountSummary> accounts;
 
   @override
-  Widget build(BuildContext context) => SectionCard(
+  Widget build(BuildContext context) => ListGroup(
     title: 'Accounts',
     trailing: TextButton(
       onPressed: () => context.go('/accounts'),
       child: const Text('See all'),
     ),
-    padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.sm),
-    child: Column(
-      children: [
-        for (final a in accounts)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: CategoryIcon(
-              accountKindIcon(a.kind),
-              tint: accountKindTint(context.centsy, a.kind),
-            ),
-            title: Text(a.name),
-            subtitle: Text(
-              a.isLiability
-                  ? 'Owed · ${accountKindLabel(a.kind)}'
-                  : accountKindLabel(a.kind),
-            ),
-            trailing: MoneyText(a.balance),
-            onTap: () => context.go('/accounts/${a.id}'),
+    dividerIndent: ListGroup.iconRowIndent,
+    children: [
+      for (final a in accounts)
+        _GroupTile(
+          leading: CategoryIcon(
+            accountKindIcon(a.kind),
+            tint: accountKindTint(context.centsy, a.kind),
           ),
-      ],
-    ),
+          title: a.name,
+          subtitle: a.isLiability
+              ? 'Owed · ${accountKindLabel(a.kind)}'
+              : accountKindLabel(a.kind),
+          trailing: MoneyText(a.balance),
+          onTap: () => context.go('/accounts/${a.id}'),
+        ),
+    ],
   );
 }
 
-class _BudgetsCard extends StatelessWidget {
-  const _BudgetsCard(this.lines);
+/// A row in a dashboard list group: icon, title, subtitle, amount, lined
+/// up with [TransactionRow] (same insets and gap).
+class _GroupTile extends StatelessWidget {
+  const _GroupTile({
+    required this.leading,
+    required this.title,
+    required this.subtitle,
+    required this.trailing,
+    this.subtitleStyle,
+    this.onTap,
+  });
+
+  final Widget leading;
+  final String title;
+  final String subtitle;
+  final TextStyle? subtitleStyle;
+  final Widget trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: Space.sm),
+    horizontalTitleGap: Space.md,
+    shape: RoundedRectangleBorder(borderRadius: Radii.mdAll),
+    leading: leading,
+    title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+    subtitle: Text(subtitle, style: subtitleStyle),
+    trailing: trailing,
+    onTap: onTap,
+  );
+}
+
+class _Budgets extends StatelessWidget {
+  const _Budgets(this.lines);
   final List<BudgetLine> lines;
 
   @override
-  Widget build(BuildContext context) => SectionCard(
+  Widget build(BuildContext context) => ListGroup(
     title: 'Budgets',
     trailing: TextButton(
       onPressed: () => context.go('/budgets'),
       child: const Text('See all'),
     ),
-    child: Column(
-      children: [
-        for (final (i, l) in lines.indexed) ...[
-          if (i > 0) const SizedBox(height: Space.lg),
-          BudgetProgressBar(label: l.category, spent: l.spent, limit: l.limit),
-        ],
-      ],
-    ),
+    children: [
+      for (final l in lines)
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.sm,
+            vertical: Space.md,
+          ),
+          child: BudgetProgressBar(
+            label: l.category,
+            spent: l.spent,
+            limit: l.limit,
+          ),
+        ),
+    ],
   );
 }
 
-class _UpcomingCard extends StatelessWidget {
-  const _UpcomingCard(this.vm);
+class _Upcoming extends StatelessWidget {
+  const _Upcoming(this.vm);
   final DashboardViewModel vm;
 
   @override
@@ -499,7 +571,7 @@ class _UpcomingCard extends StatelessWidget {
     final c = context.centsy;
     // Recurring templates exist only with real data (not the prototype).
     final live = vm.upcoming.any((b) => b.templateId != null);
-    return SectionCard(
+    return ListGroup(
       title: 'Coming up',
       trailing: live
           ? TextButton(
@@ -507,77 +579,67 @@ class _UpcomingCard extends StatelessWidget {
               child: const Text('See all'),
             )
           : null,
-      padding: const EdgeInsets.fromLTRB(
-        Space.lg,
-        Space.lg,
-        Space.lg,
-        Space.sm,
-      ),
-      child: Column(
-        children: [
-          for (final b in vm.upcoming)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CategoryIcon(categoryIcon(b.icon)),
-              title: Text(b.title),
-              subtitle: Text(
+      dividerIndent: ListGroup.iconRowIndent,
+      children: [
+        for (final b in vm.upcoming)
+          _GroupTile(
+            leading: CategoryIcon(categoryIcon(b.icon)),
+            title: b.title,
+            subtitle:
                 b.caption ??
-                    '${shortDate(b.dueOn)} · ${relativeDays(b.dueOn, vm.today)}',
-                style: b.needsAction
-                    ? TextStyle(color: c.primary, fontWeight: FontWeight.w600)
-                    : null,
-              ),
-              trailing: MoneyText(
-                b.amount,
-                role: switch (b.kind) {
-                  TxKind.income => MoneyRole.income,
-                  TxKind.expense => MoneyRole.expense,
-                  _ => MoneyRole.balance,
-                },
-              ),
-              onTap: b.templateId == null
-                  ? null
-                  : () => context.go('/recurring/${b.templateId}'),
+                '${shortDate(b.dueOn)} · ${relativeDays(b.dueOn, vm.today)}',
+            subtitleStyle: b.needsAction
+                ? TextStyle(color: c.primary, fontWeight: FontWeight.w600)
+                : null,
+            trailing: MoneyText(
+              b.amount,
+              role: switch (b.kind) {
+                TxKind.income => MoneyRole.income,
+                TxKind.expense => MoneyRole.expense,
+                _ => MoneyRole.balance,
+              },
             ),
-        ],
-      ),
+            onTap: b.templateId == null
+                ? null
+                : () => context.go('/recurring/${b.templateId}'),
+          ),
+      ],
     );
   }
 }
 
-class _RecentCard extends StatelessWidget {
-  const _RecentCard(this.vm);
+class _Recent extends StatelessWidget {
+  const _Recent(this.vm);
   final DashboardViewModel vm;
 
   @override
-  Widget build(BuildContext context) => SectionCard(
+  Widget build(BuildContext context) => ListGroup(
     title: 'Recent',
     trailing: TextButton(
       onPressed: () => context.go('/transactions'),
       child: const Text('See all'),
     ),
-    padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.sm, Space.sm),
-    child: vm.recent.isEmpty
-        ? EmptyState(
-            icon: Symbols.receipt_long_rounded,
-            title: 'No transactions yet',
-            message: 'Record what you spend or receive; it shows up here.',
-            action: FilledButton.icon(
-              onPressed: () =>
-                  context.push(addTransactionLocation(TxKind.expense)),
-              icon: const Icon(Symbols.add_rounded),
-              label: const Text('Add a transaction'),
-            ),
-          )
-        : Column(
-            children: [
-              for (final t in vm.recent)
-                TransactionRow(
-                  item: t,
-                  onTap: () => context.go('/transactions?selected=${t.id}'),
-                ),
-            ],
+    dividerIndent: ListGroup.iconRowIndent,
+    children: [
+      if (vm.recent.isEmpty)
+        EmptyState(
+          icon: Symbols.receipt_long_rounded,
+          title: 'No transactions yet',
+          message: 'Record what you spend or receive; it shows up here.',
+          action: FilledButton.icon(
+            onPressed: () =>
+                context.push(addTransactionLocation(TxKind.expense)),
+            icon: const Icon(Symbols.add_rounded),
+            label: const Text('Add a transaction'),
           ),
+        )
+      else
+        for (final t in vm.recent)
+          TransactionRow(
+            item: t,
+            onTap: () => context.go('/transactions?selected=${t.id}'),
+          ),
+    ],
   );
 }
 

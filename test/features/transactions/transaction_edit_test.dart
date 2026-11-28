@@ -148,8 +148,9 @@ void main() {
         find.text('Centsy found a problem in your data. Nothing was changed.'),
         findsOneWidget,
       );
-      // Still usable: the figures are there (available and what you have).
-      expect(find.text('₱52,000.00'), findsNWidgets(2));
+      // Still usable: the figures are there (available to spend; what you
+      // have equals it in the sample data, so it is not repeated, v2 D3).
+      expect(find.text('₱52,000.00'), findsOneWidget);
 
       await tap(tester, find.widgetWithText(TextButton, 'Details'));
       expect(find.widgetWithText(AppBar, 'Data check'), findsOneWidget);

@@ -195,4 +195,127 @@ void main() {
     final surface = tester.getRect(find.byType(ObjectSurface));
     expect(tester.getRect(find.text('Recent')).bottom, lessThan(surface.top));
   });
+
+  // D3: the dashboard's building blocks, reused by D5–D7.
+  group('ListGroup', () {
+    testWidgets('one surface, hairlines between rows only, indented', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const ListGroup(
+          title: 'Recent',
+          dividerIndent: ListGroup.iconRowIndent,
+          children: [Text('a'), Text('b'), Text('c')],
+        ),
+      );
+      expect(find.byType(ObjectSurface), findsOneWidget);
+      expect(find.byType(Divider), findsNWidgets(2));
+      expect(
+        tester.getSemantics(find.text('Recent')),
+        matchesSemantics(label: 'Recent', isHeader: true),
+      );
+      // The divider starts under the rows' text, measured from the
+      // surface's edge (its own padding included).
+      final surface = tester.getRect(find.byType(ObjectSurface));
+      final divider = tester.widget<Divider>(find.byType(Divider).first);
+      expect(divider.indent! + Space.sm, ListGroup.iconRowIndent);
+      expect(
+        tester.getRect(find.byType(Divider).first).left,
+        surface.left + Space.sm,
+      );
+    });
+
+    testWidgets('a single row has no divider; no title, no header', (
+      tester,
+    ) async {
+      await pump(tester, const ListGroup(children: [Text('only')]));
+      expect(find.byType(Divider), findsNothing);
+      expect(find.byType(SectionHeader), findsNothing);
+    });
+  });
+
+  testWidgets('HeroStage: label, then amount, then the footer', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pump(
+      tester,
+      HeroStage(
+        label: 'Available to spend',
+        amount: php(5200000),
+        caption: 'Cash and bank',
+        footer: const Text('footer'),
+        animate: false,
+      ),
+    );
+    final label = tester.getRect(find.text('Available to spend'));
+    final amount = tester.getRect(find.byType(MoneyText));
+    final footer = tester.getRect(find.text('footer'));
+    expect(label.bottom, lessThanOrEqualTo(amount.top));
+    expect(amount.bottom, lessThanOrEqualTo(footer.top));
+    expect(find.byType(Divider), findsOneWidget);
+    expect(
+      tester.widget<MoneyText>(find.byType(MoneyText)).size,
+      MoneySize.hero,
+    );
+    expect(find.bySemanticsLabel('52,000.00 Philippine Peso'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  group('SplitSummary', () {
+    Widget split() => SplitSummary(
+      first: php(3650000),
+      second: php(731475),
+      firstLabel: 'Money in',
+      secondLabel: 'Spent',
+      firstRole: MoneyRole.income,
+      secondRole: MoneyRole.expense,
+    );
+
+    testWidgets('figures at either end; each one spoken unit; bar silent', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      tester.view
+        ..physicalSize = const Size(400, 400)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(tester, split());
+      final first = tester.getRect(find.text('Money in'));
+      final second = tester.getRect(find.text('Spent'));
+      expect(second.top, first.top, reason: 'side by side');
+      // The second figure ends where the bar ends.
+      expect(
+        tester.getRect(find.byType(MoneyText).last).right,
+        moreOrLessEquals(tester.getRect(find.byType(SplitBar)).right),
+      );
+      expect(
+        find.bySemanticsLabel('Money in\nplus 36,500.00 Philippine Peso'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Spent\nminus 7,314.75 Philippine Peso'),
+        findsOneWidget,
+      );
+      // The bar would repeat both figures.
+      expect(find.bySemanticsLabel(RegExp('^Money in plus')), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('stacks as rows on narrow widths or large text', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(300, 400)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(tester, split());
+      expect(
+        tester.getRect(find.text('Spent')).top,
+        greaterThan(tester.getRect(find.text('Money in')).bottom),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

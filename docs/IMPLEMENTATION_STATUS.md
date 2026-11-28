@@ -1463,8 +1463,40 @@ The plan now comes only from a token the server signs, verified on the device; t
 - The extended sidebar's selection still marks only the icon (Material 3 default). A full-row highlight is left for the D10 polish pass if wanted.
 - Not run on a device yet (D10).
 
+### Redesign v2, D3: dashboard (2026-11-29)
+
+**What D3 built:**
+- **New components** (DESIGN_SYSTEM §20), for reuse in D5–D7:
+  - `HeroStage`: the dominant figure, its caption, and supporting figures below a hairline.
+  - `SplitSummary`: the split with its two labelled figures at either end. Each figure is one spoken unit; the bar is silent. At large text or narrow widths each label sits above its amount.
+  - `ListGroup`: one surface per list, with hairlines indented under the text.
+  - All three are in the gallery.
+- **The hero:** Available to spend, then Owed on cards & loans and Net worth. **What you have** shows only when it differs from Available to spend; in the sample data it repeated the hero. All PRODUCT_REQUIREMENTS §6 figures remain, each under its own label.
+- **The month as a split:** money in against spent, then **Cash flow** with "Kept N% of money in", or **Spent more than came in**. It replaces the paired lines and the cash-flow pill.
+  - `keptPercent` rounds to the nearest whole percent with integer arithmetic. It never shows 100 % while anything was spent, nor 0 % while anything was kept.
+- **Accounts on phones:** the wallet strip runs to the window's edges and starts in line with the content. Cards are sized so the third one peeks in. Before, exactly two showed and nothing hinted at more. Uses `PageBody.sidePadding`.
+- **Lists:** Recent, Budgets, Coming up and the wide-window Accounts are list groups. The quick actions sit on object surfaces.
+
+**Tests:**
+- New:
+  - `dashboard_v2_test.dart`: kept-percent rounding and edge cases; the split and result line; **What you have** returning, in equation order, when an account is not spendable; and, at 360 and 390 px, the strip lined up at the start, the third card peeking, and scrolling to the last account.
+  - Component tests for `ListGroup` (dividers between rows only, indent), `HeroStage` (order, hero size, spoken amount) and `SplitSummary` (figures at either end, spoken units, a silent bar, stacking at 200 % text).
+- Changed:
+  - Four finders now look for `ListGroup` instead of `SectionCard`: the shell, the prototype screens and the recurring dashboard section.
+  - Three assertions that counted "₱52,000.00" twice, or expected **What you have**, now expect it once: the prototype screens, the data-check banner and the accessibility walkthrough. The walkthrough also checks the month result as one spoken unit.
+- Fixed by the tests: the stacked split put the label beside the amount, and at 200 % text the label wrapped a letter per line. It now sits above the amount.
+- 12 goldens changed and were reviewed: the dashboard phone 360/390 light and dark, desktop and wide desktop; the gallery phone and desktop, light and dark; the More sheet and the dashboard nav bar, which show the dashboard behind them.
+
+**Gate:** all checks passed. Engine 363 and app 1,453 tests (2 skipped, as before); coverage engine 99.5 %, app 95 %. Benchmarks: dashboard 106 ms (budget 150), year report 189 ms (budget 500).
+
+**Not done yet:**
+- D4–D10.
+- `WalletCard` itself is unchanged: tinted, without the object shadow. Its restyle is part of D6 with the Accounts screen.
+- On the phone strip, the 16 px past the content's edge is drawn but does not take taps or drags: the peeking card is tappable only within the content area.
+- Not run on a device yet (D10).
+
 ## In progress
-- **Redesign v2** (D-11). D1 and D2 are built. Next: **D3 — dashboard** (hero stage, the month as a split, no duplicate "What you have", wallets as objects, recent as a list group). M6.4 follows D10.
+- **Redesign v2** (D-11). D1–D3 are built. Next: **D4 — Add transaction** (display amount, category before payee, counters only near the limit, glass save bar). M6.4 follows D10.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

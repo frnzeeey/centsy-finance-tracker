@@ -105,16 +105,21 @@ class PageBody extends StatelessWidget {
   final Widget child;
   final double maxWidth;
 
+  /// The horizontal padding at each side of the page. Content that bleeds
+  /// to the window's edges (the dashboard's accounts strip) undoes it.
+  static double sidePadding(BuildContext context) =>
+      WindowSizeClassX.isCompactWidth(context) ? Space.lg : Space.xl;
+
   @override
   Widget build(BuildContext context) {
-    final compact = WindowSizeClassX.isCompactWidth(context);
+    final side = sidePadding(context);
     // Clears the floating glass bar (and system insets) at the end.
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
-        compact ? Space.lg : Space.xl,
+        side,
         Space.sm,
-        compact ? Space.lg : Space.xl,
+        side,
         Space.xxl + bottomInset,
       ),
       child: Center(
