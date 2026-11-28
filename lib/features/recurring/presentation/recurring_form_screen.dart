@@ -411,20 +411,19 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
     final form = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SegmentedButton<TransactionType>(
+        CentsySegmented<TransactionType>(
           segments: const [
-            ButtonSegment(
+            CentsySegment(
               value: TransactionType.expense,
               label: Text('Expense'),
             ),
-            ButtonSegment(value: TransactionType.income, label: Text('Income')),
-            ButtonSegment(
+            CentsySegment(value: TransactionType.income, label: Text('Income')),
+            CentsySegment(
               value: TransactionType.transfer,
               label: Text('Transfer'),
             ),
           ],
           selected: {_type},
-          showSelectedIcon: false,
           onSelectionChanged: (s) => setState(() {
             _type = s.first;
             _categoryId = null;
@@ -509,27 +508,26 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
         const SizedBox(height: Space.xl),
         Semantics(header: true, child: Text('Repeats', style: t.titleSmall)),
         const SizedBox(height: Space.sm),
-        SegmentedButton<RecurrenceFrequency>(
+        CentsySegmented<RecurrenceFrequency>(
           segments: const [
-            ButtonSegment(
+            CentsySegment(
               value: RecurrenceFrequency.daily,
               label: Text('Daily'),
             ),
-            ButtonSegment(
+            CentsySegment(
               value: RecurrenceFrequency.weekly,
               label: Text('Weekly'),
             ),
-            ButtonSegment(
+            CentsySegment(
               value: RecurrenceFrequency.monthly,
               label: Text('Monthly'),
             ),
-            ButtonSegment(
+            CentsySegment(
               value: RecurrenceFrequency.yearly,
               label: Text('Yearly'),
             ),
           ],
           selected: {_frequency},
-          showSelectedIcon: false,
           onSelectionChanged: (s) => setState(() {
             _frequency = s.first;
             _weekdays = null;

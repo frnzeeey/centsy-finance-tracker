@@ -1403,8 +1403,42 @@ The plan now comes only from a token the server signs, verified on the device; t
   - The live entitlement test turns the server gate on for a moment, so cloud tests now run with `--concurrency=1`.
   - Not tried on an Android device.
 
+### Redesign v2, D1: foundations (2026-11-29)
+
+**Scope:** the audit, direction and plan are in REDESIGN_V2_AUDIT.md. Decisions D-11 and ADR-058.
+
+**What D1 built:**
+- **Palette and type:**
+  - Petrol & Brass tokens in light and dark; all 81 contrast checks pass unchanged.
+  - Manrope 400–700 bundled. Tabular figures at every weight, ₱ and − were checked on the files first. Montserrat removed.
+- **Money and sections:**
+  - Split-weight hero and display money.
+  - `SectionCard` recomposed: the title on the canvas (`SectionHeader`), the content on an `ObjectSurface`.
+- **New components:** `SplitBar`, and `CentsySegmented`, which replaced `SegmentedButton` in all six screens.
+- **Brand assets:** logo, launcher and store icons and lockups recoloured and regenerated.
+
+**Tests:**
+- New: `v2_components_test.dart`. It covers money splitting, including JPY and alphabetic symbols, and exact per-mille shares beyond 2^53. It checks the split's spoken label, and the segmented control's selection, semantics, equal widths and 48 px height. It checks that the section title is a header above its surface.
+- Changed:
+  - The theme test now allows weight 700.
+  - `SegmentedButton<TxKind>` finders became `CentsySegmented<TxKind>`.
+  - Two sync screen tests no longer sample text contrast from pixels. Flutter's `textContrastGuideline` reads anti-aliased Manrope edges as 1.4:1, the artefact `accessibility_test.dart` already documented. Contrast stays enforced on token pairs. Their tap-target and label checks remain.
+  - The goal-sheet sweep now scrolls the first field fully into view before checking targets. Tapping the lower segment had left it half-clipped at the screen edge.
+- Fixed by the tests:
+  - Segments were 36 px tall; they are now full-height 48 px targets.
+  - A section action overflowed at 40 px wide; it is now capped at half the row.
+- All 61 goldens regenerated and reviewed (dashboard phone 360/390 light and dark, Add, Settings, gallery).
+
+**Gate:** all checks passed. Engine 363 and app 1,425 tests (2 skipped, as before); coverage engine 99.5 %, app 94.9 %. Benchmarks run alone: dashboard 132 ms (budget 150), year report 182 ms (budget 500), similar to M6.3 (126 / 189 ms).
+
+**Not done yet:**
+- D2–D10.
+- The dashboard still has its v1 composition: the duplicate "What you have" row, and Cash flow as a pill instead of the split.
+- `FilterPills` and the glass header are still to come.
+- Not run on a device yet (D10).
+
 ## In progress
-- Nothing. M6.3 is built. Next: **M6.4 — Windows entitlement via the account (Store purchases later)** (MASTER_ROADMAP Phase 6).
+- **Redesign v2** (D-11). D1 is built. Next: **D2 — navigation** (fifth-slot fix, More sheet, labels). M6.4 follows D10.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
@@ -1430,11 +1464,12 @@ The plan now comes only from a token the server signs, verified on the device; t
 | D-3 | Lifetime ₱1,299–1,499 (intro ₱999), local-Pro only | Approved (final number before Phase 6) |
 | D-4 | Remove unused platforms | Approved, **done** |
 | D-5 | Final application ID | **Open.** Placeholder `app.centsy`. Must be confirmed against an owned domain before first store upload |
-| D-6 | Logo direction B "Balanced C" | **Done.** Concept B "Two-tone C + cent" on Sage 700 (BRAND_IDENTITY §6a) |
+| D-6 | Logo direction B "Balanced C" | **Done.** Concept B "Two-tone C + cent" (BRAND_IDENTITY §6a), on Petrol since redesign v2 (§6b) |
 | D-7 | Initialize git | Approved, **done** (no commits yet) |
 | D-8 | Windows Pro via account first, MS Store IAP later | Approved |
 | D-9 | Buying Pro or lifetime needs a Centsy account; guest purchases deferred (M6.3) | Approved 2026-11-28 |
 | D-10 | Free limits and the server's cloud gate switch on at release, once the Play products exist (M6.3) | Approved 2026-11-28 |
+| D-11 | Redesign v2 before M6.4: new identity Direction A "Petrol & Brass" (palette + Manrope), expenses stay neutral (REDESIGN_V2_AUDIT §7, ADR-058) | Approved 2026-11-28 |
 
 ## Known issues
 - A toast sits over the bottom of the screen for about 4 seconds; opening Add straight away, its Save bar is under the toast until it goes (found in M3.4c tests). Fix: lift toasts above full-screen routes' bottom bars, or dismiss them when a new route opens.

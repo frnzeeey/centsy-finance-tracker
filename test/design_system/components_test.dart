@@ -21,7 +21,7 @@ void main() {
   group('theme', () {
     for (final b in Brightness.values) {
       test(
-        '$b: scheme built from tokens, Montserrat everywhere, extensions present',
+        '$b: scheme built from tokens, Manrope everywhere, extensions present',
         () {
           final theme = buildCentsyTheme(b);
           final c = b == Brightness.light
@@ -46,6 +46,7 @@ void main() {
               FontWeight.w400,
               FontWeight.w500,
               FontWeight.w600,
+              FontWeight.w700,
             }, contains(s?.fontWeight));
           }
           final money = theme.extension<CentsyText>()!;

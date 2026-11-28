@@ -4,6 +4,15 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Changed
+- 2026-11-29 Redesign v2, D1: **a new look for Centsy.**
+  - **New colours, "Petrol & Brass":** a deep petrol teal with brass for the cent. The dark theme is a deep sea-black, designed on its own. Expenses are still not red; red is only for problems.
+  - **New typeface, Manrope.** Headings and amounts are bolder.
+  - **Big amounts read faster:** the peso sign and the centavos are smaller and lighter, so the whole pesos stand out.
+  - **Calmer screens:** section titles now sit on the page, and their content rests on soft white cards without borders.
+  - **One kind of switch** for choices like Month · Year · Custom or Expense · Income · Transfer, with a sliding marker.
+  - **The app icon, store icon and logo** use the new colours.
+
 ### Added
 - 2026-11-28 M6.3: **Buy Centsy Pro on Android.**
   - **Settings → Account → Plan** now offers Pro monthly, Pro yearly and Lifetime, at Google Play's prices in your currency. Buying needs a Centsy account, so what you buy follows you to your other devices.

@@ -278,14 +278,14 @@ class _DebtFormState extends ConsumerState<_DebtForm> {
                         ],
                       )
                     else
-                      SegmentedButton<DebtDirection>(
+                      CentsySegmented<DebtDirection>(
                         segments: const [
-                          ButtonSegment(
+                          CentsySegment(
                             value: DebtDirection.owedToMe,
                             icon: Icon(Symbols.call_received_rounded),
                             label: Text('Owed to me'),
                           ),
-                          ButtonSegment(
+                          CentsySegment(
                             value: DebtDirection.iOwe,
                             icon: Icon(Symbols.call_made_rounded),
                             label: Text('I owe'),
@@ -314,21 +314,20 @@ class _DebtFormState extends ConsumerState<_DebtForm> {
                       const SizedBox(height: Space.lg),
                       Text('How it started', style: t.labelMedium),
                       const SizedBox(height: Space.sm),
-                      SegmentedButton<bool>(
+                      CentsySegmented<bool>(
                         segments: [
-                          ButtonSegment(
+                          CentsySegment(
                             value: true,
                             label: Text(
                               _owedToMe ? 'I lent it now' : 'I borrowed it now',
                             ),
                           ),
-                          const ButtonSegment(
+                          const CentsySegment(
                             value: false,
                             label: Text('Owed from before'),
                           ),
                         ],
                         selected: {_throughAccount},
-                        showSelectedIcon: false,
                         onSelectionChanged: (s) =>
                             setState(() => _throughAccount = s.single),
                       ),

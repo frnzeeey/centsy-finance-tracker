@@ -96,77 +96,78 @@ class CentsyColors extends ThemeExtension<CentsyColors> {
   /// Categorical chart series, in order.
   final List<Color> chart;
 
+  // Direction A "Petrol & Brass" (redesign v2, REDESIGN_V2_AUDIT.md §7).
   static const light = CentsyColors(
     brightness: Brightness.light,
-    background: Color(0xFFF5F4F0),
-    surface: Color(0xFFFFFFFF),
-    surfaceMuted: Color(0xFFE6E8E1),
-    border: Color(0xFFD9DBD3),
-    borderStrong: Color(0xFF858C83),
-    textPrimary: Color(0xFF343A35),
-    textSecondary: Color(0xFF5E655F),
-    primary: Color(0xFF4F6352),
+    background: Color(0xFFF2F4F3), // porcelain canvas
+    surface: Color(0xFFFFFFFF), // objects
+    surfaceMuted: Color(0xFFE4EAE9),
+    border: Color(0xFFDAE1E0),
+    borderStrong: Color(0xFF7A898B),
+    textPrimary: Color(0xFF0E1E22), // ink
+    textSecondary: Color(0xFF4A5C60),
+    primary: Color(0xFF0F4C5C), // petrol
     onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFFDCE5D7),
-    onPrimaryContainer: Color(0xFF1F2A21),
-    accent: Color(0xFFC9BBA7),
-    onAccent: Color(0xFF343A35),
-    success: Color(0xFF376F46),
-    warning: Color(0xFF8A5F17),
-    error: Color(0xFFA4483B),
+    primaryContainer: Color(0xFFD3E6E8),
+    onPrimaryContainer: Color(0xFF06303A),
+    accent: Color(0xFFB8862B), // brass: the cent, never text on its own
+    onAccent: Color(0xFF0E1E22),
+    success: Color(0xFF256C43),
+    warning: Color(0xFF94500F), // burnt amber, apart from brass
+    error: Color(0xFFA63D32),
     onError: Color(0xFFFFFFFF),
-    savings: Color(0xFF2F6A66),
-    glassFill: Color(0xDBF7F6F2), // ivory, 86 %
+    savings: Color(0xFF1C6A60), // sea glass, deepened for text
+    glassFill: Color(0xDBF6F8F7), // porcelain, 86 %
     glassBorder: Color(0x99FFFFFF),
-    glassShadow: Color(0x1A343A35),
-    onGlass: Color(0xFF343A35),
-    onGlassSecondary: Color(0xFF4A514B),
+    glassShadow: Color(0x1F0E1E22),
+    onGlass: Color(0xFF0E1E22),
+    onGlassSecondary: Color(0xFF3C4E52),
     chart: [
-      Color(0xFF657A68), // sage
-      Color(0xFF9A8566), // sand (deepened for 3:1 on ivory)
-      Color(0xFFB8786B), // dusty rose (deepened)
-      Color(0xFF5F7591), // slate blue
-      Color(0xFF8C7E73), // taupe (deepened)
-      Color(0xFF6E8A5C), // leaf
-      Color(0xFFB0784A), // clay
-      Color(0xFF7D6B93), // muted violet
+      Color(0xFF2F7C87), // teal
+      Color(0xFFA2742A), // brass (spending series)
+      Color(0xFFB0625A), // clay rose
+      Color(0xFF55709F), // slate blue
+      Color(0xFF768486), // steel
+      Color(0xFF5A8749), // leaf
+      Color(0xFFAC6738), // copper
+      Color(0xFF7B67A0), // violet
     ],
   );
 
   static const dark = CentsyColors(
     brightness: Brightness.dark,
-    background: Color(0xFF1B1F1C),
-    surface: Color(0xFF232824),
-    surfaceMuted: Color(0xFF2C322D),
-    border: Color(0xFF3A413B),
-    borderStrong: Color(0xFF7D857C),
-    textPrimary: Color(0xFFECEBE6),
-    textSecondary: Color(0xFFB4B8B1),
-    primary: Color(0xFFA8B5A1),
-    onPrimary: Color(0xFF1B1F1C),
-    primaryContainer: Color(0xFF3A4A3D),
-    onPrimaryContainer: Color(0xFFDCE5D7),
-    accent: Color(0xFFC9BBA7),
-    onAccent: Color(0xFF1B1F1C),
-    success: Color(0xFF8DBF98),
-    warning: Color(0xFFE0B867),
-    error: Color(0xFFE8998C),
-    onError: Color(0xFF1B1F1C),
-    savings: Color(0xFF7FC4BC),
-    glassFill: Color(0xDB232824), // surface, 86 %
+    background: Color(0xFF0A1517), // deep sea
+    surface: Color(0xFF122023),
+    surfaceMuted: Color(0xFF1B2D30),
+    border: Color(0xFF23373A),
+    borderStrong: Color(0xFF6F8588),
+    textPrimary: Color(0xFFE8EFEE),
+    textSecondary: Color(0xFFA3B4B6),
+    primary: Color(0xFF6CC3C8),
+    onPrimary: Color(0xFF06292E),
+    primaryContainer: Color(0xFF17464D),
+    onPrimaryContainer: Color(0xFFCDEFF0),
+    accent: Color(0xFFE3B65A), // brass
+    onAccent: Color(0xFF0A1517),
+    success: Color(0xFF7FD3A0),
+    warning: Color(0xFFF5A04A),
+    error: Color(0xFFF2968C),
+    onError: Color(0xFF0A1517),
+    savings: Color(0xFF74D3B6),
+    glassFill: Color(0xDB122023), // surface, 86 %
     glassBorder: Color(0x14FFFFFF),
     glassShadow: Color(0x66000000),
-    onGlass: Color(0xFFECEBE6),
-    onGlassSecondary: Color(0xFFC4C8C1),
+    onGlass: Color(0xFFE8EFEE),
+    onGlassSecondary: Color(0xFFB9C7C9),
     chart: [
-      Color(0xFF9DB19F), // sage
-      Color(0xFFC9BBA7), // sand
-      Color(0xFFD7A59A), // dusty rose
-      Color(0xFF9AAEC6), // slate blue
-      Color(0xFFB7AAA0), // taupe
-      Color(0xFFA9C496), // leaf
-      Color(0xFFD9A27A), // clay
-      Color(0xFFB3A3C9), // muted violet
+      Color(0xFF6CC3C8), // teal
+      Color(0xFFE3B65A), // brass (spending series)
+      Color(0xFFE39A8E), // clay rose
+      Color(0xFF93A9DB), // slate blue
+      Color(0xFFA4B2B4), // steel
+      Color(0xFF9CCB86), // leaf
+      Color(0xFFE0A275), // copper
+      Color(0xFFB9A6DA), // violet
     ],
   );
 
@@ -307,7 +308,42 @@ abstract final class Shadows {
   static List<BoxShadow> floating(CentsyColors c) => [
     BoxShadow(color: c.glassShadow, blurRadius: 24, offset: const Offset(0, 8)),
   ];
+
+  /// Objects resting on the canvas (redesign v2): a hairline contact
+  /// shadow and a soft lift in light; none in dark, where the edge is a
+  /// faint highlight instead ([objectDecoration]).
+  static List<BoxShadow> object(CentsyColors c) =>
+      c.brightness == Brightness.dark
+      ? const []
+      : [
+          BoxShadow(
+            color: c.textPrimary.withValues(alpha: 0.05),
+            blurRadius: 2,
+            offset: const Offset(0, 1),
+          ),
+          BoxShadow(
+            color: c.textPrimary.withValues(alpha: 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ];
 }
+
+/// The surface of an object on the canvas (redesign v2: wallets, goals,
+/// list groups, the hero): no border in light, one soft shadow; a faint
+/// light edge in dark. [color] tints it (wallet cards).
+BoxDecoration objectDecoration(
+  CentsyColors c, {
+  Color? color,
+  BorderRadius? radius,
+}) => BoxDecoration(
+  color: color ?? c.surface,
+  borderRadius: radius ?? Radii.lgAll,
+  boxShadow: Shadows.object(c),
+  border: c.brightness == Brightness.dark
+      ? Border.all(color: c.glassBorder)
+      : null,
+);
 
 extension CentsyThemeContext on BuildContext {
   /// Brand colour tokens of the current theme.

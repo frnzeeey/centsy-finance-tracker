@@ -33,9 +33,9 @@ final textAssets = <String, String>{
   '$_res/mipmap-anydpi-v26/ic_launcher.xml': androidAdaptiveIcon,
   '$_res/values/ic_launcher_background.xml': androidBackgroundColor,
   'docs/brand/centsy_mark.svg': geometry.toSvg({
-    MarkInk.primary: '#4F6352',
-    MarkInk.secondary: '#A8B5A1',
-    MarkInk.accent: '#D7A59A',
+    MarkInk.primary: '#0F4C5C',
+    MarkInk.secondary: '#7FB8BF',
+    MarkInk.accent: '#B8862B',
   }),
   'docs/brand/centsy_app_icon.svg': geometry.toSvg(
     iconInksHex,
@@ -188,15 +188,15 @@ void main() {
     for (final (name, bg, primary, text) in [
       (
         'light',
-        const Color(0xFFF5F4F0),
-        const Color(0xFF4F6352),
-        const Color(0xFF343A35),
+        const Color(0xFFF2F4F3),
+        const Color(0xFF0F4C5C),
+        const Color(0xFF0E1E22),
       ),
       (
         'dark',
-        const Color(0xFF1B1F1C),
-        const Color(0xFFECEBE6),
-        const Color(0xFFECEBE6),
+        const Color(0xFF0A1517),
+        const Color(0xFFE8EFEE),
+        const Color(0xFFE8EFEE),
       ),
     ]) {
       final lockup = Container(
@@ -217,10 +217,10 @@ void main() {
                   size: 200,
                   inks: {
                     MarkInk.primary: primary,
-                    MarkInk.secondary: const Color(0xFFA8B5A1),
+                    MarkInk.secondary: const Color(0xFF7FB8BF),
                     MarkInk.accent: name == 'light'
-                        ? const Color(0xFFD7A59A)
-                        : const Color(0xFFC9BBA7),
+                        ? const Color(0xFFB8862B)
+                        : const Color(0xFFE3B65A),
                   },
                 ),
               ),
@@ -229,11 +229,11 @@ void main() {
             Text(
               'centsy',
               style: TextStyle(
-                fontFamily: 'Montserrat',
+                fontFamily: 'Manrope',
                 fontSize: 96,
                 height: 1,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -2.8,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -3.4,
                 color: text,
               ),
             ),

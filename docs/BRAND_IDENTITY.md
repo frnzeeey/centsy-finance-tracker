@@ -26,6 +26,33 @@ Not: gamified, loud, "hustle", fear-based ("You overspent!!").
 
 ## 4. Colour
 
+### Current palette: "Petrol & Brass" (redesign v2, 2026-11-28)
+
+The product owner chose Direction A of three shown side by side (REDESIGN_V2_AUDIT §7, ADR-058). **The code (`CentsyColors`) is the source of truth.** All 81 contrast checks pass on these values.
+
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| primary (petrol) | `#0F4C5C` | `#6CC3C8` | Actions, links, selection, brand |
+| accent (brass) | `#B8862B` | `#E3B65A` | The cent: the split's seam, the logo's dot, the PRO badge. Never text on its own |
+| background (canvas) | `#F2F4F3` porcelain | `#0A1517` deep sea | Page |
+| surface (objects) | `#FFFFFF` | `#122023` | Wallets, goals, list groups, the hero |
+| surfaceMuted | `#E4EAE9` | `#1B2D30` | Tracks, segmented control, chips |
+| textPrimary (ink) | `#0E1E22` | `#E8EFEE` | Text and amounts |
+| textSecondary | `#4A5C60` | `#A3B4B6` | Supporting text |
+| success (income) | `#256C43` | `#7FD3A0` | Money in, on track |
+| savings (sea glass) | `#1C6A60` | `#74D3B6` | Goals, money set aside |
+| warning | `#94500F` | `#F5A04A` | Near a limit; burnt amber, apart from brass, always with an icon |
+| error (problems) | `#A63D32` | `#F2968C` | Overspent, overdue, failures |
+| Sea glass (mark) | `#7FB8BF` | `#7FB8BF` | The logo's lower half |
+
+**Money semantics are unchanged:** expenses are neutral ink with "−"; red is for problems only.
+
+**Charts** (8 categorical, in order):
+- teal, brass (the spending series), clay rose, slate blue, steel, leaf, copper, violet;
+- each is ≥ 3:1 on the canvas and on objects in both themes.
+
+### Earlier palette: sage (M1.2–R7, superseded)
+
 The palette below starts from the brief's reference colours. Two adjustments were made for **accessible text contrast** (the brief's muted green `#657A68` is ≈ 4.2:1 on ivory, below the AA minimum of 4.5:1 for body text). Ratios are approximate. Phase 1 includes an automated contrast test.
 
 ### Brand core
@@ -75,9 +102,11 @@ The palette below starts from the brief's reference colours. Two adjustments wer
 
 ## 5. Typography
 
-- **Montserrat** 7.222 (SIL OFL), bundled in the app (no runtime download). Replaced Inter in the redesign (R1, product-owner decision). Verified before adoption: tabular figures (`tnum`), lining figures, the peso sign ₱ and the true minus −. Montserrat is wider than Inter, so paired figures stack on phones (`StatGroup`, 170 px per item).
+- **Manrope** (SIL OFL), static 400/500/600/700, bundled (no runtime download). Replaced Montserrat in redesign v2 (ADR-058). Checked on the bundled files before adoption: tabular figures at every weight, the peso sign ₱ and the true minus −. Headings and figures use 700.
+- **Money signature (v2):** large amounts (hero, display) set the currency symbol and the decimals at 58 % size and lighter (₱**52,000**.00); list amounts stay one style.
+- *Earlier:* **Montserrat** 7.222 (SIL OFL), bundled in the app (no runtime download). Replaced Inter in the redesign (R1, product-owner decision). Verified before adoption: tabular figures (`tnum`), lining figures, the peso sign ₱ and the true minus −. Montserrat is wider than Inter, so paired figures stack on phones (`StatGroup`, 170 px per item).
 - Money uses **tabular figures** (`FontFeature.tabularFigures()`) so amounts align in lists and tables.
-- Scale (sp): Display 32/40 · Headline 24/32 · Title 18/26 · Body 15/22 · Label 13/18 · Caption 12/16. Weights: 400, 500, 600 only.
+- Scale (sp): Display 32/40 · Headline 24/32 · Title 18/26 · Body 15/22 · Label 13/18 · Caption 12/16. Weights: 400, 500, 600; 700 for display, headline and title styles and figures (v2). Money: hero 44/52, display 32/40, title 18/26 (700), body 15/22 (600), small 13/18 (500).
 
 ## 4b. Palette changes made by the contrast tests (M1.2)
 
@@ -113,6 +142,15 @@ Three "Balanced C" concepts were rendered and compared at launcher sizes and at 
 - **Minimum sizes:** app icon 16 px (verified render). Lockup at least 24 px wordmark height. Clear space around the lockup = the cent's diameter × 2.
 - **Files** (generated, never hand-edited): `docs/brand/centsy_mark.svg`, `centsy_mark_monochrome.svg`, `centsy_app_icon.svg`, `centsy_lockup_light.png` / `_dark.png`, `play_store_icon_512.png`. Android adaptive + monochrome vectors and legacy PNGs (`android/app/src/main/res`). Windows `app_icon.ico` (16–256 px). Source: `lib/design_system/brand/centsy_mark.dart`. Regenerate with `flutter test test/brand/brand_assets_test.dart --dart-define=RENDER_BRAND=true`.
 - **Pending before public launch:** trademark search for name and mark (§1).
+
+### 6b. Recolour (redesign v2, 2026-11-28)
+
+The geometry is unchanged; only the colours move to Petrol & Brass.
+- **App icon:** porcelain upper half, sea-glass lower half and a brass cent on a **Petrol** (`#0F4C5C`) background.
+- **In-app, light:** petrol + sea glass + brass.
+- **In-app, dark:** ink + sea glass + brass.
+- **Wordmark:** Manrope Bold, tracking −3.5 %.
+- **Assets:** all regenerated with `flutter test test/brand/brand_assets_test.dart --dart-define=RENDER_BRAND=true`.
 
 ## 7. Iconography
 

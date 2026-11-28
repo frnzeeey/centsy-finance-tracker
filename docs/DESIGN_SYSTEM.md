@@ -173,3 +173,21 @@ All pairings are in `contrast_test.dart`: text on glass ≥ 4.5:1 and status ico
 - **`MoneyText(animate: true)`:** crossfade + small rise for figures that change while visible. Use on headline figures only, not in lists.
 - **Reduced motion:** every component above is instant when `MediaQuery.disableAnimations` is set.
 - **Large text:** widen layout thresholds with `textGrowth(context)` (body-size growth), never `textScaler.scale(width)`. Large amounts shrink to fit; no amount may be cut off at 200 % (tested on every screen, linear and non-linear scaling).
+
+## 18. Redesign v2 foundations (D1, 2026-11-29)
+
+Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decision: ADR-058; plan: REDESIGN_V2_AUDIT.md).
+
+| Piece | Rule |
+|---|---|
+| **Canvas, not boxes** | `SectionCard` keeps its API. Its title now sits on the canvas as a `SectionHeader` (titleMedium 700, optional action at the end, capped at half the row), and its content rests on an `ObjectSurface` |
+| `ObjectSurface` / `objectDecoration(c)` | The one look for objects: `surface`, radius lg 20, no border. Light: `Shadows.object` (1 px contact + soft 14 px lift). Dark: no shadow, a faint `glassBorder` edge. Ripples clip to the shape |
+| `MoneyText` hero and display | The symbol and decimals are 58 % size and w600: `textSecondary` for balances and expenses, the role colour otherwise. The text, the spoken label and `find.text` are unchanged (`Text.rich`). `MoneyText.splitParts` does the split; joined, the parts always equal the text |
+| `SplitBar` | The signature two-sided bar: first side `success`, second `borderStrong` by default, with the brass cent on the seam. Shares are integer per mille (`splitPerMille`, BigInt, negatives as zero); a non-zero side keeps at least 3 %. One spoken node: "Money in 36,500.00 Philippine Peso, spent 7,314.75 Philippine Peso". The seam slides in once (instant under reduced motion) |
+| `CentsySegmented` / `CentsySegment` | The only segmented control (replaces `SegmentedButton` in Add, Analytics, Settings, Recurring form, Debt form and the goal sheet). A pill track (`surfaceMuted`) whose thumb (`surface`; `primaryContainer` in dark) slides in `Motion.state`. The chosen label is w700, never colour alone. Segments are equal width, sized to the widest label, and each takes the full 48 px height (the thumb alone is inset). Its API mirrors `SegmentedButton`'s single choice |
+| Type | Manrope; headings and figures 700 |
+
+**Still to come in later steps:**
+- `FilterPills` stays until Transactions (D5).
+- The glass collapsing header comes in D5.
+- Per-screen composition comes in D2–D9.

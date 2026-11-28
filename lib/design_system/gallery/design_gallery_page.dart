@@ -93,6 +93,14 @@ class _MoneySection extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: Space.lg),
+        // The split (redesign v2): money in versus spent.
+        SplitBar(
+          first: _php(3650000),
+          second: _php(731475),
+          firstLabel: 'Money in',
+          secondLabel: 'spent',
+        ),
         const Divider(height: Space.xl),
         _row(
           context,
@@ -389,7 +397,7 @@ class _TypeSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return SectionCard(
-      title: 'Type · Montserrat',
+      title: 'Type · Manrope',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -426,6 +434,16 @@ class _ControlsSection extends StatelessWidget {
           currency: Currencies.php,
           label: 'Amount',
           onChanged: (_) {},
+        ),
+        const SizedBox(height: Space.lg),
+        CentsySegmented<int>(
+          segments: const [
+            CentsySegment(value: 0, label: Text('Month')),
+            CentsySegment(value: 1, label: Text('Year')),
+            CentsySegment(value: 2, label: Text('Custom')),
+          ],
+          selected: const {0},
+          onSelectionChanged: (_) {},
         ),
         const SizedBox(height: Space.lg),
         Wrap(

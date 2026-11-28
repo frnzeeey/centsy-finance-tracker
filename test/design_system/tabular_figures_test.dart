@@ -2,7 +2,7 @@ import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Gate for the Montserrat switch (redesign R1): money styles must render
+/// Gate for the typeface (Montserrat in R1, Manrope in redesign v2): money styles must render
 /// with equal-width (tabular) digits so amounts align in lists.
 void main() {
   double width(String text, TextStyle style) {

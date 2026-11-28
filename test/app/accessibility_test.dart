@@ -4,7 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
-    show MediaQuery, MediaQueryData, RichText, TextScaler;
+    show EditableText, MediaQuery, MediaQueryData, RichText, TextScaler;
 
 import '../support/app_harness.dart';
 import '../support/sample_goals.dart';
@@ -15,7 +15,7 @@ import '../support/sample_recurring.dart';
 ///
 /// Text contrast is enforced on exact token pairs in contrast_test.dart.
 /// Flutter's pixel-sampling `textContrastGuideline` is not used: with
-/// the real Montserrat font it measures anti-aliased edge pixels (it
+/// the real Manrope font it measures anti-aliased edge pixels (it
 /// reported near-black body text as 1.4:1), so it cannot tell real
 /// failures from rendering artefacts.
 const routes = [
@@ -198,6 +198,15 @@ void main() {
         }
         expect(find.text(title), findsOneWidget, reason: 'sheet open');
         expect(tester.takeException(), isNull);
+        // Tapping a lower control scrolls the sheet; how far depends on how
+        // its labels wrap at 200 % (redesign v2: segment labels wrap). Bring
+        // the first field fully back into view so no target is checked
+        // half-clipped at the screen edge.
+        final field = find.byType(EditableText);
+        if (field.evaluate().isNotEmpty) {
+          await tester.ensureVisible(field.first);
+          await tester.pumpAndSettle();
+        }
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         semantics.dispose();

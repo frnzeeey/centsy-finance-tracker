@@ -4,7 +4,7 @@ import 'motion.dart';
 import 'tokens.dart';
 
 /// Bundled brand typeface (pubspec `fonts:`).
-const centsyFontFamily = 'Montserrat';
+const centsyFontFamily = 'Manrope';
 
 /// Builds the Centsy theme for [brightness] from [CentsyColors].
 ///
@@ -261,7 +261,7 @@ ColorScheme _scheme(CentsyColors c) => ColorScheme(
 );
 
 /// Type scale (docs/BRAND_IDENTITY.md §5): sizes/line heights in logical
-/// pixels; weights 400/500/600 only.
+/// pixels; weights 400/500/600, 700 for headings (Manrope, redesign v2).
 TextTheme _textTheme(CentsyColors c) {
   TextStyle s(
     double size,
@@ -280,14 +280,15 @@ TextTheme _textTheme(CentsyColors c) {
   const regular = FontWeight.w400;
   const medium = FontWeight.w500;
   const semi = FontWeight.w600;
+  const bold = FontWeight.w700;
   return TextTheme(
-    displayLarge: s(40, 48, semi, tracking: -0.8),
-    displayMedium: s(36, 44, semi, tracking: -0.6),
-    displaySmall: s(32, 40, semi, tracking: -0.5),
-    headlineLarge: s(28, 36, semi, tracking: -0.3),
-    headlineMedium: s(26, 34, semi, tracking: -0.2),
-    headlineSmall: s(24, 32, semi, tracking: -0.2),
-    titleLarge: s(18, 26, semi),
+    displayLarge: s(40, 48, bold, tracking: -1),
+    displayMedium: s(36, 44, bold, tracking: -0.8),
+    displaySmall: s(32, 40, bold, tracking: -0.6),
+    headlineLarge: s(28, 36, bold, tracking: -0.5),
+    headlineMedium: s(26, 34, bold, tracking: -0.4),
+    headlineSmall: s(24, 32, bold, tracking: -0.3),
+    titleLarge: s(18, 26, bold, tracking: -0.1),
     titleMedium: s(16, 24, semi),
     titleSmall: s(14, 20, medium),
     bodyLarge: s(16, 24, regular),
@@ -317,10 +318,10 @@ CentsyText _moneyText(CentsyColors c) {
     fontFeatures: tabular,
   );
   return CentsyText(
-    moneyHero: s(40, 48, FontWeight.w600, tracking: -1),
-    moneyDisplay: s(32, 40, FontWeight.w600, tracking: -0.5),
-    moneyTitle: s(18, 26, FontWeight.w600),
-    moneyBody: s(15, 22, FontWeight.w500),
+    moneyHero: s(44, 52, FontWeight.w700, tracking: -1.2),
+    moneyDisplay: s(32, 40, FontWeight.w700, tracking: -0.6),
+    moneyTitle: s(18, 26, FontWeight.w700),
+    moneyBody: s(15, 22, FontWeight.w600),
     moneySmall: s(13, 18, FontWeight.w500),
   );
 }

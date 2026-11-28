@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Sage 700 (docs/BRAND_IDENTITY.md section 4). -->
-    <color name="ic_launcher_background">#4F6352</color>
+    <color name="ic_launcher_background">#0F4C5C</color>
 </resources>

@@ -132,7 +132,7 @@ void main() {
       CentsyMarkVariant.splitCent: 'C · Split C + cent',
     };
     const label = TextStyle(
-      fontFamily: 'Montserrat',
+      fontFamily: 'Manrope',
       fontSize: 15,
       color: charcoal,
     );
@@ -151,7 +151,7 @@ void main() {
                 const Text(
                   'Centsy · "Balanced C" concepts',
                   style: TextStyle(
-                    fontFamily: 'Montserrat',
+                    fontFamily: 'Manrope',
                     fontSize: 28,
                     fontWeight: FontWeight.w600,
                     color: charcoal,
@@ -207,7 +207,7 @@ void main() {
                               const Text(
                                 'centsy',
                                 style: TextStyle(
-                                  fontFamily: 'Montserrat',
+                                  fontFamily: 'Manrope',
                                   fontSize: 44,
                                   fontWeight: FontWeight.w600,
                                   letterSpacing: -1.2,

@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../tokens.dart';
 import 'money_text.dart';
 
-/// A bordered surface with an optional header row (title + trailing action).
+/// A titled section (redesign v2, "canvas, not boxes"): the [title] and
+/// [trailing] action sit on the page as a [SectionHeader]; the content
+/// rests on one object surface below it.
 class SectionCard extends StatelessWidget {
   const SectionCard({
     required this.child,
@@ -20,40 +22,91 @@ class SectionCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => Card(
-    // Card merges all descendants into one screen-reader node by default;
-    // sections hold lists and controls that must stay separate (found in
-    // M1.4: a whole budget/history section was read as one label).
-    semanticContainer: false,
-    child: Padding(
-      padding: padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (title != null || trailing != null) ...[
-            Row(
-              children: [
-                if (title != null)
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        title!,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (title != null || trailing != null)
+        SectionHeader(title: title, trailing: trailing),
+      ObjectSurface(padding: padding, child: child),
+    ],
+  );
+}
+
+/// A section's heading on the canvas, with an optional action ("See all").
+class SectionHeader extends StatelessWidget {
+  const SectionHeader({this.title, this.trailing, super.key});
+
+  final String? title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(
+      start: Space.xs,
+      bottom: Space.sm,
+    ),
+    child: ConstrainedBox(
+      // Same height with or without an action, so sections line up.
+      constraints: const BoxConstraints(minHeight: 32),
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            if (title != null)
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title!,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                ?trailing,
-              ],
-            ),
-            const SizedBox(height: Space.md),
+                ),
+              )
+            else
+              const Spacer(),
+            // Its own width at the end of the row, but never more than half
+            // of it, so a narrow window cannot overflow.
+            if (trailing != null)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                child: trailing,
+              ),
           ],
-          child,
-        ],
+        ),
       ),
     ),
   );
+}
+
+/// An object resting on the canvas (list groups, wallets, goals, the
+/// hero): [objectDecoration] with ink ripples clipped to its shape.
+class ObjectSurface extends StatelessWidget {
+  const ObjectSurface({
+    required this.child,
+    this.padding = const EdgeInsets.all(Space.lg),
+    this.color,
+    super.key,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    return DecoratedBox(
+      decoration: objectDecoration(c, color: color),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: Radii.lgAll,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
 }
 
 /// A labelled headline figure (dashboard "Available to spend", "Net worth").
@@ -153,7 +206,7 @@ class StatItem {
 }
 
 /// Several figures side by side when there is room (≥ [minItemWidth] each;
-/// 170 fits Montserrat labels like "Owed on cards & loans" on one line),
+/// 170 fits Manrope labels like "Owed on cards & loans" on one line),
 /// otherwise as label/amount rows, so amounts are never cut off on narrow
 /// phones (found in the M1.4 review at 390 px).
 class StatGroup extends StatelessWidget {

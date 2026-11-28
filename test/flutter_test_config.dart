@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Runs before every test file in test/: loads the real app fonts so
-/// golden images show Montserrat and the icon fonts instead of the test
+/// golden images show Manrope and the icon fonts instead of the test
 /// font's boxes.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -15,8 +15,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
 
 Future<void> _loadFonts() async {
   final brand = FontLoader(centsyFontFamily);
-  for (final w in ['Regular', 'Medium', 'SemiBold']) {
-    brand.addFont(rootBundle.load('assets/fonts/montserrat/Montserrat-$w.ttf'));
+  for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    brand.addFont(rootBundle.load('assets/fonts/manrope/Manrope-$w.ttf'));
   }
   await brand.load();
   final icons = FontLoader('MaterialIcons')

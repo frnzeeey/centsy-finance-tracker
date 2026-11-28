@@ -169,8 +169,8 @@ void main() {
         await tester.tap(find.bySemanticsLabel(label));
         await tester.pumpAndSettle();
         expect(appBarTitled('New transaction'), findsOneWidget);
-        final segments = tester.widget<SegmentedButton<TxKind>>(
-          find.byType(SegmentedButton<TxKind>),
+        final segments = tester.widget<CentsySegmented<TxKind>>(
+          find.byType(CentsySegmented<TxKind>),
         );
         expect(segments.selected, {kind}, reason: label);
       }

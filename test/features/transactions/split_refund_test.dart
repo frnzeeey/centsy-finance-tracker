@@ -152,7 +152,7 @@ void main() {
         find.text('Money back for Shopee · Nov 18 · ₱1,899.00'),
         findsOneWidget,
       );
-      expect(find.byType(SegmentedButton<TxKind>), findsNothing);
+      expect(find.byType(CentsySegmented<TxKind>), findsNothing);
       expect(find.widgetWithText(TextField, '1899.00'), findsOneWidget);
       final shopping = find.widgetWithText(CategoryTile, 'Shopping');
       expect(tester.widget<CategoryTile>(shopping).selected, isTrue);

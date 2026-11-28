@@ -329,7 +329,9 @@ void main() {
     await transactionConflict(tester);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    // Text contrast is enforced on exact token pairs (contrast_test.dart):
+    // Flutter's pixel-sampling textContrastGuideline reads anti-aliased
+    // Manrope edges as 1.4:1 (see test/app/accessibility_test.dart).
     handle.dispose();
   });
 

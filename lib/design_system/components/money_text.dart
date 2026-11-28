@@ -75,6 +75,39 @@ class MoneyText extends StatelessWidget {
     return '$sign$plain ${amount.currency.name}';
   }
 
+  /// Size of the symbol and decimals relative to the whole units, for the
+  /// large sizes.
+  static const minorScale = 0.58;
+
+  /// Splits formatted [text] into (part, isMinor) runs: the currency
+  /// [symbol] (when shown) and the last [decimals] digits with their
+  /// separator are minor; the sign and whole units are not. Joined, the
+  /// parts are always [text] itself.
+  static List<(String, bool)> splitParts(
+    String text, {
+    required String? symbol,
+    required int decimals,
+  }) {
+    final parts = <(String, bool)>[];
+    var rest = text;
+    if (rest.startsWith('−') || rest.startsWith('+') || rest.startsWith('-')) {
+      parts.add((rest.substring(0, 1), false));
+      rest = rest.substring(1);
+    }
+    if (symbol != null && rest.startsWith(symbol)) {
+      var end = symbol.length;
+      if (rest.length > end && rest[end] == ' ') end++;
+      parts.add((rest.substring(0, end), true));
+      rest = rest.substring(end);
+    }
+    final cut = decimals > 0 && rest.length > decimals
+        ? rest.length - decimals - 1
+        : rest.length;
+    if (cut > 0) parts.add((rest.substring(0, cut), false));
+    if (cut < rest.length) parts.add((rest.substring(cut), true));
+    return parts;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.centsy;
@@ -92,16 +125,50 @@ class MoneyText extends StatelessWidget {
       MoneyRole.muted => c.textSecondary,
       MoneyRole.balance || MoneyRole.expense => c.textPrimary,
     };
-    final Widget label = Text(
-      text,
-      style: base.copyWith(color: color).merge(style),
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.fade,
-    );
+    final large = size == MoneySize.hero || size == MoneySize.display;
+    final full = base.copyWith(color: color).merge(style);
+    final Widget label = large
+        // Centsy's money signature (redesign v2): the whole units carry the
+        // weight; the symbol and the decimals are smaller and lighter.
+        ? Text.rich(
+            TextSpan(
+              children: [
+                for (final (part, minor) in splitParts(
+                  text,
+                  symbol: showSymbol ? amount.currency.symbol : null,
+                  decimals: amount.currency.exponent,
+                ))
+                  TextSpan(
+                    text: part,
+                    style: minor
+                        ? TextStyle(
+                            fontSize: full.fontSize! * minorScale,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0,
+                            color: switch (role) {
+                              MoneyRole.balance ||
+                              MoneyRole.expense => c.textSecondary,
+                              _ => color,
+                            },
+                          )
+                        : null,
+                  ),
+              ],
+            ),
+            style: full,
+            maxLines: 1,
+            softWrap: false,
+          )
+        : Text(
+            text,
+            style: full,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.fade,
+          );
     // Large figures (hero, display) shrink to fit instead of fading out:
     // a balance must never be cut off, even at 200 % text.
-    final fitted = size == MoneySize.hero || size == MoneySize.display
+    final fitted = large
         ? FittedBox(
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,

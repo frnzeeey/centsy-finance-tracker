@@ -251,8 +251,8 @@ Map<MarkInk, Color> markInksFor(BuildContext context) {
   final dark = c.brightness == Brightness.dark;
   return {
     MarkInk.primary: dark ? c.textPrimary : c.primary,
-    MarkInk.secondary: const Color(0xFFA8B5A1), // Sage 300 in both themes
-    MarkInk.accent: dark ? c.accent : const Color(0xFFD7A59A), // dusty rose
+    MarkInk.secondary: const Color(0xFF7FB8BF), // sea glass in both themes
+    MarkInk.accent: c.accent, // brass
   };
 }
 
@@ -290,8 +290,8 @@ class CentsyLogo extends StatelessWidget {
               fontFamily: centsyFontFamily,
               fontSize: height,
               height: 1,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -height * 0.03,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -height * 0.035,
               color: context.centsy.textPrimary,
             ),
           ),

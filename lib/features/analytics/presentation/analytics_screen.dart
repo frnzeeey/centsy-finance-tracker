@@ -83,17 +83,16 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
-              child: SegmentedButton<ReportRange>(
+              child: CentsySegmented<ReportRange>(
                 segments: const [
-                  ButtonSegment(value: ReportRange.month, label: Text('Month')),
-                  ButtonSegment(value: ReportRange.year, label: Text('Year')),
-                  ButtonSegment(
+                  CentsySegment(value: ReportRange.month, label: Text('Month')),
+                  CentsySegment(value: ReportRange.year, label: Text('Year')),
+                  CentsySegment(
                     value: ReportRange.custom,
                     label: Text('Custom'),
                   ),
                 ],
                 selected: {_range},
-                showSelectedIcon: false,
                 onSelectionChanged: (s) => setState(() => _range = s.single),
               ),
             ),
@@ -845,19 +844,18 @@ class _ComparisonCard extends StatelessWidget {
         children: [
           Align(
             alignment: Alignment.centerLeft,
-            child: SegmentedButton<ComparisonMeasure>(
+            child: CentsySegmented<ComparisonMeasure>(
               segments: const [
-                ButtonSegment(
+                CentsySegment(
                   value: ComparisonMeasure.spent,
                   label: Text('Spent'),
                 ),
-                ButtonSegment(
+                CentsySegment(
                   value: ComparisonMeasure.income,
                   label: Text('Money in'),
                 ),
               ],
               selected: {measure},
-              showSelectedIcon: false,
               onSelectionChanged: (s) => onMeasure(s.single),
             ),
           ),

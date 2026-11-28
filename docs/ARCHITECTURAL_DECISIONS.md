@@ -602,6 +602,42 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - **Secrets** (`supabase/functions/.env` locally, written by `dart run tool/entitlement_dev_key.dart` for a fake Google Play on port 54390; `supabase secrets set` on the hosted project): `CENTSY_PLAY_PACKAGE`, `CENTSY_PLAY_SERVICE_ACCOUNT`, `CENTSY_PLAY_RTDN_SECRET`. `CENTSY_PLAY_API_URL` and `CENTSY_GOOGLE_TOKEN_URL` are for local tests only. The release setup is in IMPLEMENTATION_STATUS (M6.3, "Before release").
 - **Testing.** The database functions are tested with pgTAP (`play_billing_test.sql`). The real Edge Functions are tested live against `test/cloud/fake_google_play.dart`, which checks the RS256 sign-in and serves purchases. The controller and the Plan card are tested with a fake store and server. `PlayBillingStore`'s plugin calls cannot be unit tested; they are on the device checklist with a Play licence tester before release.
 
+### ADR-058 Redesign v2: the Petrol & Brass identity, Manrope, and composition on the canvas
+
+**Status:** Accepted (product owner, 2026-11-28). Supersedes the sage palette (BRAND_IDENTITY §4) and the Montserrat choice in ADR-013's redesign R1 note. ADR-013's rule still holds: the font is bundled and never fetched at runtime.
+
+**Context:**
+- The redesign v2 audit (REDESIGN_V2_AUDIT.md) found v1's foundations sound: tokens, glass rules, contrast and motion are enforced.
+- But the screens read as generic, for three reasons:
+  - 67 identical bordered `SectionCard`s;
+  - a hero no bigger than its neighbours;
+  - no visual idea of the product's own.
+- The product owner asked for a new identity and chose Direction A of three shown side by side in light and dark.
+
+**Decision:**
+- **Palette "Petrol & Brass":**
+  - petrol primary, a sea-glass mark half, porcelain canvas and ink text;
+  - a deep-sea dark theme designed on its own;
+  - brass only for the cent (the split's seam, the mark's dot, the PRO badge).
+  - Expenses stay neutral; red is still for problems only.
+- **Typeface Manrope**, 400–700, 700 for headings and figures.
+  - It is adopted after checking the bundled files for tabular figures at every weight, the peso sign and the true minus.
+  - Static instances come from the Google Fonts API, because the upstream repository ships only a variable font.
+- **Composition:**
+  - section titles sit on the canvas (`SectionHeader`); content rests on borderless objects (`ObjectSurface`, `objectDecoration`) with one soft shadow in light and a faint edge in dark;
+  - large amounts set their symbol and decimals smaller and lighter (`MoneyText.splitParts`);
+  - two-sided money is drawn as `SplitBar`, which echoes the logo.
+- **One segmented control**, `CentsySegmented`.
+  - It replaces Material's `SegmentedButton` in every screen.
+  - Its API mirrors `SegmentedButton`'s single choice, so screens switched by renaming.
+- **Glass rules unchanged** (REDESIGN_AUDIT §7, DESIGN_SYSTEM §13).
+
+**Consequences:**
+- Every golden image changes, once in D1 and again as each screen is recomposed (D2–D9).
+- Contrast tests cover the new palette unchanged (81 checks).
+- The launcher icon, store icon and lockups are regenerated from the same geometry in the new colours.
+- Manrope's tabular figures are wide, so `StatGroup` and the 200 % text tests keep guarding amounts against truncation.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
@@ -620,7 +656,8 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 | `go_router` | ^18.1.4 | BSD-3 | M1.1 | Declarative routing, `StatefulShellRoute` keeps per-section state |
 | `material_ui` | ^1.2.0 | BSD-3 | M1.1 | Material library, decoupled from the SDK (ADR-022) |
 | ~~Inter font (asset)~~ | 4.1 | SIL OFL 1.1 | M1.2 | **Removed in redesign R1** (replaced by Montserrat) |
-| Montserrat font (asset) | 7.222 | SIL OFL 1.1 | R1 | Brand typeface (product-owner decision). From the official JulietaUla/Montserrat repository, tag v7.222; Regular/Medium/SemiBold sha256 `6eabd0fb…`, `7ce96811…`, `49fbfce0…` |
+| ~~Montserrat font (asset)~~ | 7.222 | SIL OFL 1.1 | R1 | **Removed in redesign v2** (replaced by Manrope). Was the brand typeface (product-owner decision). From the official JulietaUla/Montserrat repository, tag v7.222; Regular/Medium/SemiBold sha256 `6eabd0fb…`, `7ce96811…`, `49fbfce0…` |
+| Manrope font (asset) | Google Fonts v23 | SIL OFL 1.1 | v2 D1 | Brand typeface (Direction A, ADR-058). Static instances 400/500/600/700 from the Google Fonts API (fonts.gstatic.com); tabular figures, ₱ and the true minus checked on these files; Regular/Medium/SemiBold/Bold sha256 `ed335894…`, `437dc9f9…`, `68ed4be4…`, `ea1f2640…` |
 | `material_symbols_icons` | ^4.2960.0 | Apache 2.0 | R1 | Material Symbols Rounded (ADR-029). Release builds tree-shake the 34 MB of fonts to about 203 KB |
 | `intl` | ^0.20.2 | BSD-3 | M1.4 | Date labels now (planned for M1.1, needed from M1.4); ARB localisation later. Was already a transitive dependency |
 | `archive` | ^4.7.1 | MIT | M3.8 | Reads and writes the ZIP container of backups (streams large files). Pure Dart (ADR-033) |

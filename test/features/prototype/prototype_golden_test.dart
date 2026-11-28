@@ -29,7 +29,7 @@ void main() {
           Brightness.light,
           null,
         ),
-        // 360 dp: common Android width; Montserrat is wider than Inter.
+        // 360 dp: common Android width; Manrope figures are wide (tabular).
         (
           'dashboard_phone360_light',
           '/',

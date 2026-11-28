@@ -49,18 +49,21 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # Montserrat 7.222 (SIL OFL 1.1, assets/fonts/montserrat/OFL.txt). Bundled so
-  # text renders identically offline; never fetched at runtime (ADR-013).
-  # Has tabular figures (tnum) and the peso sign, verified in the redesign R1.
+  # Manrope (SIL OFL 1.1, assets/fonts/manrope/OFL.txt), static instances 400-700
+  # from Google Fonts. Bundled so text renders identically offline; never
+  # fetched at runtime (ADR-013). Tabular figures (tnum), the peso sign and the
+  # true minus verified on these files before adoption (redesign v2, D1).
   fonts:
-    - family: Montserrat
+    - family: Manrope
       fonts:
-        - asset: assets/fonts/montserrat/Montserrat-Regular.ttf
+        - asset: assets/fonts/manrope/Manrope-Regular.ttf
           weight: 400
-        - asset: assets/fonts/montserrat/Montserrat-Medium.ttf
+        - asset: assets/fonts/manrope/Manrope-Medium.ttf
           weight: 500
-        - asset: assets/fonts/montserrat/Montserrat-SemiBold.ttf
+        - asset: assets/fonts/manrope/Manrope-SemiBold.ttf
           weight: 600
+        - asset: assets/fonts/manrope/Manrope-Bold.ttf
+          weight: 700
 
 # Bundle SQLite3MultipleCiphers instead of plain SQLite so the local database
 # is encrypted at rest (ADR-014). See docs/DATABASE_SCHEMA.md §5.

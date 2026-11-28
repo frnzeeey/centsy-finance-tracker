@@ -2,13 +2,13 @@ import 'dart:typed_data';
 
 import 'package:centsy_finance_tracker/design_system/brand/centsy_mark.dart';
 
-/// The chosen app mark (M1.3 decision: concept B on Sage).
+/// The chosen app mark (M1.3: concept B; redesign v2: on Petrol).
 const appMarkVariant = CentsyMarkVariant.twoToneCent;
-const iconBackgroundHex = '#4F6352'; // Sage 700
+const iconBackgroundHex = '#0F4C5C'; // Petrol
 const iconInksHex = {
-  MarkInk.primary: '#F5F4F0', // ivory
-  MarkInk.secondary: '#A8B5A1', // sage 300
-  MarkInk.accent: '#C9BBA7', // sand
+  MarkInk.primary: '#F2F4F3', // porcelain
+  MarkInk.secondary: '#7FB8BF', // sea glass
+  MarkInk.accent: '#E3B65A', // brass
 };
 
 String _n(double v) => v.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');

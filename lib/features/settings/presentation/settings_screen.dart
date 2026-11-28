@@ -73,24 +73,23 @@ class SettingsScreen extends ConsumerWidget {
                 children: [
                   Text('Theme', style: t.titleSmall),
                   const SizedBox(height: Space.sm),
-                  SegmentedButton<ThemeChoice>(
+                  CentsySegmented<ThemeChoice>(
                     segments: const [
-                      ButtonSegment(
+                      CentsySegment(
                         value: ThemeChoice.system,
                         label: Text('Device'),
                         tooltip: 'Follow the device',
                       ),
-                      ButtonSegment(
+                      CentsySegment(
                         value: ThemeChoice.light,
                         label: Text('Light'),
                       ),
-                      ButtonSegment(
+                      CentsySegment(
                         value: ThemeChoice.dark,
                         label: Text('Dark'),
                       ),
                     ],
                     selected: {prefs.theme},
-                    showSelectedIcon: false,
                     onSelectionChanged: (s) => notifier.setTheme(s.single),
                   ),
                   const SizedBox(height: Space.md),

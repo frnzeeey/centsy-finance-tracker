@@ -856,23 +856,22 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                     if (_isRefund)
                       _RefundHeader(original: _refundOf)
                     else
-                      SegmentedButton<TxKind>(
+                      CentsySegmented<TxKind>(
                         segments: const [
-                          ButtonSegment(
+                          CentsySegment(
                             value: TxKind.expense,
                             label: Text('Expense'),
                           ),
-                          ButtonSegment(
+                          CentsySegment(
                             value: TxKind.income,
                             label: Text('Income'),
                           ),
-                          ButtonSegment(
+                          CentsySegment(
                             value: TxKind.transfer,
                             label: Text('Transfer'),
                           ),
                         ],
                         selected: {_kind},
-                        showSelectedIcon: false,
                         onSelectionChanged: (s) => setState(() {
                           _kind = s.first;
                           _categoryId = null;

@@ -233,14 +233,14 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
                 style: t.bodyLarge,
               )
             else
-              SegmentedButton<GoalMode>(
+              CentsySegmented<GoalMode>(
                 segments: const [
-                  ButtonSegment(
+                  CentsySegment(
                     value: GoalMode.allocations,
                     icon: Icon(Symbols.savings_rounded),
                     label: Text('Set aside'),
                   ),
-                  ButtonSegment(
+                  CentsySegment(
                     value: GoalMode.linkedAccount,
                     icon: Icon(Symbols.account_balance_rounded),
                     label: Text('Follow an account'),

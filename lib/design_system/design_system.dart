@@ -18,6 +18,8 @@ export 'components/filter_pills.dart';
 export 'components/glass.dart';
 export 'components/goal_ring.dart';
 export 'components/money_text.dart';
+export 'components/segmented.dart';
+export 'components/split_bar.dart';
 export 'components/transaction_tile.dart';
 export 'components/wallet_card.dart';
 export 'contrast.dart';
