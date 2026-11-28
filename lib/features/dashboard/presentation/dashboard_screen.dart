@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/layout/window_size.dart';
 import '../../../design_system/design_system.dart';
 import '../../settings/presentation/data_check_screen.dart';
 import '../../shared/presentation/account_style.dart';
@@ -28,7 +29,12 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(title: const CentsyLogo(height: 22)),
+    // With the wide sidebar the brand lives there (redesign v2 D2).
+    appBar: AppBar(
+      title: WindowSizeClass.of(context).hasSidebar
+          ? const Text('Dashboard')
+          : const CentsyLogo(height: 22),
+    ),
     body: ref
         .watch(dashboardLiveProvider)
         .when(

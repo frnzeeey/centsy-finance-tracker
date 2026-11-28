@@ -13,9 +13,9 @@ enum AppDestination {
   ),
   transactions(
     path: '/transactions',
-    label: 'Transactions',
-    // "Transactions" wraps onto two lines in a 5-slot bar at 360–390 dp.
-    compactLabel: 'Activity',
+    // One name everywhere (redesign v2 D2): the bar, the sidebar and the
+    // screen title all say "Activity".
+    label: 'Activity',
     icon: Symbols.receipt_long_rounded,
   ),
   accounts(
@@ -26,8 +26,7 @@ enum AppDestination {
   budgets(path: '/budgets', label: 'Budgets', icon: Symbols.pie_chart_rounded),
   analytics(
     path: '/analytics',
-    label: 'Analytics',
-    compactLabel: 'Reports',
+    label: 'Reports',
     icon: Symbols.insights_rounded,
   ),
   goals(path: '/goals', label: 'Savings Goals', icon: Symbols.savings_rounded),

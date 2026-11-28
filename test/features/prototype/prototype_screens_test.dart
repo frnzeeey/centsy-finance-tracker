@@ -219,7 +219,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Jollibee'));
         await tester.pumpAndSettle();
-        expect(appBarTitled('Transactions'), findsOneWidget);
+        expect(appBarTitled('Activity'), findsOneWidget);
         expect(
           find.text('Dining Out'),
           findsWidgets,

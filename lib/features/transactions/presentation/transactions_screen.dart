@@ -173,7 +173,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final unfiltered = _filter == TxFilter.all && _search.isEmpty;
     if (shown == null || (shown.items.isEmpty && unfiltered)) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Transactions')),
+        appBar: AppBar(title: const Text('Activity')),
         body: switch ((shown, async.hasError)) {
           (null, true) => Center(
             child: ErrorState(
@@ -202,7 +202,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final files = ref.watch(attachmentCountsProvider).value ?? const {};
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Transactions')),
+      appBar: AppBar(title: const Text('Activity')),
       body: LayoutBuilder(
         builder: (context, box) {
           final wide = box.maxWidth >= 900;

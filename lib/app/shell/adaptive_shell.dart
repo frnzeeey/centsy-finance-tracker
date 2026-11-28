@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,10 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../design_system/design_system.dart';
 import '../destinations.dart';
 import '../layout/window_size.dart';
+import 'more_summaries.dart';
 
 /// Chooses navigation by window width (docs/DESIGN_SYSTEM.md §4–6):
 ///
-/// * compact: bottom bar Home · Transactions · ＋ · Reports · More
+/// * compact: bottom bar Home · Activity · ＋ · Reports · More
 /// * medium: navigation rail with an add button
 /// * expanded/large: extended sidebar with "New transaction"
 ///
@@ -71,7 +73,7 @@ class _CompactLayout extends StatelessWidget {
   static const _addSlot = 2;
   static const _moreSlot = 4;
 
-  /// Bar slots: Home, Transactions, ＋, Reports, More.
+  /// Bar slots: Home, Activity, ＋, Reports, More.
   int get _selectedSlot => switch (current) {
     AppDestination.dashboard => 0,
     AppDestination.transactions => 1,
@@ -116,13 +118,14 @@ class _CompactLayout extends StatelessWidget {
               tooltip: 'New transaction',
             ),
             dest(AppDestination.analytics),
+            // Always "More" (redesign v2 D2): the slot is selected while a
+            // More place is open, but never takes that place's label or
+            // icon, which wrapped ("Savings Goals") and clipped the icon.
             NavigationDestination(
               icon: const Icon(Symbols.menu_rounded),
-              selectedIcon: Icon(
-                moreSelected ? current.icon : Symbols.menu_rounded,
-                fill: 1,
-              ),
-              label: moreSelected ? current.compactLabel : 'More',
+              selectedIcon: const Icon(Symbols.menu_rounded, fill: 1),
+              label: 'More',
+              tooltip: moreSelected ? 'More, ${current.label} open' : 'More',
             ),
           ],
         ),
@@ -133,24 +136,121 @@ class _CompactLayout extends StatelessWidget {
   Future<void> _showMore(BuildContext context) => showCentsySheet<void>(
     context: context,
     glass: true,
-    builder: (sheetContext) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final d in AppDestination.compactMore)
-            ListTile(
-              leading: Icon(d.icon, fill: d == current ? 1 : 0),
-              title: Text(d.label),
-              selected: d == current,
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                onSelect(d);
-              },
-            ),
-        ],
-      ),
+    builder: (sheetContext) => _MoreSheet(
+      current: current,
+      onSelect: (d) {
+        Navigator.of(sheetContext).pop();
+        onSelect(d);
+      },
     ),
   );
+}
+
+/// The phone's More sheet (redesign v2 D2): every other place with a
+/// one-line summary of what it holds, the open one marked. Settings sits
+/// apart, below a divider.
+class _MoreSheet extends StatelessWidget {
+  const _MoreSheet({required this.current, required this.onSelect});
+
+  final AppDestination current;
+  final ValueChanged<AppDestination> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final places = AppDestination.compactMore;
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.md),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final d in places) ...[
+              if (d == AppDestination.settings)
+                Divider(
+                  height: Space.md,
+                  indent: Space.md,
+                  endIndent: Space.md,
+                  color: c.onGlassSecondary.withValues(alpha: 0.25),
+                ),
+              _MorePlace(
+                destination: d,
+                selected: d == current,
+                onTap: () => onSelect(d),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MorePlace extends ConsumerWidget {
+  const _MorePlace({
+    required this.destination,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppDestination destination;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    // Shown while loading as a blank line, so rows never change height.
+    final summary = ref.watch(moreSummaryProvider(destination)).value ?? '';
+    return ListTile(
+      selected: selected,
+      onTap: onTap,
+      shape: RoundedRectangleBorder(borderRadius: Radii.mdAll),
+      selectedTileColor: c.primaryContainer.withValues(alpha: 0.55),
+      contentPadding: const EdgeInsets.symmetric(horizontal: Space.md),
+      minVerticalPadding: Space.sm,
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: selected
+              ? c.primaryContainer
+              : c.onGlass.withValues(alpha: 0.06),
+          borderRadius: Radii.mdAll,
+        ),
+        child: Icon(
+          destination.icon,
+          fill: selected ? 1 : 0,
+          color: selected ? c.onPrimaryContainer : c.onGlass,
+        ),
+      ),
+      title: Text(
+        destination.label,
+        style: t.titleSmall?.copyWith(
+          color: c.onGlass,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      subtitle: Text(
+        summary,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: t.bodySmall?.copyWith(color: c.onGlassSecondary),
+      ),
+      trailing: selected
+          ? Text(
+              'Open',
+              style: t.labelMedium?.copyWith(
+                color: c.onGlass,
+                fontWeight: FontWeight.w600,
+              ),
+            )
+          : Icon(Symbols.chevron_right_rounded, color: c.onGlassSecondary),
+    );
+  }
 }
 
 /// The centre "＋" is the most prominent control on phones.
@@ -212,10 +312,35 @@ class _RailLayout extends StatelessWidget {
                 : NavigationRailLabelType.all,
             selectedIndex: current.index,
             onDestinationSelected: (i) => onSelect(AppDestination.values[i]),
-            leading: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: add,
-            ),
+            // The wide sidebar carries the brand (redesign v2 D2); the
+            // dashboard's app bar then shows its title instead.
+            leading: extended
+                ? SizedBox(
+                    width: 200,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.sm,
+                        Space.lg,
+                        0,
+                        Space.md,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: Space.lg,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.only(left: Space.xs),
+                            child: CentsyLogo(height: 20),
+                          ),
+                          add,
+                        ],
+                      ),
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: add,
+                  ),
             destinations: [
               for (final d in AppDestination.values)
                 NavigationRailDestination(

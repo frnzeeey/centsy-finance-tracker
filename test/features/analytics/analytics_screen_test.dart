@@ -45,7 +45,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    expect(find.widgetWithText(AppBar, 'Analytics'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Reports'), findsOneWidget);
     expect(find.text('November 2026'), findsOneWidget);
     expect(find.text('Summary'), findsOneWidget);
     expect(find.text('Last 6 months'), findsOneWidget);

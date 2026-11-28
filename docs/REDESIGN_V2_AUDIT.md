@@ -8,7 +8,7 @@
 
 The brief also asks for one screen at a time, each verified before the next.
 
-**Status:** Phases 1–3 done; decisions in §7. **D1 (foundations) built 2026-11-29**; next D2 (navigation).
+**Status:** Phases 1–3 done; decisions in §7. **D1 (foundations) and D2 (navigation) built 2026-11-29**; next D3 (dashboard).
 **Design intelligence:** the `ui-ux-pro-max` skill's data files (products, colors, typography, styles, ui-reasoning, ux-guidelines, stacks/flutter).
 - Python is not installed on this machine, so the skill's `search.py` could not run. The CSVs were queried directly; no `--design-system` output was generated.
 - Where the skill's recommendation is not followed, §4 says why.
@@ -164,7 +164,7 @@ The skill's data recommends the following for "Personal Finance Tracker":
 | `ObjectCard` | Replaces bordered cards for wallets, goals and budgets: borderless, `Shadows.object`, radius 20 |
 | `SectionCard` | Kept for the remaining true groups; restyled borderless |
 | `EmptyState` | Adds an optional brand-mark illustration (the two-tone C at 48 px, tinted) |
-| Nav bar | The fifth slot always reads "More" with the menu icon. The sheet shows each place with a live one-line summary ("4 accounts · ₱52,000.00"). The current place is marked in the sheet, and the slot is filled while a More place is open. Labels: "Transactions" becomes "Activity" everywhere; "Analytics" becomes "Reports" everywhere (titles follow the nav) |
+| Nav bar | The fifth slot always reads "More" with the menu icon. The sheet shows each place with a live one-line summary ("4 accounts · 1 payment due soon"). *As built (D2): counts and shares only, never amounts, because the sheet is glass.* The current place is marked in the sheet, and the slot is filled while a More place is open. Labels: "Transactions" becomes "Activity" everywhere; "Analytics" becomes "Reports" everywhere (titles follow the nav) |
 
 ## 5. Performance and accessibility rules for v2
 

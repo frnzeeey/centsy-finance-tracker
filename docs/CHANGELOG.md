@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Redesign v2, D2: **navigation that stays put.**
+  - **One name for each place:** "Transactions" is now **Activity** and "Analytics" is now **Reports**, in the bar, the sidebar and the screen titles.
+  - **The phone's fifth button always says More.** It is highlighted while you are in one of its places. It no longer takes that place's name ("Savings Goals" used to wrap onto two lines) or cuts off its icon.
+  - **More shows what each place holds:** "5 accounts · 1 payment due soon", "28% used this month", "3 active · 1 done", "1 due now · 2 coming up". It shows counts and shares only, never amounts. The place you are in is marked **Open**, and Settings sits apart at the bottom.
+  - **On wide windows the Centsy logo sits at the top of the sidebar**, and the dashboard's title reads "Dashboard".
 - 2026-11-29 Redesign v2, D1: **a new look for Centsy.**
   - **New colours, "Petrol & Brass":** a deep petrol teal with brass for the cent. The dark theme is a deep sea-black, designed on its own. Expenses are still not red; red is only for problems.
   - **New typeface, Manrope.** Headings and amounts are bolder.

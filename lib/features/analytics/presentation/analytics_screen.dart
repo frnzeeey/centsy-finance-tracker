@@ -77,7 +77,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   Widget build(BuildContext context) {
     final entitlements = ref.watch(entitlementServiceProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Analytics')),
+      appBar: AppBar(title: const Text('Reports')),
       body: PageBody(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

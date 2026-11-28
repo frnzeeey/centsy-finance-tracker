@@ -191,3 +191,13 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 - `FilterPills` stays until Transactions (D5).
 - The glass collapsing header comes in D5.
 - Per-screen composition comes in D2–D9.
+
+## 19. Navigation (redesign v2 D2, 2026-11-29)
+
+| Piece | Rule |
+|---|---|
+| Names | One name per place everywhere: **Activity** (was Transactions) and **Reports** (was Analytics) in the bar, the sidebar and the screen title. Only Home is shorter on the phone bar |
+| Phone bar, fifth slot | Always **More** with the menu icon. It is selected (filled pill) while a More place is open, but never takes that place's label or icon, so all five labels stay on one line at 360 dp (`nav_bar_golden_test.dart`, one golden per section). Its tooltip names the open place |
+| More sheet | Glass, as navigation. Each place shows an icon tile, its name (700) and a one-line live summary (`more_summaries.dart`, built from the screens' own view models). The open place has a `primaryContainer` tile, the word **Open** (never colour alone) and `selected` semantics. Settings sits below a divider |
+| Summaries | Counts and shares only, never amounts: the sheet is glass (amounts stay on opaque surfaces, §13), and opening navigation should not put balances on screen. Accounts: open accounts and payments due within 7 days. Budgets: % of this month's limits used, and categories over. Goals: active · done. Recurring: due now · coming up (or paused). Loading shows a blank line, so rows never change height |
+| Wide sidebar | The logo sits at the top, above **New transaction**. The dashboard's app bar then shows "Dashboard" instead of the logo. The phone and the medium rail are unchanged |

@@ -1,4 +1,5 @@
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
+import 'package:centsy_finance_tracker/app/destinations.dart';
 import 'package:centsy_finance_tracker/app/layout/window_size.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:centsy_finance_tracker/features/dashboard/presentation/dashboard_screen.dart';
@@ -13,6 +14,15 @@ import '../support/app_harness.dart';
 const phone = Size(390, 844);
 const tablet = Size(800, 1000);
 const desktop = Size(1280, 800);
+
+/// The More sheet's summaries for the sample data.
+const moreSummaries = [
+  ('Accounts', '5 accounts'),
+  ('Budgets', '28% used this month'),
+  ('Savings Goals', 'No goals yet'),
+  ('Recurring', 'Nothing scheduled'),
+  ('Settings', 'Security, backup, sync and more'),
+];
 
 Future<void> pumpApp(WidgetTester tester, Size size) async {
   setSize(tester, size);
@@ -82,11 +92,11 @@ void main() {
 
       await tester.tap(find.text('Activity'));
       await tester.pumpAndSettle();
-      expect(page('Transactions'), findsOneWidget);
+      expect(page('Activity'), findsOneWidget);
 
       await tester.tap(find.text('Reports'));
       await tester.pumpAndSettle();
-      expect(page('Analytics'), findsOneWidget);
+      expect(page('Reports'), findsOneWidget);
     });
 
     testWidgets('the bar floats on glass and pages scroll clear of it', (
@@ -137,28 +147,84 @@ void main() {
       await pumpApp(tester, phone);
       await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
-      for (final label in [
-        'Accounts',
-        'Budgets',
-        'Savings Goals',
-        'Recurring',
-        'Settings',
-      ]) {
-        expect(find.widgetWithText(ListTile, label), findsOneWidget);
+      // Each place with its live summary (sample data; counts, no amounts).
+      for (final (label, summary) in moreSummaries) {
+        final tile = find.widgetWithText(ListTile, label);
+        expect(tile, findsOneWidget, reason: label);
+        expect(
+          find.descendant(of: tile, matching: find.text(summary)),
+          findsOneWidget,
+          reason: label,
+        );
       }
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.textContaining('₱'),
+        ),
+        findsNothing,
+        reason: 'no amounts on the glass sheet',
+      );
       await tester.tap(find.widgetWithText(ListTile, 'Budgets'));
       await tester.pumpAndSettle();
       expect(page('Budgets'), findsOneWidget);
-      // The More slot is selected and shows where the user is.
+      // The More slot is selected but keeps its own label and icon (the
+      // place's label wrapped and its icon clipped, redesign v2 D2).
       final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
       expect(bar.selectedIndex, 4);
+      final inBar = find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('More'),
+      );
+      expect(inBar, findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(NavigationBar),
           matching: find.text('Budgets'),
         ),
+        findsNothing,
+      );
+
+      // Reopened, the sheet marks the open place.
+      await tester.tap(inBar);
+      await tester.pumpAndSettle();
+      final budgets = tester.widget<ListTile>(
+        find.widgetWithText(ListTile, 'Budgets'),
+      );
+      expect(budgets.selected, isTrue);
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'Budgets'),
+          matching: find.text('Open'),
+        ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('every place keeps the bar on one line at 360 px', (
+      tester,
+    ) async {
+      await pumpApp(tester, const Size(360, 800));
+      for (final d in AppDestination.compactMore) {
+        await tester.tap(find.text('More'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ListTile, d.label));
+        await tester.pumpAndSettle();
+        final heights = {
+          for (final label in ['Home', 'Activity', 'Add', 'Reports', 'More'])
+            label: tester
+                .getSize(
+                  find.descendant(
+                    of: find.byType(NavigationBar),
+                    matching: find.text(label),
+                  ),
+                )
+                .height,
+        };
+        expect(heights.values.toSet(), hasLength(1), reason: d.name);
+        expect(tester.takeException(), isNull);
+      }
     });
 
     testWidgets('Android back: section → Dashboard → exit', (tester) async {

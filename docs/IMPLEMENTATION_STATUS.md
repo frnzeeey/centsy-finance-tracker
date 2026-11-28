@@ -1437,8 +1437,34 @@ The plan now comes only from a token the server signs, verified on the device; t
 - `FilterPills` and the glass header are still to come.
 - Not run on a device yet (D10).
 
+### Redesign v2, D2: navigation (2026-11-29)
+
+**What D2 built:**
+- **One name per place:** `AppDestination` labels are now "Activity" and "Reports", and the screen titles follow. The separate phone label remains only for Home.
+- **Fifth slot fixed:** the phone bar's fifth slot always reads "More" with the menu icon. It is selected while a More place is open, and its tooltip names that place. Before, it took the place's label and icon, so "Savings Goals" wrapped and the icon clipped.
+- **More sheet with summaries:** `more_summaries.dart` holds pure summary functions and `moreSummaryProvider`. They work from the screens' own view models, so the sheet and the screens never disagree.
+  - The sheet shows counts and shares only, never amounts. This differs from the audit's example ("4 accounts · ₱52,000.00"): the sheet is glass, and DESIGN_SYSTEM §13 keeps amounts on opaque surfaces.
+  - The open place is marked **Open**, with `selected` semantics. Settings sits below a divider.
+- **Wide sidebar:** the logo sits above **New transaction**, and the dashboard's app bar shows "Dashboard" when the sidebar is present.
+
+**Tests:**
+- New:
+  - `more_summaries_test.dart`: accounts, including archived accounts and payments due within 7 days at both edges; budgets, including rounding, categories over, no budget, before the budget starts, and a zero limit; goals and recurring from the sample items in the real sheet.
+  - Shell tests: the sample summaries, no ₱ on the sheet, the bar keeps "More" (not "Budgets") while Budgets is open, the reopened sheet marks Budgets **Open**, and all five bar labels have the same height at 360 px for every More place.
+  - `nav_bar_golden_test.dart`: nine goldens at 360 px, one per section in light plus Goals in dark.
+- Changed: finders for the screen titles "Activity" and "Reports".
+- Fixed by the tests: at 200 % text the Budgets screen on desktop overflowed its summary by 11 px. The new sidebar left 14 px more room, which crossed the screen's fixed 900 px two-column breakpoint. The breakpoint now grows with the text size, so large text keeps one readable column.
+- 43 existing goldens changed (the bar's "More" slot, the renamed titles, the sidebar logo) and were reviewed, along with the 9 new nav goldens.
+
+**Gate:** all checks passed. Engine 363 and app 1,441 tests (2 skipped, as before); coverage engine 99.5 %, app 94.9 %. Benchmarks: dashboard 107 ms (budget 150), year report 174 ms (budget 500).
+
+**Not done yet:**
+- D3–D10.
+- The extended sidebar's selection still marks only the icon (Material 3 default). A full-row highlight is left for the D10 polish pass if wanted.
+- Not run on a device yet (D10).
+
 ## In progress
-- **Redesign v2** (D-11). D1 is built. Next: **D2 — navigation** (fifth-slot fix, More sheet, labels). M6.4 follows D10.
+- **Redesign v2** (D-11). D1 and D2 are built. Next: **D3 — dashboard** (hero stage, the month as a split, no duplicate "What you have", wallets as objects, recent as a list group). M6.4 follows D10.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

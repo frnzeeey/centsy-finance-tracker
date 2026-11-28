@@ -95,7 +95,11 @@ class _MonthBody extends StatelessWidget {
       builder: (context, box) {
         final summary = _BudgetSummary(vm);
         final categories = _BudgetCategories(vm);
-        if (box.maxWidth < 900) {
+        // Two columns need room for their text: at large text sizes the
+        // breakpoint grows with it, so figures never squeeze (found when
+        // the v2 sidebar left 14 px more room at 200 % text).
+        final textFactor = MediaQuery.textScalerOf(context).scale(14) / 14;
+        if (box.maxWidth < 900 * textFactor) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
