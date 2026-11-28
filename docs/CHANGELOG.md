@@ -5,6 +5,9 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-28 M5.8a: **The sync test matrix.**
+  - Every row of the Phase 5 acceptance matrix is now an automated test, with two devices on one account: everything both ways, the same transaction edited on both, offline edits on both, delete against edit, a push interrupted part-way, the same batch sent twice, joining an empty or a full account, reinstalling, restoring an older backup, clocks 2 days apart, and a device away longer than deletions are kept. The rows that depend on the real server also run against the local Supabase.
+  - Tests: `sync_matrix_test.dart` (26) and `sync_matrix_live_test.dart` (3), plus 2 goal tests.
 - 2026-11-28 M5.7: **Account deletion.**
   - Settings → Account has a Delete account card. Its dialog says what happens and works only once you type your email address.
   - Deleting removes your cloud backups, your account and all its synced data from the server at once. Your data on this device stays: the device stops syncing, forgets the cloud backup passphrase and signs out.
@@ -208,6 +211,9 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 - 2026-11-21: Phase 0 planning documentation (`docs/`).
 
 ### Fixed
+- 2026-11-28 M5.8a: On a device whose clock was behind the device that made them, changing a budget limit, a savings goal, a set-aside or the base currency failed. Edits are now never stamped earlier than the record they change.
+- 2026-11-28 M5.8a: A transaction sent again after the server had forgotten its answer (30 days later), or after restoring an older backup, came back as a conflict with two identical sides to review. The device now recognises its own change and settles it without asking.
+- 2026-11-28 M5.8a: Restoring a deleted savings goal brought back a set-aside that had been undone in the same moment the goal was deleted.
 - 2026-11-23 M4.4b: the Accounts screen and the Transactions list no longer crash with amounts in a currency other than the peso. Both added amounts in PHP, so they failed for an account in another currency, and for any account of a profile whose main currency isn't PHP. A day's spending now shows a total per currency.
 - 2026-11-21 Screen readers read side-by-side figures as one unit each ("Net worth, 43,260.00 Philippine Peso"); before, both labels were read before both amounts.
 - 2026-11-21 200 % text: budget bar amounts, dashboard hero label and wallet strip overflowed; paired figures were cut off on Android 14 (non-linear text scaling).

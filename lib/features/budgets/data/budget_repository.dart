@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:drift/drift.dart';
 
@@ -138,7 +140,9 @@ class BudgetRepository {
       BudgetLineTableCompanion(
         limitMinor: Value(limit.minorUnits),
         deletedAt: const Value(null),
-        updatedAt: Value(now),
+        // Never behind the line's own stamps: it may come from a device
+        // whose clock runs ahead (sync).
+        updatedAt: Value(max(now, existing.updatedAt)),
         version: Value(existing.version + 1),
       ),
     );
@@ -164,7 +168,7 @@ class BudgetRepository {
             ))
             .getSingleOrNull();
     if (line == null) return null;
-    final now = _clock.nowMillis();
+    final now = max(_clock.nowMillis(), line.updatedAt);
     await (_db.update(
       _db.budgetLineTable,
     )..where((l) => l.id.equals(line.id))).write(

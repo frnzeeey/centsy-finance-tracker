@@ -34,14 +34,52 @@ final day = CalendarDate(2026, 11, 21);
 class LedgerHarness {
   LedgerHarness._(this.db, this.clock, this.ids);
 
-  static Future<LedgerHarness> create() async {
-    final db = CentsyDatabase(
-      NativeDatabase.memory(setup: configureConnection),
-    );
-    final clock = FixedClock(1763700000000);
+  /// Seeded on [into] when given (e.g. an encrypted file), else in memory,
+  /// with its clock at [millis].
+  static Future<LedgerHarness> create({
+    CentsyDatabase? into,
+    int millis = 1763700000000,
+  }) async {
+    final db =
+        into ??
+        CentsyDatabase(NativeDatabase.memory(setup: configureConnection));
+    final clock = FixedClock(millis);
     final h = LedgerHarness._(db, clock, UuidV7Generator(clock: clock));
     await h._seed();
     return h;
+  }
+
+  /// On [db] as it is (another device's copy, pulled by sync, or a file
+  /// opened again): its profile, and its accounts and categories by name.
+  static Future<LedgerHarness> attach(
+    CentsyDatabase db,
+    FixedClock clock,
+  ) async {
+    final h = unseeded(db, clock);
+    await h.reload();
+    return h;
+  }
+
+  /// On [db] without reading anything yet (it is still being filled);
+  /// [reload] once it holds a profile.
+  static LedgerHarness unseeded(CentsyDatabase db, FixedClock clock) =>
+      LedgerHarness._(db, clock, UuidV7Generator(clock: clock));
+
+  /// Reads the profile, and the accounts and categories by name, again.
+  Future<void> reload() async {
+    profile = (await (db.select(
+      db.profileTable,
+    )..where((p) => p.deletedAt.isNull())).getSingle()).id;
+    acct.clear();
+    kinds.clear();
+    cat.clear();
+    for (final a in await db.select(db.accountTable).get()) {
+      acct[a.name] = a.id;
+      kinds[a.id] = a.kind;
+    }
+    for (final c in await db.select(db.categoryTable).get()) {
+      cat[c.name] = c.id;
+    }
   }
 
   final CentsyDatabase db;
@@ -78,7 +116,7 @@ class LedgerHarness {
   late final exchanges = CurrencyExchangeService(service, rates);
   late final attachments = AttachmentRepository(db, clock: clock, ids: ids);
 
-  late final String profile;
+  late String profile;
   final acct = <String, String>{};
   final cat = <String, String>{};
   final kinds = <String, AccountKind>{};

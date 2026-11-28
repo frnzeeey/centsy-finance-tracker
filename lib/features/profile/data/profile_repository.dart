@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:drift/drift.dart';
 
@@ -50,18 +52,23 @@ class ProfileRepository {
 
   /// Makes [currency] the base currency of [profileId]. Nothing is
   /// converted: accounts, budgets and goals keep their own currencies.
-  Future<void> setBaseCurrency(String profileId, Currency currency) async {
-    final updated =
+  Future<void> setBaseCurrency(String profileId, Currency currency) =>
+      _db.transaction(() async {
+        final row = await (_db.select(
+          _db.profileTable,
+        )..where((p) => p.id.equals(profileId))).getSingleOrNull();
+        if (row == null) throw StateError('No profile $profileId');
         await (_db.update(
           _db.profileTable,
         )..where((p) => p.id.equals(profileId))).write(
           ProfileTableCompanion(
             baseCurrency: Value(currency.code),
-            updatedAt: Value(_clock.nowMillis()),
+            // Never behind the profile's own stamps: it may come from a
+            // device whose clock runs ahead (sync).
+            updatedAt: Value(max(_clock.nowMillis(), row.updatedAt)),
           ),
         );
-    if (updated != 1) throw StateError('No profile $profileId');
-  }
+      });
 
   /// The profile this device works with: the oldest live one, or null
   /// before onboarding created it. (One profile per device until cloud

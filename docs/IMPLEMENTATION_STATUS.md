@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-28
-**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion done; M5.8 full sync test matrix next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8a the sync test matrix done; M5.8b full resync and integrity digests next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1044,7 +1044,7 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
 - Gate: engine 363 + app 1054 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 53 ms, year report 87 ms. All checks passed.
 - **Not done:**
   - Turning a delete of an account or category still used by another device's transaction into an archive (CLOUD_SYNC §5) is conflict policy, left to M5.4. Today the delete is applied like any other.
-  - Integrity digests (§8) are not built (M5.8).
+  - Integrity digests (§8) are not built (M5.8b).
   - The server checks the shape of transactions only (L1, amounts, currencies). Other entities are stored as sent, so their rules are enforced by the app that pulls them, not the server.
   - No hosted project yet: the migration has run only on the local Supabase. The server tests are not part of `tool/check.ps1`, since they need Docker; run them by hand as above.
   - No per-user limit on the number or total size of records, or on push frequency, beyond the 200-change and 64 KiB limits (relevant for a hosted project).
@@ -1236,8 +1236,25 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - An access token outlives the account by up to an hour (sync then finds nothing and stores nothing, and no backup can be added).
   - The deletion function needs a third-party review before release (SECURITY_REQUIREMENTS §3), and the new wording (dialog and privacy point) the product owner's review.
 
+### M5.8a — Sync test matrix ✅
+- **Choices (product owner, 2026-11-28, ADR-053):** M5.8 split into the matrix for what is built (M5.8a) and the full resync with integrity digests (M5.8b). In the full resync, a record this device synced that the server no longer holds (its tombstone pruned) is deleted like a pulled deletion, or held as "deleted elsewhere, edited here" when edited here.
+- **The matrix** (CLOUD_SYNC_ARCHITECTURE §10, table there): `test/features/sync/sync_matrix_test.dart` (26) runs every row as two devices on one account, writing through the app's services against the fake server. That covers both directions, simultaneous edits with each choice, offline edits on both, delete against edit both ways, and a push killed after or before the server applied a batch (the encrypted file reopened). It also covers a pull cut between pages, a duplicate batch, resends after the server forgot its answers (with and without a newer edit), guest migration fresh / merge both / use the account's data, reinstall, restore from an older backup, clocks ±2 days apart, and offline beyond retention stopping safely. Each scenario ends with the same synced rows on both devices, nothing queued or held, and a clean full data check. `test/cloud/sync_matrix_live_test.dart` (3) repeats the rows the real API changes through the local Supabase.
+- **Support:** `FakeSyncServer` can lose a chosen push's answer, drop a push, cut a pull, prune tombstones (answering `resync_required` as the real server does) and forget answers. `LedgerHarness.create(into:, millis:)`, `attach`, `unseeded` and `reload` put the app's services on any database.
+- **Bugs found and fixed:**
+  - On a device whose clock is behind the one that made a record, changing a budget limit, a goal, a set-aside or the base currency failed the `updated_at >= created_at` check. Those repositories now stamp `max(now, previous)` like the others.
+  - A device's own change answered as a conflict (sent again after the server forgot its answer, or after restoring an older backup) was held for review with two identical sides. `SyncStore` now settles it (`same`, not logged): it takes the server's version, or sends the newer edit on top.
+  - Deleting a goal could share its stamp with a set-aside undone in the same moment, so restoring the goal brought that one back. The goal is now stamped after all its set-asides.
+  - Two mutations confirmed the tests catch the first two bugs. `goal_data_test.dart` gains 2 tests.
+- **Docs:** ADR-053; CLOUD_SYNC_ARCHITECTURE §3 (own change), §4 (stamps under skew), §5 (finding below), §10 (as built, with the table); TESTING_STRATEGY §5; CHANGELOG.
+- Gate: engine 363 + app 1279 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 95.1%; benchmarks alone: dashboard 54 ms, year report 82 ms. All checks passed. Live: 13 of 13; server: 117 checks.
+- **Not done / found:**
+  - Offline longer than tombstone retention only stops safely; the full resync and the integrity digests (§8) are M5.8b, and so is migration idempotency against digests (TESTING_STRATEGY §5).
+  - Product owner to confirm: while a transaction is held, each device shows its own version and balances. The §5 table says "balances shown are the server version until resolved", which was never built.
+  - Concurrent edits of kinds that settle by themselves follow the device stamps, so a device whose clock runs ahead wins them (by design, §4).
+  - The matrix runs on Windows only, with in-memory and file databases standing in for the two platforms (the sync code is the same). Not tried on an Android device or emulator, nor by hand.
+
 ## In progress
-- Nothing. Next: **M5.8 — Full sync test matrix** (CLOUD_SYNC_ARCHITECTURE §10).
+- Nothing. Next: **M5.8b — Full resync and integrity digests** (CLOUD_SYNC_ARCHITECTURE §6, §8; ADR-053).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

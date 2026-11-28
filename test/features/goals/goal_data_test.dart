@@ -122,6 +122,45 @@ void main() {
         );
       },
     );
+
+    test('a set-aside undone in the same moment the goal is deleted stays '
+        'undone when the goal is restored', () async {
+      final id = await jar();
+      await put(id, 5000);
+      final undone = await put(id, 700);
+      await h.goals.removeAllocation(h.profile, undone);
+      await h.goals.delete(h.profile, id); // the clock has not moved
+      await h.goals.restore(h.profile, id);
+      expect((await goal(id)).saved, php(5000));
+      expect(await h.goals.watchAllocations(id).first, hasLength(1));
+    });
+
+    test('a goal from a device whose clock runs ahead can be changed, '
+        'deleted and restored here (sync)', () async {
+      final id = await jar();
+      final deposit = await put(id, 5000);
+      // As pulled from another device: stamped two days from now.
+      final ahead = h.clock.millis + 2 * Duration.millisecondsPerDay;
+      await h.db.customStatement(
+        'UPDATE savings_goals SET created_at = ?, updated_at = ?',
+        [ahead, ahead],
+      );
+      await h.db.customStatement(
+        'UPDATE goal_allocations SET created_at = ?, updated_at = ?',
+        [ahead, ahead],
+      );
+      await h.goals.update(
+        profileId: h.profile,
+        id: id,
+        name: 'Japan',
+        target: php(9000000),
+      );
+      await h.goals.removeAllocation(h.profile, deposit);
+      await h.goals.delete(h.profile, id);
+      await h.goals.restore(h.profile, id);
+      expect((await goal(id)).name, 'Japan');
+      expect((await goal(id)).saved, php(0));
+    });
   });
 
   group('linked goals', () {

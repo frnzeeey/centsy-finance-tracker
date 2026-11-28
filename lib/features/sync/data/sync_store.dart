@@ -933,6 +933,9 @@ class SyncStore {
       final e = SyncEntity.byWire(c.entity)!;
       final local = _json(c.localPayload);
       final remote = _json(c.remotePayload);
+      if (await _settleOwnChange(c, e, local: local, remote: remote)) {
+        continue;
+      }
       switch (settleRule(e, local: local, remote: remote)) {
         case SettleRule.review:
           continue;
@@ -951,6 +954,33 @@ class SyncStore {
           await _mergeSettings(c, local, remote);
       }
     }
+  }
+
+  /// Settles [c] when the server's version is exactly what this device
+  /// sent: its own change, applied before but answered as a conflict now
+  /// (sent again after the server forgot its answer, or after this device
+  /// was restored from an older backup). Not a conflict, and not logged:
+  /// this device takes the server's version, or sends its newer edit on
+  /// top of it. False when the versions differ.
+  Future<bool> _settleOwnChange(
+    SyncConflictRow c,
+    SyncEntity e, {
+    required Map<String, Object?>? local,
+    required Map<String, Object?>? remote,
+  }) async {
+    final same = c.remoteDeleted
+        ? local == null
+        : local != null && sameRecord(local, remote);
+    if (!same) return false;
+    final current = await _read(e, c.entityId);
+    final unchanged = c.remoteDeleted
+        ? current == null || current.deleted
+        : current != null &&
+              !current.deleted &&
+              sameRecord(current.payload, remote);
+    if (unchanged && await _tryKeepTheirs(c, 'same')) return true;
+    await _keepMine(c, 'same');
+    return true;
   }
 
   /// Merges this device's record and the server's field by field against

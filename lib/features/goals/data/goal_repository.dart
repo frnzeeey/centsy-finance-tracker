@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:drift/drift.dart';
 
@@ -332,7 +334,7 @@ class GoalRepository {
         if (await _allocated(x.goalId) - x.amountMinor < 0) {
           throw const GoalValidationException(GoalViolation.invalidAllocation);
         }
-        final now = _clock.nowMillis();
+        final now = max(_clock.nowMillis(), x.updatedAt);
         await (_db.update(
           _db.goalAllocationTable,
         )..where((r) => r.id.equals(allocationId))).write(
@@ -363,7 +365,21 @@ class GoalRepository {
     if (!deleted && row.status == GoalStatus.active) {
       await _checkLimit(profileId);
     }
-    final now = _clock.nowMillis();
+    // Never behind the goal's own stamp, and after every stamp of its
+    // set-asides, which may come from a device whose clock runs ahead
+    // (sync): a set-aside removed earlier must not share the goal's
+    // deletion stamp, or restoring the goal would bring it back too.
+    final latest = _db.goalAllocationTable.updatedAt.max();
+    final allocations =
+        await (_db.selectOnly(_db.goalAllocationTable)
+              ..addColumns([latest])
+              ..where(_db.goalAllocationTable.goalId.equals(id)))
+            .map((r) => r.read(latest))
+            .getSingle();
+    final now = max(
+      max(_clock.nowMillis(), row.updatedAt),
+      allocations == null ? 0 : allocations + 1,
+    );
     final stamp = deleted ? Value<int?>(now) : const Value<int?>(null);
     await (_db.update(_db.goalTable)..where((g) => g.id.equals(id))).write(
       GoalTableCompanion(
@@ -453,7 +469,7 @@ class GoalRepository {
   }
 
   Future<void> _write(GoalRow row, GoalTableCompanion changes) async {
-    final now = _clock.nowMillis();
+    final now = max(_clock.nowMillis(), row.updatedAt);
     await (_db.update(_db.goalTable)..where((g) => g.id.equals(row.id))).write(
       changes.copyWith(updatedAt: Value(now), version: Value(row.version + 1)),
     );

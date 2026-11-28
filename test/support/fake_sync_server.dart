@@ -21,6 +21,19 @@ final class FakeSyncServer {
   /// Pulls answer `resync_required`.
   bool resync = false;
 
+  /// The push call with this number (counting [pushCalls] from 1) is
+  /// applied but its answer is lost: the app was killed, or the connection
+  /// dropped, while the server worked.
+  int? loseAnswerOfPush;
+
+  /// The push call with this number never reaches the server (the app was
+  /// killed while sending it): it throws offline, nothing applied.
+  int? dropPush;
+
+  /// The pull call with this number (counting [pullCalls] from 1) fails
+  /// offline, as a connection cut between pages.
+  int? dropPull;
+
   var pushCalls = 0;
   var pullCalls = 0;
 
@@ -40,15 +53,47 @@ final class FakeSyncServer {
   /// Deletes everything held for [userId] (its account was deleted).
   void deleteUser(String userId) => _users.remove(userId);
 
+  /// The daily housekeeping (`centsy_sync.prune()`) after [userId]'s
+  /// tombstones up to server version [through] passed retention: they are
+  /// dropped, and a pull from behind the newest one dropped answers
+  /// `resync_required`.
+  void pruneTombstones(String userId, {required int through}) {
+    final user = _user(userId);
+    final pruned = [
+      for (final r in user.records.entries)
+        if (r.value['op'] == 'delete' &&
+            (r.value['server_version']! as int) <= through)
+          r.key,
+    ];
+    for (final key in pruned) {
+      final version = user.records.remove(key)!['server_version']! as int;
+      if (version > user.prunedThrough) user.prunedThrough = version;
+    }
+  }
+
+  /// The housekeeping after 30 days: remembered answers are forgotten, so
+  /// a change sent again is judged afresh.
+  void forgetAnswers(String userId) => _user(userId).processed.clear();
+
+  /// Every change id [userId]'s pushes carried, in order, repeats included.
+  List<String> changeIds(String userId) => _user(userId).received;
+
   List<PushResult> _push(String userId, List<Map<String, Object?>> changes) {
     if (offline) throw const SyncFailure(SyncProblem.offline, 'fake');
     pushCalls++;
+    if (pushCalls == dropPush) {
+      throw const SyncFailure(SyncProblem.offline, 'never arrived');
+    }
     if (changes.length > 200) throw const SyncFailure(SyncProblem.server);
     final wire = jsonDecode(jsonEncode(changes)) as List<Object?>;
     final user = _user(userId);
     final results = <Map<String, Object?>>[];
     for (final c in wire.cast<Map<String, Object?>>()) {
+      user.received.add(c['change_id']! as String);
       results.add(_apply(user, c));
+    }
+    if (pushCalls == loseAnswerOfPush) {
+      throw const SyncFailure(SyncProblem.offline, 'answer lost');
     }
     if (loseNextAnswer) {
       loseNextAnswer = false;
@@ -145,8 +190,13 @@ final class FakeSyncServer {
 
   PullPage _pull(String userId, int since, int pageSize) {
     if (offline) throw const SyncFailure(SyncProblem.offline, 'fake');
+    if (pullCalls == dropPull) {
+      throw const SyncFailure(SyncProblem.offline, 'cut between pages');
+    }
     final user = _user(userId);
-    if (resync || since > user.lastVersion) {
+    if (resync ||
+        since > user.lastVersion ||
+        (since > 0 && since < user.prunedThrough)) {
       return PullPage(
         records: const [],
         nextCursor: since,
@@ -178,6 +228,8 @@ final class FakeSyncServer {
 
 final class _UserData {
   var lastVersion = 0;
+  var prunedThrough = 0;
+  final received = <String>[];
   final records = <String, Map<String, Object?>>{};
   final processed = <String, Map<String, Object?>>{};
 }
