@@ -4,6 +4,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
+import '../../cloud_backup/application/cloud_backup_providers.dart';
+import '../../cloud_backup/presentation/cloud_backup_section.dart';
 import '../../shared/presentation/widgets.dart' show PageBody;
 import '../../sync/presentation/sync_section.dart';
 import '../application/auth_providers.dart';
@@ -140,6 +142,11 @@ class _SignedIn extends ConsumerWidget {
         ),
         const SizedBox(height: Space.lg),
         SyncSection(account: account),
+        // Cloud backup needs the backend's storage (M5.6b).
+        if (ref.watch(cloudBackupServiceProvider) != null) ...[
+          const SizedBox(height: Space.lg),
+          const CloudBackupSection(),
+        ],
       ],
     );
   }

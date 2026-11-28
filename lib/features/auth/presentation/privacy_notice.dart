@@ -5,8 +5,8 @@ import 'package:material_symbols_icons/symbols.dart';
 /// ACCOUNT_AND_AUTHENTICATION and SECURITY_REQUIREMENTS for the product
 /// owner to review; kept here, apart from the screen, so the wording can
 /// be read and changed in one place. Every sentence must stay true of the
-/// build it ships in: updated for sync (M5.3b); update it again when
-/// cloud backup (M5.6) and account deletion (M5.7) arrive.
+/// build it ships in: updated for sync (M5.3b) and cloud backup (M5.6b);
+/// update it again when account deletion (M5.7) arrives.
 abstract final class PrivacyNotice {
   static const title = 'Before you sign in';
 
@@ -40,6 +40,17 @@ abstract final class PrivacyNotice {
           'other devices can have them. They are encrypted on the way and '
           'in storage, but not end to end, so they can be read on the '
           'server. You can turn sync off at any time.',
+    ),
+    (
+      icon: Symbols.cloud_upload_rounded,
+      heading: 'If you turn on cloud backup',
+      body:
+          'Cloud backup is off until you turn it on. Then a backup of '
+          'all your data, attached files included, is uploaded to your '
+          'account at Supabase once a day. It is encrypted on this device '
+          'with a passphrase only you know before it leaves, so it cannot '
+          'be read on the server. Turning it off keeps the backups in your '
+          'account.',
     ),
     (
       icon: Symbols.block_rounded,

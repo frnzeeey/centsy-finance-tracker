@@ -5,6 +5,13 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-28 M5.6b: **Cloud backup on screen, and every day.**
+  - Settings → Account has a Cloud backup card. Turning it on asks for a passphrase twice and warns that a forgotten one makes the backups useless; the first backup is made straight away.
+  - Centsy then backs up once a day while it is open, and Back up now backs up at any time. Problems found by the data check are asked about (Back up now) or skip the daily backup with a note on the card. A backup that fails is explained.
+  - The card lists the backups in your account; Restore downloads one, checks it, asks for the passphrase only if this device does not have it, confirms, and reopens Centsy with it, keeping the replaced data on the device. It works with cloud backup off, on a new device.
+  - Turning cloud backup off forgets the passphrase on this device; the backups stay in the account.
+  - The privacy notice says what cloud backup uploads and that the server cannot read it.
+  - Tests: `cloud_backup_screen_test.dart` (12) on a real encrypted file against the fake server.
 - 2026-11-28 M5.6a: **Cloud backup, data layer** (nothing on screen yet).
   - A cloud backup is the same checked `.centsy` file as a local backup, always encrypted with a passphrase on the device before upload, so the server can't read it. The passphrase is kept in this device's secure storage so backups can run by themselves.
   - Backups are kept in the account's own folder on the server. Centsy keeps the newest of each of the last 7 days that have one and of the 4 weeks before, and deletes the rest only after a new backup is confirmed.

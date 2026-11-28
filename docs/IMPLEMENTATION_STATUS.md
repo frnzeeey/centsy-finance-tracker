@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-28
-**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), and M5.6a cloud backup data layer done; M5.6b cloud backup screens next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), and M5.6 cloud backup (data layer, screens and the daily backup) done; M5.7 account deletion next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1030,7 +1030,7 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
 - **Tests:** `account_screen_test.dart` (13) against `test/support/fake_auth_service.dart`: notice first, address checked before going online, sign-in with a spaced code, wrong code, short code, offline and rate-limit messages, new code and change of address, one tap one code, signed-in page and confirmed sign-out, no-backend page, the Settings section with and without a backend. `appOverrides` takes an `auth` service.
 - Gate: engine 363 + app 1054 tests (2 skipped, as before; the `cloud` test is excluded); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 52 ms, year report 82 ms. All checks passed.
 - **Not done:**
-  - The privacy wording is approved (2026-11-27); before a public release it still needs a contact address for data requests and in-app account deletion (M5.7). The notice says what is true now and must change when cloud backup (M5.6) arrives (sync was added in M5.3b).
+  - The privacy wording is approved (2026-11-27); before a public release it still needs a contact address for data requests and in-app account deletion (M5.7). The notice says what is true now (sync was added in M5.3b, cloud backup in M5.6b) and must change again with account deletion (M5.7).
   - No wait between "Send a new code" taps on the device; the server's rate limit answers with "Too many tries".
   - Not tried by hand against the local Supabase from the running app (the live test covers the same calls); not tried on the emulator.
   - The `INTERNET` permission is present in every Android build, including those without a backend (they still make no connections).
@@ -1065,7 +1065,7 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - `resync_required` is recorded and stops syncing; the full resync itself is not built.
   - Attachments (files and their records) and devices are not synced.
   - Other devices date a deletion by the deleting device's edit time from the HLC, not its exact `deleted_at`.
-  - A local backup includes the sync tables (device id, link, queue, cursor). Restoring one on another device would copy the device id and cursor; restore and sync are not reconciled yet (M5.5/M5.6).
+  - A local backup includes the sync tables (device id, link, queue, cursor). Restoring one on another device would copy the device id and cursor; restore and sync are not reconciled yet (still open after M5.6, which restores the same way).
   - Turning sync off keeps the link and the queue; edits made while it is off are not captured, so turning it on again re-queues every record (more uploads, nothing lost).
 
 ### M5.3b — Sync on screen ✅
@@ -1200,8 +1200,26 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - A backup passes through memory once on upload, as local backups do on save (ADR-034).
   - Not gated behind Pro (billing doesn't exist yet), as with sync.
 
+### M5.6b — Cloud backup on screen and every day ✅
+- **Settings → Account → Cloud backup** (`presentation/cloud_backup_section.dart`), below Sync, only when the build has a backend and someone is signed in:
+  - Off: what it does, and **Turn on cloud backup**. A sheet asks for the passphrase twice (8+ characters), says it encrypts the backups on this device so the server can't read them, that it is kept on this device and needed on another, and warns that a forgotten one makes the backups useless. Then the first backup is made straight away.
+  - On: when this device last backed up to this account, that it backs up once a day while open, **Back up now** and **Turn off cloud backup** (confirmed; forgets the passphrase, the backups stay).
+  - Problems in the data ask before backing up anyway (Details opens the data check), as for a local backup. A failed backup is explained in a dialog, and the card says the last backup was not made and why.
+  - **Backups in your account**, newest first, with time and size, each with **Restore**; works with cloud backup off (a new device). It explains when the list can't load, with Try again.
+- **Restore** (`presentation/cloud_restore_flow.dart`): download and full check behind a progress dialog → the passphrase only if the kept one doesn't open it ("wrong" only for one the user typed) → the usual confirmation with what the backup holds → reopen through `databaseReopeningProvider`, replaced data kept under `backups/`, "Backup restored from your account". A backup no longer in the account is explained.
+- **The daily backup** (`presentation/cloud_backup_runner.dart`, around the app beside SyncRunner): checks on start, resume, sign-in and every hour; `CloudBackupController.runDaily` backs up when signed in, on, and this device has not backed up to this account today (local date; recorded in the device setting `cloud_backup.last` as `<user id>:<ms>`, never synced). It never interrupts: problems in the data mean no backup, said on the card; after a failure it waits 30 minutes. Only while the app is open, like sync.
+- `application/cloud_backup_controller.dart` (`CloudBackupController`: Back up now, the daily check, turn on and off, the last failure), and in `cloud_backup_providers.dart` the local status (on, last backup) and the account's list.
+- **Privacy notice:** a point "If you turn on cloud backup" (off until turned on, all data with attached files uploaded once a day, encrypted on the device with a passphrase only the user knows, turning off keeps the backups).
+- **Tests:** `test/features/cloud_backup/cloud_backup_screen_test.dart` (12) on a real encrypted file in the Account screen against the fake server: turning on (short and mismatched passphrases refused, warning, first backup, same-day replacement, next day kept), a failed backup explained and shown on the card, problems in the data asked about, restore without the passphrase (wrong then right, confirmed, the backup's data opens, old copy kept), restore with the kept passphrase cancelled and a vanished backup, the list failing and retried, the runner on start, the daily rules (off, signed out, once a day, wait after a failure, data problems) and the wording.
+- Gate: engine 363 + app 1224 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 95.0% (back from 94.8%); benchmarks alone: dashboard 56 ms, year report 85 ms. All checks passed.
+- **Not done:**
+  - Not tried by hand on Windows or Android against the local Supabase.
+  - As in M5.6a: the account's backups survive account deletion until M5.7; a restored backup brings the sync device id and cursor of the device that made it; more than 50 MiB can't go to the cloud; no Pro gating.
+  - The daily backup runs only while Centsy is open; there are no OS background jobs (as with sync). Backing up and restoring block nothing else, but Back up now shows no progress beyond the busy button.
+  - The privacy notice's new point needs the product owner's review.
+
 ## In progress
-- Nothing. Next: **M5.6b — Cloud backup on screen** (Settings → Account: turn on with a passphrase, the backups list, Back up now, restore, the daily backup).
+- Nothing. Next: **M5.7 — Account deletion** (in-app deletion of the account, its synced data and its cloud backups).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

@@ -27,6 +27,10 @@ abstract final class SettingKeys {
 
   /// "true" to hide Centsy in recent apps and block screenshots (Android).
   static const hideInRecents = 'privacy.hide_in_recents';
+
+  /// `<user id>:<Unix ms>`: the account this device last backed up to the
+  /// cloud, and when (CloudBackupController). Device scope.
+  static const cloudBackupLast = 'cloud_backup.last';
 }
 
 /// Key/value settings in `app_settings`.
