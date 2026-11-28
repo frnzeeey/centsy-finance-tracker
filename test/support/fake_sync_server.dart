@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:centsy_finance_tracker/features/sync/data/sync_api.dart';
+import 'package:centsy_finance_tracker/features/sync/data/sync_digest.dart';
 
 /// The sync server's rules (ADR-044, supabase/migrations/…_sync_server.sql)
 /// in memory, for client tests: per-user versions, conflicts against the
@@ -18,7 +20,8 @@ final class FakeSyncServer {
   /// Every call fails offline.
   bool offline = false;
 
-  /// Pulls answer `resync_required`.
+  /// Incremental pulls (since > 0) answer `resync_required`, as the real
+  /// server does for a device behind its dropped tombstones.
   bool resync = false;
 
   /// The push call with this number (counting [pushCalls] from 1) is
@@ -77,6 +80,123 @@ final class FakeSyncServer {
 
   /// Every change id [userId]'s pushes carried, in order, repeats included.
   List<String> changeIds(String userId) => _user(userId).received;
+
+  /// A copy of everything held for [userId], for [restore].
+  Object snapshot(String userId) {
+    final u = _user(userId);
+    return jsonEncode({
+      'last': u.lastVersion,
+      'pruned': u.prunedThrough,
+      'received': u.received,
+      'records': u.records,
+      'processed': u.processed,
+    });
+  }
+
+  /// The server restored from its own backup: [userId]'s data is what
+  /// [snapshot] copied, so versions handed out since are gone.
+  void restore(String userId, Object snapshot) {
+    final s = jsonDecode(snapshot as String) as Map<String, Object?>;
+    _users[userId] = _UserData()
+      ..lastVersion = s['last']! as int
+      ..prunedThrough = s['pruned']! as int
+      ..received = [...(s['received']! as List<Object?>).cast<String>()]
+      ..records = {
+        for (final MapEntry(:key, :value)
+            in (s['records']! as Map<String, Object?>).entries)
+          key: value! as Map<String, Object?>,
+      }
+      ..processed = {
+        for (final MapEntry(:key, :value)
+            in (s['processed']! as Map<String, Object?>).entries)
+          key: value! as Map<String, Object?>,
+      };
+  }
+
+  /// Changes the server's copy of a record in place, its version kept (a
+  /// fault no sync rule makes: for integrity tests).
+  void tamper(
+    String userId,
+    String entity,
+    String id,
+    Map<String, Object?> Function(Map<String, Object?> payload) change,
+  ) {
+    final r = _user(userId).records['$entity:$id']!;
+    r['payload'] = change(
+      jsonDecode(jsonEncode(r['payload'])) as Map<String, Object?>,
+    );
+  }
+
+  var digestCalls = 0;
+
+  /// What the last digest call left out.
+  List<(String, String)> lastExclude = const [];
+
+  /// The digest call with this number (counting [digestCalls] from 1) fails
+  /// offline.
+  int? dropDigest;
+
+  /// Changes what the digest answers (a fault: for integrity tests).
+  SyncDigest Function(SyncDigest digest)? digestFault;
+
+  /// What `public.sync_digest` answers (supabase/migrations/…_sync_digest
+  /// .sql): per kind, the live records' count and the md5 of their
+  /// `id:version` by id; per account and currency, the live transactions'
+  /// postings summed.
+  SyncDigest _digest(String userId, List<(String, String)> exclude) {
+    if (offline) throw const SyncFailure(SyncProblem.offline, 'fake');
+    digestCalls++;
+    if (digestCalls == dropDigest) {
+      throw const SyncFailure(SyncProblem.offline, 'cut');
+    }
+    lastExclude = exclude;
+    if (exclude.length > SyncApi.maxExcluded) {
+      throw const SyncFailure(SyncProblem.server, 'too many');
+    }
+    final user = _user(userId);
+    final skipped = {for (final (e, id) in exclude) '$e:${id.toLowerCase()}'};
+    final live = [
+      for (final MapEntry(:key, :value) in user.records.entries)
+        if (value['op'] != 'delete' && !skipped.contains(key)) value,
+    ];
+    final byKind = <String, List<(String, int)>>{};
+    final sums = <String, int>{};
+    for (final r in live) {
+      final entity = r['entity']! as String;
+      (byKind[entity] ??= []).add((
+        r['id']! as String,
+        r['server_version']! as int,
+      ));
+      if (entity != 'transaction') continue;
+      final payload = r['payload']! as Map<String, Object?>;
+      for (final e
+          in (payload['entries']! as List<Object?>)
+              .cast<Map<String, Object?>>()) {
+        final account = e['account_id'];
+        if (account is! String) continue;
+        final key = SyncDigest.balanceKey(
+          account,
+          e['currency_code']! as String,
+        );
+        sums[key] = (sums[key] ?? 0) + (e['amount_minor']! as int);
+      }
+    }
+    final versions = [
+      for (final r in user.records.values) r['server_version']! as int,
+    ];
+    final digest = SyncDigest(
+      feedVersion: versions.isEmpty ? 0 : versions.reduce(max),
+      prunedThrough: user.prunedThrough,
+      entities: {
+        for (final MapEntry(:key, :value) in byKind.entries)
+          key: DigestPart.of(value),
+      },
+      balances: {
+        for (final MapEntry(:key, :value) in sums.entries) key: '$value',
+      },
+    );
+    return digestFault?.call(digest) ?? digest;
+  }
 
   List<PushResult> _push(String userId, List<Map<String, Object?>> changes) {
     if (offline) throw const SyncFailure(SyncProblem.offline, 'fake');
@@ -194,7 +314,7 @@ final class FakeSyncServer {
       throw const SyncFailure(SyncProblem.offline, 'cut between pages');
     }
     final user = _user(userId);
-    if (resync ||
+    if ((resync && since > 0) ||
         since > user.lastVersion ||
         (since > 0 && since < user.prunedThrough)) {
       return PullPage(
@@ -202,6 +322,7 @@ final class FakeSyncServer {
         nextCursor: since,
         hasMore: false,
         resyncRequired: true,
+        prunedThrough: user.prunedThrough,
       );
     }
     final newer =
@@ -222,6 +343,7 @@ final class FakeSyncServer {
       nextCursor: page.isEmpty ? since : page.last['server_version']! as int,
       hasMore: newer.length > page.length,
       resyncRequired: false,
+      prunedThrough: user.prunedThrough,
     );
   }
 }
@@ -229,9 +351,9 @@ final class FakeSyncServer {
 final class _UserData {
   var lastVersion = 0;
   var prunedThrough = 0;
-  final received = <String>[];
-  final records = <String, Map<String, Object?>>{};
-  final processed = <String, Map<String, Object?>>{};
+  var received = <String>[];
+  var records = <String, Map<String, Object?>>{};
+  var processed = <String, Map<String, Object?>>{};
 }
 
 final class _FakeApi implements SyncApi {
@@ -252,4 +374,9 @@ final class _FakeApi implements SyncApi {
     _server.pullCalls++;
     return _server._pull(_user, since, pageSize);
   }
+
+  @override
+  Future<SyncDigest> digest({
+    List<(String, String)> exclude = const [],
+  }) async => _server._digest(_user, exclude);
 }

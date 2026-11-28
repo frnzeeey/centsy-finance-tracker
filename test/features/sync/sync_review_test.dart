@@ -215,6 +215,29 @@ void main() {
     );
   });
 
+  testWidgets('deleted on the other device and changed here: said so, the '
+      'other side shown as deleted', (tester) async {
+    await pump(tester);
+    await edit(
+      tester,
+      other,
+      'transactions',
+      tx,
+      'deleted_at = ${sampleClock.millis + 1000002}',
+      at: 2,
+    );
+    await tester.runAsync(otherSync.syncNow);
+    await edit(tester, app.db, 'transactions', tx, "memo = 'from A'", at: 1);
+    await tap(tester, button('Sync now'));
+    await tap(tester, button('Review'));
+    expect(
+      find.textContaining('Deleted on another device and changed on this one'),
+      findsOneWidget,
+    );
+    expect(find.text('Deleted.'), findsOneWidget);
+    expect(button('Keep both'), findsOneWidget);
+  });
+
   testWidgets('what settled by itself is in the log, reached from the card', (
     tester,
   ) async {

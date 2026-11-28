@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../../auth/data/backend_config.dart';
+import 'sync_digest.dart';
 
 /// Why a sync did not complete.
 enum SyncProblem {
@@ -22,7 +23,9 @@ enum SyncProblem {
   cloudHasOtherData,
 
   /// This device must download everything again (it missed deletions the
-  /// server no longer keeps, or the server was reset). Not built yet.
+  /// server no longer keeps, or the server was reset). Since M5.8b a sync
+  /// does that by itself (the full resync, ADR-054); one that could not
+  /// finish it leaves it for the next.
   resyncRequired,
 
   /// The server failed or answered something unexpected.
@@ -120,6 +123,7 @@ final class PullPage {
     required this.nextCursor,
     required this.hasMore,
     required this.resyncRequired,
+    this.prunedThrough = 0,
   });
 
   factory PullPage.fromJson(Map<String, Object?> json) => PullPage(
@@ -130,12 +134,19 @@ final class PullPage {
     nextCursor: (json['next_cursor']! as num).toInt(),
     hasMore: json['has_more']! as bool,
     resyncRequired: json['resync_required']! as bool,
+    prunedThrough: (json['pruned_through'] as num?)?.toInt() ?? 0,
   );
 
   final List<RemoteRecord> records;
   final int nextCursor;
   final bool hasMore;
   final bool resyncRequired;
+
+  /// The newest server version among the tombstones the server has
+  /// dropped (M5.8b): a record this device synced at or below it that the
+  /// server no longer holds was deleted elsewhere. 0 from a server that
+  /// does not say, so nothing is taken as deleted.
+  final int prunedThrough;
 }
 
 /// The sync server's two calls (ADR-044). Throws [SyncFailure].
@@ -148,6 +159,13 @@ abstract interface class SyncApi {
   });
 
   Future<PullPage> pull({required int since, int pageSize = 500});
+
+  /// The integrity digest of what the server holds (CLOUD_SYNC §8,
+  /// ADR-054), leaving out the records in [exclude] (entity, id): at most
+  /// [maxExcluded] of them.
+  Future<SyncDigest> digest({List<(String, String)> exclude = const []});
+
+  static const maxExcluded = 1000;
 }
 
 /// [SyncApi] through Supabase's RPC endpoint with the user's access token
@@ -197,6 +215,20 @@ final class SupabaseSyncApi implements SyncApi {
       return PullPage.fromJson(body);
     } on Object catch (e) {
       throw SyncFailure(SyncProblem.server, 'pull answer: $e');
+    }
+  }
+
+  @override
+  Future<SyncDigest> digest({List<(String, String)> exclude = const []}) async {
+    final body = await _rpc('sync_digest', {
+      'exclude': [
+        for (final (entity, id) in exclude) {'entity': entity, 'id': id},
+      ],
+    });
+    try {
+      return SyncDigest.fromJson(body);
+    } on Object catch (e) {
+      throw SyncFailure(SyncProblem.server, 'digest answer: $e');
     }
   }
 

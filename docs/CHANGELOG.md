@@ -5,6 +5,24 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-28 M5.8b: **Full resync and data checks against your account.**
+  - **Offline for more than 180 days:** a device that comes back now downloads everything from your account by itself, instead of stopping.
+    - What was deleted on another device meanwhile is deleted here too.
+    - An account or category that a transaction here still uses is archived instead.
+    - Something you changed here that was deleted elsewhere waits for your review, with keep this device's or keep the other device's.
+    - Nothing is deleted because the server lost it: it is uploaded again.
+  - **The same applies when the server is restored to an older state.** A device the server can't warn is repaired by its next data check.
+  - **Data checks:** after the first sync, every week, and with Check now on the Sync card, Centsy compares what this device holds with your account, kind by kind and balance by balance.
+    - If something differs, that part is downloaded again. If it still differs, everything is downloaded again.
+    - The card says when the last check ran and what it found. The log keeps only the names of what differed, never amounts.
+  - The review says "Deleted on another device and changed on this one" for those items.
+  - Server: `public.sync_digest(exclude)`, and the pull also answers `pruned_through` (migration `20261130000000_sync_digest.sql`). ADR-054.
+  - Tests:
+    - `sync_integrity_test.dart` (12).
+    - The matrix (now 31): the full resync, a server restore, migration idempotency, and the digest checked in every scenario.
+    - pgTAP `sync_digest_test.sql` (18) and a `pruned_through` check.
+    - The live digest compared with the real server, and a resync from it.
+    - The card's check and the review heading.
 - 2026-11-28 M5.8a: **The sync test matrix.**
   - Every row of the Phase 5 acceptance matrix is now an automated test, with two devices on one account: everything both ways, the same transaction edited on both, offline edits on both, delete against edit, a push interrupted part-way, the same batch sent twice, joining an empty or a full account, reinstalling, restoring an older backup, clocks 2 days apart, and a device away longer than deletions are kept. The rows that depend on the real server also run against the local Supabase.
   - Tests: `sync_matrix_test.dart` (26) and `sync_matrix_live_test.dart` (3), plus 2 goal tests.

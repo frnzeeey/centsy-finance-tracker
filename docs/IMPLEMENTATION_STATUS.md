@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-28
-**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8a the sync test matrix done; M5.8b full resync and integrity digests next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8 the sync test matrix, full resync and integrity digests done; Phase 6 (M6.1 entitlements) next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1044,7 +1044,7 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
 - Gate: engine 363 + app 1054 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 53 ms, year report 87 ms. All checks passed.
 - **Not done:**
   - Turning a delete of an account or category still used by another device's transaction into an archive (CLOUD_SYNC §5) is conflict policy, left to M5.4. Today the delete is applied like any other.
-  - Integrity digests (§8) are not built (M5.8b).
+  - Integrity digests (§8) are not built (built in M5.8b).
   - The server checks the shape of transactions only (L1, amounts, currencies). Other entities are stored as sent, so their rules are enforced by the app that pulls them, not the server.
   - No hosted project yet: the migration has run only on the local Supabase. The server tests are not part of `tool/check.ps1`, since they need Docker; run them by hand as above.
   - No per-user limit on the number or total size of records, or on push frequency, beyond the 200-change and 64 KiB limits (relevant for a hosted project).
@@ -1062,7 +1062,7 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - Nothing on screen and nothing syncs automatically: turning sync on, Sync now, status, syncing on start, resume and after edits, and the privacy wording for sync are M5.3b. The app never calls the sync code yet.
   - Conflicts are only held (both sides kept, the local one shown); reviewing them is M5.4. A record with a held conflict or rejection does not take later server versions until then.
   - A second device that already has its own profile cannot join (refused with `cloudHasOtherData`); merging is M5.5. An empty database can join (`SyncStore.link`), but the app always makes a profile at onboarding, so only the tests use that path today.
-  - `resync_required` is recorded and stops syncing; the full resync itself is not built.
+  - `resync_required` is recorded and stops syncing; the full resync itself is not built (built in M5.8b).
   - Attachments (files and their records) and devices are not synced.
   - Other devices date a deletion by the deleting device's edit time from the HLC, not its exact `deleted_at`.
   - A local backup includes the sync tables (device id, link, queue, cursor). Restoring one on another device would copy the device id and cursor; restore and sync are not reconciled yet (still open after M5.6, which restores the same way).
@@ -1079,7 +1079,7 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
 - Gate: engine 363 + app 1097 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 95.1% (new files: runner 32/32, card 119/126, providers 61/64 lines); benchmarks alone: dashboard 53 ms, year report 91 ms. All checks passed.
 - **Not done:**
   - Not tried by hand in the running app against the local Supabase, nor on the emulator (the live test covers the calls; the widget tests cover the screen with the fake server).
-  - Conflict review (M5.4); joining an account that holds another device's data (M5.5); the full resync; syncing attachments and devices: as in M5.3a.
+  - Conflict review (M5.4); joining an account that holds another device's data (M5.5); the full resync (built in M5.8b); syncing attachments and devices: as in M5.3a.
   - No sync indicator outside Settings, and no syncing in the background when the app is closed.
   - Sign-out always keeps the data; the "Remove data from this device" choice of ACCOUNT_AND_AUTHENTICATION §5 is not built (it deletes data, so it needs its own decision).
   - Turning sync off and on again still re-queues every record (more uploads, nothing lost).
@@ -1253,8 +1253,52 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - Concurrent edits of kinds that settle by themselves follow the device stamps, so a device whose clock runs ahead wins them (by design, §4).
   - The matrix runs on Windows only, with in-memory and file databases standing in for the two platforms (the sync code is the same). Not tried on an Android device or emulator, nor by hand.
 
+### M5.8b — Full resync and integrity digests ✅
+- **Full resync** (CLOUD_SYNC_ARCHITECTURE §6, ADR-054): when a pull answers `resync_required`, `SyncService` pulls everything from version 0 and calls `SyncStore.resync` instead of stopping. A resync left unfinished is made first, before pushing.
+  - Every record the device has synced is set against the server's records, in one transaction:
+    - **Newer on the server, or same version but different:** the server's version is written, unless changed here.
+    - **Newer here** (the server was restored): sent again over the server's version.
+    - **Absent, at or below `pruned_through`** (deleted elsewhere): deleted here; an account or category still posted to is archived and sent back as new. If changed here, it is held as a conflict with the other side deleted (keep mine sends it again as new, keep theirs deletes it).
+    - **Absent, above `pruned_through`** (the server lost it): sent again as new.
+    - **Deleted here too:** forgotten.
+  - Nothing is deleted because the server lost it.
+  - `_applyOne` takes server version 0 as "no longer on the server". The pull's writing loop is shared (`_ordered`, `_writeAll`).
+- **Integrity digests** (§8): `public.sync_digest(exclude)` (migration `supabase/migrations/20261130000000_sync_digest.sql`) answers:
+  - per kind, the live records' count and the md5 of `id:server_version` by id;
+  - per account and currency, the live transactions' postings summed, as text;
+  - `feed_version` and `pruned_through`.
+
+  The same migration makes `sync_pull` answer `pruned_through`. `SyncStore.localDigest` makes the device's digest, and `lib/features/sync/data/sync_digest.dart` holds `DigestPart`, `SyncDigest` and `compareDigests`. Records waiting to be sent or for the user are left out on both sides.
+- **When the check runs:** after the first sync, weekly, after a full resync and on demand, when the device's cursor has reached `feed_version`.
+  - **A difference:** the differing kinds are pulled again (`resync(only:)`) and compared again, ending `repaired`. One that stays is a `mismatch` and triggers a full resync, checked again. A mismatch after a full resync is only recorded.
+  - **The result** is kept in `sync_state.integrity` (names only) and logged without amounts.
+- **Screens:**
+  - **Sync card:** "Checked against your account …: everything matches / some data differed and was downloaded again / some data still differs …"; a line while a full resync is pending; **Check now**, which syncs and checks and says what it found. The "needs to download everything again" message no longer says this version can't.
+  - **Review:** "Deleted on another device and changed on this one before they synced." for such items.
+- **Docs:** ADR-054 (ADR-053 points to it); CLOUD_SYNC_ARCHITECTURE status, §3, §6, §7, §8 and §10 (table rows for the resync, a server restore and migration idempotency); TESTING_STRATEGY §5; CHANGELOG.
+- **Tests:**
+  - **`test/features/sync/sync_integrity_test.dart` (12):** digest parts (the md5 the server pins), comparing, when the check runs, records left out, a moved posting and a lost server version repaired, a lasting mismatch (names only, one full resync, then no more), no conclusion when another device synced, and the resync rules (same version but different, an account deleted elsewhere still posted to, deleted on both, keep theirs).
+  - **The matrix (31):**
+    - every agreement also checks both devices' digests against the server;
+    - offline beyond retention now resyncs (deleted, held then keep theirs or keep mine, a cut resync made next time);
+    - a server restored to an older state: one device resyncs, the other is repaired by its check;
+    - migration idempotency: the first upload killed at each of 7 steps on a real encrypted file, rerun, ends with the digest equal to the server's and each change applied once.
+  - **Elsewhere:**
+    - `sync_test.dart` (the resync carries on), `sync_screen_test.dart` (the card's check and Check now) and `sync_review_test.dart` (the new heading).
+    - Live: `sync_matrix_live_test.dart` (4) compares the real server's digest with the device's, kind by kind and balance by balance, and resyncs a device ahead of the server.
+    - pgTAP: `supabase/tests/sync_digest_test.sql` (18) and a `pruned_through` check.
+  - **`FakeSyncServer`** gains `digest`, `pruned_through`, `snapshot`/`restore`, `tamper`, `digestFault`, `dropDigest` and `lastExclude`. Its `resync` flag now applies to incremental pulls only, as on the real server.
+  - **Mutations:** two were checked. Treating every record absent from the server as lost fails 5 resync tests; not leaving out waiting records fails the exclusion test.
+- Gate: engine 363 + app 1298 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 95.1%; benchmarks alone: dashboard 61 ms, year report 87 ms. All checks passed. Live: 14 of 14; server: 136 checks.
+- **Not done / found:**
+  - **A server restored from its own backup reuses version numbers.** A device whose cursor the counter reaches again is not told by the server. Its integrity check repairs it, within a week or with Check now; until then it may miss records with reused versions. A server-side history id would close this and is not built.
+  - **A targeted re-pull downloads everything** (the API has no per-kind pull), though it writes only the differing kinds.
+  - **No check while more than 1000 records wait** to be sent or reviewed (the digest's limit); it runs again at the next sync.
+  - **A deletion whose tombstone was dropped** is dated when the device learns of it, never before the record's last edit.
+  - **Still open from M5.8a:** the product owner to confirm what a held transaction shows (§5). Not tried by hand, nor on an Android device.
+
 ## In progress
-- Nothing. Next: **M5.8b — Full resync and integrity digests** (CLOUD_SYNC_ARCHITECTURE §6, §8; ADR-053).
+- Nothing. Phase 5 is built. Next: **M6.1 — `EntitlementService`, feature table and Free limits** (MASTER_ROADMAP Phase 6).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

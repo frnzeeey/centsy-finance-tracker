@@ -29,8 +29,9 @@ import '../../support/ledger_harness.dart';
 /// otherwise. The same rows through the local Supabase are in
 /// test/cloud/sync_matrix_live_test.dart.
 ///
-/// Not here: a full resync after being offline longer than tombstone
-/// retention is M5.8b; this file checks that such a device stops safely.
+/// Every agreement also checks each device's integrity digest against the
+/// server's (M5.8b). Offline longer than tombstone retention ends in a
+/// full resync (ADR-054).
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
@@ -136,6 +137,12 @@ void main() {
       );
       final check = await LedgerIntegrityService(d.db).check();
       expect(check.isHealthy, isTrue, reason: '${d.name}: data check');
+      // And it holds what the server holds (CLOUD_SYNC §8, M5.8b).
+      expect(
+        (await d.service.checkNow()).integrity,
+        IntegrityResult.ok,
+        reason: '${d.name}: same digest as the server',
+      );
     }
   }
 
@@ -548,6 +555,61 @@ void main() {
       final windows = await join('windows');
       await expectSame(android, windows);
       expect(await windows.h.count('transactions'), 230);
+    });
+
+    test('migration idempotency (TESTING_STRATEGY §5): the first upload of '
+        "this device's data killed at every step, then run again, ends with "
+        "the device's digest equal to the server's and every change applied "
+        'once', () async {
+      // Each step of turning sync on: looking at the account, each batch
+      // (its answer lost, or never arriving), the pull, and the check.
+      final kills = <String, void Function()>{
+        'looking at the account': () => server.dropPull = server.pullCalls + 1,
+        'batch 1 answer lost': () =>
+            server.loseAnswerOfPush = server.pushCalls + 1,
+        'batch 1 never arrived': () => server.dropPush = server.pushCalls + 1,
+        'batch 2 answer lost': () =>
+            server.loseAnswerOfPush = server.pushCalls + 2,
+        'batch 2 never arrived': () => server.dropPush = server.pushCalls + 2,
+        'the pull': () => server.dropPull = server.pullCalls + 2,
+        'the check': () => server.dropDigest = server.digestCalls + 1,
+      };
+      var n = 0;
+      for (final MapEntry(key: step, value: kill) in kills.entries) {
+        server = FakeSyncServer();
+        file = File(p.join(dir.path, 'migration ${n++}.db'));
+        var android = await device(
+          'android',
+          into: await CentsyDatabase.open(file, keys),
+        );
+        for (var i = 1; i <= 205; i++) {
+          await expense(android, 100 * i, payee: 'Shop $i');
+        }
+        kill();
+        await expectLater(
+          android.service.turnOn(android.profile),
+          failsWith(SyncProblem.offline),
+          reason: step,
+        );
+        android = await reopen(android);
+        if (await android.store.syncedProfileId() == null) {
+          await android.service.turnOn(android.profile);
+        } else {
+          await android.sync();
+        }
+        final checked = await android.service.checkNow();
+        expect(checked.integrity, IntegrityResult.ok, reason: step);
+        expect(await android.outbox(), 0, reason: step);
+        final records = server.lastVersion(_user);
+        final local = await android.store.localDigest();
+        final synced = local.digest.entities.values.fold(
+          0,
+          (n, part) => n + part.count,
+        );
+        expect(records, synced, reason: '$step: each applied once');
+        await android.close();
+        opened.remove(android);
+      }
     });
 
     test('killed before the second batch reached the server: it is sent on '
@@ -1104,31 +1166,136 @@ void main() {
   });
 
   group('offline longer than tombstone retention', () {
-    test('the device stops syncing and says so; its data stays as it was '
-        'and nothing from the server is written (the full resync is '
-        'M5.8b)', () async {
-      final android = await device('android');
-      final ids = await _enterEverything(android.h);
-      await android.service.turnOn(android.profile);
-      final windows = await join('windows');
+    late _Device android;
+    late _Device windows;
+    late Map<String, String> ids;
 
-      // Windows is away; Android deletes, and 180 days pass.
+    /// Windows is away (having changed the income with [awayEdit]) while
+    /// Android deletes the refund and the income; 180 days pass and the
+    /// server drops their tombstones; Android adds an expense.
+    Future<void> away({bool awayEdit = false}) async {
+      android = await device('android');
+      ids = await _enterEverything(android.h);
+      await android.service.turnOn(android.profile);
+      windows = await join('windows');
+      if (awayEdit) {
+        await edit(windows, 'transactions', ids['income']!, "memo = 'away'");
+      }
       await android.h.service.delete(android.profile, ids['refund']!);
       await android.h.service.delete(android.profile, ids['income']!);
       await android.sync();
       server.pruneTombstones(_user, through: server.lastVersion(_user));
       await expense(android, 1200, payee: 'After');
       await android.sync();
+    }
 
+    test('the device resyncs in full by itself: what was deleted elsewhere '
+        'is deleted here (not sent back), what is new arrives, and both '
+        'agree', () async {
+      await away();
+      final report = await windows.sync();
+      expect(report.resync, isNotNull);
+      expect(report.resync!.deleted, 2);
+      expect(report.resync!.held, 0);
+      expect(report.integrity, IntegrityResult.ok);
+      expect(await windows.store.resyncRequired(), isFalse);
+      final refund = await row(windows, 'transactions', ids['refund']!);
+      expect(refund['deleted_at'], isNotNull);
+      expect(refund['server_version'], isNull);
+      expect(server.record(_user, 'transaction', ids['refund']!), isNull);
+      await converge(android, windows);
+      expect(await windows.h.ledger('cash'), await android.h.ledger('cash'));
+      expect(await windows.h.ledger('bpi'), await android.h.ledger('bpi'));
+    });
+
+    test('a transaction changed on the device away and deleted elsewhere is '
+        'held as such; keep theirs deletes it on both', () async {
+      await away(awayEdit: true);
+      final report = await windows.sync();
+      expect(report.resync!.held, 1);
+      final [held] = await windows.store.openIssues();
+      expect(held.entityId, ids['income']);
+      expect(held.remoteDeleted, isTrue);
+      expect(held.remoteVersion, isNull);
+      expect(SyncStore.choicesFor(held), {
+        SyncChoice.keepMine,
+        SyncChoice.keepTheirs,
+        SyncChoice.keepBoth,
+      });
+      await windows.store.resolve(held.id, SyncChoice.keepTheirs);
+      await converge(android, windows);
+      final income = await row(windows, 'transactions', ids['income']!);
+      expect(income['deleted_at'], isNotNull);
+      expect(server.record(_user, 'transaction', ids['income']!), isNull);
+    });
+
+    test('keep mine sends it back as new: live again on both', () async {
+      await away(awayEdit: true);
+      await windows.sync();
+      final [held] = await windows.store.openIssues();
+      await windows.store.resolve(held.id, SyncChoice.keepMine);
+      await converge(android, windows);
+      final income = await row(android, 'transactions', ids['income']!);
+      expect(income['deleted_at'], isNull);
+      expect(income['memo'], 'away');
+      expect(await android.h.ledger('bpi'), await windows.h.ledger('bpi'));
+    });
+
+    test('a full resync cut while pulling writes nothing and stays '
+        'required; the next sync makes it', () async {
+      await away();
       final before = await shared(windows.db);
-      final pulls = server.pullCalls;
-      await expectLater(windows.sync(), failsWith(SyncProblem.resyncRequired));
-      expect(server.pullCalls, pulls + 1);
+      // The incremental pull answers resync; the full pull is cut.
+      server.dropPull = server.pullCalls + 2;
+      await expectLater(windows.sync(), failsWith(SyncProblem.offline));
       expect(await windows.store.resyncRequired(), isTrue);
       expect(await shared(windows.db), before);
 
-      await expectLater(windows.sync(), failsWith(SyncProblem.resyncRequired));
-      expect(server.pullCalls, pulls + 1, reason: 'no longer asks');
+      final report = await windows.sync();
+      expect(report.resync, isNotNull, reason: 'made first, before pushing');
+      expect(await windows.store.resyncRequired(), isFalse);
+      await converge(android, windows);
+    });
+  });
+
+  group('the server restored to an older state', () {
+    test('a device ahead of it resyncs in full and sends again what the '
+        'server lost, deleting nothing; a device whose cursor the server '
+        'has reached again is repaired by its integrity check', () async {
+      final android = await device('android');
+      final ids = await _enterEverything(android.h);
+      await android.service.turnOn(android.profile);
+      final windows = await join('windows');
+      final backup = server.snapshot(_user);
+
+      final lost = await expense(android, 3000, payee: 'Lost');
+      await android.sync();
+      await windows.sync();
+      windows.h.clock.advance(const Duration(minutes: 1));
+      await edit(windows, 'categories', ids['sub']!, "name = 'Treats'");
+      await windows.sync();
+      await android.sync();
+
+      server.restore(_user, backup);
+      expect(server.record(_user, 'transaction', lost), isNull);
+      final report = await android.sync();
+      expect(report.resync, isNotNull);
+      expect(report.resync!.deleted, 0);
+      expect(report.resync!.resent, greaterThanOrEqualTo(2));
+
+      // Android's sends brought the server's counter back to Windows's
+      // cursor: the server cannot tell Windows its versions were reused.
+      expect(await windows.store.pullCursor(), server.lastVersion(_user));
+      expect((await windows.sync()).resync, isNull);
+      final check = await windows.service.checkNow();
+      expect(check.integrity, IntegrityResult.repaired);
+      expect(
+        (await windows.store.integrityStatus())!.entities,
+        containsAll(['category', 'transaction']),
+      );
+      await converge(android, windows);
+      expect(server.record(_user, 'transaction', lost), isNotNull);
+      expect((await row(android, 'categories', ids['sub']!))['name'], 'Treats');
     });
   });
 }

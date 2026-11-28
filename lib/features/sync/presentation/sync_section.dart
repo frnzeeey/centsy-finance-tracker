@@ -10,6 +10,7 @@ import '../../auth/application/auth_service.dart';
 import '../../shared/presentation/widgets.dart' show shortDate;
 import '../application/sync_providers.dart';
 import '../data/sync_api.dart';
+import '../data/sync_store.dart' show IntegrityResult, IntegrityStatus;
 import 'join_account_flow.dart';
 import 'sync_review_screen.dart' show syncReviewPath;
 
@@ -26,10 +27,36 @@ String syncProblemMessage(SyncProblem problem) => switch (problem) {
         'uploaded from this device. Turn on sync again to merge it or to '
         "use your account's data here.",
   SyncProblem.resyncRequired =>
-    'This device needs to download everything again, which this version '
-        "can't do yet. Your data on this device is safe.",
+    'This device needs to download everything from your account again. '
+        'It will on the next sync. Your data on this device is safe.',
   SyncProblem.server =>
     'Something went wrong while syncing. Centsy will try again later.',
+};
+
+/// What the last check against the account found (M5.8b), in words;
+/// [label] says when ("just now", "on Nov 25").
+String integrityMessage(IntegrityStatus status, String label) =>
+    switch (status.result) {
+      IntegrityResult.ok =>
+        'Checked against your account $label: everything matches.',
+      IntegrityResult.repaired =>
+        'Checked against your account $label: some data differed and was '
+            'downloaded again.',
+      IntegrityResult.mismatch =>
+        'Checked against your account $label: some data still differs '
+            'after downloading it again. Your data on this device is kept, '
+            'and Centsy will check again.',
+    };
+
+/// What a check started from the card found, for its toast; null when it
+/// could not compare (the account changed meanwhile).
+String integrityToast(IntegrityResult? result) => switch (result) {
+  IntegrityResult.ok => 'Everything on this device matches your account',
+  IntegrityResult.repaired =>
+    'Some data differed from your account and was downloaded again',
+  IntegrityResult.mismatch =>
+    'Some data still differs from your account. Your data here is kept.',
+  null => "Couldn't compare: your account changed meanwhile. Try again.",
 };
 
 /// "just now", "5 min ago", "3 h ago", else "on Nov 25" (from Unix
@@ -109,6 +136,22 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
       context,
       problem == null ? 'Synced' : syncProblemMessage(problem),
       tone: problem == null ? ToastTone.success : ToastTone.problem,
+    );
+  }
+
+  Future<void> _checkNow() async {
+    final (problem, result) = await ref
+        .read(syncControllerProvider.notifier)
+        .checkNow();
+    if (!mounted) return;
+    showToast(
+      context,
+      problem != null ? syncProblemMessage(problem) : integrityToast(result),
+      tone: problem != null || result == IntegrityResult.mismatch
+          ? ToastTone.problem
+          : result == null
+          ? ToastTone.info
+          : ToastTone.success,
     );
   }
 
@@ -286,6 +329,22 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
                     'kept.',
         ),
       ],
+      if (c.integrity case final check?) ...[
+        const SizedBox(height: Space.sm),
+        _Line(
+          icon: check.result == IntegrityResult.mismatch
+              ? Symbols.warning_rounded
+              : Symbols.verified_rounded,
+          text: integrityMessage(check, lastSyncedLabel(check.checkedAt, now)),
+        ),
+      ],
+      if (c.resyncRequired) ...[
+        const SizedBox(height: Space.sm),
+        _Line(
+          icon: Symbols.cloud_sync_rounded,
+          text: syncProblemMessage(SyncProblem.resyncRequired),
+        ),
+      ],
       _ProblemText(activity.problem),
       const SizedBox(height: Space.lg),
       Wrap(
@@ -305,6 +364,10 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
               onPressed: () => context.go(syncReviewPath),
               child: const Text('Sync log'),
             ),
+          TextButton(
+            onPressed: working ? null : _checkNow,
+            child: const Text('Check now'),
+          ),
           TextButton(
             onPressed: working ? null : _turnOff,
             child: const Text('Turn off sync'),

@@ -202,6 +202,11 @@ class _IssueCardState extends ConsumerState<_IssueCard> {
     final c = context.centsy;
 
     final (what, detail) = switch (row.kind) {
+      'conflict' when row.remoteDeleted && mine.title != null => (
+        'Deleted on another device and changed on this one before they '
+            'synced.',
+        null,
+      ),
       'conflict' => (
         'Changed on this device and on another before they synced.',
         null,

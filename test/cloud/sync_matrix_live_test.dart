@@ -10,6 +10,7 @@ import 'package:centsy_finance_tracker/features/sync/application/guest_migration
 import 'package:centsy_finance_tracker/features/sync/application/sync_service.dart';
 import 'package:centsy_finance_tracker/features/sync/data/migration_builder.dart';
 import 'package:centsy_finance_tracker/features/sync/data/sync_api.dart';
+import 'package:centsy_finance_tracker/features/sync/data/sync_digest.dart';
 import 'package:centsy_finance_tracker/features/sync/data/sync_store.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -136,6 +137,95 @@ void main() {
       payee: payee,
     ),
   );
+
+  test('integrity digests (M5.8b): the real server\'s digest equals this '
+      'device\'s, kind by kind and balance by balance, with records left out '
+      'on request; a device whose cursor is ahead of the server resyncs in '
+      'full from it', () async {
+    final auth = await cloud.signIn(Cloud.newEmail('m58b-digest'));
+    final user = auth.account!.userId;
+    final api = SupabaseSyncApi(cloud.config!, auth.accessToken);
+    final a = await LedgerHarness.create(millis: now);
+    addTearDown(a.close);
+    final p = a.profile;
+    final kept = await expense(a, 1234, payee: 'Kept');
+    final gone = await expense(a, 99, payee: 'Gone');
+    await a.service.record(
+      p,
+      IncomeDraft(
+        accountId: a.acct['bpi']!,
+        lines: [CategoryLine(a.cat['salary']!, php(5000000))],
+        occurredOn: day,
+      ),
+    );
+    await a.budgets.setLimit(
+      profileId: p,
+      categoryId: a.cat['food']!,
+      limit: php(800000),
+      today: day,
+    );
+    final goal = await a.goals.create(
+      profileId: p,
+      name: 'Trip',
+      target: php(3000000),
+      mode: GoalMode.allocations,
+    );
+    await a.goals.allocate(
+      profileId: p,
+      goalId: goal,
+      amount: php(100000),
+      on: day,
+    );
+    await a.debtService.create(
+      profileId: p,
+      direction: DebtDirection.owedToMe,
+      counterparty: 'Juan',
+      amount: php(200000),
+      occurredOn: day,
+      viaAccountId: a.acct['cash'],
+    );
+    final store = SyncStore(a.db, clock: a.clock, ids: a.ids);
+    final sync = service(a, api, user);
+    expect((await sync.turnOn(p)).integrity, IntegrityResult.ok);
+    await a.service.delete(p, gone);
+    await sync.syncNow();
+
+    final local = await store.localDigest();
+    expect(local.exclude, isEmpty);
+    final server = await api.digest();
+    for (final e in SyncEntity.values) {
+      expect(
+        local.digest.entities[e.wire],
+        server.entities[e.wire] ?? DigestPart.empty,
+        reason: e.wire,
+      );
+    }
+    expect(
+      server.entities['transaction']!.count,
+      3,
+      reason: 'kept, income, debt',
+    );
+    expect(local.digest.balances, server.balances);
+    expect(server.balances.length, greaterThan(2));
+    expect(server.feedVersion, local.cursor);
+    expect(server.prunedThrough, 0);
+    final without = await api.digest(exclude: [('transaction', kept)]);
+    expect(
+      without.entities['transaction']!.count,
+      server.entities['transaction']!.count - 1,
+    );
+
+    // The server never handed out this cursor (as after a server restore).
+    await a.db.customStatement(
+      "UPDATE sync_state SET value = '999999' WHERE \"key\" = 'pull_cursor'",
+    );
+    final resynced = await sync.syncNow();
+    expect(resynced.resync, isNotNull);
+    expect(resynced.resync!.deleted, 0);
+    expect(resynced.resync!.written, 0, reason: 'everything was the same');
+    expect(resynced.integrity, IntegrityResult.ok);
+    expect(await store.pullCursor(), server.feedVersion);
+  }, skip: cloud.skip);
 
   test('interrupted push, the same batch again, and a pull cut between '
       'pages', () async {
@@ -396,4 +486,8 @@ final class _FlakyApi implements SyncApi {
     }
     return _real.pull(since: since, pageSize: pageSize);
   }
+
+  @override
+  Future<SyncDigest> digest({List<(String, String)> exclude = const []}) =>
+      _real.digest(exclude: exclude);
 }

@@ -483,7 +483,40 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - **Edits are never stamped behind the record's own stamp.** Every repository writes `updated_at = max(now, previous)`, as most already did. Budget lines, goals, goal set-asides and the profile's base currency used the bare clock, so a device whose clock was behind the one that made a record failed the `updated_at >= created_at` check when editing it. Deleting a goal also stamps after all its set-asides, so one undone in the same moment is not brought back when the goal is restored.
 - **A device's own change answered as a conflict is not a conflict.** It happens when a change is sent again after the server forgot its answer (30 days), or after the device was restored from an older backup of itself. When the server's copy is exactly what the device sent (JSON compared regardless of key order and times), the device takes the server's version, or sends its newer edit on top of it. The item closes as `same` and is not shown in the sync log. Before, a transaction was held for review with two identical sides.
 - **Clock skew** is accepted, by design (§4): edits made one after another always end with the newest, because a device's stamps never fall behind one it has seen, and transactions are held whatever the clocks say. Edits that did not see each other, of kinds that settle by themselves, are ordered by their stamps, so a device whose clock runs ahead wins them, the same on every device.
-- **Offline longer than retention** stops syncing with "needs to download everything again" and changes nothing on the device until M5.8b. M5.8b: download everything from version 0 and write it as a pull; a record this device had synced that the server no longer holds was deleted elsewhere, so it is deleted here as a pulled deletion is (an account or category still posted to is archived), or held as "deleted elsewhere, edited here" (keep mine / keep theirs) when edited here meanwhile. The integrity digests (§8) come with it.
+- **Offline longer than retention** stops syncing with "needs to download everything again" and changes nothing on the device until M5.8b. M5.8b: download everything from version 0 and write it as a pull; a record this device had synced that the server no longer holds was deleted elsewhere, so it is deleted here as a pulled deletion is (an account or category still posted to is archived), or held as "deleted elsewhere, edited here" (keep mine / keep theirs) when edited here meanwhile. The integrity digests (§8) come with it. Built as ADR-054.
+
+### ADR-054 The full resync sets the server's records against the device's, and integrity digests check them
+**Status:** Accepted (2026-11-28, M5.8b). Builds the product owner's choice recorded in ADR-053: a record lost with a pruned tombstone is deleted, or held when edited here.
+- **A full resync runs by itself.** When a pull answers `resync_required` (the device missed tombstones the server dropped after 180 days, or holds a cursor the server never issued), the sync pulls every record from version 0 and calls `SyncStore.resync` instead of stopping. A resync remembered from an interrupted sync is made first, before pushing, so a change to a record deleted elsewhere is held as such instead of being sent against a record the server no longer has. Until it has been written in its one transaction the resync stays required, so a cut pull leaves the device as it was.
+- **The server is the reference, and nothing is deleted because the server lost it.** In `resync`, every record the device has synced (it has a server version) is set against the server's set:
+  - **The server's version is newer:** it is written, as in a normal pull. A held item gets the server's newer side.
+  - **Same version, different content** (a fault): the server's version is written, unless the device has changed the record (the push settles that).
+  - **Newer here than on the server:** the server was restored to an older state. The device's record is sent again over the server's version.
+  - **Absent from the server at or below `pruned_through`:** it was deleted elsewhere, and its tombstone dropped:
+    - deleted here like a pulled deletion, dated now, never before its last edit, and left without a server version;
+    - an account or category still posted to is archived, and sent back as new;
+    - changed here (queued, sent, or held): held as a conflict with the other side deleted, which the review shows as "Deleted on another device and changed on this one". Keep mine sends it again as new; keep theirs deletes it here; keep both works for transactions.
+  - **Absent from the server above `pruned_through`:** the server lost it, so it is sent again as new. This also covers the profile and its settings, which are never deleted.
+  - **Deleted here and absent from the server:** its server version is forgotten, and nothing is sent or held.
+
+  `sync_pull` now answers `pruned_through`, taken from the last page so a tombstone dropped while paging counts as dropped. A server that does not send it counts as 0, so every absent record is sent again, never deleted.
+- **A server restored from its own backup reuses version numbers.** A device whose cursor is ahead of the restored server resyncs in full at once. A device whose cursor the server's counter has already reached again, because other devices sent their records back, cannot be told by the server. Its integrity check finds the reused versions and repairs them: within a week, or at once with Check now. The matrix tests this case.
+- **Integrity digests (§8).** `public.sync_digest(exclude)`, a stable security-definer function for the signed-in user only, answers four things:
+  - per kind of record, the count of live records and the md5 of their `id:server_version`, ordered by id and joined by commas;
+  - per account and currency, the postings of live transactions summed, as text, never floating point;
+  - `feed_version`, the newest version among the records it holds;
+  - `pruned_through`.
+
+  The app computes the same from its own database (`SyncStore.localDigest`, the `DigestPart` md5 in `sync_digest.dart`). Records waiting to be sent or for the user are left out on both sides, at most 1000 of them; they differ on purpose until they settle.
+- **When the check runs.**
+  - **When:** after the first sync, weekly, after any full resync, and on demand (Settings → Account → Sync → Check now).
+  - **Where in the sync:** after the pull and before the last push, and only when the device's cursor has reached `feed_version`. Otherwise another device has synced meanwhile, the result means nothing, and nothing is recorded. `feed_version` is used rather than the user's counter because a dropped tombstone can hold the highest version, which no pull ever reaches.
+- **What a difference triggers.**
+  - The differing kinds (transactions too, for a balance) are pulled again in full and set against the device by the same rules, the cursor kept. The check then runs again.
+  - If the second check matches, the result is `repaired`.
+  - If not, it is `mismatch`, and a full resync runs straight away and is checked once more. A mismatch after a full resync is recorded but does not trigger another resync, so a persistent fault costs at most one resync a week.
+  - The result (`sync_state.integrity`: time, result, names of the kinds that differed) is shown on the Sync card and logged by name only, never with amounts.
+- **Not built:** a server-side "history id" that would let the server itself say it was restored; the integrity check covers that case instead. The digest pulls everything again for a targeted repair (the API has no per-kind pull), but writes only the differing kinds.
 
 ---
 ## Dependency log

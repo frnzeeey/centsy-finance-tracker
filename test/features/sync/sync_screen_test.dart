@@ -8,6 +8,7 @@ import 'package:centsy_finance_tracker/features/profile/data/profile_repository.
 import 'package:centsy_finance_tracker/features/sync/application/sync_providers.dart';
 import 'package:centsy_finance_tracker/features/sync/application/sync_service.dart';
 import 'package:centsy_finance_tracker/features/sync/data/sync_api.dart';
+import 'package:centsy_finance_tracker/features/sync/data/sync_digest.dart';
 import 'package:centsy_finance_tracker/features/sync/data/sync_store.dart';
 import 'package:centsy_finance_tracker/features/sync/presentation/sync_section.dart';
 import 'package:drift/drift.dart' show Variable, driftRuntimeOptions;
@@ -185,6 +186,49 @@ void main() {
     expect(find.textContaining('waiting to upload'), findsNothing);
     final sent = server.record(user, 'account', account)!;
     expect((sent['payload']! as Map)['name'], 'Wallet');
+  });
+
+  testWidgets('the card says when the data was last checked against the '
+      'account; Check now checks again and says what it found (M5.8b)', (
+    tester,
+  ) async {
+    await pump(tester, syncOn: true);
+    const matches =
+        'Checked against your account just now: everything '
+        'matches.';
+    expect(find.text(matches), findsOneWidget, reason: 'after the first sync');
+    final calls = server.digestCalls;
+
+    await tap(tester, find.widgetWithText(TextButton, 'Check now'));
+    expect(server.digestCalls, greaterThan(calls));
+    expect(find.text(integrityToast(IntegrityResult.ok)), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+
+    // A difference that stays: said on the card and in the toast.
+    server.digestFault = (d) => SyncDigest(
+      feedVersion: d.feedVersion,
+      prunedThrough: d.prunedThrough,
+      entities: {...d.entities, 'category': const DigestPart(0, 'x')},
+      balances: d.balances,
+    );
+    await tap(tester, find.widgetWithText(TextButton, 'Check now'));
+    expect(find.text(integrityToast(IntegrityResult.mismatch)), findsOneWidget);
+    expect(
+      find.textContaining('some data still differs after downloading it'),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+
+    // Another device synced meanwhile: no conclusion.
+    server.digestFault = (d) => SyncDigest(
+      feedVersion: d.feedVersion + 1,
+      prunedThrough: d.prunedThrough,
+      entities: d.entities,
+      balances: d.balances,
+    );
+    await tap(tester, find.widgetWithText(TextButton, 'Check now'));
+    expect(find.text(integrityToast(null)), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
   testWidgets('an edit is pushed a few seconds later', (tester) async {

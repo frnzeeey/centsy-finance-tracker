@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import '../../../core/database/centsy_database.dart';
 import 'field_merge.dart';
 import 'sync_api.dart';
+import 'sync_digest.dart';
 
 /// What syncs, in the order pulled records are written: everything a
 /// record can point at comes before it (CLOUD_SYNC_ARCHITECTURE §2,
@@ -47,6 +48,7 @@ final class SyncCounts {
     required this.openIssues,
     required this.resyncRequired,
     this.lastSuccessAt,
+    this.integrity,
   });
 
   /// Records changed here and not yet confirmed (held conflicts included).
@@ -56,6 +58,9 @@ final class SyncCounts {
   final int openIssues;
   final bool resyncRequired;
   final int? lastSuccessAt;
+
+  /// The last integrity check (M5.8b), or null before the first.
+  final IntegrityStatus? integrity;
 }
 
 /// What writing a pull did.
@@ -98,6 +103,95 @@ final class PushReport {
     rejected: rejected + o.rejected,
     unanswered: unanswered + o.unanswered,
   );
+}
+
+/// What the last integrity check found (CLOUD_SYNC_ARCHITECTURE §8,
+/// ADR-054).
+enum IntegrityResult {
+  /// This device holds what the server holds.
+  ok,
+
+  /// They differed; pulling the differing kinds again repaired it.
+  repaired,
+
+  /// They still differ after pulling again. Unless a full resync just
+  /// ran, the next sync makes one.
+  mismatch,
+}
+
+/// The last integrity check, kept in sync_state: when, what it found, and
+/// the kinds of record that differed (names only, never values).
+final class IntegrityStatus {
+  const IntegrityStatus({
+    required this.checkedAt,
+    required this.result,
+    this.entities = const [],
+  });
+
+  factory IntegrityStatus.fromJson(Map<String, Object?> json) =>
+      IntegrityStatus(
+        checkedAt: (json['checked_at']! as num).toInt(),
+        result: IntegrityResult.values.byName(json['result']! as String),
+        entities: [
+          ...(json['entities'] as List<Object?>? ?? const []),
+        ].cast<String>(),
+      );
+
+  final int checkedAt;
+  final IntegrityResult result;
+
+  /// Wire names.
+  final List<String> entities;
+
+  Map<String, Object?> toJson() => {
+    'checked_at': checkedAt,
+    'result': result.name,
+    'entities': entities,
+  };
+}
+
+/// This device's integrity digest and what it leaves out: the records
+/// waiting to be sent or for the user (both sides skip them), and the pull
+/// cursor it was made at.
+final class LocalDigest {
+  const LocalDigest({
+    required this.digest,
+    required this.exclude,
+    required this.cursor,
+  });
+
+  final SyncDigest digest;
+
+  /// (entity, id).
+  final List<(String, String)> exclude;
+  final int cursor;
+}
+
+/// What a full resync did (ADR-054).
+final class ResyncReport {
+  const ResyncReport({
+    this.written = 0,
+    this.deleted = 0,
+    this.held = 0,
+    this.resent = 0,
+    this.failed = 0,
+  });
+
+  /// Server versions written here (newer, missing here, or differing).
+  final int written;
+
+  /// Synced records the server no longer holds (deleted elsewhere, their
+  /// tombstones dropped), deleted or archived here.
+  final int deleted;
+
+  /// Of those, edited here: held as "deleted elsewhere, edited here".
+  final int held;
+
+  /// Sent again: newer here than on the server, or lost by the server.
+  final int resent;
+
+  /// Could not be written here; kept as `apply_failed`.
+  final int failed;
 }
 
 /// Names of the records a held item can point at, by id, with their
@@ -249,6 +343,41 @@ class SyncStore {
   Future<void> markSuccess() =>
       _setState('last_success_at', '${_clock.nowMillis()}');
 
+  /// How often the integrity check runs by itself (CLOUD_SYNC §8).
+  static const integrityInterval = Duration(days: 7);
+
+  /// The last integrity check, or null before the first.
+  Future<IntegrityStatus?> integrityStatus() async {
+    final text = await _state('integrity');
+    return text == null
+        ? null
+        : IntegrityStatus.fromJson(jsonDecode(text) as Map<String, Object?>);
+  }
+
+  /// Whether the integrity check is due: never made (after the first
+  /// sync), or made [integrityInterval] ago.
+  Future<bool> integrityCheckDue() async {
+    final last = await integrityStatus();
+    return last == null ||
+        _clock.nowMillis() - last.checkedAt >= integrityInterval.inMilliseconds;
+  }
+
+  /// Records what an integrity check found (names of the differing kinds
+  /// only: the log never holds financial values).
+  Future<void> recordIntegrity(
+    IntegrityResult result, {
+    Iterable<String> entities = const [],
+  }) => _setState(
+    'integrity',
+    jsonEncode(
+      IntegrityStatus(
+        checkedAt: _clock.nowMillis(),
+        result: result,
+        entities: [...entities]..sort(),
+      ).toJson(),
+    ),
+  );
+
   /// The profile sync is on for, or null.
   Future<String?> syncedProfileId() async =>
       (await _db
@@ -273,6 +402,7 @@ class SyncStore {
       openIssues: row.read<int>('issues'),
       resyncRequired: await resyncRequired(),
       lastSuccessAt: last == null ? null : int.parse(last),
+      integrity: await integrityStatus(),
     );
   }
 
@@ -732,79 +862,397 @@ class SyncStore {
     required int nextCursor,
   }) async {
     final report = await _applyingRemote(() async {
-      var applied = 0;
-      var skipped = 0;
-      final todo = <(SyncEntity, RemoteRecord)>[];
-      for (final r in records) {
-        final e = SyncEntity.byWire(r.entity);
-        if (e == null) {
-          skipped++; // attachment, device, or newer than this app
-        } else {
-          todo.add((e, r));
-        }
-      }
-      todo.sort((a, b) {
-        final byRank = a.$1.index.compareTo(b.$1.index);
-        if (byRank != 0) return byRank;
-        // Self-references: parents before subcategories, originals
-        // before refunds.
-        return _selfRefRank(a.$2).compareTo(_selfRefRank(b.$2));
-      });
-      final device = await deviceId();
-      var pending = todo;
-      final errors = <RemoteRecord, Object>{};
-      while (pending.isNotEmpty) {
-        final failed = <(SyncEntity, RemoteRecord)>[];
-        for (final item in pending) {
-          final (e, r) = item;
-          await _db.customStatement('SAVEPOINT sync_record');
-          try {
-            final wrote = await _applyOne(e, r);
-            await _db.customStatement('RELEASE sync_record');
-            errors.remove(r);
-            if (wrote) {
-              applied++;
-            } else {
-              skipped++;
-            }
-          } on Object catch (error) {
-            await _db.customStatement('ROLLBACK TO sync_record');
-            await _db.customStatement('RELEASE sync_record');
-            errors[r] = error;
-            failed.add(item);
-          }
-        }
-        // Another round only while it helps (an order the ranks miss).
-        if (failed.length == pending.length) break;
-        pending = failed;
-      }
-      for (final (e, r) in pending.where((i) => errors.containsKey(i.$2))) {
-        await _recordIssue(
-          e,
-          r.id,
-          kind: 'apply_failed',
-          reason: _describe(errors[r]!),
-          remotePayload: r.payload,
-          remoteVersion: r.serverVersion,
-          remoteDeleted: r.deleted,
-          remoteHlc: r.hlc,
-        );
-      }
-      for (final r in records) {
-        await _receive(r.hlc, device);
-      }
+      final todo = _ordered(records);
+      final written = await _writeAll(todo);
+      await _receiveAll(records);
       await _setState('pull_cursor', '$nextCursor');
-      await _retryFailed(skip: errors.keys.map((r) => r.id).toSet());
+      await _retryFailed(skip: written.failed);
       await _settleAll();
       await _pruneResolved();
       return ApplyReport(
-        applied: applied,
-        skipped: skipped,
-        failed: errors.length,
+        applied: written.applied,
+        // Kinds this version does not sync (attachments, devices, or
+        // newer than this app) are skipped too.
+        skipped: written.skipped + records.length - todo.length,
+        failed: written.failed.length,
       );
     }).whenComplete(_announce);
     return report;
   }
+
+  /// [records] of the kinds this version syncs, in the order they are
+  /// written: things pointed at first.
+  static List<(SyncEntity, RemoteRecord)> _ordered(
+    Iterable<RemoteRecord> records,
+  ) => [
+    for (final r in records)
+      if (SyncEntity.byWire(r.entity) case final e?) (e, r),
+  ]..sort(_byRank);
+
+  static int _byRank(
+    (SyncEntity, RemoteRecord) a,
+    (SyncEntity, RemoteRecord) b,
+  ) {
+    final byRank = a.$1.index.compareTo(b.$1.index);
+    if (byRank != 0) return byRank;
+    // Self-references: parents before subcategories, originals before
+    // refunds.
+    return _selfRefRank(a.$2).compareTo(_selfRefRank(b.$2));
+  }
+
+  /// Writes [todo] in order, each record in a savepoint. One a local rule
+  /// refuses is tried again after the others, while that helps (an order
+  /// the ranks miss), then kept in sync_conflicts as `apply_failed`; it
+  /// never stops the rest.
+  Future<({int applied, int skipped, Set<String> failed})> _writeAll(
+    List<(SyncEntity, RemoteRecord)> todo,
+  ) async {
+    var applied = 0;
+    var skipped = 0;
+    var pending = todo;
+    final errors = <RemoteRecord, Object>{};
+    while (pending.isNotEmpty) {
+      final failed = <(SyncEntity, RemoteRecord)>[];
+      for (final item in pending) {
+        final (e, r) = item;
+        await _db.customStatement('SAVEPOINT sync_record');
+        try {
+          final wrote = await _applyOne(e, r);
+          await _db.customStatement('RELEASE sync_record');
+          errors.remove(r);
+          if (wrote) {
+            applied++;
+          } else {
+            skipped++;
+          }
+        } on Object catch (error) {
+          await _db.customStatement('ROLLBACK TO sync_record');
+          await _db.customStatement('RELEASE sync_record');
+          errors[r] = error;
+          failed.add(item);
+        }
+      }
+      if (failed.length == pending.length) break;
+      pending = failed;
+    }
+    for (final (e, r) in pending.where((i) => errors.containsKey(i.$2))) {
+      await _recordIssue(
+        e,
+        r.id,
+        kind: 'apply_failed',
+        reason: _describe(errors[r]!),
+        remotePayload: r.payload,
+        remoteVersion: r.serverVersion > 0 ? r.serverVersion : null,
+        remoteDeleted: r.deleted,
+        remoteHlc: r.hlc,
+      );
+    }
+    return (
+      applied: applied,
+      skipped: skipped,
+      failed: {for (final r in errors.keys) r.id},
+    );
+  }
+
+  /// This device's clock never stamps behind a stamp it has seen.
+  Future<void> _receiveAll(Iterable<RemoteRecord> records) async {
+    final device = await deviceId();
+    for (final r in records) {
+      await _receive(r.hlc, device);
+    }
+  }
+
+  // ---------------------------------------------------------- full resync
+
+  /// The full resync (CLOUD_SYNC_ARCHITECTURE §6, ADR-054): [records] are
+  /// everything the server holds (pulled from version 0, up to [cursor]),
+  /// and [prunedThrough] the newest tombstone it has dropped. In one
+  /// transaction, every record this device synced is set against them:
+  ///
+  /// - the server's version is written where it is newer, missing here, or
+  ///   at the same version but different (unless this device has changed
+  ///   the record: the push settles that);
+  /// - a record newer here than on the server (the server was restored to
+  ///   an older state) is sent again over the server's version;
+  /// - a record the server no longer holds, at or below [prunedThrough],
+  ///   was deleted elsewhere and its tombstone dropped: it is deleted here
+  ///   like a pulled deletion (an account or category still posted to is
+  ///   archived and sent back), or, when changed here, held as "deleted
+  ///   elsewhere, edited here" for keep mine / keep theirs;
+  /// - one above [prunedThrough] the server lost: it is sent again as new.
+  ///   Nothing is deleted because the server lost it.
+  ///
+  /// With [only], just those kinds of record (the targeted re-pull after a
+  /// failed integrity check), and the cursor stays; otherwise the cursor
+  /// moves to [cursor] and the resync is no longer required.
+  Future<ResyncReport> resync(
+    List<RemoteRecord> records, {
+    required int cursor,
+    required int prunedThrough,
+    Set<SyncEntity>? only,
+  }) => _applyingRemote(() async {
+    bool wanted(SyncEntity e) => only == null || only.contains(e);
+    final server = {for (final r in records) '${r.entity}:${r.id}': r};
+    var written = 0;
+    var resent = 0;
+    var held = 0;
+    final absent = <(SyncEntity, RemoteRecord)>[];
+    final failed = <String>{};
+    for (final e in SyncEntity.values.where(wanted)) {
+      for (final (id, version) in await _syncedIds(e)) {
+        final r = server['${e.wire}:$id'];
+        if (r == null &&
+            (version > prunedThrough ||
+                e == SyncEntity.profile ||
+                e == SyncEntity.settings)) {
+          // Lost by the server (a profile and its settings are never
+          // deleted): sent again as new.
+          await _forgetServer(e, id);
+          if ((await _read(e, id))?.deleted ?? true) {
+            await _dropQueued(e, id);
+          } else {
+            await _supersede(e, id);
+            resent++;
+          }
+          continue;
+        }
+        if (r == null) {
+          // Its deletion, no longer on the server: version 0, dated by
+          // nothing.
+          absent.add((
+            e,
+            RemoteRecord(
+              entity: e.wire,
+              id: id,
+              serverVersion: 0,
+              deleted: true,
+              hlc: '',
+            ),
+          ));
+          continue;
+        }
+        if (version > r.serverVersion) {
+          // This device saw a later version than the server now holds.
+          await _setServerVersion(e, id, r.serverVersion);
+          await _rememberAgreed(
+            e,
+            id,
+            r.serverVersion,
+            r.deleted ? null : r.payload,
+          );
+          await _supersede(e, id);
+          resent++;
+        } else if (version == r.serverVersion &&
+            await _outboxRow(e, id) == null &&
+            !await _same(e, r)) {
+          if (await _tryApply(e, r, force: true)) {
+            written++;
+          } else {
+            await _recordIssue(
+              e,
+              id,
+              kind: 'apply_failed',
+              reason: 'refused here',
+              remotePayload: r.payload,
+              remoteVersion: r.serverVersion,
+              remoteDeleted: r.deleted,
+              remoteHlc: r.hlc,
+            );
+            failed.add(id);
+          }
+        }
+      }
+    }
+
+    final todo = _ordered(records).where((i) => wanted(i.$1)).toList();
+    final pulled = await _writeAll(todo);
+    written += pulled.applied;
+    failed.addAll(pulled.failed);
+
+    // Deleted elsewhere: what points at a record goes before it (an
+    // account is archived only if a transaction kept here posts to it).
+    absent.sort((a, b) => _byRank(b, a));
+    final unchanged = <(SyncEntity, RemoteRecord)>[];
+    for (final item in absent) {
+      final (e, r) = item;
+      final current = await _read(e, r.id);
+      if (current == null || current.deleted) {
+        await _forgetServer(e, r.id);
+        await _dropQueued(e, r.id);
+      } else if (await _outboxRow(e, r.id) case final queued?) {
+        await _holdDeletedElsewhere(e, r.id, queued, current);
+        held++;
+      } else {
+        unchanged.add(item);
+      }
+    }
+    final deletions = await _writeAll(unchanged);
+    failed.addAll(deletions.failed);
+
+    await _receiveAll(records);
+    if (only == null) {
+      await _setState('pull_cursor', '$cursor');
+      await _setState('resync_required', null);
+    }
+    await _retryFailed(skip: failed);
+    await _settleAll();
+    await _pruneResolved();
+    return ResyncReport(
+      written: written,
+      deleted: deletions.applied + held,
+      held: held,
+      resent: resent,
+      failed: failed.length,
+    );
+  }).whenComplete(_announce);
+
+  /// The records of kind [e] this device has synced (with a server
+  /// version), deleted ones too: (id, server version).
+  Future<List<(String, int)>> _syncedIds(SyncEntity e) async {
+    if (e == SyncEntity.settings) {
+      final version = await _serverVersionOf(e, '');
+      final profile = await syncedProfileId();
+      return version == null || profile == null ? [] : [(profile, version)];
+    }
+    return [
+      for (final r
+          in await _db
+              .customSelect(
+                'SELECT id, server_version FROM ${e.table} '
+                'WHERE server_version IS NOT NULL',
+              )
+              .get())
+        (r.read<String>('id'), r.read<int>('server_version')),
+    ];
+  }
+
+  /// Whether this device's record is [r] (both deleted, or the same
+  /// fields apart from edit times).
+  Future<bool> _same(SyncEntity e, RemoteRecord r) async {
+    final current = await _read(e, r.id);
+    if (current == null) return false;
+    if (r.deleted || current.deleted) return r.deleted && current.deleted;
+    return sameRecord(current.payload, r.payload);
+  }
+
+  /// The server no longer holds [id]: it has no server version or agreed
+  /// version here.
+  Future<void> _forgetServer(SyncEntity e, String id) async {
+    if (e == SyncEntity.settings) {
+      await _setState('settings_server_version', null);
+    } else {
+      await _db.customStatement(
+        'UPDATE ${e.table} SET server_version = NULL WHERE id = ?',
+        [id],
+      );
+    }
+    await _rememberAgreed(e, id, 0, null);
+    _touched.addAll(_tablesOf(e));
+  }
+
+  Future<void> _dropQueued(SyncEntity e, String id) async {
+    final queued = await _outboxRow(e, id);
+    if (queued != null) await _deleteOutbox(queued.seq);
+    await _closeIssue(e, id, 'superseded');
+  }
+
+  /// Sends [id] again from the record as it is now; an item held for it,
+  /// made against what the server no longer holds, is closed.
+  Future<void> _supersede(SyncEntity e, String id) async {
+    await _closeIssue(e, id, 'superseded');
+    await _requeue(e, id);
+  }
+
+  /// [id], changed here ([queued]), was deleted elsewhere and the server
+  /// no longer holds even its deletion: held for the user, both sides kept
+  /// (keep mine sends it again as new; keep theirs deletes it here).
+  Future<void> _holdDeletedElsewhere(
+    SyncEntity e,
+    String id,
+    SyncOutboxRow queued,
+    _Current current,
+  ) async {
+    await _forgetServer(e, id);
+    await _clearSent(queued.seq, state: 'conflict');
+    await _closeIssue(e, id, 'superseded');
+    await _recordIssue(
+      e,
+      id,
+      kind: 'conflict',
+      localPayload: current.payload,
+      remoteDeleted: true,
+    );
+  }
+
+  // ------------------------------------------------------ integrity digest
+
+  /// This device's integrity digest (CLOUD_SYNC_ARCHITECTURE §8, ADR-054)
+  /// of the live records it has synced, read in one transaction with the
+  /// pull cursor. Records waiting to be sent or for the user are left out
+  /// (and listed, so the server leaves them out too): they differ from
+  /// the server's on purpose until they settle.
+  Future<LocalDigest> localDigest() => _db.transaction(() async {
+    final exclude = <(String, String)>{
+      for (final r
+          in await _db
+              .customSelect(
+                'SELECT entity, entity_id FROM sync_outbox UNION '
+                'SELECT entity, entity_id FROM sync_conflicts '
+                'WHERE resolved_at IS NULL',
+              )
+              .get())
+        (r.read<String>('entity'), r.read<String>('entity_id')),
+    };
+    final entities = <String, DigestPart>{};
+    for (final e in SyncEntity.values) {
+      final List<(String, int)> live;
+      if (e == SyncEntity.settings) {
+        live = await _syncedIds(e);
+      } else {
+        live = [
+          for (final r
+              in await _db
+                  .customSelect(
+                    'SELECT id, server_version FROM ${e.table} '
+                    'WHERE server_version IS NOT NULL AND deleted_at IS NULL',
+                  )
+                  .get())
+            (r.read<String>('id'), r.read<int>('server_version')),
+        ];
+      }
+      entities[e.wire] = DigestPart.of(
+        live.where((r) => !exclude.contains((e.wire, r.$1))),
+      );
+    }
+    final skipped = [
+      for (final (entity, id) in exclude)
+        if (entity == SyncEntity.transaction.wire) id,
+    ];
+    final balances = {
+      for (final r
+          in await _db
+              .customSelect(
+                'SELECT e.account_id, e.currency_code, '
+                'SUM(e.amount_minor) AS total FROM ledger_entries e '
+                'JOIN transactions t ON t.id = e.transaction_id '
+                'WHERE t.server_version IS NOT NULL AND t.deleted_at IS NULL '
+                'AND e.account_id IS NOT NULL AND t.id NOT IN '
+                '(SELECT value FROM json_each(?)) '
+                'GROUP BY e.account_id, e.currency_code',
+                variables: [Variable(jsonEncode(skipped))],
+              )
+              .get())
+        SyncDigest.balanceKey(
+          r.read<String>('account_id'),
+          r.read<String>('currency_code'),
+        ): '${r.read<int>('total')}',
+    };
+    return LocalDigest(
+      digest: SyncDigest(entities: entities, balances: balances),
+      exclude: exclude.toList(),
+      cursor: await pullCursor(),
+    );
+  });
 
   /// Writes again the records earlier pulls could not write (a record
   /// they point at may have come since, or this app was updated). One
@@ -827,11 +1275,15 @@ class SyncStore {
   }
 
   /// Writes [r] in a savepoint; false (and nothing written) when a local
-  /// rule refuses it.
-  Future<bool> _tryApply(SyncEntity e, RemoteRecord r) async {
+  /// rule refuses it. [force] as for [_applyOne].
+  Future<bool> _tryApply(
+    SyncEntity e,
+    RemoteRecord r, {
+    bool force = false,
+  }) async {
     await _db.customStatement('SAVEPOINT sync_retry');
     try {
-      await _applyOne(e, r);
+      await _applyOne(e, r, force: force);
       await _db.customStatement('RELEASE sync_retry');
       return true;
     } on Object {
@@ -1274,7 +1726,9 @@ class SyncStore {
 
   /// Writes [r] here; false when skipped. [force] (the user or a rule chose
   /// the server's version) writes it over a local change and whatever
-  /// version this device has.
+  /// version this device has. A deletion at server version 0 is one the
+  /// server no longer holds (its tombstone was dropped, ADR-054): the
+  /// record is left without a server version.
   Future<bool> _applyOne(
     SyncEntity e,
     RemoteRecord r, {
@@ -1297,8 +1751,11 @@ class SyncStore {
         return false;
       }
       final have = await _serverVersionOf(e, r.id);
-      if (have != null && have >= r.serverVersion) return false;
+      if (have != null && have >= r.serverVersion && r.serverVersion > 0) {
+        return false;
+      }
     }
+    final version = r.serverVersion > 0 ? r.serverVersion : null;
     _touched.addAll(_tablesOf(e));
     await _rememberAgreed(
       e,
@@ -1309,18 +1766,28 @@ class SyncStore {
 
     if (r.deleted) {
       if (e == SyncEntity.settings) {
-        await _setState('settings_server_version', '${r.serverVersion}');
+        await _setState('settings_server_version', version?.toString());
       } else if ((e == SyncEntity.account || e == SyncEntity.category) &&
           await _stillUsed(e, r.id)) {
         // Deleted on another device while a transaction here uses it
         // (CLOUD_SYNC_ARCHITECTURE §5): archived instead, and sent back
-        // so every device archives it.
+        // so every device archives it (as new when the server no longer
+        // holds it).
         await _db.customStatement(
           'UPDATE ${e.table} SET is_archived = 1, updated_at = MAX(updated_at, '
           '?), server_version = ? WHERE id = ?',
-          [_clock.nowMillis(), r.serverVersion, r.id],
+          [_clock.nowMillis(), version, r.id],
         );
         await _requeue(e, r.id);
+      } else if (version == null) {
+        // Its time is gone with the tombstone: now, never before the last
+        // edit here.
+        await _db.customStatement(
+          'UPDATE ${e.table} SET deleted_at = COALESCE(deleted_at, '
+          'MAX(updated_at, ?)), updated_at = MAX(updated_at, ?), '
+          'server_version = NULL WHERE id = ?',
+          [_clock.nowMillis(), _clock.nowMillis(), r.id],
+        );
       } else {
         // A deletion carries no data: its time is the deleting device's
         // edit time, from the change's HLC (approximate, ADR-045).
@@ -1329,7 +1796,7 @@ class SyncStore {
         await _db.customStatement(
           'UPDATE ${e.table} SET deleted_at = COALESCE(deleted_at, ?), '
           'updated_at = MAX(updated_at, ?), server_version = ? WHERE id = ?',
-          [at, at, r.serverVersion, r.id],
+          [at, at, version, r.id],
         );
       }
       return true;

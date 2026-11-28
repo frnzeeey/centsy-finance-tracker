@@ -156,6 +156,21 @@ class SyncController extends Notifier<SyncActivity> {
     return _run(service.syncNow);
   }
 
+  /// Syncs and checks this device's data against the server's (M5.8b,
+  /// CLOUD_SYNC §8). Returns the problem, or null and what the check found
+  /// (null when it could not compare: another device synced meanwhile).
+  Future<(SyncProblem?, IntegrityResult?)> checkNow() async {
+    final service = ref.read(syncServiceProvider);
+    if (service == null) return (SyncProblem.signedOut, null);
+    IntegrityResult? result;
+    final problem = await _run(() async {
+      final report = await service.checkNow();
+      result = report.integrity;
+      return report;
+    });
+    return (problem, result);
+  }
+
   /// Turns sync off for the active profile. The data stays here and in
   /// the account; turning on again with the same account carries on.
   Future<void> turnOff() async {
@@ -196,13 +211,22 @@ class SyncController extends Notifier<SyncActivity> {
     return (SyncChoiceOutcome.done, copyId);
   }
 
-  Future<SyncProblem?> _run(Future<void> Function() sync) async {
+  Future<SyncProblem?> _run(Future<Object?> Function() sync) async {
     if (ref.mounted) {
       state = SyncActivity(running: true, problem: state.problem);
     }
     SyncProblem? problem;
     try {
-      await sync();
+      final report = await sync();
+      if (report is SyncReport &&
+          report.integrity == IntegrityResult.mismatch) {
+        // Logged without financial values: the kinds of record only.
+        final status = await ref.read(syncStoreProvider).integrityStatus();
+        debugPrint(
+          'Sync: the data check still differs from the server in '
+          '${status?.entities.join(', ')}',
+        );
+      }
     } on SyncFailure catch (e) {
       problem = e.problem;
       if (problem != SyncProblem.offline) debugPrint('Sync failed: $e');

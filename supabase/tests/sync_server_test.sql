@@ -65,7 +65,7 @@ select throws_ok(
 select pg_temp.act_as('ana');
 select is(
   public.sync_pull(0, 10),
-  '{"changes": [], "has_more": false, "next_cursor": 0, "resync_required": false}'::jsonb,
+  '{"changes": [], "has_more": false, "next_cursor": 0, "resync_required": false, "pruned_through": 0}'::jsonb,
   'a new user pulls nothing');
 
 select is(
@@ -361,6 +361,8 @@ select is(public.sync_pull(8, 10) -> 'resync_required', 'false'::jsonb,
   'a device that had seen it carries on');
 select is(public.sync_pull(0, 10) -> 'resync_required', 'false'::jsonb,
   'a new device can always start from 0');
+select is(public.sync_pull(0, 10) -> 'pruned_through', '8'::jsonb,
+  'a pull says the newest tombstone dropped (M5.8b)');
 select is(
   (select count(*)::integer from cron.job where jobname = 'centsy-sync-prune'),
   1, 'the housekeeping runs daily');

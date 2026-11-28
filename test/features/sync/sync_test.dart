@@ -642,24 +642,21 @@ void main() {
       );
     });
 
-    test('resync required is remembered and stops syncing', () async {
+    test('resync required: the sync resyncs in full and carries on; one '
+        'remembered from an unfinished resync is made first', () async {
       await bothOn();
       server.resync = true;
-      await expectLater(
-        syncB.syncNow(),
-        throwsA(
-          isA<SyncFailure>().having(
-            (f) => f.problem,
-            'p',
-            SyncProblem.resyncRequired,
-          ),
-        ),
-      );
+      final report = await syncB.syncNow();
+      expect(report.resync, isNotNull);
+      expect(report.integrity, IntegrityResult.ok);
+      expect((await storeB.counts()).resyncRequired, isFalse);
       server.resync = false;
+
+      await storeB.markResyncRequired();
       expect((await storeB.counts()).resyncRequired, isTrue);
-      final calls = server.pushCalls;
-      await expectLater(syncB.syncNow(), throwsA(isA<SyncFailure>()));
-      expect(server.pushCalls, calls, reason: 'nothing sent');
+      final again = await syncB.syncNow();
+      expect(again.resync, isNotNull);
+      expect((await storeB.counts()).resyncRequired, isFalse);
     });
 
     test('offline: nothing is lost, the next sync carries on', () async {

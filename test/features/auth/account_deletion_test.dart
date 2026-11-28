@@ -13,6 +13,7 @@ import 'package:centsy_finance_tracker/features/cloud_backup/data/cloud_backup_a
 import 'package:centsy_finance_tracker/features/cloud_backup/data/cloud_backup_key_store.dart';
 import 'package:centsy_finance_tracker/features/sync/application/sync_service.dart';
 import 'package:centsy_finance_tracker/features/sync/data/sync_api.dart';
+import 'package:centsy_finance_tracker/features/sync/data/sync_digest.dart';
 import 'package:centsy_finance_tracker/features/sync/data/sync_store.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
@@ -610,6 +611,12 @@ final class _GatedApi implements SyncApi {
   Future<PullPage> pull({required int since, int pageSize = 500}) async {
     await _gate;
     return _inner.pull(since: since, pageSize: pageSize);
+  }
+
+  @override
+  Future<SyncDigest> digest({List<(String, String)> exclude = const []}) async {
+    await _gate;
+    return _inner.digest(exclude: exclude);
   }
 }
 
