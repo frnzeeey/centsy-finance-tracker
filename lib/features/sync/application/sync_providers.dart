@@ -11,6 +11,7 @@ import '../../auth/application/auth_providers.dart';
 import '../../auth/application/auth_service.dart';
 import '../data/sync_api.dart';
 import '../data/sync_store.dart';
+import 'guest_migration_service.dart';
 import 'sync_service.dart';
 
 /// The local side of sync. Only read below the startup gate.
@@ -56,6 +57,23 @@ final syncServiceProvider = Provider<SyncService?>((ref) {
     ref.watch(syncStoreProvider),
     api,
     currentUserId: () => auth.account?.userId,
+  );
+});
+
+/// Joining an account that holds another device's data (M5.5, ADR-050),
+/// or null when the build has no backend.
+final guestMigrationServiceProvider = Provider<GuestMigrationService?>((ref) {
+  final api = ref.watch(syncApiProvider);
+  final auth = ref.watch(authServiceProvider);
+  if (api == null || auth == null) return null;
+  return GuestMigrationService(
+    db: ref.watch(dbProvider),
+    api: api,
+    currentUserId: () => auth.account?.userId,
+    databaseFile: ref.watch(databaseFileProvider).requireValue,
+    keyStore: ref.watch(databaseKeyStoreProvider),
+    clock: ref.watch(clockProvider),
+    ids: ref.watch(idGeneratorProvider),
   );
 });
 

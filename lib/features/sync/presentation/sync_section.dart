@@ -10,6 +10,7 @@ import '../../auth/application/auth_service.dart';
 import '../../shared/presentation/widgets.dart' show shortDate;
 import '../application/sync_providers.dart';
 import '../data/sync_api.dart';
+import 'join_account_flow.dart';
 import 'sync_review_screen.dart' show syncReviewPath;
 
 /// What to tell the user about [problem], in words.
@@ -21,8 +22,9 @@ String syncProblemMessage(SyncProblem problem) => switch (problem) {
     "This device's data syncs with another account. Sign in with that "
         'account to sync.',
   SyncProblem.cloudHasOtherData =>
-    'Your account already holds data from another device. Joining it '
-        "isn't available yet, so nothing was uploaded from this device.",
+    'Your account already holds data from another device, so nothing was '
+        'uploaded from this device. Turn on sync again to merge it or to '
+        "use your account's data here.",
   SyncProblem.resyncRequired =>
     'This device needs to download everything again, which this version '
         "can't do yet. Your data on this device is safe.",
@@ -82,6 +84,10 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    await _tryTurnOn();
+  }
+
+  Future<void> _tryTurnOn() async {
     setState(() => _busy = true);
     final problem = await ref.read(syncControllerProvider.notifier).turnOn();
     if (!mounted) return;
@@ -89,6 +95,10 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
     // A refused turn-on leaves sync off; its reason shows in the card.
     if (problem == null) {
       showToast(context, 'Sync is on', tone: ToastTone.success);
+    } else if (problem == SyncProblem.cloudHasOtherData) {
+      // The choices of ACCOUNT_AND_AUTHENTICATION §4 (M5.5b).
+      final retry = await runJoinAccountFlow(context, ref);
+      if (retry && mounted) await _tryTurnOn();
     }
   }
 

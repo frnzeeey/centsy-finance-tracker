@@ -117,9 +117,8 @@ void main() {
     expect(find.textContaining('waiting to upload'), findsNothing);
   });
 
-  testWidgets('an account holding another profile is not joined', (
-    tester,
-  ) async {
+  testWidgets('an account holding another profile asks first; keep local '
+      'only joins nothing (M5.5b)', (tester) async {
     await pump(tester);
     // Another device's profile is already in the account.
     final other = emptyDatabase();
@@ -143,6 +142,8 @@ void main() {
         matching: button('Turn on sync'),
       ),
     );
+    expect(find.text('Your account already has data'), findsOneWidget);
+    await tap(tester, find.widgetWithText(TextButton, 'Keep local only'));
     expect(
       find.text(syncProblemMessage(SyncProblem.cloudHasOtherData)),
       findsOneWidget,

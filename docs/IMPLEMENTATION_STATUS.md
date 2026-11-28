@@ -1,7 +1,7 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-28
-**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, and M5.5a joining an account with another device's data (data layer) done; M5.5b next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 5 in progress (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, and M5.5 joining an account with another device's data (data layer and screens) done; M5.6 cloud backup next). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
 
@@ -1145,18 +1145,35 @@ Decided with the product owner (2026-11-27): a local Supabase for now (a hosted 
   - The live merge through the local Supabase: `flutter test --tags cloud` passed, 6 of 6.
 - Gate: engine 363 + app 1182 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 95.0%; benchmarks alone: dashboard 53 ms, year report 83 ms. All checks passed.
 - **Not done:**
-  - **Screens** (M5.5b):
-    - the choice when turning sync on meets another profile;
-    - the list of offered matches to tick;
-    - progress, confirmation and the reopen.
-    - Until then the app still refuses such an account with `cloudHasOtherData`.
+  - ~~**Screens** (the choice, the matches to tick, progress, confirmation and the reopen).~~ Done in M5.5b.
   - **Server-side verification.** §3 step 7's counts, id hash and balances on the server are not built. The checks run on the new database before the swap, and the first sync must apply every upload.
   - **Edits during the build.** An edit made on this device while the new database is being built would not be in it; it is still in the replaced database under `backups/`. M5.5b runs the build behind a progress dialog.
   - **Budgets.** A merge can leave two monthly budgets in one profile (both kept).
   - **No hand testing yet.** Not tried by hand.
 
+### M5.5b — Merge choices on screen ✅
+- **What changes for the user:** in Settings → Account → Sync, turning sync on with an account that already holds another device's data now offers the choices of ACCOUNT_AND_AUTHENTICATION §4 instead of only refusing:
+  - **Merge both.** A page lists the matching accounts and categories, with nothing ticked at first. A subcategory can be ticked only once its parent is. A confirmation then says what is added, that the account's profile settings are kept, that transactions entered on both devices show twice, and that a copy of this device's data is kept.
+  - **Use your account's data.** A confirmation says this device's data is replaced and a copy kept.
+  - **Keep local only.** Nothing changes. The card says nothing was uploaded and that turning sync on again offers the choices.
+  - After either build: a progress dialog, then Centsy reopens with the new data and says so.
+  - Failures are explained and change nothing: problems in this device's data, offline, or checks not passed.
+- **Code:**
+  - `lib/features/sync/presentation/join_account_flow.dart`: `runJoinAccountFlow`, `MergeMatchesPage`, the dialogs and `joinFailureMessage`.
+  - `guestMigrationServiceProvider` in `sync_providers.dart`.
+  - `SyncSection` starts the flow when turning on is refused with `cloudHasOtherData`. If the account no longer holds another profile by then, it simply tries turning on again.
+- **Tests:**
+  - `join_account_test.dart` (8): the choices on screen on a real encrypted file against the fake server. Merge both checks one Cash account with both devices' money and the old copy under `backups/`; it also covers use your account's data after a cancel, a blocked merge, the matches page with its accessibility guidelines, and the wording.
+  - `sync_screen_test.dart`: keep local only.
+  - The test's waiting helper now moves the fake clock along. Without it, after a refused turn-on, the database's close waited forever on a fake-clock timer. The timer was not identified. Real time always moves in the app, so a real hang is unlikely, but it was not confirmed by hand.
+- Gate: engine 363 + app 1189 tests (2 skipped, as before; `cloud` tests excluded); engine coverage 99.5%, app coverage 95.0%; benchmarks alone: dashboard 108 ms, year report 182 ms (both under their limits; slower than the last runs on this machine). All checks passed.
+- **Not done:**
+  - Not tried by hand, on Windows or Android, against the local Supabase; the widget tests use the fake server, and the merge through the real server is M5.5a's live test.
+  - A device that has never been set up cannot choose "use my account's data" during onboarding: onboarding always creates a profile first, so it is offered later, from Settings → Account (a fresh install can replace its starter data that way).
+  - As in M5.5a: no server-side verification; two monthly budgets possible after a merge.
+
 ## In progress
-- Nothing. Next: **M5.5b — Merge choices on screen** (the choice when turning sync on meets another device's data, ticking matches, building and swapping in the new database).
+- Nothing. Next: **M5.6 — Cloud backup** (MASTER_ROADMAP Phase 5).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

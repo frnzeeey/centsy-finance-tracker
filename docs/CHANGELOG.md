@@ -5,6 +5,12 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Added
+- 2026-11-28 M5.5b: **Merge choices on screen.**
+  - Turning sync on with an account that already holds another device's data now asks what to do: merge both, use your account's data, or keep this device local only.
+  - Merge both lists matching accounts and categories to tick, none ticked at first, then confirms what will be added and kept.
+  - Both choices show progress, then reopen Centsy with the new data and say so. This device's previous data is kept as a copy on the device.
+  - A failure (including problems found in this device's data) is explained, and nothing changes.
+  - Tests: `join_account_test.dart` (8) on a real encrypted file; keep local only in `sync_screen_test.dart`.
 - 2026-11-28 M5.5a: **Joining an account that already holds another device's data** (data layer; nothing on screen until M5.5b).
   - Two choices, as approved by the product owner (ADR-050):
     - **Merge both:** this device's records move into the account's profile.

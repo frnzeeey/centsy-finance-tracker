@@ -45,8 +45,8 @@ User must choose. Nothing is silent:
 - **Use cloud data on this device.** Local guest DB is saved as a backup file first, then replaced by a cloud pull.
 - **Keep this device local only.** Sign-in is cancelled.
 
-As built (M5.5a, ADR-050, data layer only; the screens are M5.5b):
-- **Where the choice appears.** Sign-in links nothing (ADR-043), so the choice comes when sync is turned on and the account holds another profile. It is built by `GuestMigrationService` (`lib/features/sync/application/guest_migration_service.dart`) with `MigrationBuilder` (`lib/features/sync/data/migration_builder.dart`).
+As built (M5.5a data layer, M5.5b screens, ADR-050):
+- **Where the choice appears.** Sign-in links nothing (ADR-043), so the choice comes when sync is turned on and the account holds another profile. On screen (M5.5b, `join_account_flow.dart`): a dialog with the three choices; for a merge, a page listing the offered matches, none ticked at first, a subcategory tickable only when its parent combines; then a confirmation saying what is added and kept, a progress dialog while the new database is built, and the reopen. A failure is explained and nothing changes. It is built by `GuestMigrationService` (`lib/features/sync/application/guest_migration_service.dart`) with `MigrationBuilder` (`lib/features/sync/data/migration_builder.dart`).
 - **How both choices are built.**
   - The account is read in full (step 4).
   - A new database is built beside this one, which is only read, and checked:
