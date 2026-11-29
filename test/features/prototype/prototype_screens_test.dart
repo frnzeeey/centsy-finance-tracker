@@ -163,7 +163,7 @@ void main() {
       expect(find.text('Budgets'), findsOneWidget);
       expect(find.byType(BudgetProgressBar), findsNWidgets(3));
 
-      await tester.tap(find.widgetWithText(Card, 'GCash'));
+      await tester.tap(find.widgetWithText(WalletCard, 'GCash'));
       await tester.pumpAndSettle();
       expect(appBarTitled('GCash'), findsOneWidget);
     });

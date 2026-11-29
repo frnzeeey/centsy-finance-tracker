@@ -1563,8 +1563,57 @@ The plan now comes only from a token the server signs, verified on the device; t
 - At 390 px, "Transportation" in the Add category grid still shrinks to about 10 px (from D4; a fix is still to be chosen).
 - Not run on a device yet (D10).
 
+### Redesign v2, D6: Accounts, debts and reconcile (2026-11-29)
+
+**What D6 built** (DESIGN_SYSTEM §23):
+- **Wallets as objects:** `WalletCard` is an `ObjectSurface` in its type's tint with the object shadow, one spoken unit. The dashboard strip uses the same card.
+- **`SectionHeader` captions** (new option): Accounts' groups and Debts use the standard header, with the group total on the title's line and the caption under it.
+- **A hero per page:**
+  - account detail: the balance or amount owed, with the type's icon and name above it;
+  - debt detail: what is still owed (muted once paid back);
+  - reconcile in progress: the difference, in the problem colour until it is zero.
+- **The split:** a card's credit is used against available, and a debt is paid back against still owed (on its card and its page). Both replace progress bars and keep their spoken summaries.
+- **List groups:** the account register, a debt's Details (label and value rows, each heard as one) and History, and reconcile's transactions to tick off. The pages have no `SectionCard` boxes left.
+- **Large amount field:** the main amount in the debt payment and "lend / borrow more" sheets and in the statement form. **The statement's edit sheet is now opaque**: it was glass while holding an amount, against the existing rule.
+
+**Tests:**
+- New `accounts_v2_test.dart` (12):
+  - wallets are tinted objects, each one spoken unit;
+  - section headers with caption and total;
+  - the account hero and the register as one group;
+  - the card's credit split (₱8,740 used, ₱41,260 available) and its spoken summary;
+  - debt cards with the split;
+  - the debt hero, Details and History as groups;
+  - facts heard as one;
+  - the debt page at 360 px with 200 % text;
+  - the sheets' large amount field;
+  - the statement form's large amount;
+  - the reconcile hero turning from problem to balanced on Tick all;
+  - the opaque edit-statement sheet.
+- Changed finders, because of the new structure:
+  - `debt_screens_test`: the paid-back shares are read from `SplitBar` (400, 125, 1000 ‰) instead of `LinearProgressIndicator` values (0.4, 0.125, 1.0).
+  - `prototype_screens_test`: the dashboard's GCash card is found as a `WalletCard`, no longer a Material `Card`.
+- Goldens: 20 changed and reviewed:
+  - Accounts (phone and desktop);
+  - card detail (×5);
+  - debt detail (×3) and debts on Accounts (×2);
+  - reconcile start and progress (×3);
+  - the dashboard on phones (×3, the wallet strip's shadow);
+  - the toast and the 360 px nav bar over account pages.
+
+**Gate:** all checks passed.
+- Engine: 363 tests, 99.5 % coverage.
+- App: 1,490 tests (2 skipped), 95.1 % coverage.
+- Benchmarks: dashboard 49 ms in the coverage run and 55 ms in the benchmark run (budget 150); year report 143 ms and 84 ms (budget 500).
+
+**Not done yet:**
+- D7–D10.
+- The account and debt forms (`/accounts/new`, the debt form) keep their boxed amount fields. They hold several amounts, and they belong to D9's forms pass.
+- From D5: focus moving up a list can sit under the pinned header; two blurs while a dialog is open over a scrolled desktop list; "Transportation" shrinking in the Add grid; no device run (D10).
+
+
 ## In progress
-- **Redesign v2** (D-11). D1–D5 are built. Next: **D6 — Accounts, account detail, debts, reconcile** (wallet objects, a hero per account, the split for card credit and debts, registers as list groups; the sheets' plain amount). M6.4 follows D10.
+- **Redesign v2** (D-11). D1–D6 are built. Next: **D7 — Budgets, Goals, Recurring** (budget ring and objects, goal objects with the saved / to go split, recurring rows shortened to two lines). M6.4 follows D10.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

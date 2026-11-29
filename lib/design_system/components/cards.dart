@@ -33,19 +33,18 @@ class SectionCard extends StatelessWidget {
   );
 }
 
-/// A section's heading on the canvas, with an optional action ("See all").
+/// A section's heading on the canvas, with an optional action ("See all")
+/// or figure (a group's total), and an optional one-line [caption] under
+/// the title saying what the section holds.
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({this.title, this.trailing, super.key});
+  const SectionHeader({this.title, this.trailing, this.caption, super.key});
 
   final String? title;
   final Widget? trailing;
+  final String? caption;
 
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.only(
-      start: Space.xs,
-      bottom: Space.sm,
-    ),
+  Widget _row(BuildContext context, {required double bottom}) => Padding(
+    padding: EdgeInsetsDirectional.only(start: Space.xs, bottom: bottom),
     child: ConstrainedBox(
       // Same height with or without an action, so sections line up.
       constraints: const BoxConstraints(minHeight: 32),
@@ -78,6 +77,33 @@ class SectionHeader extends StatelessWidget {
       ),
     ),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    if (caption == null) return _row(context, bottom: Space.sm);
+    final c = context.centsy;
+    // The caption under the whole row, so a total stays on the title's
+    // line; the header's bottom space moves below the caption.
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: Space.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _row(context, bottom: 0),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: Space.xs),
+            child: Text(
+              caption!,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// An object resting on the canvas (list groups, wallets, goals, the

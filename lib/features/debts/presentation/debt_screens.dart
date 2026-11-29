@@ -32,9 +32,10 @@ class DebtsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: Text('Debts', style: t.titleMedium)),
-        Text('Money lent to people and borrowed from them', style: t.bodySmall),
-        const SizedBox(height: Space.md),
+        const SectionHeader(
+          title: 'Debts',
+          caption: 'Money lent to people and borrowed from them',
+        ),
         if (vm.isEmpty) ...[
           Text(
             'Track who owes you and who you owe, with every payment and '
@@ -79,14 +80,18 @@ class _DebtGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(child: Text(title, style: t.labelLarge)),
-            Wrap(
-              spacing: Space.sm,
-              children: [for (final m in totals) MoneyText(m)],
-            ),
-          ],
+        // In line with the section header above it.
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: Space.xs),
+          child: Row(
+            children: [
+              Expanded(child: Text(title, style: t.labelLarge)),
+              Wrap(
+                spacing: Space.sm,
+                children: [for (final m in totals) MoneyText(m)],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: Space.sm),
         LayoutBuilder(
@@ -122,7 +127,7 @@ class DebtCard extends ConsumerWidget {
     final p = item.progress;
     final kind = item.direction.accountKind;
     final tint = accountKindTint(c, kind);
-    return SectionCard(
+    return ObjectSurface(
       padding: EdgeInsets.zero,
       child: Semantics(
         button: true,
@@ -172,7 +177,8 @@ class DebtCard extends ConsumerWidget {
   }
 }
 
-/// How much of a debt is paid back, as a bar.
+/// How much of a debt is paid back, as the split (redesign v2 D6): paid
+/// back against still owed, the cent at the seam. Red while overdue.
 class DebtProgressBar extends StatelessWidget {
   const DebtProgressBar(this.item, {super.key});
   final DebtItem item;
@@ -182,17 +188,16 @@ class DebtProgressBar extends StatelessWidget {
     final c = context.centsy;
     final p = item.progress;
     final percent = p.paidBasisPoints ~/ 100;
+    final owedToMe = item.direction == DebtDirection.owedToMe;
     return Semantics(
       label: 'Paid back: $percent percent',
       excludeSemantics: true,
-      child: ClipRRect(
-        borderRadius: Radii.smAll,
-        child: LinearProgressIndicator(
-          value: p.paidBasisPoints / 10000,
-          minHeight: 8,
-          color: p.overdue ? c.error : c.savings,
-          backgroundColor: c.surfaceMuted,
-        ),
+      child: SplitBar(
+        first: p.repaid,
+        second: p.outstanding,
+        firstLabel: owedToMe ? 'Received back' : 'Paid back',
+        secondLabel: 'Still owed',
+        firstColor: p.overdue ? c.error : c.savings,
       ),
     );
   }
@@ -323,18 +328,20 @@ class DebtDetailScreen extends ConsumerWidget {
     final kind = item.direction.accountKind;
     final tint = accountKindTint(c, kind);
 
-    final header = Container(
-      padding: const EdgeInsets.all(Space.xl),
-      decoration: BoxDecoration(
-        color: tintContainer(c, tint),
-        borderRadius: Radii.lgAll,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    // The page's one figure (redesign v2 D6): what is still owed, with
+    // the split of paid back against owed under it. The direction's icon
+    // and tint come first, like the account pages.
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: Space.xs,
+            bottom: Space.md,
+          ),
+          child: Row(
             children: [
-              Icon(accountKindIcon(kind), size: IconSizes.md, color: tint),
+              CategoryIcon(accountKindIcon(kind), tint: tint, size: 32),
               const SizedBox(width: Space.sm),
               Expanded(
                 child: Text(
@@ -347,27 +354,32 @@ class DebtDetailScreen extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: Space.lg),
-          Text(
-            p.overpaid != null ? 'Overpaid' : 'Still owed',
-            style: t.labelLarge,
+        ),
+        HeroStage(
+          label: p.overpaid != null ? 'Overpaid' : 'Still owed',
+          amount: p.overpaid ?? p.outstanding,
+          role: p.settled && p.overpaid == null
+              ? MoneyRole.muted
+              : MoneyRole.balance,
+          footer: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DebtProgressBar(item),
+              const SizedBox(height: Space.sm),
+              Text(
+                '${f.format(p.repaid)} of ${f.format(p.principal)} paid back',
+                style: t.bodyMedium,
+              ),
+              Text(
+                debtStatusText(item, today),
+                style: t.bodyMedium?.copyWith(
+                  color: p.overdue ? c.error : c.textSecondary,
+                ),
+              ),
+            ],
           ),
-          MoneyText(p.overpaid ?? p.outstanding, size: MoneySize.display),
-          const SizedBox(height: Space.lg),
-          DebtProgressBar(item),
-          const SizedBox(height: Space.sm),
-          Text(
-            '${f.format(p.repaid)} of ${f.format(p.principal)} paid back',
-            style: t.bodyMedium,
-          ),
-          Text(
-            debtStatusText(item, today),
-            style: t.bodyMedium?.copyWith(
-              color: p.overdue ? c.error : c.textSecondary,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
 
     final actions = Wrap(
@@ -387,9 +399,13 @@ class DebtDetailScreen extends ConsumerWidget {
       ],
     );
 
+    // Label and value rows between hairlines, each heard as one.
     Widget fact(String label, Widget value) => MergeSemantics(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.xs),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.sm,
+          vertical: Space.md,
+        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -406,37 +422,39 @@ class DebtDetailScreen extends ConsumerWidget {
       ),
     );
 
-    final details = SectionCard(
+    final details = ListGroup(
       title: 'Details',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          fact(owedToMe ? 'Lent' : 'Borrowed', MoneyText(p.principal)),
-          fact(owedToMe ? 'Received back' : 'Paid back', MoneyText(p.repaid)),
-          fact(
-            owedToMe ? 'Interest received' : 'Interest paid',
-            MoneyText(p.interest, role: MoneyRole.muted),
+      children: [
+        fact(owedToMe ? 'Lent' : 'Borrowed', MoneyText(p.principal)),
+        fact(owedToMe ? 'Received back' : 'Paid back', MoneyText(p.repaid)),
+        fact(
+          owedToMe ? 'Interest received' : 'Interest paid',
+          MoneyText(p.interest, role: MoneyRole.muted),
+        ),
+        fact(
+          'Yearly interest rate',
+          Text(
+            d.interestRateBps == null
+                ? 'None'
+                : '${formatRatePercent(d.interestRateBps!)} %',
+            style: t.bodyMedium,
           ),
-          fact(
-            'Yearly interest rate',
-            Text(
-              d.interestRateBps == null
-                  ? 'None'
-                  : '${formatRatePercent(d.interestRateBps!)} %',
-              style: t.bodyMedium,
-            ),
+        ),
+        fact(
+          'Due date',
+          Text(
+            d.dueOn == null ? 'None' : longDate(d.dueOn!),
+            style: t.bodyMedium,
           ),
-          fact(
-            'Due date',
-            Text(
-              d.dueOn == null ? 'None' : longDate(d.dueOn!),
-              style: t.bodyMedium,
-            ),
-          ),
-          // Notes can be long: a paragraph of their own.
-          if (d.notes != null) ...[
-            const SizedBox(height: Space.sm),
-            MergeSemantics(
+        ),
+        // Notes can be long: a paragraph of their own, under the label.
+        if (d.notes != null)
+          MergeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Space.sm,
+                vertical: Space.md,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -449,9 +467,8 @@ class DebtDetailScreen extends ConsumerWidget {
                 ],
               ),
             ),
-          ],
-        ],
-      ),
+          ),
+      ],
     );
 
     final summary = Column(
@@ -599,87 +616,97 @@ class _DebtHistory extends ConsumerWidget {
     final f = MoneyFormatter();
     final today = ref.watch(todayProvider);
     final rows = ref.watch(debtHistoryProvider(item.accountId)).value;
-    return SectionCard(
+    // One list group; rows between hairlines, payments open for editing.
+    Widget padded(Widget w) => Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.sm,
+        vertical: Space.md,
+      ),
+      child: w,
+    );
+    return ListGroup(
       title: 'History',
-      child: switch (rows) {
-        null => const SkeletonRows(count: 2),
-        [] => Text(
-          'Nothing recorded yet.',
-          style: t.bodyMedium?.copyWith(color: c.textSecondary),
-        ),
-        final rows => Column(
-          children: [
-            for (final r in rows)
-              Semantics(
-                button: r.kind == DebtEventKind.payment,
-                hint: r.kind == DebtEventKind.payment ? 'Edit payment' : null,
-                child: InkWell(
-                  borderRadius: Radii.mdAll,
-                  onTap: r.kind == DebtEventKind.payment
-                      ? () => editDebtPayment(
-                          context,
-                          ref,
-                          item: item,
-                          transactionId: r.transactionId,
-                        )
-                      : null,
-                  child: MergeSemantics(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: Space.sm,
-                        horizontal: Space.xs,
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(r.label, style: t.bodyLarge),
-                                Text(
-                                  [
-                                    dayLabel(r.occurredOn, today),
-                                    ?r.accountName,
-                                    if (r.interest != null)
-                                      '+ ${f.format(r.interest!)} interest',
-                                    ?r.memo,
-                                  ].join(' · '),
-                                  style: t.bodySmall?.copyWith(
-                                    color: c.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: Space.md),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
+      children: switch (rows) {
+        null => [padded(const SkeletonRows(count: 2))],
+        [] => [
+          padded(
+            Text(
+              'Nothing recorded yet.',
+              style: t.bodyMedium?.copyWith(color: c.textSecondary),
+            ),
+          ),
+        ],
+        final rows => [
+          for (final r in rows)
+            Semantics(
+              button: r.kind == DebtEventKind.payment,
+              hint: r.kind == DebtEventKind.payment ? 'Edit payment' : null,
+              child: InkWell(
+                borderRadius: Radii.mdAll,
+                onTap: r.kind == DebtEventKind.payment
+                    ? () => editDebtPayment(
+                        context,
+                        ref,
+                        item: item,
+                        transactionId: r.transactionId,
+                      )
+                    : null,
+                child: MergeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: Space.md,
+                      horizontal: Space.sm,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // The label says which way it went; colour
-                              // stays neutral (paying back is not income).
-                              MoneyText(r.amount),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text('owed ', style: t.bodySmall),
-                                  MoneyText(
-                                    r.owedAfter,
-                                    size: MoneySize.small,
-                                    role: MoneyRole.muted,
-                                  ),
-                                ],
+                              Text(r.label, style: t.bodyLarge),
+                              Text(
+                                [
+                                  dayLabel(r.occurredOn, today),
+                                  ?r.accountName,
+                                  if (r.interest != null)
+                                    '+ ${f.format(r.interest!)} interest',
+                                  ?r.memo,
+                                ].join(' · '),
+                                style: t.bodySmall?.copyWith(
+                                  color: c.textSecondary,
+                                ),
                               ),
                             ],
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: Space.md),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            // The label says which way it went; colour
+                            // stays neutral (paying back is not income).
+                            MoneyText(r.amount),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('owed ', style: t.bodySmall),
+                                MoneyText(
+                                  r.owedAfter,
+                                  size: MoneySize.small,
+                                  role: MoneyRole.muted,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       },
     );
   }

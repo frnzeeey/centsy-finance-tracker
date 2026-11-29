@@ -192,27 +192,43 @@ class _StartBody extends ConsumerWidget {
               ),
               if (last != null) ...[
                 const SizedBox(height: Space.lg),
-                SectionCard(
+                ListGroup(
                   title: 'Last reconciled',
                   trailing: TextButton(
                     onPressed: () => _undoLast(context, ref, last),
                     child: const Text('Undo'),
                   ),
-                  child: StatGroup(
-                    items: [
-                      StatItem(
-                        'Statement of ${longDate(last.statementOn)}',
-                        last.statementBalance,
+                  children: [
+                    MergeSemantics(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.sm,
+                          vertical: Space.md,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Statement of ${longDate(last.statementOn)}',
+                                style: t.bodyMedium?.copyWith(
+                                  color: c.textSecondary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: Space.md),
+                            MoneyText(last.statementBalance),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
-              const SizedBox(height: Space.lg),
-              SectionCard(
-                title: 'New statement',
-                child: StatementForm(account: vm.account, last: last),
-              ),
+              const SizedBox(height: Space.xl),
+              // On the canvas like Add's form: the statement's amount is
+              // the large figure (redesign v2 D6).
+              const SectionHeader(title: 'New statement'),
+              StatementForm(account: vm.account, last: last),
             ],
           ),
         ),
@@ -328,6 +344,7 @@ class _StatementFormState extends ConsumerState<StatementForm> {
           label: a.isLiability
               ? 'Amount owed on the statement'
               : 'Closing balance on the statement',
+          plain: true,
           initialValue: _amount,
           onChanged: (m) => setState(() => _amount = m),
         ),
@@ -405,7 +422,7 @@ class _ProgressBodyState extends ConsumerState<_ProgressBody> {
 
   Future<void> _editStatement() => showCentsySheet<void>(
     context: context,
-    glass: true,
+    // Opaque: it holds an amount (glass never sits behind figures).
     isScrollControlled: true,
     builder: (sheet) => SafeArea(
       child: SingleChildScrollView(
@@ -513,13 +530,13 @@ class _ProgressBodyState extends ConsumerState<_ProgressBody> {
     bool shown(ReconcileItem i) => _pending[i.entryId] ?? i.cleared;
     final allTicked = vm.items.isNotEmpty && vm.items.every(shown);
 
-    final summary = SectionCard(
-      title: 'Statement of ${longDate(p.statementOn)}',
-      trailing: TextButton(
-        onPressed: _finishing ? null : _editStatement,
-        child: const Text('Edit'),
-      ),
-      child: Column(
+    // The page's one figure (redesign v2 D6): the difference left to
+    // match, with the two totals it compares under it.
+    final hero = HeroStage(
+      label: 'Difference',
+      amount: p.difference,
+      role: p.isBalanced ? MoneyRole.balance : MoneyRole.problem,
+      footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           StatGroup(
@@ -529,11 +546,6 @@ class _ProgressBodyState extends ConsumerState<_ProgressBody> {
                 p.statementBalance,
               ),
               StatItem('Ticked total', p.clearedBalance),
-              StatItem(
-                'Difference',
-                p.difference,
-                role: p.isBalanced ? MoneyRole.balance : MoneyRole.problem,
-              ),
             ],
           ),
           const SizedBox(height: Space.md),
@@ -569,20 +581,36 @@ class _ProgressBodyState extends ConsumerState<_ProgressBody> {
             ].join(' · '),
             style: t.bodySmall?.copyWith(color: c.textSecondary),
           ),
-          const SizedBox(height: Space.lg),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton.icon(
-              onPressed: _finishing || _pending.isNotEmpty ? null : _finish,
-              icon: const Icon(Symbols.lock_rounded),
-              label: const Text('Finish'),
-            ),
-          ),
         ],
       ),
     );
 
-    final list = SectionCard(
+    // The statement named over the figure; Finish on the canvas below it.
+    final summary = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: 'Statement of ${longDate(p.statementOn)}',
+          trailing: TextButton(
+            onPressed: _finishing ? null : _editStatement,
+            child: const Text('Edit'),
+          ),
+        ),
+        hero,
+        const SizedBox(height: Space.md),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: FilledButton.icon(
+            onPressed: _finishing || _pending.isNotEmpty ? null : _finish,
+            icon: const Icon(Symbols.lock_rounded),
+            label: const Text('Finish'),
+          ),
+        ),
+      ],
+    );
+
+    // The transactions to tick off, as one list group.
+    final list = ListGroup(
       title: 'Transactions up to ${shortDate(p.statementOn)}',
       trailing: vm.items.isEmpty
           ? null
@@ -594,43 +622,42 @@ class _ProgressBodyState extends ConsumerState<_ProgressBody> {
                         : _tick(vm.unticked, cleared: true),
               child: Text(allTicked ? 'Untick all' : 'Tick all'),
             ),
-      padding: const EdgeInsets.fromLTRB(
-        Space.sm,
-        Space.lg,
-        Space.sm,
-        Space.sm,
-      ),
-      child: vm.items.isEmpty
-          ? const EmptyState(
-              icon: Symbols.receipt_long_rounded,
-              title: 'Nothing to tick off',
-              message:
-                  'Every transaction up to the statement date is already '
-                  'reconciled.',
-            )
-          : Column(
-              children: [
-                for (final i in vm.items)
-                  CheckboxListTile(
-                    key: ValueKey(i.entryId),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: Space.sm,
-                    ),
-                    value: shown(i),
-                    onChanged: _finishing
-                        ? null
-                        : (v) => _tick([i.entryId], cleared: v ?? false),
-                    title: Text(
-                      reconcileItemLabel(i),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(reconcileItemCaption(i)),
-                    secondary: MoneyText(i.amount, size: MoneySize.small),
+      // Under the titles, past the checkbox.
+      dividerIndent: Space.sm + Space.sm + 48,
+      children: vm.items.isEmpty
+          ? const [
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: Space.lg),
+                child: EmptyState(
+                  icon: Symbols.receipt_long_rounded,
+                  title: 'Nothing to tick off',
+                  message:
+                      'Every transaction up to the statement date is already '
+                      'reconciled.',
+                ),
+              ),
+            ]
+          : [
+              for (final i in vm.items)
+                CheckboxListTile(
+                  key: ValueKey(i.entryId),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: Space.sm,
                   ),
-              ],
-            ),
+                  value: shown(i),
+                  onChanged: _finishing
+                      ? null
+                      : (v) => _tick([i.entryId], cleared: v ?? false),
+                  title: Text(
+                    reconcileItemLabel(i),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(reconcileItemCaption(i)),
+                  secondary: MoneyText(i.amount, size: MoneySize.small),
+                ),
+            ],
     );
 
     return PageBody(

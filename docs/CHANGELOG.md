@@ -5,6 +5,13 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Redesign v2, D6: **accounts, debts and reconciling, redone.**
+  - **Each account page leads with one big number**: the balance, or what you owe on a card or loan, with the account type above it.
+  - **A card's credit and a debt's progress are one bar** split where used meets available, or paid back meets still owed, with the brass cent at the split. Overdue debts show in red.
+  - **History, debt details and the transactions to tick off are tidy lists** with fine lines between the rows.
+  - **Your wallets rest on the page** with a soft shadow, on Accounts and the dashboard.
+  - **Recording a debt payment, lending or borrowing more, and entering a statement** use the same large amount field as New transaction.
+  - **While reconciling, the difference is the big number**, in red until it reaches zero.
 - 2026-11-29 Redesign v2, D5: **a cleaner Activity list.**
   - **Each day is one tidy card**, with the day and what you spent that day above it, and fine lines between its transactions.
   - **The search stays at the top while you scroll.** The big "Activity" title shrinks into the bar as you go down. On wide windows the bar turns to frosted glass over the list; on phones it stays solid, because the frosted navigation bar is already there. A new button clears the search.

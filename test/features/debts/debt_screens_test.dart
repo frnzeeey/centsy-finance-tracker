@@ -94,10 +94,12 @@ void main() {
       expect(find.text('Paid back'), findsOneWidget);
       // Debt accounts are not repeated as wallet cards.
       expect(find.byType(WalletCard), findsNWidgets(5));
-      final bars = tester.widgetList<LinearProgressIndicator>(
-        find.byType(LinearProgressIndicator),
+      // Paid back against still owed, as the split (redesign v2 D6).
+      final bars = tester.widgetList<SplitBar>(find.byType(SplitBar));
+      expect(
+        bars.map((b) => splitPerMille(b.first, b.second)),
+        containsAll([400, 125, 1000]),
       );
-      expect(bars.map((b) => b.value), containsAll([0.4, 0.125, 1.0]));
     });
 
     testWidgets('without debts it explains them and offers to add one', (

@@ -240,25 +240,30 @@ class _AccountGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(title, style: t.titleMedium),
-              ),
-            ),
-            if (total != null) MoneyText(total.known, size: MoneySize.title),
-          ],
+        SectionHeader(
+          title: title,
+          caption: caption,
+          trailing: total == null
+              ? null
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: MoneyText(total.known, size: MoneySize.title),
+                ),
         ),
-        Text(caption, style: t.bodySmall),
         if (total != null && total.unconverted.isNotEmpty)
-          Text(
-            'Plus ${total.unconverted.map(MoneyFormatter().format).join(', ')}'
-            ' (no exchange rate yet)',
-            style: t.bodySmall,
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: Space.xs,
+              bottom: Space.sm,
+            ),
+            child: Text(
+              'Plus '
+              '${total.unconverted.map(MoneyFormatter().format).join(', ')}'
+              ' (no exchange rate yet)',
+              style: t.bodySmall,
+            ),
           ),
-        const SizedBox(height: Space.md),
         LayoutBuilder(
           builder: (context, box) {
             // Cards of at least 160 px: two per row on phones.
@@ -471,20 +476,21 @@ class _AccountDetail extends ConsumerWidget {
         ref.watch(accountReconciliationProvider(a.id)).value ??
         const AccountReconciliation();
 
-    // Tinted like the account's wallet card; actions stay outside it on
-    // the plain background.
-    final header = Container(
-      padding: const EdgeInsets.all(Space.xl),
-      decoration: BoxDecoration(
-        color: tintContainer(c, tint),
-        borderRadius: Radii.lgAll,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    // The page's one figure (redesign v2 D6): what is in the account, or
+    // owed on it; a card's credit and statement below it. The type's
+    // icon and tint come before it, like its wallet card; actions stay
+    // outside it on the canvas.
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: Space.xs,
+            bottom: Space.md,
+          ),
+          child: Row(
             children: [
-              Icon(accountKindIcon(a.kind), size: IconSizes.md, color: tint),
+              CategoryIcon(accountKindIcon(a.kind), tint: tint, size: 32),
               const SizedBox(width: Space.sm),
               Expanded(
                 child: Text(
@@ -496,19 +502,17 @@ class _AccountDetail extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: Space.lg),
-          Text(
-            a.isLiability ? 'Amount owed' : 'Balance',
-            style: theme.textTheme.labelLarge,
-          ),
-          MoneyText(a.balance, size: MoneySize.display),
-          if (a.kind == AccountKind.creditCard &&
-              (card != null || a.creditLimit != null)) ...[
-            const SizedBox(height: Space.lg),
-            _CreditCardSummary(account: a, status: card),
-          ],
-        ],
-      ),
+        ),
+        HeroStage(
+          label: a.isLiability ? 'Amount owed' : 'Balance',
+          amount: a.balance,
+          footer:
+              a.kind == AccountKind.creditCard &&
+                  (card != null || a.creditLimit != null)
+              ? _CreditCardSummary(account: a, status: card)
+              : null,
+        ),
+      ],
     );
 
     final actions = Wrap(
@@ -538,43 +542,42 @@ class _AccountDetail extends ConsumerWidget {
     );
     final reconcileNote = reconcileCaption(reconciliation);
 
-    final history = SectionCard(
+    // The register as one list group, rows separated under their text.
+    final history = ListGroup(
       title: 'History',
-      padding: const EdgeInsets.fromLTRB(
-        Space.lg,
-        Space.lg,
-        Space.sm,
-        Space.sm,
-      ),
-      child: vm.register.isEmpty
-          ? const EmptyState(
-              icon: Symbols.receipt_long_rounded,
-              title: 'No transactions yet',
-              message: 'Transactions in this account will appear here.',
-            )
-          : Column(
-              children: [
-                for (final r in vm.register)
-                  TransactionRow(
-                    item: r.transaction,
-                    showAccount: false,
-                    trailingCaption: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          a.isLiability ? 'owed ' : 'bal. ',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        MoneyText(
-                          r.balanceAfter,
-                          size: MoneySize.small,
-                          role: MoneyRole.muted,
-                        ),
-                      ],
-                    ),
+      dividerIndent: ListGroup.iconRowIndent,
+      children: vm.register.isEmpty
+          ? const [
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: Space.lg),
+                child: EmptyState(
+                  icon: Symbols.receipt_long_rounded,
+                  title: 'No transactions yet',
+                  message: 'Transactions in this account will appear here.',
+                ),
+              ),
+            ]
+          : [
+              for (final r in vm.register)
+                TransactionRow(
+                  item: r.transaction,
+                  showAccount: false,
+                  trailingCaption: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        a.isLiability ? 'owed ' : 'bal. ',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      MoneyText(
+                        r.balanceAfter,
+                        size: MoneySize.small,
+                        role: MoneyRole.muted,
+                      ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+            ],
     );
 
     return Scaffold(
@@ -684,17 +687,18 @@ class _CreditCardSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (limit != null && used != null && available != null) ...[
+          // The card's credit as the split (redesign v2 D6): used against
+          // still available, the cent at the seam. Over the limit, the
+          // used side fills the bar.
           Semantics(
             label: 'Credit used: $used percent of limit',
             excludeSemantics: true,
-            child: ClipRRect(
-              borderRadius: Radii.smAll,
-              child: LinearProgressIndicator(
-                value: (used.clamp(0, 100)) / 100,
-                minHeight: 8,
-                color: used >= 80 ? c.warning : c.primary,
-                backgroundColor: c.surface,
-              ),
+            child: SplitBar(
+              first: limit - available,
+              second: available,
+              firstLabel: 'Used',
+              secondLabel: 'Available',
+              firstColor: used >= 80 ? c.warning : c.primary,
             ),
           ),
           const SizedBox(height: Space.md),
