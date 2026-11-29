@@ -135,6 +135,8 @@ On failure the app **does not auto-repair**. It reports the issue, blocks sync/u
 
 See TESTING_STRATEGY.md §2. Highlights: a table-driven test for every row of §3, property-based tests that random valid operations keep L1 and keep reports equal to the sum of postings, rounding/allocation edge cases, and multi-currency totals with missing rates.
 
+**Financial audit (M7.1, ADR-062).** An independent book in `test/audit/`, written from this document alone, recomputes every figure the screens show from what seeded people did over two years, and compares. On 60 seeded people it found no difference. If this document and the app ever disagree, the audit fails: change both together.
+
 ## 10. Implementation (M2.3, 2026-11-21)
 
 The write path described above is implemented and tested.

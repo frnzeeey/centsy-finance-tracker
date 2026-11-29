@@ -706,6 +706,48 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
   - Showing the banner on every screen, or a persistent notification: Home is where people look, and the Sync card already says it on each attempt.
 - **Not verified on a device.** The switch flow, Play's answer to a deferred switch (which token the update carries) and the linked token in a real notification are covered with a fake store and a fake Google Play only. They are on the licence-tester checklist with the rest of M6.3 (IMPLEMENTATION_STATUS, M6.3 "Before release").
 
+
+### ADR-062 Phase 7 in milestones; the financial audit recomputes every figure from what the person did, sharing no code with the engine
+**Status:** Accepted (M7.1). Builds on ADR-003, ADR-004 and ADR-006.
+- **Phase 7 in milestones.** The roadmap gave Phase 7 as one list. It is now seven milestones, in this order:
+  - M7.1 Financial audit.
+  - M7.2 Security review against SECURITY_REQUIREMENTS.
+  - M7.3 Performance audit.
+  - M7.4 Backup and recovery drills.
+  - M7.5 Platform test passes. These need devices and people; Claude prepares the checklists.
+  - M7.6 Signing and production keys: the Android keystore, the Windows MSIX certificate, the production entitlement key and the hosted Supabase project. These need the product owner's accounts and secrets.
+  - M7.7 Store listings, privacy policy, Data safety and release docs.
+- **Why another check.** The existing parity tests (M2.4, M3.3, M4.5) compare the app's SQL figures with the engine's own Dart aggregation over the same postings. If the write path posts something wrong, both sides read the same wrong postings and agree. Examples: a transfer the wrong way round, spending under the wrong category, a debt repayment that moves interest into what is owed. The integrity check doesn't catch these either, because the ledger still balances.
+- **The audit book** (`test/audit/audit_book.dart`) is written from FINANCIAL_ENGINE.md alone. It imports nothing from the engine or the app:
+  - Dates are `yyyymmdd` integers.
+  - Amounts are integers of minor units, with its own table of exponents.
+  - Rates are exact `BigInt` fractions, with its own half-away-from-zero rounding.
+  - It records each action in the person's terms: money held in an asset, the amount owed on a liability, spending per expense category, earnings per income category, and what each debt lent, repaid and paid in interest. It knows nothing of the debit-positive convention.
+  - From that it recomputes, by FINANCIAL_ENGINE §6: balances (current and projected), assets, owed, available, net worth, other currencies with no rate, the month's income and spending, where it went, budget lines (subtrees, other currencies), goal progress, debt progress, card statements and due dates, monthly and yearly reports at each period's rate date, and the rate an exchange implies.
+- **The run** (`test/audit/audit_run.dart`) records every action through the services the screens call: `LedgerService`, `AccountService`, `DebtService`, `CurrencyExchangeService`, the rate, goal, budget and recurring repositories, and `RecurringService.generateDue`. It records the same action in the book. The book never reads the database. The run reads it only for the ids of what the app created, and for the dates automatic bills were recorded on, which are then compared.
+- **Datasets** (`test/audit/audit_personas.dart`): three seeded people over about two years, January 2025 to three weeks after "today" (21 November 2026):
+  - **A student:** cash and an e-wallet; a parent category; a bill on the 31st; budgets; both kinds of goal; a friend who overpays.
+  - **A household:** two credit cards with statement days 25 and 31 paid from the bank; a cash advance; a car loan from before Centsy with interest; a friend who borrows more; an investment kept out of net worth; two automatic bills.
+  - **Someone abroad:** PHP, USD, JPY and KWD (exponents 2, 0 and 3); typed rates; yen rates stored the other way round; dinar rates known only from exchanges; months with no rate at all; a dollar card.
+
+  Every person also edits, deletes, undoes and refunds, sets balances, and records dated ahead.
+- **What is compared** (`test/audit/financial_audit_test.dart`): every figure of the screens' own providers on the audit day, so it covers the code the screens run, and the integrity check:
+  - the dashboard, every account's balance and its register's running balances;
+  - cards: owed, available credit, statement, credited, left to pay and due date;
+  - every month of the budget, goals and debts;
+  - every month of Analytics with its categories and last month;
+  - the 2025 and 2026 year reports: the whole year, so far, each month and categories;
+  - the CSV export: each account's rows add up to its balance.
+
+  Seed 7 is in the gate: three people, 2,200 transactions and about 4,700 figures, in under five seconds. `CENTSY_AUDIT_SEEDS=1,2,3` runs more.
+- **The audit is itself tested.** Two tests tamper with a ledger in ways that keep it balanced and the integrity check healthy: a transfer reversed, and spending moved to another category. Each must produce differences, and the right ones: balances and registers, or Analytics and no balance.
+- **Result** (2026-11-29). Seeds 1–20 for each person, 60 people with about 44,000 transactions and 94,000 figures, gave **no differences**. Nothing in the app needed fixing.
+- **Not covered.** Figures whose rounding the spec leaves open are not compared: percentages and basis points (shares, savings rate, share of a goal saved or a debt paid), and daily averages. They are shown only, never stored, and already have engine tests. Reconciliation and attachments are not part of the datasets: reconciliation changes only status, plus adjustments, which are covered here, and attachments carry no money. Sync, backup and restore come in M7.4.
+- **Not chosen.**
+  - A second implementation inside the engine package: it would grow next to the code it checks and drift towards it.
+  - Snapshot files of expected figures: they would freeze today's answers, including wrong ones.
+  - Comparing with a spreadsheet: neither reproducible nor runnable in the gate.
+
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
 |---|---|---|---|---|

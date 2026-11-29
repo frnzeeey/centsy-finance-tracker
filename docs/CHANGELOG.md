@@ -116,6 +116,9 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
   - **The app icon, store icon and logo** use the new colours.
 
 ### Added
+- 2026-11-29 Financial audit (M7.1): **every figure Centsy shows was checked against an independent recomputation, and all of them matched.**
+  - The check uses its own arithmetic, written from Centsy's financial rules and sharing no code with the app. It follows two years of three made-up people, a student, a family with credit cards and a car loan, and someone paid in dollars who spends in pesos, yen and dinars, and recomputes every figure from what they did.
+  - It covers Home, every account and its history, credit card statements and due dates, budgets, goals, debts, monthly and yearly reports, and the CSV export. It runs with every build. Run on 60 people, it found no differences, so nothing in the app changed.
 - 2026-11-28 M6.3: **Buy Centsy Pro on Android.**
   - **Settings → Account → Plan** now offers Pro monthly, Pro yearly and Lifetime, at Google Play's prices in your currency. Buying needs a Centsy account, so what you buy follows you to your other devices.
   - **Confirmed by the server before it counts:** your purchase is checked with Google Play and recorded for your account, then your plan updates. If the server can't be reached, the purchase is kept and confirmed when you're back online.

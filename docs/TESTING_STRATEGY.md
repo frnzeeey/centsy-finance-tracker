@@ -32,6 +32,12 @@ Gate for every change: `dart format --set-exit-if-changed`, `flutter analyze` (z
 - Budgets: parent/child rollup, refunds reduce utilization, month boundaries, leap year.
 - Recurring: monthly on 31st (clamps to month end), deterministic IDs, double generation produces no duplicates, DST-independence (date-only).
 - SQL-vs-Dart parity: the same dataset computed by SQL aggregates and by pure engine yields identical figures.
+- **Financial audit (M7.1, ADR-062, `test/audit/`).** Parity compares SQL with the engine over the same postings, so a wrong posting passes both. The audit closes that gap:
+  - An independent book, written from FINANCIAL_ENGINE.md with no engine or app code, records what each person did in their own terms: money held, amount owed, spending, earnings, debts. From that it recomputes every figure.
+  - Three seeded people over two years record everything through the app's services: a student, a household with cards and a loan, and someone abroad in four currencies with exponents 0, 2 and 3.
+  - Every figure of the screens' providers must equal the book's: the dashboard, account balances and registers, cards and statements, every budget month, goals, debts, every Analytics month with categories, the year reports, the CSV export, automatic bills, and the integrity check.
+  - Two tamper tests (a reversed transfer, spending moved to another category; both still balance) prove the audit catches what parity and the integrity check cannot.
+  - Seed 7 runs in the gate. `CENTSY_AUDIT_SEEDS=1,2,…` runs more people; seeds 1–20 gave no differences.
 
 ## 3. Database tests
 
