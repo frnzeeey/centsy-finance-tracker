@@ -1,6 +1,7 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/app/data_providers.dart';
+import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:centsy_finance_tracker/features/analytics/presentation/analytics_view_model.dart';
 import 'package:centsy_finance_tracker/features/onboarding/application/onboarding_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,11 +15,15 @@ void main() {
   Future<(SeededApp, ProviderContainer)> pump(
     WidgetTester tester, {
     bool history = true,
+    Size size = const Size(390, 2600),
+    double textScale = 1,
   }) async {
     tester.view
-      ..physicalSize = const Size(390, 2600)
+      ..physicalSize = size
       ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final app = await SeededApp.create();
     if (history) await seedSampleHistory(app);
     final container = ProviderContainer(
@@ -47,7 +52,8 @@ void main() {
     await pump(tester);
     expect(find.widgetWithText(AppBar, 'Reports'), findsOneWidget);
     expect(find.text('November 2026'), findsOneWidget);
-    expect(find.text('Summary'), findsOneWidget);
+    expect(find.widgetWithText(HeroStage, 'Cash flow'), findsOneWidget);
+    expect(find.text('Insights'), findsOneWidget);
     expect(find.text('Last 6 months'), findsOneWidget);
     expect(find.text('Where it went'), findsOneWidget);
     expect(find.text('Where it came from'), findsOneWidget);
@@ -148,6 +154,85 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('−₱20,000.00'), findsOneWidget);
     expect(find.text('₱2,410.00'), findsOneWidget); // shopping 650 + 1,760
+  });
+
+  testWidgets('v2: the result is the hero, with money in against spent', (
+    tester,
+  ) async {
+    await pump(tester);
+    await previousMonth(tester);
+    final hero = tester.widget<HeroStage>(find.byType(HeroStage));
+    expect(hero.label, 'Cash flow');
+    expect(hero.amount, Money(1826000, Currencies.php));
+    expect(hero.role, MoneyRole.balance);
+    expect(hero.caption, 'Money in minus spending');
+    final split = tester.widget<SplitSummary>(find.byType(SplitSummary));
+    expect(split.first, Money(3650000, Currencies.php));
+    expect(split.second, Money(1824000, Currencies.php));
+    // Insights are one list, in order: what was kept first.
+    final insights = find.ancestor(
+      of: find.text('Insights'),
+      matching: find.byType(ListGroup),
+    );
+    expect(
+      find.descendant(
+        of: insights,
+        matching: find.text('You kept 50% of what came in'),
+      ),
+      findsOneWidget,
+    );
+    final kept = tester.getTopLeft(find.text('You kept 50% of what came in'));
+    final average = tester.getTopLeft(
+      find.text('Average spending ₱588.39 a day'),
+    );
+    expect(kept.dy, lessThan(average.dy));
+  });
+
+  testWidgets('v2: spending more than came in is the hero, in words', (
+    tester,
+  ) async {
+    final (app, container) = await pump(tester);
+    await previousMonth(tester);
+    final shopping = (await tester.runAsync(
+      () => (app.db.select(
+        app.db.categoryTable,
+      )..where((c) => c.name.equals('Shopping'))).getSingle(),
+    ))!.id;
+    await tester.runAsync(
+      () => container
+          .read(ledgerServiceProvider)
+          .record(
+            app.profileId,
+            ExpenseDraft(
+              accountId: app.accountIds['cash']!,
+              lines: [CategoryLine(shopping, Money(2000000, Currencies.php))],
+              occurredOn: CalendarDate(2026, 10, 30),
+            ),
+          ),
+    );
+    await tester.pumpAndSettle();
+    final hero = tester.widget<HeroStage>(find.byType(HeroStage));
+    expect(hero.label, 'Spent more than came in');
+    expect(hero.amount, Money(-174000, Currencies.php));
+    expect(hero.role, MoneyRole.problem);
+  });
+
+  testWidgets('v2: 360 px at 200 % text, month and year, without overflow', (
+    tester,
+  ) async {
+    await pump(tester, size: const Size(360, 6000), textScale: 2);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(HeroStage), findsOneWidget);
+    await tester.tap(find.text('Year'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ComparisonChart), findsOneWidget);
+  });
+
+  testWidgets('v2: the current month says "so far"', (tester) async {
+    await pump(tester);
+    final hero = tester.widget<HeroStage>(find.byType(HeroStage));
+    expect(hero.caption, 'Money in minus spending, so far');
   });
 
   testWidgets('a new user: an empty state that leads to Add', (tester) async {

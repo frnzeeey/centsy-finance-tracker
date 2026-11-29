@@ -341,55 +341,194 @@ class _ReportBody extends StatelessWidget {
         ),
       );
     }
+    final average = vm.report.dailyAverageSpending;
+    final days = vm.report.daysCounted;
+    final monthOver =
+        days == CalendarDate.daysInMonth(vm.year, vm.month) || days == 0;
+    final c = context.centsy;
     return _ReportLayout(
-      summary: _SummaryCard(vm),
-      chart: _TrendCard(vm, onShift: onShift),
-      spending: _CategoriesCard(
+      summary: _Summary(
+        income: vm.current.income,
+        expenses: vm.current.expenses,
+        net: vm.current.net,
+        soFar: vm.isCurrentMonth,
+        insights: [
+          if (vm.isEmpty)
+            (
+              Symbols.info_rounded,
+              vm.isFuture
+                  ? '${monthName(vm.month)} hasn\'t started. Transactions '
+                        'dated in it show here.'
+                  : 'Nothing recorded in ${monthLabel(vm.year, vm.month)}.',
+            ),
+          if (vm.savingsSentence case final s?) (Symbols.savings_rounded, s),
+          if (average != null && !vm.isEmpty && vm.current.expenses.isPositive)
+            (
+              Symbols.calendar_today_rounded,
+              'Average spending '
+                  '${const MoneyFormatter().format(average)} a day'
+                  '${monthOver ? '' : ' so far'}',
+            ),
+          if (vm.spendingComparison case final s?)
+            (Symbols.compare_arrows_rounded, s),
+          if (vm.incomeComparison case final s?)
+            (Symbols.compare_arrows_rounded, s),
+          for (final note in vm.otherCurrencyNotes)
+            (
+              Symbols.currency_exchange_rounded,
+              '$note (other currency, not in these totals)',
+            ),
+        ],
+      ),
+      chart: _Trend(vm, onShift: onShift),
+      spending: _CategoryGroup(
         title: 'Where it went',
-        lines: vm.spending,
-        total: 'spending',
         empty: vm.isFuture
             ? 'Nothing planned yet.'
             : 'Nothing spent in ${monthName(vm.month)}.',
-        barColor: (c) => c.primary,
-        previousMonth: vm.previous?.month,
-        partial: vm.isCurrentMonth,
+        rows: [
+          for (final l in vm.spending)
+            _CategoryRow(
+              name: l.name,
+              icon: l.icon,
+              amount: l.amount,
+              shareBasisPoints: l.shareBasisPoints,
+              caption: _monthCaption(l, vm, 'spending'),
+              barColor: c.primary,
+            ),
+        ],
       ),
-      income: _CategoriesCard(
+      income: _CategoryGroup(
         title: 'Where it came from',
-        lines: vm.income,
-        total: 'income',
         empty: vm.isFuture
             ? 'Nothing expected yet.'
             : 'Nothing came in during ${monthName(vm.month)}.',
-        barColor: (c) => c.success,
-        previousMonth: vm.previous?.month,
-        partial: vm.isCurrentMonth,
+        rows: [
+          for (final l in vm.income)
+            _CategoryRow(
+              name: l.name,
+              icon: l.icon,
+              amount: l.amount,
+              shareBasisPoints: l.shareBasisPoints,
+              caption: _monthCaption(l, vm, 'income'),
+              barColor: c.success,
+            ),
+        ],
       ),
     );
   }
 }
 
-/// A line of a summary card: an icon and a sentence.
-class _Fact extends StatelessWidget {
-  const _Fact(this.icon, this.text);
+/// A category's share of [total] ("spending") and its change from the
+/// month before. While the month is under way it shows the month before's
+/// amount rather than a difference (part of a month against a whole one).
+String _monthCaption(
+  ReportCategoryLine l,
+  AnalyticsViewModel vm,
+  String total,
+) {
+  final share = l.amount.isPositive
+      ? '${percentText(l.shareBasisPoints)} of $total'
+      : 'Refunds were more than spending';
+  final prev = vm.previous?.month;
+  if (prev == null || (l.previous.isZero && l.amount.isZero)) return share;
+  if (l.previous.isZero) return '$share · none in ${shortMonthName(prev)}';
+  if (vm.isCurrentMonth) {
+    final before = const MoneyFormatter().format(l.previous);
+    return '$share · ${shortMonthName(prev)}: $before';
+  }
+  final change = l.change;
+  if (change.isZero) return '$share · same as ${shortMonthName(prev)}';
+  final diff = const MoneyFormatter().format(change.abs);
+  return '$share · $diff ${change.isPositive ? 'more' : 'less'} than '
+      '${shortMonthName(prev)}';
+}
+
+/// The report's summary (redesign v2): the result as the hero, money in
+/// against spent as the split below it, then what stands out as a list.
+class _Summary extends StatelessWidget {
+  const _Summary({
+    required this.income,
+    required this.expenses,
+    required this.net,
+    required this.soFar,
+    required this.insights,
+  });
+
+  final Money income;
+  final Money expenses;
+  final Money net;
+
+  /// The period is under way.
+  final bool soFar;
+
+  /// Each an icon and a sentence.
+  final List<(IconData, String)> insights;
+
+  @override
+  Widget build(BuildContext context) {
+    final overspent = net.isNegative;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Said in words as well as colour.
+        HeroStage(
+          label: overspent ? 'Spent more than came in' : 'Cash flow',
+          amount: net,
+          role: overspent ? MoneyRole.problem : MoneyRole.balance,
+          caption: soFar
+              ? 'Money in minus spending, so far'
+              : 'Money in minus spending',
+          footer: SplitSummary(
+            first: income,
+            second: expenses,
+            firstLabel: 'Money in',
+            secondLabel: 'Spent',
+            firstRole: MoneyRole.income,
+            secondRole: MoneyRole.expense,
+          ),
+        ),
+        if (insights.isNotEmpty) ...[
+          const SizedBox(height: Space.xl),
+          ListGroup(
+            title: 'Insights',
+            dividerIndent: _Insight.indent,
+            children: [
+              for (final (icon, text) in insights) _Insight(icon, text),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A row of the insights: an icon and a sentence.
+class _Insight extends StatelessWidget {
+  const _Insight(this.icon, this.text);
   final IconData icon;
   final String text;
 
+  /// Lines dividers up with the sentence.
+  static const indent = Space.sm + Space.sm + IconSizes.md + Space.md;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: Space.sm),
+    padding: const EdgeInsets.symmetric(
+      horizontal: Space.sm,
+      vertical: Space.md,
+    ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ExcludeSemantics(
           child: Icon(
             icon,
-            size: IconSizes.sm,
+            size: IconSizes.md,
             color: context.centsy.textSecondary,
           ),
         ),
-        const SizedBox(width: Space.sm),
+        const SizedBox(width: Space.md),
         Expanded(
           child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
         ),
@@ -398,135 +537,35 @@ class _Fact extends StatelessWidget {
   );
 }
 
-/// The period's result, said in words as well as colour.
-class _NetRow extends StatelessWidget {
-  const _NetRow(this.net);
-  final Money net;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.centsy;
-    final overspent = net.isNegative;
-    return MergeSemantics(
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.md,
-          vertical: Space.sm,
-        ),
-        decoration: BoxDecoration(
-          color: c.surfaceMuted,
-          borderRadius: Radii.smAll,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              overspent
-                  ? Symbols.trending_down_rounded
-                  : Symbols.trending_up_rounded,
-              size: IconSizes.md,
-              color: overspent ? c.error : c.success,
-            ),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: Text(
-                overspent ? 'Spent more than came in' : 'Cash flow',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ),
-            MoneyText(
-              net,
-              size: MoneySize.title,
-              role: overspent ? MoneyRole.problem : MoneyRole.balance,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Money in, spent, the cash flow, and the month in a few sentences.
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard(this.vm);
-  final AnalyticsViewModel vm;
-
-  @override
-  Widget build(BuildContext context) {
-    final average = vm.report.dailyAverageSpending;
-    final days = vm.report.daysCounted;
-    final monthOver =
-        days == CalendarDate.daysInMonth(vm.year, vm.month) || days == 0;
-
-    return SectionCard(
-      title: 'Summary',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          StatGroup(
-            items: [
-              StatItem('Money in', vm.current.income, role: MoneyRole.income),
-              StatItem('Spent', vm.current.expenses, role: MoneyRole.expense),
-            ],
-          ),
-          const SizedBox(height: Space.md),
-          _NetRow(vm.current.net),
-          const SizedBox(height: Space.xs),
-          if (vm.isEmpty)
-            _Fact(
-              Symbols.info_rounded,
-              vm.isFuture
-                  ? '${monthName(vm.month)} hasn\'t started. Transactions '
-                        'dated in it show here.'
-                  : 'Nothing recorded in ${monthLabel(vm.year, vm.month)}.',
-            ),
-          if (vm.savingsSentence case final s?)
-            _Fact(Symbols.savings_rounded, s),
-          if (average != null && !vm.isEmpty && vm.current.expenses.isPositive)
-            _Fact(
-              Symbols.calendar_today_rounded,
-              'Average spending '
-              '${const MoneyFormatter().format(average)} a day'
-              '${monthOver ? '' : ' so far'}',
-            ),
-          if (vm.spendingComparison case final s?)
-            _Fact(Symbols.compare_arrows_rounded, s),
-          if (vm.incomeComparison case final s?)
-            _Fact(Symbols.compare_arrows_rounded, s),
-          for (final note in vm.otherCurrencyNotes)
-            _Fact(
-              Symbols.currency_exchange_rounded,
-              '$note (other currency, not in these totals)',
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 /// The report's month and the five before it. Tapping a month opens it.
-class _TrendCard extends StatelessWidget {
-  const _TrendCard(this.vm, {required this.onShift});
+class _Trend extends StatelessWidget {
+  const _Trend(this.vm, {required this.onShift});
   final AnalyticsViewModel vm;
   final ValueChanged<int> onShift;
 
   @override
   Widget build(BuildContext context) {
     final trend = vm.report.trend;
-    return SectionCard(
-      title: 'Last ${trend.length} months',
-      child: CashFlowChart(
-        months: [
-          for (final (i, m) in trend.indexed)
-            CashFlowMonth(
-              label: shortMonthName(m.month),
-              spokenLabel: monthLabel(m.year, m.month),
-              income: m.income,
-              expenses: m.expenses,
-              selected: i == trend.length - 1,
-            ),
-        ],
-        onSelect: (i) => onShift(i - (trend.length - 1)),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(title: 'Last ${trend.length} months'),
+        ObjectSurface(
+          child: CashFlowChart(
+            months: [
+              for (final (i, m) in trend.indexed)
+                CashFlowMonth(
+                  label: shortMonthName(m.month),
+                  spokenLabel: monthLabel(m.year, m.month),
+                  income: m.income,
+                  expenses: m.expenses,
+                  selected: i == trend.length - 1,
+                ),
+            ],
+            onSelect: (i) => onShift(i - (trend.length - 1)),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -554,58 +593,61 @@ class _CategoryRow extends StatelessWidget {
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
     return MergeSemantics(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CategoryIcon(categoryIcon(icon)),
-          const SizedBox(width: Space.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        style: t.bodyLarge,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+      child: Padding(
+        padding: const EdgeInsets.all(Space.sm),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CategoryIcon(categoryIcon(icon)),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: t.bodyLarge,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: Space.sm),
+                      MoneyText(amount),
+                    ],
+                  ),
+                  const SizedBox(height: Space.xs),
+                  ExcludeSemantics(
+                    child: ClipRRect(
+                      borderRadius: Radii.smAll,
+                      child: LinearProgressIndicator(
+                        value: shareBasisPoints.clamp(0, 10000) / 10000,
+                        minHeight: 6,
+                        color: barColor,
+                        backgroundColor: c.surfaceMuted,
                       ),
                     ),
-                    const SizedBox(width: Space.sm),
-                    MoneyText(amount),
-                  ],
-                ),
-                const SizedBox(height: Space.xs),
-                ExcludeSemantics(
-                  child: ClipRRect(
-                    borderRadius: Radii.smAll,
-                    child: LinearProgressIndicator(
-                      value: shareBasisPoints / 10000,
-                      minHeight: 6,
-                      color: barColor,
-                      backgroundColor: c.surfaceMuted,
-                    ),
                   ),
-                ),
-                const SizedBox(height: Space.xs),
-                Text(
-                  caption,
-                  style: t.bodySmall?.copyWith(color: c.textSecondary),
-                ),
-              ],
+                  const SizedBox(height: Space.xs),
+                  Text(
+                    caption,
+                    style: t.bodySmall?.copyWith(color: c.textSecondary),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// A card of category rows, or a sentence when there are none.
-class _CategoryListCard extends StatelessWidget {
-  const _CategoryListCard({
+/// Category rows as one list group, or a sentence when there are none.
+class _CategoryGroup extends StatelessWidget {
+  const _CategoryGroup({
     required this.title,
     required this.empty,
     required this.rows,
@@ -616,97 +658,30 @@ class _CategoryListCard extends StatelessWidget {
   final List<Widget> rows;
 
   @override
-  Widget build(BuildContext context) {
-    if (rows.isEmpty) {
-      return SectionCard(
-        title: title,
-        child: Text(
-          empty,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: context.centsy.textSecondary),
-        ),
-      );
-    }
-    return SectionCard(
-      title: title,
-      child: Column(
-        children: [
-          for (final (i, r) in rows.indexed) ...[
-            if (i > 0) const SizedBox(height: Space.md),
-            r,
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Categories with their amount, share and change from the month before.
-class _CategoriesCard extends StatelessWidget {
-  const _CategoriesCard({
-    required this.title,
-    required this.lines,
-    required this.total,
-    required this.empty,
-    required this.barColor,
-    required this.previousMonth,
-    required this.partial,
-  });
-
-  final String title;
-  final List<ReportCategoryLine> lines;
-
-  /// What the shares are of ("spending").
-  final String total;
-  final String empty;
-  final Color Function(CentsyColors) barColor;
-
-  /// The month before (for "₱500.00 less than Oct"); null without one.
-  final int? previousMonth;
-
-  /// The month is under way: show the month before's amount rather than
-  /// a difference (part of a month against a whole one).
-  final bool partial;
-
-  @override
-  Widget build(BuildContext context) => _CategoryListCard(
+  Widget build(BuildContext context) => ListGroup(
     title: title,
-    empty: empty,
-    rows: [
-      for (final l in lines)
-        _CategoryRow(
-          name: l.name,
-          icon: l.icon,
-          amount: l.amount,
-          shareBasisPoints: l.shareBasisPoints,
-          caption: _caption(l),
-          barColor: barColor(context.centsy),
-        ),
-    ],
+    dividerIndent: ListGroup.iconRowIndent,
+    children: rows.isNotEmpty
+        ? rows
+        : [
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Space.sm,
+                vertical: Space.md,
+              ),
+              child: Text(
+                empty,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: context.centsy.textSecondary,
+                ),
+              ),
+            ),
+          ],
   );
-
-  String _caption(ReportCategoryLine l) {
-    final share = l.amount.isPositive
-        ? '${percentText(l.shareBasisPoints)} of $total'
-        : 'Refunds were more than spending';
-    final prev = previousMonth;
-    if (prev == null || (l.previous.isZero && l.amount.isZero)) return share;
-    if (l.previous.isZero) return '$share · none in ${shortMonthName(prev)}';
-    if (partial) {
-      final before = const MoneyFormatter().format(l.previous);
-      return '$share · ${shortMonthName(prev)}: $before';
-    }
-    final change = l.change;
-    if (change.isZero) return '$share · same as ${shortMonthName(prev)}';
-    final diff = const MoneyFormatter().format(change.abs);
-    return '$share · $diff ${change.isPositive ? 'more' : 'less'} than '
-        '${shortMonthName(prev)}';
-  }
 }
 
-/// A Year or Custom report: summary with comparisons, the chart with last
-/// year beside it, and categories against last year.
+/// A Year or Custom report: the summary with comparisons, the chart with
+/// last year beside it, and categories against last year.
 class _PeriodBody extends StatefulWidget {
   const _PeriodBody(this.vm, {required this.onOpen});
   final PeriodReportViewModel vm;
@@ -732,8 +707,32 @@ class _PeriodBodyState extends State<_PeriodBody> {
     );
     final c = context.centsy;
     return _ReportLayout(
-      summary: _PeriodSummaryCard(vm),
-      chart: _ComparisonCard(
+      summary: _Summary(
+        income: vm.current.income,
+        expenses: vm.current.expenses,
+        net: vm.current.net,
+        soFar: vm.isUnderWay,
+        insights: [
+          if (vm.isEmpty)
+            (
+              Symbols.info_rounded,
+              vm.hasStarted
+                  ? 'Nothing recorded in ${vm.title}.'
+                  : "${vm.title} hasn't started. Transactions dated in it "
+                        'show here.',
+            ),
+          if (vm.savingsSentence case final s?) (Symbols.savings_rounded, s),
+          if (vm.dailyAverageSentence case final s?)
+            (Symbols.calendar_today_rounded, s),
+          for (final s in vm.comparisons) (Symbols.compare_arrows_rounded, s),
+          for (final note in vm.otherCurrencyNotes)
+            (
+              Symbols.currency_exchange_rounded,
+              '$note (other currency, not in these totals)',
+            ),
+        ],
+      ),
+      chart: _Comparison(
         vm,
         measure: _measure,
         onMeasure: (m) => setState(() => _measure = m),
@@ -741,7 +740,7 @@ class _PeriodBodyState extends State<_PeriodBody> {
             ? null
             : (p) => widget.onOpen(p, vm.plan.grouping),
       ),
-      spending: _CategoryListCard(
+      spending: _CategoryGroup(
         title: 'Where it went',
         empty: vm.hasStarted ? 'Nothing spent.' : 'Nothing planned yet.',
         rows: [
@@ -756,7 +755,7 @@ class _PeriodBodyState extends State<_PeriodBody> {
             ),
         ],
       ),
-      income: _CategoryListCard(
+      income: _CategoryGroup(
         title: 'Where it came from',
         empty: vm.hasStarted ? 'Nothing came in.' : 'Nothing expected yet.',
         rows: [
@@ -775,53 +774,10 @@ class _PeriodBodyState extends State<_PeriodBody> {
   }
 }
 
-/// Money in, spent, the cash flow, and comparisons in words.
-class _PeriodSummaryCard extends StatelessWidget {
-  const _PeriodSummaryCard(this.vm);
-  final PeriodReportViewModel vm;
-
-  @override
-  Widget build(BuildContext context) => SectionCard(
-    title: 'Summary',
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        StatGroup(
-          items: [
-            StatItem('Money in', vm.current.income, role: MoneyRole.income),
-            StatItem('Spent', vm.current.expenses, role: MoneyRole.expense),
-          ],
-        ),
-        const SizedBox(height: Space.md),
-        _NetRow(vm.current.net),
-        const SizedBox(height: Space.xs),
-        if (vm.isEmpty)
-          _Fact(
-            Symbols.info_rounded,
-            vm.hasStarted
-                ? 'Nothing recorded in ${vm.title}.'
-                : "${vm.title} hasn't started. Transactions dated in it "
-                      'show here.',
-          ),
-        if (vm.savingsSentence case final s?) _Fact(Symbols.savings_rounded, s),
-        if (vm.dailyAverageSentence case final s?)
-          _Fact(Symbols.calendar_today_rounded, s),
-        for (final s in vm.comparisons)
-          _Fact(Symbols.compare_arrows_rounded, s),
-        for (final note in vm.otherCurrencyNotes)
-          _Fact(
-            Symbols.currency_exchange_rounded,
-            '$note (other currency, not in these totals)',
-          ),
-      ],
-    ),
-  );
-}
-
-/// The period piece by piece, with the same dates last year beside it;
-/// spending or money in.
-class _ComparisonCard extends StatelessWidget {
-  const _ComparisonCard(
+/// The period piece by piece, with the same dates last year muted beside
+/// it; spending or money in.
+class _Comparison extends StatelessWidget {
+  const _Comparison(
     this.vm, {
     required this.measure,
     required this.onMeasure,
@@ -837,45 +793,56 @@ class _ComparisonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.centsy;
     final bars = vm.bars(measure);
-    return SectionCard(
-      title: vm.chartTitle,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: CentsySegmented<ComparisonMeasure>(
-              segments: const [
-                CentsySegment(
-                  value: ComparisonMeasure.spent,
-                  label: Text('Spent'),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(title: vm.chartTitle),
+        ObjectSurface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: CentsySegmented<ComparisonMeasure>(
+                  segments: const [
+                    CentsySegment(
+                      value: ComparisonMeasure.spent,
+                      label: Text('Spent'),
+                    ),
+                    CentsySegment(
+                      value: ComparisonMeasure.income,
+                      label: Text('Money in'),
+                    ),
+                  ],
+                  selected: {measure},
+                  onSelectionChanged: (s) => onMeasure(s.single),
                 ),
-                CentsySegment(
-                  value: ComparisonMeasure.income,
-                  label: Text('Money in'),
-                ),
-              ],
-              selected: {measure},
-              onSelectionChanged: (s) => onMeasure(s.single),
-            ),
-          ),
-          const SizedBox(height: Space.md),
-          ComparisonChart(
-            bars: [
-              for (final b in bars)
-                ComparisonChartBar(
-                  label: b.label,
-                  spokenLabel: b.spokenLabel,
-                  current: b.current,
-                  lastYear: b.lastYear,
-                ),
+              ),
+              const SizedBox(height: Space.md),
+              // One emphasis colour, the same as the category bars below;
+              // last year is muted.
+              ComparisonChart(
+                bars: [
+                  for (final b in bars)
+                    ComparisonChartBar(
+                      label: b.label,
+                      spokenLabel: b.spokenLabel,
+                      current: b.current,
+                      lastYear: b.lastYear,
+                    ),
+                ],
+                color: measure == ComparisonMeasure.spent
+                    ? c.primary
+                    : c.success,
+                currentLabel: vm.title,
+                onSelect: onOpen == null
+                    ? null
+                    : (i) => onOpen!(bars[i].period),
+              ),
             ],
-            color: measure == ComparisonMeasure.spent ? c.chart[1] : c.success,
-            currentLabel: vm.title,
-            onSelect: onOpen == null ? null : (i) => onOpen!(bars[i].period),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

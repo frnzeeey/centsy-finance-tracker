@@ -257,3 +257,14 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 | Recurring page | The type and category (or the accounts of a transfer) on the canvas with a 32 px icon, then `HeroStage` "Each time" with the schedule as caption and when it is next due as footer. Details, Next dates and Recorded are list groups; a template that needs a fix shows an object in the error tint |
 | Rings | `GoalRing` and `BudgetRing` fit their label inside the stroke and scale it down rather than overflow at large text. Below 56 px a goal ring uses a 4 px stroke and a small figure |
 | Sheets | The budget limit, goal (new or edit), set aside / take back and record sheets are opaque: they hold amounts (§13). Their main amount is `AmountInput(plain: true)`. Name, note and payee fields in goals and recurring use `nearLimitCounter` instead of hiding the counter |
+
+## 25. Reports (redesign v2 D8, 2026-11-29)
+
+| Piece | Rule |
+|---|---|
+| Summary | The period's result is the `HeroStage`: "Cash flow", or "Spent more than came in" in the problem colour (said in words as well as colour). Caption "Money in minus spending", with ", so far" while the month or period is under way. Below the hairline: the `SplitSummary` of Money in against Spent, as on the dashboard. Month, Year and Custom share it |
+| Insights | The sentences (what was kept, the daily average, comparisons, other currencies, an empty or future period) are one `ListGroup` titled "Insights": an icon (20 px, secondary) and the sentence per row, dividers under the text |
+| Charts | Each chart sits under a `SectionHeader` on one `ObjectSurface`. One emphasis colour, the rest muted: in the cash flow chart money in is the success colour and spent is `borderStrong`, the split's colours; in the comparison chart this period is the emphasis (primary for spent, success for money in) and last year is `borderStrong` (at least 3:1 against the surface in both themes). The brass chart colour is no longer the spending series |
+| Categories | "Where it went" and "Where it came from" are `ListGroup`s (`iconRowIndent`): icon, name and amount, the share bar (primary for spending, success for income, the same as the chart above) and the caption. An empty list is one sentence inside the group |
+| Wide windows | Summary and chart on the left (2 parts), categories on the right (3 parts), as before |
+| Empty and locked | The first-run empty state and the Pro card stay `SectionCard`s, like the other screens' empty states |

@@ -82,7 +82,11 @@ class SplitBar extends StatelessWidget {
                 builder: (context, f, _) => LayoutBuilder(
                   builder: (context, box) {
                     final both = share > 0 && share < 1000;
-                    final w = box.maxWidth - (both ? gap : 0);
+                    // Never negative: at zero width the gap alone would be.
+                    final w = (box.maxWidth - (both ? gap : 0)).clamp(
+                      0.0,
+                      double.infinity,
+                    );
                     final a = w * f;
                     return Stack(
                       clipBehavior: Clip.none,

@@ -83,7 +83,9 @@ class CashFlowChart extends StatelessWidget {
       ],
     );
 
-    final spentColor = c.chart[1];
+    // The split's colours (redesign v2): money in is the one emphasis
+    // colour, spent the muted neutral, as in the bar under every summary.
+    final spentColor = c.borderStrong;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

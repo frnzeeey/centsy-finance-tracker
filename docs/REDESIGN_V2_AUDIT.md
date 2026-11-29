@@ -8,7 +8,7 @@
 
 The brief also asks for one screen at a time, each verified before the next.
 
-**Status:** Phases 1–3 done; decisions in §7. **D1 (foundations), D2 (navigation), D3 (dashboard), D4 (Add transaction), D5 (Activity), D6 (Accounts, debts, reconcile) and D7 (Budgets, Goals, Recurring) built 2026-11-29**; next D8 (Reports). *As built:* `HeroStage` and `ListGroup` (planned for D1) were built in D3 with the dashboard, plus `SplitSummary` (the split with its figures); `ObjectCard` is `ObjectSurface`; `GlassHeader` came with D5; on phones it is opaque rather than glass, because the nav bar already blurs (one blur on screen, §5).
+**Status:** Phases 1–3 done; decisions in §7. **D1 (foundations), D2 (navigation), D3 (dashboard), D4 (Add transaction), D5 (Activity), D6 (Accounts, debts, reconcile), D7 (Budgets, Goals, Recurring) and D8 (Reports) built 2026-11-29**; next D9 (Settings and everything else). *As built:* `HeroStage` and `ListGroup` (planned for D1) were built in D3 with the dashboard, plus `SplitSummary` (the split with its figures); `ObjectCard` is `ObjectSurface`; `GlassHeader` came with D5; on phones it is opaque rather than glass, because the nav bar already blurs (one blur on screen, §5).
 **Design intelligence:** the `ui-ux-pro-max` skill's data files (products, colors, typography, styles, ui-reasoning, ux-guidelines, stacks/flutter).
 - Python is not installed on this machine, so the skill's `search.py` could not run. The CSVs were queried directly; no `--design-system` output was generated.
 - Where the skill's recommendation is not followed, §4 says why.

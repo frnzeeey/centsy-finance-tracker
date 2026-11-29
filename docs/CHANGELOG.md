@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Redesign v2, D8: **clearer reports.**
+  - **Each report leads with its result** as one big number: your cash flow, or how much more you spent than came in, in red. Money in and spent sit under it as one bar, the same as on the dashboard.
+  - **What stands out is one short list**, "Insights": how much you kept, your daily spending, and how it compares with before.
+  - **Calmer charts:** one colour stands out and the rest are grey. Money in is green and spending grey, like the bar under each total; in Year and Custom reports this period stands out and last year is grey.
+  - **Where your money went and where it came from** are tidy lists with fine lines between categories.
 - 2026-11-29 Redesign v2, D7: **budgets, savings goals and recurring, redone.**
   - **Budgets lead with what you have left to spend this month** as the big number, in red as "Over budget" once you pass your limits. The ring, what you budgeted and what you spent sit under it, and your category limits are one tidy list.
   - **Each savings goal shows one bar: saved against still to go**, with both amounts above it. A reached goal shows a check mark and an overdue one a warning sign, so it is not told by colour alone. Finished goals are a short list.

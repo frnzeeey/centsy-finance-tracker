@@ -124,7 +124,7 @@ class CentsyColors extends ThemeExtension<CentsyColors> {
     onGlassSecondary: Color(0xFF3C4E52),
     chart: [
       Color(0xFF2F7C87), // teal
-      Color(0xFFA2742A), // brass (spending series)
+      Color(0xFFA2742A), // brass
       Color(0xFFB0625A), // clay rose
       Color(0xFF55709F), // slate blue
       Color(0xFF768486), // steel
@@ -161,7 +161,7 @@ class CentsyColors extends ThemeExtension<CentsyColors> {
     onGlassSecondary: Color(0xFFB9C7C9),
     chart: [
       Color(0xFF6CC3C8), // teal
-      Color(0xFFE3B65A), // brass (spending series)
+      Color(0xFFE3B65A), // brass
       Color(0xFFE39A8E), // clay rose
       Color(0xFF93A9DB), // slate blue
       Color(0xFFA4B2B4), // steel

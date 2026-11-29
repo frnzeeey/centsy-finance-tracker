@@ -1659,8 +1659,39 @@ The plan now comes only from a token the server signs, verified on the device; t
 - The recurring form keeps its boxed amount field: it is a full form with several fields, so it goes with D9's forms pass (accounts and debts).
 - From D5: focus moving up a list can sit under the pinned header; two blurs while a dialog is open over a scrolled desktop list; "Transportation" shrinking in the Add grid; no device run (D10).
 
+### Redesign v2, D8: Reports (2026-11-29)
+
+**What D8 built** (DESIGN_SYSTEM §25):
+- **Summary:** the result is the `HeroStage`: "Cash flow", or "Spent more than came in" in the problem colour. The caption adds "so far" while the period is under way, and the footer is the `SplitSummary` of Money in against Spent. Month, Year and Custom share one `_Summary`. The old summary card (`StatGroup` and the net row) is gone.
+- **Insights:** the sentences are one `ListGroup` titled "Insights", one row per sentence, in the same order as before.
+- **Charts** sit under section headers on object surfaces, with one emphasis colour and the rest muted:
+  - cash flow: money in is green and spent is `borderStrong`, the split's colours (it was brass);
+  - comparison: this period is primary for spent (it was brass) or success for money in, and last year is `borderStrong` (it was `textSecondary`, almost as strong as the emphasis).
+- **Categories:** "Where it went" and "Where it came from" are list groups (`iconRowIndent`); the share bars match the chart's emphasis colour. A share bar is now clamped to 0–100 %.
+- **Fix (from D3):** `SplitBar` no longer builds a negative width at zero width. The gallery's width-0 layout test logged the assertion without failing.
+
+**Tests:**
+- `analytics_screen_test`, 4 new tests:
+  - October's hero (₱18,260 cash flow, balance role), its split (₱36,500 / ₱18,240) and the insights in order;
+  - a ₱20,000 expense turns the hero into "Spent more than came in", −₱1,740, problem role;
+  - "so far" on the current month;
+  - 360 px at 200 % text, month and year, with no overflow.
+- Changed assertions: the "Summary" title is gone. Tests look for the `HeroStage` and "Insights" instead, and the wide-window test lines the hero up with the "Where it went" group.
+- Goldens: 10 changed and reviewed: the 9 reports goldens (month, October, 360 dark, desktop light/dark, year phone/desktop, custom 360 dark, custom by day) and the 360 px nav bar over Reports.
+
+**Gate:** all checks passed.
+- Engine: 363 tests, 99.5 % coverage.
+- App: 1,510 tests (2 skipped), 95 % coverage.
+- Benchmarks: year report 142 ms in the coverage run and 82 ms in the benchmark run (budget 500); dashboard 58 and 55 ms (budget 150).
+- After the gate, the one-line `SplitBar` clamp was rechecked with analyze, the gallery layout and dashboard tests, and all 74 goldens.
+
+**Not done yet:**
+- D9 and D10.
+- The recurring, account and debt forms keep boxed amount fields (D9).
+- From D5: focus moving up a list can sit under the pinned header; two blurs while a dialog is open over a scrolled desktop list; "Transportation" shrinking in the Add grid; no device run (D10).
+
 ## In progress
-- **Redesign v2** (D-11). D1–D7 are built. Next: **D8 — Reports** (hero summary, split, cleaner charts with one emphasis colour, insights as a list group). M6.4 follows D10.
+- **Redesign v2** (D-11). D1–D8 are built. Next: **D9 — Settings and everything else** (the remaining forms with the large amount field and near-limit counters). M6.4 follows D10.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

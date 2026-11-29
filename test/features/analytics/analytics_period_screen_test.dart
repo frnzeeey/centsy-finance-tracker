@@ -1,6 +1,7 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/app/data_providers.dart';
+import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:centsy_finance_tracker/features/entitlements/entitlement_service.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
 import 'package:centsy_finance_tracker/features/ledger/data/ledger_repository.dart';
@@ -260,19 +261,24 @@ void main() {
     await pump(tester, enforce: true);
     await choose(tester, 'Year');
     expect(find.text('Year and custom reports'), findsOneWidget);
-    expect(find.text('Summary'), findsNothing);
+    expect(find.byType(HeroStage), findsNothing);
     await choose(tester, 'Custom');
     expect(find.text('Compare whole years and any dates'), findsOneWidget);
     await choose(tester, 'Month');
     expect(find.text('November 2026'), findsOneWidget);
-    expect(find.text('Summary'), findsOneWidget);
+    expect(find.byType(HeroStage), findsOneWidget);
   });
 
   testWidgets('wide windows put categories beside the summary', (tester) async {
     await pump(tester, width: 1280);
     await choose(tester, 'Year');
-    final summary = tester.getTopLeft(find.text('Summary'));
-    final spending = tester.getTopLeft(find.text('Where it went'));
+    final summary = tester.getTopLeft(find.byType(HeroStage));
+    final spending = tester.getTopLeft(
+      find.ancestor(
+        of: find.text('Where it went'),
+        matching: find.byType(ListGroup),
+      ),
+    );
     expect(spending.dx, greaterThan(summary.dx));
     expect(spending.dy, closeTo(summary.dy, 1));
   });

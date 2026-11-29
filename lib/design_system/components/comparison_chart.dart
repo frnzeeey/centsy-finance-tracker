@@ -79,7 +79,9 @@ class ComparisonChart extends StatelessWidget {
       return h < 2 ? 2 : h;
     }
 
-    final lastYearColor = c.textSecondary;
+    // Muted, so this period's colour is the only emphasis (redesign v2);
+    // still 3:1 against the surface.
+    final lastYearColor = c.borderStrong;
 
     Widget legend(Color color, String label) => Row(
       mainAxisSize: MainAxisSize.min,
