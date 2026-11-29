@@ -1,5 +1,4 @@
-import 'package:flutter/foundation.dart';
-
+import '../../../core/logging/problem_log.dart';
 import '../../cloud_backup/data/cloud_backup_api.dart';
 import '../../cloud_backup/data/cloud_backup_key_store.dart';
 import '../../sync/application/sync_service.dart';
@@ -86,12 +85,12 @@ class AccountDeletionService {
     } on Object catch (e, s) {
       // The device stays linked; Settings → Account offers to stop
       // syncing with that account.
-      debugPrint('Account deletion: sync not unlinked: $e\n$s');
+      logProblem('Account deletion: sync not unlinked', e, s);
     }
     try {
       if ((await _keys.read())?.userId == user) await _keys.clear();
     } on Object catch (e) {
-      debugPrint('Account deletion: cloud backup passphrase kept: $e');
+      logProblem('Account deletion: cloud backup passphrase kept', e);
     }
     await _auth.signOut();
   }

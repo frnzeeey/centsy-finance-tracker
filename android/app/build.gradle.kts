@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -27,11 +29,48 @@ android {
         versionName = flutter.versionName
     }
 
+    // Release signing (SECURITY_REQUIREMENTS §3, ADR-063): the upload key
+    // and its passwords live outside the repo, in android/key.properties
+    // (git-ignored, as are *.jks and *.keystore):
+    //   storeFile=<absolute path to the upload keystore>
+    //   storePassword=...
+    //   keyAlias=...
+    //   keyPassword=...
+    // Without that file a release build is signed with the debug key so
+    // `flutter run --release` still works on this computer; Google Play
+    // refuses such a build, and Gradle says so below.
+    val releaseKeyFile = rootProject.file("key.properties")
+    val releaseKey = Properties().apply {
+        if (releaseKeyFile.exists()) releaseKeyFile.inputStream().use { load(it) }
+    }
+    signingConfigs {
+        if (releaseKeyFile.exists()) {
+            create("release") {
+                storeFile = file(releaseKey.getProperty("storeFile"))
+                storePassword = releaseKey.getProperty("storePassword")
+                keyAlias = releaseKey.getProperty("keyAlias")
+                keyPassword = releaseKey.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (releaseKeyFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn(
+                    "Centsy: android/key.properties not found; this release " +
+                        "build is signed with the debug key and cannot be " +
+                        "uploaded to Google Play.",
+                )
+                signingConfigs.getByName("debug")
+            }
+            // R8 shrinking and obfuscation. Flutter turns these on for
+            // release builds already; stated here so they cannot be lost.
+            // Dart code is obfuscated with --obfuscate (README, Releasing).
+            isMinifyEnabled = true
+            isShrinkResources = true
         }
     }
 }

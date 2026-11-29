@@ -40,3 +40,28 @@ Server tests: `npx supabase test db` runs the database tests in
 `CENTSY_SUPABASE_URL` and `CENTSY_SUPABASE_ANON_KEY` set runs sign-in and
 sync through the API (see docs/TESTING_STRATEGY.md section 5). After
 pulling new migrations, apply them with `npx supabase migration up`.
+
+## Releasing (Android)
+
+Security settings a store build needs (docs/SECURITY_REQUIREMENTS.md §3,
+ADR-063):
+
+1. Put the upload keystore outside the repo and describe it in
+   `android/key.properties` (git-ignored; the fields are listed in
+   `android/app/build.gradle.kts`). Without it the build is signed with
+   the debug key and Google Play refuses it.
+2. Build with obfuscation and the production backend:
+
+```powershell
+flutter build appbundle --release --obfuscate `
+  --split-debug-info=build/symbols `
+  --dart-define=CENTSY_SUPABASE_URL=https://<project>.supabase.co `
+  --dart-define=CENTSY_SUPABASE_ANON_KEY=<anon key> `
+  --dart-define=CENTSY_ENTITLEMENT_KEYS=<kid>:<production public key> `
+  --dart-define=CENTSY_ENFORCE_LIMITS=true
+```
+
+A release build refuses a plain `http` backend. `build/symbols` is needed
+to read stack traces later; keep it with the release, not in git. The
+entitlement key is the production public key only, never the local
+development key from `tool/entitlement_dev_key.dart`.

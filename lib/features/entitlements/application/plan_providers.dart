@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/data_providers.dart';
+import '../../../core/logging/problem_log.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../auth/application/auth_service.dart';
 import '../data/entitlement_api.dart';
@@ -163,7 +164,7 @@ class PlanController extends Notifier<PlanState> {
       final grant = await service.check();
       if (ref.mounted) state = PlanState(grant: grant);
     } on EntitlementFailure catch (e) {
-      debugPrint('Plan check failed: $e');
+      logProblem('Plan check failed', e);
       if (ref.mounted) {
         state = PlanState(grant: state.grant, problem: e.problem);
       }

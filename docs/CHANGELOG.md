@@ -116,6 +116,10 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
   - **The app icon, store icon and logo** use the new colours.
 
 ### Added
+- 2026-11-29 Security review (M7.2): **every security requirement was checked against the code, and what fell short was fixed.**
+  - Release builds no longer write error details to the device log; only where a problem happened and what kind it was. Error details can contain information about your records, and on Android other tools can read the device log.
+  - Store builds are signed with a key kept outside the code, and shrunk and obfuscated.
+  - A new server test checks the whole cloud database: no one signed out can run anything, signed-in people can reach only their own data through the app's entry points, and the backup storage stays private.
 - 2026-11-29 Financial audit (M7.1): **every figure Centsy shows was checked against an independent recomputation, and all of them matched.**
   - The check uses its own arithmetic, written from Centsy's financial rules and sharing no code with the app. It follows two years of three made-up people, a student, a family with credit cards and a car loan, and someone paid in dollars who spends in pesos, yen and dinars, and recomputes every figure from what they did.
   - It covers Home, every account and its history, credit card statements and due dates, budgets, goals, debts, monthly and yearly reports, and the CSV export. It runs with every build. Run on 60 people, it found no differences, so nothing in the app changed.

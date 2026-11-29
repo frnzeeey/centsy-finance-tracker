@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
+import '../../../core/logging/problem_log.dart';
 import '../../../design_system/design_system.dart';
 import '../../auth/application/auth_service.dart';
 import '../../entitlements/entitlement_service.dart';
@@ -218,7 +219,7 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
     try {
       await ref.read(syncControllerProvider.notifier).unlink();
     } on Object catch (e) {
-      debugPrint('Sync: unlinking failed: $e');
+      logProblem('Sync: unlinking failed', e);
       if (mounted) {
         setState(() => _busy = false);
         showToast(

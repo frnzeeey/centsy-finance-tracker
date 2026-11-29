@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:centsy_engine/centsy_engine.dart' show Clock, SystemClock;
-import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/database/centsy_database.dart';
+import '../../../core/logging/problem_log.dart';
 import '../../backup/application/backup_service.dart';
 import '../../backup/data/backup_format.dart';
 import '../../entitlements/entitlement_service.dart';
@@ -157,7 +157,7 @@ class CloudBackupService {
           pruned = old.length;
         } on CloudBackupFailure catch (e) {
           // Tried again after the next backup.
-          debugPrint('Cloud backup: old backups not deleted: $e');
+          logProblem('Cloud backup: old backups not deleted', e);
         }
       }
       return (entry: entry, pruned: pruned);

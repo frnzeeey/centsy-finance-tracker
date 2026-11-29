@@ -748,6 +748,32 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
   - Snapshot files of expected figures: they would freeze today's answers, including wrong ones.
   - Comparing with a spreadsheet: neither reproducible nor runnable in the gate.
 
+
+### ADR-063 Security review: one log function that keeps error text out of release logs, release signing from outside the repo, a database privilege sweep
+**Status:** Accepted (M7.2). Builds on ADR-014, ADR-033, ADR-043, ADR-044, ADR-052, ADR-056 and ADR-057.
+- **How it was reviewed.** Every row of the threat model and every checklist item in SECURITY_REQUIREMENTS was checked against the code, the build files, the migrations and the Edge Functions, not against the documents. The findings and evidence are in SECURITY_REQUIREMENTS §6.
+- **Logs (finding, Medium, fixed).** The threat model promised a redacting logger, but there was none. 25 places called `debugPrint` with the raw error, and `debugPrint` writes in release builds too (to logcat on Android). An error's text can carry what it was about: a server's reply, an address, a value a rule refused.
+  - `logProblem(what, error, stack)` (`lib/core/logging/problem_log.dart`) is now the only log call. `what` is fixed words. A release build logs `what` and the error's type only; debug and profile builds log everything, as before.
+  - A test fails when `print` or `debugPrint` appears anywhere else in `lib/`.
+- **Release signing (finding, High for release, fixed in the build).** Release builds were signed with the debug key. `android/app/build.gradle.kts` now signs with the upload key described in `android/key.properties`, which is git-ignored along with `*.jks` and `*.keystore`. Without that file it falls back to the debug key, with a Gradle warning, so `flutter run --release` keeps working; Google Play refuses such a build. Creating the real keystore is M7.6.
+  - R8 shrinking and obfuscation (`isMinifyEnabled`, `isShrinkResources`) are now set in the build file. Flutter turned them on already, but only as a default of its plugin.
+  - Dart obfuscation needs `--obfuscate --split-debug-info`; the README "Releasing (Android)" section gives the whole store build command.
+- **Database privileges (coverage added).** Each migration revoked and granted for its own functions, and each test file checked its own. `supabase/tests/privileges_test.sql` now sweeps the whole database:
+  - anon can run none of Centsy's functions;
+  - signed-in users can run exactly eight entry points;
+  - every security definer function pins its `search_path`;
+  - every Centsy table has RLS on and no client role privileges;
+  - the API's schema holds no tables, and the backups bucket is private.
+
+  It was checked by planting a careless function and table: four of its tests failed, as they should.
+- **Accepted, recorded.**
+  - The Play notification URL carries its secret in the query string, because Pub/Sub push can't add headers. It's compared in constant time and allows nothing but a re-read from Play (ADR-057), but platform access logs may record URLs. Pub/Sub's signed push (OIDC) is the better check; it's listed for M7.6, when the hosted project exists. (Low.)
+  - The account deletion function hasn't been reviewed by a third party. (Info; it stays on the checklist.)
+  - A release build is only as safe as its build settings: an `https` backend (a plain `http` one is refused) and the production entitlement key, never the development key. (Info; README "Releasing".)
+- **Not chosen.**
+  - A logging package: one function and a test cover what Centsy needs, without a dependency.
+  - Failing every release build without `key.properties`: that would break `flutter run --release` and release-mode tests on the developer's computer. Play's own refusal of debug-signed builds already stops an upload.
+
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
 |---|---|---|---|---|

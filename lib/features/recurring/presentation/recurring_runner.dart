@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
+import '../../../core/logging/problem_log.dart';
 import '../../../design_system/design_system.dart';
 import '../../accounts/application/card_reminders.dart';
 import '../../settings/application/preferences.dart';
@@ -110,7 +111,7 @@ class _RecurringRunnerState extends ConsumerState<RecurringRunner> {
     try {
       await ref.read(attachmentRepositoryProvider).purgeDeleted();
     } on Object catch (e, s) {
-      debugPrint('Attachment clean-up failed: $e\n$s');
+      logProblem('Attachment clean-up failed', e, s);
     }
   }
 
@@ -155,7 +156,7 @@ class _RecurringRunnerState extends ConsumerState<RecurringRunner> {
         : const <ReminderNotification>[];
     _reminders = _reminders
         .then((_) => scheduler.schedule(plan))
-        .catchError((Object e) => debugPrint('Reminders failed: $e'));
+        .catchError((Object e) => logProblem('Reminders failed', e));
   }
 
   void _onResume() {
@@ -196,7 +197,7 @@ class _RecurringRunnerState extends ConsumerState<RecurringRunner> {
     } catch (e, stack) {
       // Nothing was half-written (one transaction per template); the
       // next start or resume tries again.
-      debugPrint('Recurring generation failed: $e\n$stack');
+      logProblem('Recurring generation failed', e, stack);
     } finally {
       _running = false;
     }

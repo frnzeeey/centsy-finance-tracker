@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../core/logging/problem_log.dart';
 import '../application/reminders.dart';
 
 /// Reminders as local notifications on Android and Windows, through
@@ -87,7 +88,7 @@ final class NotificationReminderScheduler implements ReminderScheduler {
     } catch (e, stack) {
       // Reminders are a convenience: never break the app over them. The
       // next start, resume or template change tries again.
-      debugPrint('Scheduling reminders failed: $e\n$stack');
+      logProblem('Scheduling reminders failed', e, stack);
     }
   }
 
@@ -102,7 +103,7 @@ final class NotificationReminderScheduler implements ReminderScheduler {
       if (android == null) return true; // Windows: no permission needed.
       return await android.requestNotificationsPermission() ?? false;
     } catch (e) {
-      debugPrint('Notification permission request failed: $e');
+      logProblem('Notification permission request failed', e);
       return false;
     }
   }
@@ -119,7 +120,7 @@ final class NotificationReminderScheduler implements ReminderScheduler {
       final id = launch.notificationResponse?.payload;
       return id == null || id.isEmpty ? null : id;
     } catch (e) {
-      debugPrint('Reading the launch notification failed: $e');
+      logProblem('Reading the launch notification failed', e);
       return null;
     }
   }

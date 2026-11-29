@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/data_providers.dart';
+import '../../../core/logging/problem_log.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../settings/data/settings_repository.dart';
 import '../data/cloud_backup_api.dart';
@@ -149,7 +150,7 @@ class CloudBackupController extends Notifier<CloudBackupActivity> {
       await backUpNow();
       return true;
     } on Object catch (e) {
-      debugPrint('Cloud backup: daily backup not made: $e');
+      logProblem('Cloud backup: daily backup not made', e);
       return false;
     } finally {
       _checking = false;

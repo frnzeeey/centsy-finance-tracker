@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/logging/problem_log.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../auth/application/auth_service.dart';
 import '../data/billing_api.dart';
@@ -171,7 +172,7 @@ class PurchaseController extends Notifier<PurchaseState> {
     }
     final updates = store.purchases.listen(
       (list) => list.forEach(_onUpdate),
-      onError: (Object e) => debugPrint('Store updates failed: $e'),
+      onError: (Object e) => logProblem('Store updates failed', e),
     );
     ref.onDispose(updates.cancel);
     unawaited(_load(store));
@@ -184,7 +185,7 @@ class PurchaseController extends Notifier<PurchaseState> {
       if (!await store.isAvailable()) return;
       products = await store.products();
     } on Object catch (e) {
-      debugPrint('Store unavailable: $e');
+      logProblem('Store unavailable', e);
       return;
     }
     if (!ref.mounted) return;
@@ -193,7 +194,7 @@ class PurchaseController extends Notifier<PurchaseState> {
     try {
       owned = await store.restore();
     } on Object catch (e) {
-      debugPrint('Store purchases unreadable: $e');
+      logProblem('Store purchases unreadable', e);
       return;
     }
     if (!ref.mounted) return;
@@ -222,7 +223,7 @@ class PurchaseController extends Notifier<PurchaseState> {
         state = state.copyWith(busy: false, notice: PurchaseNotice.storeError);
       }
     } on Object catch (e) {
-      debugPrint('Store purchase failed to start: $e');
+      logProblem('Store purchase failed to start', e);
       if (ref.mounted) {
         state = state.copyWith(busy: false, notice: PurchaseNotice.storeError);
       }
@@ -265,7 +266,7 @@ class PurchaseController extends Notifier<PurchaseState> {
         state = state.copyWith(busy: false, notice: PurchaseNotice.storeError);
       }
     } on Object catch (e) {
-      debugPrint('Store switch failed to start: $e');
+      logProblem('Store switch failed to start', e);
       _switch = null;
       if (ref.mounted) {
         state = state.copyWith(busy: false, notice: PurchaseNotice.storeError);
@@ -324,7 +325,7 @@ class PurchaseController extends Notifier<PurchaseState> {
     try {
       owned = await store.restore();
     } on Object catch (e) {
-      debugPrint('Restore failed: $e');
+      logProblem('Restore failed', e);
       if (ref.mounted) {
         state = state.copyWith(busy: false, notice: PurchaseNotice.storeError);
       }
@@ -373,7 +374,7 @@ class PurchaseController extends Notifier<PurchaseState> {
       }
       return verdict;
     } on BillingFailure catch (e) {
-      debugPrint('Purchase not confirmed: $e');
+      logProblem('Purchase not confirmed', e);
       return e.problem;
     } finally {
       _confirming.remove(p.token);
@@ -385,7 +386,7 @@ class PurchaseController extends Notifier<PurchaseState> {
       await ref.read(billingStoreProvider)?.finish(p);
     } on Object catch (e) {
       // The server acknowledged it already, or the next start tries again.
-      debugPrint('Store finish failed: $e');
+      logProblem('Store finish failed', e);
     }
   }
 

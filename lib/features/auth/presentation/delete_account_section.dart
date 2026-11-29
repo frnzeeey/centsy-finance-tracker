@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/data_providers.dart';
+import '../../../core/logging/problem_log.dart';
 import '../../../design_system/design_system.dart';
 import '../../cloud_backup/application/cloud_backup_providers.dart';
 import '../application/account_deletion_providers.dart';
@@ -147,7 +148,7 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
       await service.deleteAccount();
       if (mounted) Navigator.of(context).pop(true);
     } on AccountDeletionFailure catch (e) {
-      debugPrint('Account deletion failed: $e');
+      logProblem('Account deletion failed', e);
       if (mounted) {
         setState(() {
           _busy = false;

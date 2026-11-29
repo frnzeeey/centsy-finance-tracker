@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/data_providers.dart';
 import '../../../core/database/centsy_database.dart' show SyncConflictRow;
+import '../../../core/logging/problem_log.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../auth/application/auth_service.dart';
 import '../data/sync_api.dart';
@@ -224,19 +225,19 @@ class SyncController extends Notifier<SyncActivity> {
           report.integrity == IntegrityResult.mismatch) {
         // Logged without financial values: the kinds of record only.
         final status = await ref.read(syncStoreProvider).integrityStatus();
-        debugPrint(
+        logProblem(
           'Sync: the data check still differs from the server in '
           '${status?.entities.join(', ')}',
         );
       }
     } on SyncFailure catch (e) {
       problem = e.problem;
-      if (problem != SyncProblem.offline) debugPrint('Sync failed: $e');
+      if (problem != SyncProblem.offline) logProblem('Sync failed', e);
     } on Object catch (e, s) {
       // A bug or a local rule the server's data broke: shown as a
       // server problem, details only in the log (no financial data).
       problem = SyncProblem.server;
-      debugPrint('Sync failed: $e\n$s');
+      logProblem('Sync failed', e, s);
     }
     _changed();
     if (ref.mounted) state = SyncActivity(problem: problem);
