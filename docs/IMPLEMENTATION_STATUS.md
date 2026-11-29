@@ -1912,14 +1912,34 @@ The emulator's slow frames are its GPU, the same pattern as the scroll measureme
 
 **Not done yet:** F2: the device check (shell smoke test, frame times of the notched glass on the emulator against N1's 2.7–3.9 ms raster average).
 
+### Floating action dock, F2: device check (2026-11-29)
+
+**Shell smoke test** (`integration_test/app_shell_test.dart`, Android emulator Pixel_10_Pro, 427 × 952, compact): passes. New on phones:
+- The raised button is 56 px, horizontally centred, and its centre sits on the glass's top edge (button 185–241 × 834–890; glass top 862, bottom 928).
+- The glass ends above the system gesture area.
+- A real tap on the button opens New transaction full screen (the dock gone). Close brings the dock back, then Activity opens as before.
+
+**Frame times** (Android emulator, profile, `scroll_perf_test`, three runs, about 1,060–1,215 frames each):
+
+| Screen | Glass raster avg | Opaque raster avg | Frames over 16 ms (glass / opaque) |
+|---|---|---|---|
+| Dashboard | 3.37–4.13 ms | 3.63–3.87 ms | 31–40 / 25–37 |
+| Activity | 3.70–4.16 ms | 2.12–4.76 ms | 0–51 / 0–56 |
+
+Build stays at 0.3–0.5 ms on average (p99 under 2 ms). Glass and opaque overlap again, as in N1 (2.7–3.9 vs 3.3–3.6 ms). The notched outline adds no measurable cost. Slow frames swing between 0 and about 50 per run in both modes; that is the emulator's GPU, the same pattern as in N1, N5 and D10. Windows uses the sidebar, so the dock does not apply there.
+
+**Gate:** all checks passed (emulator stopped). App 1,591 tests (2 skipped), 95.1 % coverage; benchmarks year report 87 ms, dashboard 60 ms. No app code changed; only the device smoke test and the docs.
+
+**Not done yet:** frame times on a physical mid-range phone and a TalkBack pass over the dock (already in Pending).
+
 ## In progress
 - **Redesign v2** (D-11). D1–D10 are built; the second audit closed every finding.
-- **Floating action dock (F1–F2)**, before M6.4: F1 the raised Add button in a notched dock (built), F2 device check. Next: **F2**.
+- **Floating action dock (F1–F2)**, before M6.4: F1 the raised Add button in a notched dock (built), F2 device check (done). Complete; next: **M6.4**.
 - **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards (built), N4 vertical stack (built), N5 QA and docs (built).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
-- Real-device checks the emulator cannot replace: scroll and deck-drag frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`, `integration_test/card_deck_test.dart`), and a TalkBack / Narrator session including the dashboard's account deck (swipe up and down in TalkBack; Narrator with the arrow keys).
+- Real-device checks the emulator cannot replace: scroll and deck-drag frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`, `integration_test/card_deck_test.dart`), and a TalkBack / Narrator session including the dashboard's account deck (swipe up and down in TalkBack; Narrator with the arrow keys) and the dock's reading order with the raised Add button (F1).
 - Disclose Google Play Billing's own usage logging (sent to Google while signed in on Android, N5) in the privacy policy and the Play Data safety form before release.
 - App lock on a real Android device and on Windows: BiometricPrompt (and on Android 7–8 the AppCompat theme), the device screen lock for a forgotten PIN, Windows Hello, `FLAG_SECURE` in recent apps and screenshots, and auto-lock after real backgrounding (including returning from the file pickers).
 - Backup and restore on a real Android device or emulator (none was available for M3.8b): the system save and open dialogs, a restore, and the time of the 600,000-iteration key derivation on a mid-range phone. Run `integration_test/backup_restore_test.dart -d <device>` and try the dialogs by hand.

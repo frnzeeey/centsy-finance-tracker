@@ -5,6 +5,8 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Device check (F2): **the raised Add button was checked on an Android emulator.**
+  - A real tap opens New transaction, the dock clears the gesture area, and scrolling under the notched glass is as smooth as before.
 - 2026-11-29 Raised Add button (F1): **adding a transaction is one big round button in the middle of the dock.**
   - On phones, the + button now rises above the dock in a notch cut into the glass, with "Add" written under it. It opens the same New transaction screen as before.
   - It presses in slightly when you tap it (not with Reduce motion).

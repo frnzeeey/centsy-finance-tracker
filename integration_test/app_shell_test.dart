@@ -17,6 +17,7 @@ import 'package:centsy_finance_tracker/features/settings/data/settings_repositor
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -77,6 +78,41 @@ void main() {
 
     switch (cls) {
       case WindowSizeClass.compact:
+        expect(find.byType(GlassDock), findsOneWidget);
+        // The raised Add (F1): on screen, clear of the gesture area, and
+        // a real tap opens New transaction full screen.
+        final add = find.descendant(
+          of: find.byType(GlassDock),
+          matching: find.byIcon(Symbols.add_rounded),
+        );
+        expect(add, findsOneWidget);
+        final button = tester.getRect(
+          find
+              .ancestor(of: add, matching: find.byType(AnimatedContainer))
+              .first,
+        );
+        final glass = tester.getRect(
+          find.descendant(
+            of: find.byType(GlassDock),
+            matching: find.byType(GlassSurface),
+          ),
+        );
+        debugPrint('SHELL add=$button glass=$glass');
+        expect(button.width, GlassDock.actionSize);
+        expect(button.center.dy, moreOrLessEquals(glass.top, epsilon: 0.5));
+        expect(button.center.dx, moreOrLessEquals(size.width / 2, epsilon: 1));
+        expect(
+          glass.bottom,
+          lessThanOrEqualTo(
+            size.height - MediaQuery.viewPaddingOf(context).bottom,
+          ),
+        );
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        expect(find.text('New transaction'), findsWidgets);
+        expect(find.byType(GlassDock), findsNothing, reason: 'full screen');
+        await tester.tap(find.byIcon(Symbols.close_rounded));
+        await tester.pumpAndSettle();
         expect(find.byType(GlassDock), findsOneWidget);
         await tester.tap(find.text('Activity'));
       case WindowSizeClass.medium:

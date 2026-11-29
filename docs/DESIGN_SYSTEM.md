@@ -303,7 +303,8 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 | Sheen | `GlassSurface(sheen: true)`, floating bars only: white fading out by mid-height (`Glass.sheenLight` 45 %, `Glass.sheenDark` 6 %), painted under the content. None with Reduce transparency or high contrast. Text and icons on sheened glass are in `contrast_test.dart` at full sheen, over black and white, in both themes |
 | Text size | Labels follow the system size up to 130 %, then the tooltip names the place; the dock keeps one line of labels at 200 % |
 | Screen readers | Each slot is one button with its label (More: "More, Budgets open" while a More place is open) and a selected state; tooltips are not read twice. The raised button is one button, "New transaction"; screen readers and Tab go left to right (Home, Activity, New transaction, Reports, More) although it sits higher, by explicit sort keys and focus order |
-| Cost | Same blur as before; on the Android emulator (profile, three runs each) glass and opaque raster times overlap (2.7–3.9 vs 3.3–3.6 ms average) |
+| Cost | Same blur as before; on the Android emulator (profile, three runs each) glass and opaque raster times overlap (2.7–3.9 vs 3.3–3.6 ms average). With the notch (F2, three runs): glass 3.4–4.2 ms, opaque 2.1–4.8 ms average, still overlapping; the notched clip adds nothing measurable |
+| Checked on devices (F2) | Android emulator (427 × 952): the raised button is centred on the glass's top edge, the glass ends above the gesture area, and a real tap opens New transaction (`integration_test/app_shell_test.dart`) |
 
 ## 29. Institution branding and card colours (redesign N2, 2026-11-29)
 
