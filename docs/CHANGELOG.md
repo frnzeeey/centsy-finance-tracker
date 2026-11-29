@@ -5,6 +5,10 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Pro on Windows through your account (M6.4): **Pro bought in Centsy for Android now shows up on Windows by itself.**
+  - Opening Account checks your plan again when the last check is more than an hour old, so you no longer need to tap Check again. Centsy still never goes online on its own while you aren't using it.
+  - On Windows, the Plan card explains how to get Pro (buy it on Android with the same account), and with Pro it says where to manage or cancel the subscription: Google Play on the Android device you bought it on.
+  - Buying directly on Windows (Microsoft Store) comes later.
 - 2026-11-29 No highlight shape (F7): **the place you are on is now shown in Centsy's teal, with no shape behind it.**
   - Its icon and name turn the same colour as the + button, and the name is a little bolder. The dock looks even, whichever place is open.
 - 2026-11-29 Lighter, tighter dock (F6): **the dock's icons and names are lighter, and the places sit closer together.**

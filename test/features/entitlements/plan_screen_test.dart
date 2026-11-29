@@ -6,6 +6,7 @@ import 'package:centsy_finance_tracker/features/entitlements/data/billing_api.da
 import 'package:centsy_finance_tracker/features/entitlements/data/billing_store.dart';
 import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_api.dart';
 import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_store.dart';
+import 'package:centsy_finance_tracker/features/entitlements/presentation/plan_section.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,9 +18,7 @@ import '../../support/fake_billing.dart';
 
 const phone = Size(390, 2000);
 const openNote = 'Part of Centsy Pro. Open to everyone until Pro is available.';
-const windowsNote =
-    'Buy Centsy Pro in Centsy for Android with this account, then check '
-    'again here.';
+const windowsNote = noStoreFreeNote;
 
 /// Settings → Account → Plan (M6.2, ADR-056) in the running app against
 /// a fake verification server signing with a test key.
@@ -166,9 +165,49 @@ void main() {
         refreshIn: const Duration(days: 365),
       ),
     );
+    // Opening Account asks again (M6.4); offline, the note stays.
+    api.problem = EntitlementProblem.offline;
     await pump(tester);
+    expect(api.calls, 1);
     expect(find.text('Free'), findsOneWidget);
     expect(find.textContaining('needs checking again'), findsOneWidget);
+  });
+
+  group('Pro through the account, no store here (M6.4)', () {
+    testWidgets('opening Account picks up Pro bought on Android', (
+      tester,
+    ) async {
+      store.entitlement = (
+        userId: 'user-1',
+        token: await signer.token(
+          sub: 'user-1',
+          iat: days(0).subtract(const Duration(hours: 2)),
+        ),
+      );
+      api.tiers = [('pro', days(21))];
+      await pump(tester);
+      expect(api.calls, 1);
+      expect(find.text('Centsy Pro'), findsOneWidget);
+      expect(find.text(noStoreManageNote), findsOneWidget);
+      expect(find.text(storeManageNote), findsNothing);
+      expect(find.text('Restore purchases'), findsNothing);
+    });
+
+    testWidgets('checked within the hour: shown as kept, not asked', (
+      tester,
+    ) async {
+      store.entitlement = (
+        userId: 'user-1',
+        token: await signer.token(
+          sub: 'user-1',
+          iat: days(0).subtract(const Duration(minutes: 20)),
+        ),
+      );
+      await pump(tester);
+      expect(api.calls, 0);
+      expect(find.text('Free'), findsOneWidget);
+      expect(find.text(windowsNote), findsOneWidget);
+    });
   });
 
   testWidgets('without a backend: the plan, no button', (tester) async {

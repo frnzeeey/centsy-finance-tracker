@@ -4,8 +4,10 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:centsy_finance_tracker/features/entitlements/application/plan_service.dart';
 import 'package:centsy_finance_tracker/features/entitlements/data/billing_api.dart';
 import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_api.dart';
+import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_store.dart';
 import 'package:centsy_finance_tracker/features/entitlements/data/entitlement_token.dart';
 import 'package:centsy_finance_tracker/features/entitlements/entitlement_service.dart';
 import 'package:crypto/crypto.dart';
@@ -150,6 +152,47 @@ void main() {
       );
       expect(play.acknowledged, contains(token));
       expect(await tierOf(u), Tier.lifetime);
+    }, skip: skip);
+
+    test('bought on Android, Pro on a device with no store through the '
+        'account (M6.4, ADR-060)', () async {
+      // The phone: signs in and buys.
+      final email = Cloud.newEmail('play-windows');
+      final phone = await cloud.signIn(email);
+      final phoneBilling = SupabaseBillingApi(cloud.config!, phone.accessToken);
+      addTearDown(phoneBilling.close);
+      final token = newToken('windows');
+      play.subscription(
+        token,
+        expiry: now.add(const Duration(days: 30)),
+        accountRef: accountRef(phone.account!.userId),
+      );
+      // The Windows app: the same account, its own session, no store.
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      final windows = await cloud.signIn(email);
+      expect(windows.account!.userId, phone.account!.userId);
+      final windowsApi = SupabaseEntitlementApi(
+        cloud.config!,
+        windows.accessToken,
+      );
+      addTearDown(windowsApi.close);
+      final store = MemoryEntitlementStore();
+      final plan = PlanService(
+        store: store,
+        keys: keys,
+        currentUserId: () => windows.account?.userId,
+        api: windowsApi,
+      );
+      expect((await plan.check()).tierAt(DateTime.now().toUtc()), Tier.free);
+      expect(
+        await phoneBilling.verifyPlay('centsy_pro_monthly', token),
+        PurchaseVerdict.recorded,
+      );
+      final grant = await plan.check();
+      expect(grant.tierAt(DateTime.now().toUtc()), Tier.pro);
+      // Kept, and trusted offline from then on.
+      final kept = await plan.cached();
+      expect(kept?.tierAt(DateTime.now().toUtc()), Tier.pro);
     }, skip: skip);
 
     test('a purchase made in the app for another account is refused', () async {

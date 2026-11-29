@@ -59,7 +59,7 @@ M5.1 Auth (email OTP, Google) on both platforms · M5.2 Supabase schema + RLS + 
 Acceptance: CLOUD_SYNC §10 matrix passes, and guest mode still opens zero sockets when signed out.
 
 ## Phase 6 — Monetization
-M6.1 ✅ `EntitlementService` + feature table + use-case gates (built and tested enforced; switched on in the app with M6.3, ADR-055) · M6.2 ✅ Verification server + signed tokens (Edge Function, Ed25519, verified on the device; server gate on the cloud built, switched on with M6.3, ADR-056) · M6.3 ✅ Play Billing (subs + lifetime), restore, grace, RTDN (verified and recorded by the server, notifications re-read from Play; limits and cloud gate switch on at release, ADR-057) · M6.4 Windows entitlement via account (Store IAP later) · M6.5 Upgrade UX + downgrade behaviour.
+M6.1 ✅ `EntitlementService` + feature table + use-case gates (built and tested enforced; switched on in the app with M6.3, ADR-055) · M6.2 ✅ Verification server + signed tokens (Edge Function, Ed25519, verified on the device; server gate on the cloud built, switched on with M6.3, ADR-056) · M6.3 ✅ Play Billing (subs + lifetime), restore, grace, RTDN (verified and recorded by the server, notifications re-read from Play; limits and cloud gate switch on at release, ADR-057) · M6.4 ✅ Windows entitlement via account: Pro bought on Android arrives when Account is opened; Store IAP later (ADR-060) · M6.5 Upgrade UX + downgrade behaviour.
 Acceptance: FREEMIUM §3 behaviour verified by tests. Pricing finalized (D-3).
 
 ## Phase 7 — QA & Release

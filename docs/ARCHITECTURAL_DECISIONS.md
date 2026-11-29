@@ -670,6 +670,19 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - Brand colours are approximations. If an institution objects, its entry is changed or removed, and accounts keep their names.
 
 ---
+### ADR-060 Windows gets Pro through the account; Microsoft Store purchases later
+**Status:** Accepted (M6.4). Settles R-08 with FREEMIUM §7 option 3. Builds on ADR-056 and ADR-057.
+- **Decision.** Windows has no store in Centsy for now. Pro and lifetime are bought in Centsy for Android (Google Play, ADR-057) with a Centsy account, and the Windows app gets them from the same signed plan token as any device (ADR-056). Both platforms share one verification path, and nothing on Windows ever takes payment. Microsoft Store purchases (`Windows.Services.Store` through a platform channel, recorded by the server as `source = 'msstore'`, which the schema already allows) come later, once Windows is distributed through the Store.
+- **How Pro reaches the other device.** Before M6.4 a Free account was checked once and never again, so Pro bought on the phone reached Windows only through **Check again**. Now opening the Account screen calls `PlanController.checkIfStale()`. It asks the server when the last check, answered or not, is at least an hour old (`PlanController.staleAfter`) and the device doesn't already have Pro, or when a paid plan's token is due (`refresh_after`). Lifetime is re-checked too, so a subscription added on the phone for the cloud also arrives.
+  - Product-owner decision (2026-11-29): only on opening Account, not at app start or on a timer. The app goes online only because the person opened that screen, so an idle signed-in app still makes no calls (ADR-043). A failed check counts as asked, so an offline device doesn't retry on every visit.
+  - It waits for the kept token to be read first and doesn't repeat the first check made after signing in.
+- **What the Windows card says.** Free: "Buy Centsy Pro in Centsy for Android with this account. This device picks it up from your account, or tap Check again." Pro: manage or cancel in Google Play on the Android device it was bought on. There is no Restore purchases and no buy button where there is no store.
+- **Not chosen.**
+  - A web checkout: it would mean a payment processor, its own server path, and a privacy policy and tax setup for a second seller.
+  - Store IAP now: it needs Store distribution and a Partner Center account, and it would add a second verification path before the first has been tested on a device.
+  - Checking at app start: rejected by the product owner, because it would make a call per launch from an idle Free app.
+- **Consequences.** A Windows-only person cannot buy Pro until Store purchases exist; they need an Android device once. A Pro purchase shows on Windows the next time Account is opened (at most an hour after the last check), or immediately with Check again.
+
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
 |---|---|---|---|---|

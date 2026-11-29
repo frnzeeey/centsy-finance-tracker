@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,15 +65,43 @@ String storeItemLabel(StoreProduct p) => switch (p.item) {
   StoreItem.lifetime => 'Lifetime · ${p.price}',
 };
 
+/// Free, on a device with no store (Windows): how Pro gets here (M6.4).
+const noStoreFreeNote =
+    'Buy Centsy Pro in Centsy for Android with this account. This device '
+    'picks it up from your account, or tap Check again.';
+
+/// Pro, on a device with a store: where to manage it.
+const storeManageNote =
+    'Manage or cancel your subscription in Google Play → Payments & '
+    'subscriptions.';
+
+/// Pro, on a device with no store (Windows): where to manage it (M6.4).
+const noStoreManageNote =
+    'Manage or cancel your subscription in Google Play on the Android '
+    'device you bought it on (Payments & subscriptions).';
+
 /// Settings → Account → Plan (M6.2, ADR-056): the signed-in account's
 /// plan as the verification server last signed it, when that was, and
 /// checking again; buying Pro, lifetime and restoring purchases where the
-/// device has a store (M6.3, ADR-057: Google Play on Android).
-class PlanSection extends ConsumerWidget {
+/// device has a store (M6.3, ADR-057: Google Play on Android). Where there
+/// is no store (Windows), Pro comes through the account: opening the card
+/// asks again when the last check is old (M6.4, ADR-060).
+class PlanSection extends ConsumerStatefulWidget {
   const PlanSection({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PlanSection> createState() => _PlanSectionState();
+}
+
+class _PlanSectionState extends ConsumerState<PlanSection> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(ref.read(planControllerProvider.notifier).checkIfStale());
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
     final state = ref.watch(planControllerProvider);
@@ -89,9 +119,7 @@ class PlanSection extends ConsumerWidget {
             'a subscription.',
       Tier.free when hasStore =>
         "Pro adds sync, cloud backup and no limits on what you're tracking.",
-      Tier.free =>
-        'Buy Centsy Pro in Centsy for Android with this account, then '
-            'check again here.',
+      Tier.free => noStoreFreeNote,
     };
     final ended = grant != null && grant.paid && tier == Tier.free;
     return SectionCard(
@@ -190,12 +218,11 @@ class PlanSection extends ConsumerWidget {
                 ),
               ),
           ],
-          if (purchase.available && tier == Tier.pro)
+          if (tier == Tier.pro)
             Padding(
               padding: const EdgeInsets.only(top: Space.sm),
               child: Text(
-                'Manage or cancel your subscription in Google Play → '
-                'Payments & subscriptions.',
+                purchase.available ? storeManageNote : noStoreManageNote,
                 style: t.bodySmall?.copyWith(color: c.textSecondary),
               ),
             ),

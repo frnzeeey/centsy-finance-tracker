@@ -1,9 +1,28 @@
 # Centsy — Implementation Status
 
 **Last updated:** 2026-11-28
-**Current phase:** Phase 6 in progress (M6.1 entitlements and Free limits and M6.2 server-signed plan tokens and M6.3 Play Billing done; limits and the cloud gate switch on at release; M6.4 Windows entitlement next). Phase 5 is complete (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8 the sync test matrix, full resync and integrity digests done). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Current phase:** Phase 6 in progress (M6.1 entitlements and Free limits and M6.2 server-signed plan tokens and M6.3 Play Billing and M6.4 Windows Pro through the account done; limits and the cloud gate switch on at release; M6.5 upgrade UX next). Phase 5 is complete (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8 the sync test matrix, full resync and integrity digests done). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
+
+### M6.4 — Windows entitlement through the account ✅
+Windows has no store in Centsy for now. Pro and lifetime are bought in Centsy for Android with a Centsy account and reach Windows through the account's signed plan token. Microsoft Store purchases come later (ADR-060; R-08 settled with FREEMIUM §7 option 3). Product-owner decision of 2026-11-29: the plan is re-checked when the Account screen opens, not at app start or on a timer.
+- **App** (`lib/features/entitlements/`):
+  - `PlanController.checkIfStale()` (in `application/plan_providers.dart`): asks the server when the last check, answered or not, is at least an hour old (`staleAfter`) and the device has no Pro yet, or when a paid plan's token is due. It waits for the kept token to be read first, doesn't repeat the first check after signing in, and does nothing when signed out or without a backend. A failed check counts as asked.
+  - `PlanSection` (Account → Plan) calls it when it opens. On a device with no store it says how to get Pro ("Buy Centsy Pro in Centsy for Android with this account. This device picks it up from your account, or tap Check again."), and with Pro, where to manage or cancel it (Google Play on the Android device it was bought on).
+- **Server:** no change. The plan token was already platform-neutral (ADR-056).
+- **Docs:** ADR-060; FREEMIUM_STRATEGY §7; RISK_ASSESSMENT R-08; ACCOUNT_AND_AUTHENTICATION; MASTER_ROADMAP; CHANGELOG.
+- **Tests:**
+  - `plan_test.dart`: 7 new tests (opening Account: an hour-old Free plan is asked and Pro arrives, under an hour is not asked, lifetime is asked, Pro not yet due is not asked, the first check isn't repeated, a failed check waits an hour, signed out or without a backend is never asked).
+  - `plan_screen_test.dart`: 2 new tests (Pro bought on Android picked up on opening Account, with the Windows manage note; a check within the hour isn't repeated). The "ended Pro plan" test now covers the offline case, since opening Account checks again.
+  - Live `play_billing_live_test.dart`: 1 new test. Bought on the phone, recorded by the server, then Pro in a second session of the same account with no store, kept and trusted offline. Entitlement and Play Billing live tests: 19 of 19.
+- Gate: engine 363 + app 1,612 tests (2 skipped, as before); engine coverage 99.5 %, app coverage 95.1 %; benchmarks alone: dashboard 136 ms (budget 150), year report 157 ms (budget 500). All checks passed.
+  - A first run made with the local Supabase containers still up failed only the dashboard timing (171 ms against 150). The rerun with them stopped passed. M6.4 doesn't touch the dashboard.
+- **Not done / found:**
+  - **Not tried by hand on Windows.** The cross-device path is tested in the live test against the local server; a real purchase still needs Play Console (M6.3 "Before release").
+  - A Windows-only person cannot buy Pro until Microsoft Store purchases exist (needs Store distribution and a Partner Center account).
+  - A plan bought within an hour of the last check shows on the next visit after that hour, or immediately with Check again.
+  - The local edge runtime container exited (code 255) on `supabase start` and had to be started again with `docker start`; the live tests passed after that.
 
 ### M6.3 — Play Billing: subscriptions and lifetime, restore, grace and notifications ✅
 Pro and lifetime can be bought in the Android app. A purchase counts once the server has read it from Google Play and recorded it for the signed-in account. Play's notifications keep it current (ADR-057). Product-owner decisions of 2026-11-28: buying needs an account, and the limits and the server's cloud gate switch on at release.
@@ -37,7 +56,7 @@ Pro and lifetime can be bought in the Android app. A purchase counts once the se
 - **Not done / found:**
   - **`PlayBillingStore` is untested on a device**: no Play Console account or licence tester here. Everything around it is tested with a fake store, and the server side runs against a fake Google Play that follows the API's documented shapes.
   - **Guest purchases are not built** (deferred by the product owner).
-  - **Windows cannot buy** (M6.4), but a plan bought on Android reaches Windows through the account with Check again.
+  - **Windows cannot buy** (M6.4), but a plan bought on Android reaches Windows through the account: since M6.4 it arrives when Account is opened (ADR-060), or with Check again.
   - **Billing grace:** Pro is extended 7 days from each read while Play reports grace. If every notification were lost, a subscription in grace could stay Pro up to 7 days after its grace ended.
   - **Monthly ↔ yearly changes** record the new purchase as its own row, and the old one expires by its own notification. There is no proration UX (M6.5).
   - The Free limits and the server gate are **still off** until release (decision above). PlanNote still says "Open to everyone until Pro is available", which is accurate for builds without enforcement.
@@ -2017,7 +2036,7 @@ Build stays at 0.3–0.5 ms on average (p99 under 2 ms). Glass and opaque overla
 
 ## In progress
 - **Redesign v2** (D-11). D1–D10 are built; the second audit closed every finding.
-- **Floating action dock (F1–F7)**, before M6.4: F1 the raised Add button in a notched dock (built), F2 device check (done), F3 lighter dock around the raised Add (built), F4 clean notch (built), F5 outlined icons (built), F6 lighter and closer (built), F7 brand colour instead of an indicator (built). Next: **M6.4**.
+- **Floating action dock (F1–F7)**, before M6.4: F1 the raised Add button in a notched dock (built), F2 device check (done), F3 lighter dock around the raised Add (built), F4 clean notch (built), F5 outlined icons (built), F6 lighter and closer (built), F7 brand colour instead of an indicator (built). Done; M6.4 followed.
 - **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards (built), N4 vertical stack (built), N5 QA and docs (built).
 
 ## Pending (next up)

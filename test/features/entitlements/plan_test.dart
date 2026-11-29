@@ -346,6 +346,92 @@ void main() {
       expect(api.calls, 1, reason: 'the kept token is used again');
     });
 
+    group('opening Account (M6.4, ADR-060)', () {
+      Future<void> keep(DateTime iat, [List<(String, DateTime?)>? t]) async =>
+          store.entitlement = (
+            userId: user,
+            token: await signer.token(sub: user, iat: iat, tiers: t ?? []),
+          );
+      final hours = PlanController.staleAfter;
+
+      test('a kept Free token an hour old: asked, Pro bought elsewhere '
+          'arrives', () async {
+        await keep(now().subtract(hours));
+        final c = start();
+        await settle(c);
+        expect(api.calls, 0, reason: 'starting the app stays offline');
+        api.tiers = [('pro', days(21))];
+        await c.read(planControllerProvider.notifier).checkIfStale();
+        expect(api.calls, 1);
+        expect(c.read(planTierProvider), Tier.pro);
+      });
+
+      test('a kept Free token under an hour old: not asked', () async {
+        await keep(now().subtract(hours - const Duration(minutes: 1)));
+        final c = start();
+        await settle(c);
+        await c.read(planControllerProvider.notifier).checkIfStale();
+        expect(api.calls, 0);
+      });
+
+      test('lifetime an hour old: asked (a subscription may follow)', () async {
+        await keep(now().subtract(hours), [('lifetime', null)]);
+        final c = start();
+        await settle(c);
+        await c.read(planControllerProvider.notifier).checkIfStale();
+        expect(api.calls, 1);
+      });
+
+      test('Pro not yet due: not asked, however old', () async {
+        await keep(days(-1).add(const Duration(minutes: 1)), [
+          ('pro', days(20)),
+        ]);
+        final c = start();
+        await settle(c);
+        await c.read(planControllerProvider.notifier).checkIfStale();
+        expect(api.calls, 0);
+      });
+
+      test('nothing kept: the first check is not repeated', () async {
+        final c = start();
+        final controller = c.read(planControllerProvider.notifier);
+        await controller.checkIfStale();
+        await settle(c);
+        expect(api.calls, 1);
+      });
+
+      test('a failed check counts as asked: no retry for an hour', () async {
+        api.problem = EntitlementProblem.offline;
+        final c = start();
+        await settle(c);
+        expect(api.calls, 1);
+        final controller = c.read(planControllerProvider.notifier);
+        await controller.checkIfStale();
+        expect(api.calls, 1);
+        clock.advance(hours);
+        api.problem = null;
+        await controller.checkIfStale();
+        expect(api.calls, 2);
+        expect(c.read(planControllerProvider).problem, isNull);
+      });
+
+      test('signed out or without a backend: never asked', () async {
+        auth = FakeAuthService();
+        var c = start();
+        await settle(c);
+        await c.read(planControllerProvider.notifier).checkIfStale();
+        c.dispose();
+        auth = FakeAuthService(
+          account: const SignedInAccount(userId: user, email: 'a@example.com'),
+        );
+        await keep(days(-3));
+        c = start(withApi: false);
+        await settle(c);
+        await c.read(planControllerProvider.notifier).checkIfStale();
+        expect(api.calls, 0);
+      });
+    });
+
     test('without a backend: the kept plan, never a check', () async {
       store.entitlement = (
         userId: user,

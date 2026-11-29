@@ -81,4 +81,4 @@ Server account entitlement (cloud) ──────┘                        
 2. Purchase on Android or a web checkout, with the entitlement following the registered account onto Windows.
 3. Launch Windows with Pro available via account only (option 2), and add Store IAP later.
 
-**Recommendation:** 3. It ships sooner and keeps one verification path. Decide by Phase 6.
+**Recommendation:** 3. It ships sooner and keeps one verification path. **Decided in M6.4 (ADR-060):** option 3. Windows gets Pro through the account (opening Account checks again when the last check is an hour old), and Microsoft Store purchases come later.

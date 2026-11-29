@@ -85,9 +85,17 @@ final class PlanState {
 /// when nothing is kept for the account yet, or when a paid plan's token
 /// is due again (a day after it was made), so a signed-in Free app that
 /// isn't syncing still makes no regular network calls (ADR-043). [check]
-/// asks on demand (the Plan card).
+/// asks on demand (the Plan card), and [checkIfStale] when the Account
+/// screen opens (M6.4, ADR-060), so a plan bought on another device
+/// arrives without a tap.
 class PlanController extends Notifier<PlanState> {
+  /// How old the last check may be before opening Account asks again,
+  /// unless this device already has Pro (ADR-060).
+  static const staleAfter = Duration(hours: 1);
+
   Future<void>? _checking;
+  Future<void>? _loading;
+  DateTime? _lastAsked;
 
   @override
   PlanState build() {
@@ -96,8 +104,10 @@ class PlanController extends Notifier<PlanState> {
     );
     final service = ref.watch(planServiceProvider);
     _checking = null;
+    _loading = null;
+    _lastAsked = null;
     if (user == null) return const PlanState();
-    unawaited(_load(service));
+    unawaited(_loading = _load(service));
     return const PlanState();
   }
 
@@ -120,8 +130,34 @@ class PlanController extends Notifier<PlanState> {
     _checking = null;
   });
 
+  /// The Account screen opened (M6.4, ADR-060): asks the server when the
+  /// last check, answered or not, is [staleAfter] old and this device
+  /// doesn't already have Pro, or when a paid plan is due again. This is
+  /// how Pro bought on Android reaches Windows (no store there) without a
+  /// tap. It goes online only because the person opened the screen, so an
+  /// idle app still makes no calls (ADR-043). Never throws.
+  Future<void> checkIfStale() async {
+    final loading = _loading;
+    if (loading == null) return; // Signed out.
+    await loading;
+    if (!ref.mounted || !identical(loading, _loading)) return;
+    if (!ref.read(planServiceProvider).canCheck) return;
+    final now = _now;
+    final grant = state.grant;
+    final asked = [
+      ?grant?.issuedAt,
+      ?_lastAsked,
+    ].fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    final stale =
+        asked == null ||
+        (state.tierAt(now) != Tier.pro && !now.isBefore(asked.add(staleAfter)));
+    final due = grant != null && grant.paid && grant.refreshDue(now);
+    if (stale || due) await check();
+  }
+
   Future<void> _check() async {
     final service = ref.read(planServiceProvider);
+    _lastAsked = _now;
     state = PlanState(grant: state.grant, checking: true);
     try {
       final grant = await service.check();
