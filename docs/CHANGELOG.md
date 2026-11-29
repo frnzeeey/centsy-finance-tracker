@@ -5,6 +5,10 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Raised Add button (F1): **adding a transaction is one big round button in the middle of the dock.**
+  - On phones, the + button now rises above the dock in a notch cut into the glass, with "Add" written under it. It opens the same New transaction screen as before.
+  - It presses in slightly when you tap it (not with Reduce motion).
+  - Home, Activity, Reports and More stay where they were. Screen readers and the keyboard still go left to right: Home, Activity, New transaction, Reports, More.
 - 2026-11-29 Device check and privacy fix (N5): **Centsy no longer contacts Google Play unless you can buy.**
   - On Android, the app used to connect to Google Play's billing service at every launch, even signed out. While connected, Google's billing library sends Google its own usage logs. Now the app connects only when you are signed in, where buying is possible. Using Centsy as a guest makes no Google Play connection.
   - The account deck was checked on an Android emulator and on Windows: swiping, buttons, keyboard and screen-reader actions all work, and dragging stays smooth.

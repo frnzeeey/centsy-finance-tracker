@@ -1,4 +1,5 @@
 import 'package:centsy_finance_tracker/design_system/components/category_icon.dart';
+import 'package:centsy_finance_tracker/design_system/components/glass_dock.dart';
 import 'package:centsy_finance_tracker/design_system/contrast.dart';
 import 'package:centsy_finance_tracker/design_system/tokens.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,6 +68,15 @@ void main() {
         'onAccent on accent': (t.onAccent, t.accent),
         'onError on error': (t.onError, t.error),
         'textPrimary on primaryContainer': (t.textPrimary, t.primaryContainer),
+        // The dock's raised Add button, both ends of its fill (F1).
+        'onPrimary on the raised Add, top': (
+          t.onPrimary,
+          GlassDock.actionGradient(t).first,
+        ),
+        'onPrimary on the raised Add, bottom': (
+          t.onPrimary,
+          GlassDock.actionGradient(t).last,
+        ),
       };
       for (final p in onPairs.entries) {
         test('${p.key} ≥ 4.5', () {

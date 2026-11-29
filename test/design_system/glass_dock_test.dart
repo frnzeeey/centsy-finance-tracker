@@ -1,10 +1,14 @@
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Redesign N1: the phone's Liquid Glass dock.
+/// Redesign N1: the phone's Liquid Glass dock; F1: Add raised in a notch.
 void main() {
+  /// Taps that reached the page under the dock.
+  var pageTaps = 0;
+
   const items = [
     GlassDockItem(icon: Symbols.space_dashboard_rounded, label: 'Home'),
     GlassDockItem(icon: Symbols.receipt_long_rounded, label: 'Activity'),
@@ -38,6 +42,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final taps = <int>[];
+    pageTaps = 0;
     var index = selected;
     await tester.pumpWidget(
       MaterialApp(
@@ -53,7 +58,11 @@ void main() {
           child: StatefulBuilder(
             builder: (context, setState) => Scaffold(
               extendBody: true,
-              body: const SizedBox.expand(),
+              body: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => pageTaps++,
+                child: const SizedBox.expand(),
+              ),
               bottomNavigationBar: GlassDock(
                 items: items,
                 selectedIndex: index,
@@ -77,6 +86,16 @@ void main() {
   );
   Finder slot(String label) =>
       find.ancestor(of: find.text(label), matching: find.byType(InkWell));
+
+  /// The raised Add button.
+  final add = find.ancestor(
+    of: find.byIcon(Symbols.add_rounded),
+    matching: find.byType(InkWell),
+  );
+  final glass = find.descendant(
+    of: find.byType(GlassDock),
+    matching: find.byType(GlassSurface),
+  );
 
   testWidgets('the capsule holds the selected place, icon and label', (
     tester,
@@ -152,9 +171,11 @@ void main() {
       ),
     );
     expect(
-      tester.getSemantics(slot('Add')),
+      tester.getSemantics(add),
       isSemantics(label: 'New transaction', isButton: true, hasTapAction: true),
     );
+    // The label under it is part of the button, not a second stop.
+    expect(find.bySemanticsLabel('Add'), findsNothing);
     expect(
       tester.getSemantics(slot('More')),
       isSemantics(
@@ -169,11 +190,165 @@ void main() {
 
   testWidgets('targets are at least 48 px', (tester) async {
     await pump(tester);
-    for (final l in ['Home', 'Activity', 'Add', 'Reports', 'More']) {
-      final s = tester.getSize(slot(l));
-      expect(s.width, greaterThanOrEqualTo(TouchTarget.min), reason: l);
-      expect(s.height, greaterThanOrEqualTo(TouchTarget.min), reason: l);
+    for (final s in [
+      for (final l in ['Home', 'Activity', 'Reports', 'More'])
+        tester.getSize(slot(l)),
+      tester.getSize(add),
+    ]) {
+      expect(s.width, greaterThanOrEqualTo(TouchTarget.min));
+      expect(s.height, greaterThanOrEqualTo(TouchTarget.min));
     }
+    expect(tester.getSize(add), const Size.square(GlassDock.actionSize));
+  });
+
+  group('raised Add (F1)', () {
+    for (final width in [320.0, 360.0, 390.0, 412.0, 430.0]) {
+      testWidgets('${width.round()} px: centred on the dock\'s top edge, in '
+          'a centred notch, fully on screen', (tester) async {
+        await pump(tester, size: Size(width, 640));
+        expect(tester.takeException(), isNull);
+        final button = tester.getRect(add);
+        final dock = tester.getRect(glass);
+        expect(button.center.dx, closeTo(width / 2, 0.5));
+        expect(dock.center.dx, closeTo(width / 2, 0.5));
+        expect(button.center.dy, closeTo(dock.top, 0.5));
+        expect(button.top, greaterThan(0));
+        final shape = tester.widget<GlassSurface>(glass).shape;
+        expect(shape, isA<NotchedPillBorder>());
+        expect(
+          (shape! as NotchedPillBorder).notchRadius,
+          GlassDock.actionSize / 2 + GlassDock.notchGap,
+        );
+        // The label sits under the button, on the others' line.
+        expect(tester.getCenter(find.text('Add')).dx, closeTo(width / 2, 0.5));
+        expect(
+          tester.getCenter(find.text('Add')).dy,
+          closeTo(tester.getCenter(find.text('Home')).dy, 0.5),
+        );
+        // Every place keeps a full target beside the notch.
+        for (final l in ['Home', 'Activity', 'Reports', 'More']) {
+          expect(
+            tester.getSize(slot(l)).width,
+            greaterThanOrEqualTo(TouchTarget.min),
+            reason: l,
+          );
+        }
+      });
+    }
+
+    testWidgets('the button and its label open Add; taps beside the button '
+        'and in the notch reach the page', (tester) async {
+      final taps = await pump(tester);
+      await tester.tap(add);
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(taps, [2, 2]);
+      expect(pageTaps, 0);
+
+      final button = tester.getRect(add);
+      // Above the glass, beside the button.
+      await tester.tapAt(button.centerLeft - const Offset(24, 8));
+      // In the notch's gap, under the button.
+      await tester.tapAt(
+        button.bottomCenter + const Offset(0, GlassDock.notchGap / 2),
+      );
+      await tester.pumpAndSettle();
+      expect(pageTaps, 2);
+      expect(taps, [2, 2]);
+    });
+
+    testWidgets('screen readers and Tab go left to right, the raised '
+        'button in the middle', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester);
+      const order = [
+        'Home',
+        'Activity',
+        'New transaction',
+        'Reports',
+        'More, Budgets open',
+      ];
+      expect([
+        for (final n in tester.semantics.simulatedAccessibilityTraversal())
+          if (order.contains(n.label)) n.label,
+      ], order);
+      semantics.dispose();
+
+      final centres = [
+        for (final l in ['Home', 'Activity']) tester.getCenter(slot(l)).dx,
+        tester.getCenter(add).dx,
+        for (final l in ['Reports', 'More']) tester.getCenter(slot(l)).dx,
+      ];
+      final visited = <double>[];
+      for (var i = 0; i < 5; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        visited.add(FocusManager.instance.primaryFocus!.rect.center.dx);
+      }
+      for (final (i, x) in visited.indexed) {
+        expect(x, closeTo(centres[i], 1), reason: 'stop $i');
+      }
+    });
+
+    testWidgets('pressing sinks it a little; not under reduced motion', (
+      tester,
+    ) async {
+      double scale() => tester
+          .widget<AnimatedScale>(
+            find.ancestor(of: add, matching: find.byType(AnimatedScale)),
+          )
+          .scale;
+      await pump(tester);
+      final press = await tester.startGesture(tester.getCenter(add));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(scale(), 0.94);
+      await press.up();
+      await tester.pumpAndSettle();
+      expect(scale(), 1);
+
+      await pump(tester, reduceMotion: true);
+      final still = await tester.startGesture(tester.getCenter(add));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(scale(), 1);
+      await still.up();
+    });
+
+    testWidgets('reduce transparency: still notched, solid, no blur', (
+      tester,
+    ) async {
+      await pump(tester, reduceTransparency: true);
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(
+        find.descendant(
+          of: glass,
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is ClipPath &&
+                w.clipper is ShapeBorderClipper &&
+                (w.clipper! as ShapeBorderClipper).shape is NotchedPillBorder,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.getRect(add).center.dy, tester.getRect(glass).top);
+    });
+
+    testWidgets('a dock without an action stays a plain pill', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildCentsyTheme(Brightness.light),
+          home: Scaffold(
+            bottomNavigationBar: GlassDock(
+              selectedIndex: 0,
+              onSelected: (_) {},
+              items: [items[0], items[1], items[3]],
+            ),
+          ),
+        ),
+      );
+      expect(tester.widget<GlassSurface>(glass).shape, isNull);
+      expect(find.byIcon(Symbols.add_rounded), findsNothing);
+    });
   });
 
   testWidgets('200 % text at 360 px: one line of labels, no overflow', (
@@ -192,7 +367,7 @@ void main() {
     testWidgets('sheen on glass, none with reduced transparency '
         '(${brightness.name})', (tester) async {
       Finder sheen() => find.descendant(
-        of: find.byType(GlassDock),
+        of: glass,
         matching: find.byWidgetPredicate(
           (w) =>
               w is DecoratedBox &&

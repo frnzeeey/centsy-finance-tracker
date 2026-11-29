@@ -54,6 +54,7 @@ class GlassSurface extends StatelessWidget {
   const GlassSurface({
     required this.child,
     this.borderRadius,
+    this.shape,
     this.padding,
     this.shadow = true,
     this.sheen = false,
@@ -61,6 +62,11 @@ class GlassSurface extends StatelessWidget {
   });
 
   final Widget child;
+
+  /// A custom outline (the dock's [NotchedPillBorder]) instead of the
+  /// rounded rectangle: the clip, blur, tint, edge and shadow all follow
+  /// it. Its side is replaced by the glass edge.
+  final OutlinedBorder? shape;
 
   /// A faint white reflection along the top edge ([Glass.sheenLight] /
   /// [Glass.sheenDark]), under the content. Floating bars only; none when
@@ -79,16 +85,21 @@ class GlassSurface extends StatelessWidget {
     final c = context.centsy;
     final reduced = GlassScope.reduceTransparencyOf(context);
     final radius = borderRadius ?? Radii.xlAll;
+    final edge = BorderSide(
+      color: reduced ? c.border : c.glassBorder,
+      width: Glass.borderWidth,
+    );
+    final fill = reduced ? c.surface : c.glassFill;
+    final outline = shape?.copyWith(side: edge);
 
     Widget content = DecoratedBox(
-      decoration: BoxDecoration(
-        color: reduced ? c.surface : c.glassFill,
-        borderRadius: radius,
-        border: Border.all(
-          color: reduced ? c.border : c.glassBorder,
-          width: Glass.borderWidth,
-        ),
-      ),
+      decoration: outline != null
+          ? ShapeDecoration(color: fill, shape: outline)
+          : BoxDecoration(
+              color: fill,
+              borderRadius: radius,
+              border: Border.fromBorderSide(edge),
+            ),
       // Ink (row highlights, ripples) inside the glass paints here rather
       // than on an ancestor Material hidden beneath the tint.
       child: _Sheen(
@@ -120,6 +131,17 @@ class GlassSurface extends StatelessWidget {
         child: content,
       );
     }
+    if (outline != null) {
+      content = ClipPath(
+        clipper: ShapeBorderClipper(shape: outline),
+        child: content,
+      );
+      if (!shadow) return content;
+      return CustomPaint(
+        painter: _OutsetPathShadowPainter(outline, Shadows.floating(c)),
+        child: content,
+      );
+    }
     content = ClipRRect(borderRadius: radius, child: content);
     if (!shadow) return content;
     return CustomPaint(
@@ -127,6 +149,117 @@ class GlassSurface extends StatelessWidget {
       child: content,
     );
   }
+}
+
+/// A pill with a round notch in its top edge, centred, for a raised
+/// button to sit in (the phone dock, redesign F1). The notch is
+/// [notchRadius] around a centre [notchCenterY] below the top edge, with
+/// the smooth shoulders of Material's [CircularNotchedRectangle]; the
+/// corners are [borderRadius].
+///
+/// Its [side] is painted inside the outline, like a [Border] on a box.
+class NotchedPillBorder extends OutlinedBorder {
+  const NotchedPillBorder({
+    required this.borderRadius,
+    required this.notchRadius,
+    this.notchCenterY = 0,
+    super.side,
+  });
+
+  final BorderRadius borderRadius;
+  final double notchRadius;
+  final double notchCenterY;
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    final guest = Rect.fromCircle(
+      center: Offset(rect.center.dx, rect.top + notchCenterY),
+      radius: notchRadius,
+    );
+    final notched = const CircularNotchedRectangle().getOuterPath(rect, guest);
+    return Path.combine(
+      PathOperation.intersect,
+      notched,
+      Path()..addRRect(borderRadius.toRRect(rect)),
+    );
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect, textDirection: textDirection);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none || side.width == 0) return;
+    final path = getOuterPath(rect);
+    // Twice the width, clipped to the shape: only the inner half shows.
+    canvas
+      ..save()
+      ..clipPath(path)
+      ..drawPath(path, side.toPaint()..strokeWidth = side.width * 2)
+      ..restore();
+  }
+
+  @override
+  NotchedPillBorder copyWith({BorderSide? side}) => NotchedPillBorder(
+    borderRadius: borderRadius,
+    notchRadius: notchRadius,
+    notchCenterY: notchCenterY,
+    side: side ?? this.side,
+  );
+
+  @override
+  ShapeBorder scale(double t) => NotchedPillBorder(
+    borderRadius: borderRadius * t,
+    notchRadius: notchRadius * t,
+    notchCenterY: notchCenterY * t,
+    side: side.scale(t),
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is NotchedPillBorder &&
+      other.borderRadius == borderRadius &&
+      other.notchRadius == notchRadius &&
+      other.notchCenterY == notchCenterY &&
+      other.side == side;
+
+  @override
+  int get hashCode =>
+      Object.hash(borderRadius, notchRadius, notchCenterY, side);
+}
+
+/// [_OutsetShadowPainter] for any outline: shadows only outside [shape].
+class _OutsetPathShadowPainter extends CustomPainter {
+  _OutsetPathShadowPainter(this.shape, this.shadows);
+
+  final ShapeBorder shape;
+  final List<BoxShadow> shadows;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final path = shape.getOuterPath(rect);
+    final outside = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(rect.inflate(200))
+      ..addPath(path, Offset.zero);
+    canvas
+      ..save()
+      ..clipPath(outside);
+    for (final s in shadows) {
+      canvas.drawPath(path.shift(s.offset), s.toPaint());
+    }
+    canvas.restore();
+  }
+
+  // Paints only; taps belong to the glass, and in a notch to the page.
+  @override
+  bool hitTest(Offset position) => false;
+
+  @override
+  bool shouldRepaint(_OutsetPathShadowPainter old) =>
+      old.shape != shape || !listEquals(old.shadows, shadows);
 }
 
 /// The top-edge reflection of [GlassSurface.sheen]: white fading out by
@@ -202,8 +335,22 @@ class FloatingGlassBar extends StatelessWidget {
     required this.child,
     this.inset = true,
     this.sheen = false,
+    this.shape,
+    this.raised,
+    this.rise = 0,
     super.key,
   });
+
+  /// The glass's outline instead of the rounded rectangle (the dock's
+  /// [NotchedPillBorder]).
+  final OutlinedBorder? shape;
+
+  /// A widget centred on the bar's top edge, above the glass and outside
+  /// its clip (the dock's raised Add button). It rises [rise] above the
+  /// glass, and the bar is that much taller, so pages pad for it; taps
+  /// beside it, above the glass, reach the page.
+  final Widget? raised;
+  final double rise;
 
   /// Normally a [NavigationBar]; its background is made transparent and
   /// its text/icon colours switched to the glass colours.
@@ -235,32 +382,57 @@ class FloatingGlassBar extends StatelessWidget {
         removeLeft: true,
         removeRight: true,
         removeBottom: true,
-        child: GlassSurface(
-          sheen: sheen,
-          child: NavigationBarTheme(
-            data: base.copyWith(
-              backgroundColor: Colors.transparent,
-              shadowColor: Colors.transparent,
-              height: Heights.navBar,
-              labelTextStyle: WidgetStateProperty.resolveWith((s) {
-                final selected = s.contains(WidgetState.selected);
-                return labelStyle?.copyWith(
-                  color: selected ? c.onGlass : c.onGlassSecondary,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                );
-              }),
-              iconTheme: WidgetStateProperty.resolveWith(
-                (s) => IconThemeData(
-                  color: s.contains(WidgetState.selected)
-                      ? c.onPrimaryContainer
-                      : c.onGlassSecondary,
+        child: _withRaised(
+          GlassSurface(
+            sheen: sheen,
+            shape: shape,
+            child: NavigationBarTheme(
+              data: base.copyWith(
+                backgroundColor: Colors.transparent,
+                shadowColor: Colors.transparent,
+                height: Heights.navBar,
+                labelTextStyle: WidgetStateProperty.resolveWith((s) {
+                  final selected = s.contains(WidgetState.selected);
+                  return labelStyle?.copyWith(
+                    color: selected ? c.onGlass : c.onGlassSecondary,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  );
+                }),
+                iconTheme: WidgetStateProperty.resolveWith(
+                  (s) => IconThemeData(
+                    color: s.contains(WidgetState.selected)
+                        ? c.onPrimaryContainer
+                        : c.onGlassSecondary,
+                  ),
                 ),
               ),
+              child: child,
             ),
-            child: child,
           ),
         ),
       ),
+    );
+  }
+
+  Widget _withRaised(Widget glass) {
+    final above = raised;
+    if (above == null) return glass;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: rise),
+          child: glass,
+        ),
+        // Only the raised widget is hit above the glass; the rest of that
+        // band is empty, so taps there reach the page.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Center(heightFactor: 1, child: above),
+        ),
+      ],
     );
   }
 }

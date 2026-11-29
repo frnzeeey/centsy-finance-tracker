@@ -1891,9 +1891,31 @@ The emulator's slow frames are its GPU, the same pattern as the scroll measureme
 - A hands-on TalkBack and Narrator session with the deck. The tests check the semantics the platforms read (one adjustable "Accounts" node naming the front card, increase and decrease), not what the screen readers actually say.
 - Real finger drags on a physical phone; the device test drives the gestures through Flutter.
 
+### Floating action dock, F1: the raised Add button (2026-11-29)
+
+**Brief:** "Floating Action Navigation Bar" (a raised centre Add button on the floating dock). Product-owner decisions: Manrope stays (the brief asked for Montserrat; ADR-058), a notch cut into the dock rather than an overlap, no haptics. Plan: F1 the notched dock and raised button (built), F2 device check and frame times. No image came with the brief; the design follows its written description.
+
+**What F1 built** (DESIGN_SYSTEM §28, ADR-059 F1 note):
+- **The raised Add button:** 56 px round, centred on the dock's top edge (rising 28 px), petrol with a slight deepening (`GlassDock.actionGradient`), one soft shadow, a 28 px rounded `add` icon, no text on it. Pressing scales it to 0.94 with a tighter shadow (none under reduced motion). It calls the shell's existing `onAdd`: the same New transaction screen.
+- **The notch:** `NotchedPillBorder` (Material's `CircularNotchedRectangle` shoulders, the pill's corners, a 6 px gap). `GlassSurface` takes it as an optional `shape`: clip, blur, tint, edge, sheen and the outside-only shadow follow it, solid and still notched with Reduce transparency. Other glass surfaces are unchanged.
+- **`FloatingGlassBar`** takes the outline and a raised child above the glass, outside its clip; the bar is taller by the rise, so pages, sheets and toasts pad for it. Taps beside the button and in the notch's gap reach the page (the new shadow painter passes taps through).
+- **Places:** unchanged, Home and Activity left, Reports and More right, with 84 px kept free under the notch; "Add" is written under the notch on the labels' line, part of the button's target.
+- **Order:** screen readers and Tab go Home, Activity, New transaction, Reports, More (explicit sort keys and focus order; the tooltips moved inside each slot's semantics so the keys apply).
+
+**Tests:**
+- `glass_dock_test`: the stale finders updated (Add is the raised button; the label is not a second stop; the sheen is looked for in the glass only); new: at 320, 360, 390, 412 and 430 px the button and notch are centred, the button on the dock's top edge and fully on screen, the label on the others' line, every place at least 48 px; the button and its label open Add while taps beside it and in the notch reach the page; reading and Tab order; the press scale and none under reduced motion; still notched with Reduce transparency; a dock without an action stays a plain pill.
+- `adaptive_shell_test`: the raised button opens New transaction; the dashboard's last card ends above the raised button.
+- `contrast_test`: `onPrimary` on both ends of the button's fill, both themes.
+- Goldens: 45 changed (every phone screen with the dock). Reviewed: the nav bar over the dashboard (light) and Goals (dark), the dashboard (dark), the More sheet, the toast (clears the button) and the transaction sheet (the dock already sat over shell sheets; the sheet now stops 28 px higher). The dock was also checked at 3x in both themes and pressed.
+
+**Gate:** all checks passed. Engine 363 tests, 99.5 % coverage; app 1,591 tests (2 skipped), 95.1 % coverage. Benchmarks: year report 157 ms in the coverage run and 86 ms in the benchmark run (budget 500); dashboard 61 and 60 ms (budget 150).
+
+**Not done yet:** F2: the device check (shell smoke test, frame times of the notched glass on the emulator against N1's 2.7–3.9 ms raster average).
+
 ## In progress
 - **Redesign v2** (D-11). D1–D10 are built; the second audit closed every finding.
-- **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards (built), N4 vertical stack (built), N5 QA and docs (built). Next: **M6.4**.
+- **Floating action dock (F1–F2)**, before M6.4: F1 the raised Add button in a notched dock (built), F2 device check. Next: **F2**.
+- **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards (built), N4 vertical stack (built), N5 QA and docs (built).
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

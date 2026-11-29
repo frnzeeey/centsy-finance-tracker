@@ -126,6 +126,17 @@ void main() {
         ),
       );
       expect(lastCard.bottom, lessThanOrEqualTo(barTop));
+      // Nor does the raised Add button (F1) cover it.
+      final raisedTop = tester
+          .getRect(
+            find.descendant(
+              of: find.byType(GlassDock),
+              matching: find.byIcon(Symbols.add_rounded),
+            ),
+          )
+          .top;
+      expect(raisedTop, lessThan(barTop));
+      expect(lastCard.bottom, lessThanOrEqualTo(barTop - GlassDock.actionRise));
     });
 
     testWidgets('Add opens the new-transaction screen above the shell', (
@@ -137,6 +148,19 @@ void main() {
       expect(page('New transaction'), findsOneWidget);
       expect(find.byType(GlassDock), findsNothing, reason: 'full screen');
 
+      await tester.tap(find.byIcon(Symbols.close_rounded));
+      await tester.pumpAndSettle();
+      expect(page('Dashboard'), findsOneWidget);
+
+      // The raised round button (F1) opens the same screen.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GlassDock),
+          matching: find.byIcon(Symbols.add_rounded),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(page('New transaction'), findsOneWidget);
       await tester.tap(find.byIcon(Symbols.close_rounded));
       await tester.pumpAndSettle();
       expect(page('Dashboard'), findsOneWidget);
