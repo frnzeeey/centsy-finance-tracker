@@ -99,6 +99,8 @@ void main() {
         for (final (fg, fgName) in [
           (t.onGlass, 'onGlass'),
           (t.onGlassSecondary, 'onGlassSecondary'),
+          // The dock's active place (F7).
+          (GlassDock.activeColor(t), 'dock active colour'),
         ]) {
           test('$fgName on glass over $underName ≥ 4.5', () {
             final r = contrastRatio(fg, glass);
@@ -122,6 +124,8 @@ void main() {
         for (final (fg, fgName) in [
           (t.onGlass, 'onGlass'),
           (t.onGlassSecondary, 'onGlassSecondary'),
+          // The dock's active place (F7).
+          (GlassDock.activeColor(t), 'dock active colour'),
         ]) {
           test('$fgName on sheened glass over $underName ≥ 4.5', () {
             final r = contrastRatio(fg, sheen);

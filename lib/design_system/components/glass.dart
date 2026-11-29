@@ -170,6 +170,11 @@ class NotchedPillBorder extends OutlinedBorder {
   final double notchRadius;
   final double notchCenterY;
 
+  /// The outline without its notch: what the glass's shadow is cast from,
+  /// so the notch shows only the page (no shadow pooling inside it).
+  RoundedRectangleBorder get hull =>
+      RoundedRectangleBorder(borderRadius: borderRadius);
+
   @override
   Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
     final guest = Rect.fromCircle(
@@ -230,6 +235,9 @@ class NotchedPillBorder extends OutlinedBorder {
 }
 
 /// [_OutsetShadowPainter] for any outline: shadows only outside [shape].
+/// A notched outline casts its shadow from its [NotchedPillBorder.hull]:
+/// a shadow cast into the notch pooled there as a dark bowl under the
+/// raised button (F4).
 class _OutsetPathShadowPainter extends CustomPainter {
   _OutsetPathShadowPainter(this.shape, this.shadows);
 
@@ -239,7 +247,9 @@ class _OutsetPathShadowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final path = shape.getOuterPath(rect);
+    final outline = shape;
+    final path = (outline is NotchedPillBorder ? outline.hull : outline)
+        .getOuterPath(rect);
     final outside = Path()
       ..fillType = PathFillType.evenOdd
       ..addRect(rect.inflate(200))

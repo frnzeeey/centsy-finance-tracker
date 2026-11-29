@@ -1957,9 +1957,67 @@ Build stays at 0.3–0.5 ms on average (p99 under 2 ms). Glass and opaque overla
 
 **Not done yet:** the refined dock on the emulator (F2's smoke test still applies; the change is layout and icons only) and the hands-on TalkBack pass already in Pending.
 
+### Floating action dock, F4: a clean notch under the raised Add (2026-11-29)
+
+**Report:** the product owner's screenshot (dark mode) showed a dark bowl under the raised button, wider than the notch, reaching down behind "Add". Causes, found by reproducing it at 3x:
+- The glass's outside-only shadow was cast from the notched outline, shifted 8 px down: inside the notch, which counts as outside, its bottom 8 px were solid shadow plus 24 px of blur.
+- The button's floating shadow (24 px blur, 8 px down) fell onto the glass over the "Add" label.
+- With the button's centre on the glass's top edge, the notch cut 34 px into the dock, so "Add" sat 10 px below its bottom. On a light page this barely showed; on a dark one it read as a hole.
+
+**What F4 changed:**
+- **The glass's shadow** is cast from `NotchedPillBorder.hull` (the outline without its notch), so the notch shows only the page. Other glass surfaces are untouched.
+- **The button's shadow** is close: 12 px blur, 4 px down (6 and 2 while pressed).
+- **The button sits 6 px higher** (`GlassDock.actionLift`; the notch follows it), so the notch is 28 px deep and "Add" has 16 px of clear glass above it. Its size, colour, press and place are unchanged.
+
+**Tests:**
+- `glass_dock_test`: new "no shadow pools in the notch": the notched glass alone, with real shadows on (flutter_test turns them off), in dark mode, reads back the pixel just above the notch's lowest point and expects exactly the page colour. Checked to fail with the old shadow code. The centre checks now expect the button 6 px above the edge.
+- `app_shell_test` (device): the same.
+- Goldens: 45 changed (every phone screen with the dock).
+
+**On the Android emulator** (dark mode, the real shell): the notch shows the page behind it, the button's shadow is a soft halo close to it, and "Add" sits on clear glass in line with the other labels.
+
+**Gate:** all checks passed (emulator stopped). App 1,594 tests (2 skipped), 95.1 % coverage; benchmarks year report 84 ms, dashboard 58 ms.
+
+### Floating action dock, F5: outlined icons in every state (2026-11-29)
+
+**Request:** "replace the icons with Material 3 outlined rounded". The dock already used Material Symbols Rounded glyphs (Material 3's icon set); the only non-outlined icon was the active place's, which filled in (a solid house). Every dock icon is now outlined (fill 0), the active one included. The active place is still marked three ways: the `primaryContainer` pill, the `onPrimaryContainer` ink (which crossfades instead of the fill) and the 600 label. One icon style per level, per the ui-ux-pro-max rules (its search tool could not run here, no Python; its built-in rules were used). The tablet and desktop sidebars keep Material's filled selected icon (not asked).
+
+**Tests:** `glass_dock_test`: no dock icon is filled, the active one included, and the active icon takes the pill's ink. Goldens regenerated (every phone screen with the dock).
+
+**Gate:** all checks passed. App 1,594 tests (2 skipped), 95.1 % coverage; benchmarks year report 82 ms, dashboard 56 ms.
+
+### Floating action dock, F6: lighter and closer together (2026-11-29)
+
+**Request:** "reduce the weight of font and icons … the distance between icons are too wide. balance it" (ui-ux-pro-max; its search tool could not run, no Python, so its built-in rules were used: one icon style per level, 48 dp targets, the active place still marked).
+
+**What F6 changed** (`glass_dock.dart` only):
+- **Lighter:** icons at Material Symbols weight 300 (`GlassDock.iconWeight`; default 400). Labels 400, the active one 500 (were 500 and 600). Contrast is unchanged: same colours, already tested at 4.5:1 on glass and sheened glass.
+- **Closer:** the dock hugs its places instead of spreading them across the screen. Each place is 62 px wide at the default text size (`GlassDock.placeWidth`, growing with the text up to 130 %), and 76 px stay free under the notch (was 84). On a 393 px phone the glass is 336 px wide, centred (was 369), with places 62 px apart (were about 70). Narrow phones keep the screen less its 12 px margins, where places shrink (50 px at 320, still above 48).
+- Taps in the margins beside a narrower dock reach the page.
+
+**Tests:** `glass_dock_test`: the labels 500 active and 400 otherwise; every icon outlined at weight 300; new "the dock hugs its places and stays centred" (336 px and centred at 430, the screen less margins at 320, wider with larger text, a tap beside it reaches the page). Goldens regenerated (every phone screen with the dock). Reviewed: 393 px light and dark, 320 px light, the dark dashboard, the toast.
+
+**Gate:** all checks passed. App 1,595 tests (2 skipped), 95.1 % coverage; benchmarks year report 87 ms, dashboard 61 ms.
+
+### Floating action dock, F7: no active indicator, the brand colour instead (2026-11-29)
+
+**Request:** the product owner found the cause of the remaining imbalance: "the active icon indicator. remove it or redesign it" (ui-ux-pro-max; its search tool could not run, no Python, so its built-in rules were used: the current place must stay visible by colour, weight or an indicator, and not by colour alone).
+
+**What F7 changed** (`glass_dock.dart`):
+- **The pill is gone.** It was the one solid shape beside the raised Add and weighed down whichever side held the active place.
+- **The active place** is drawn in `GlassDock.activeColor`: its outlined icon and its label. That is `primary`, the Add button's colour, so the brand colour marks both the action and where you are. In dark mode it is lifted 20 % toward white: plain `primary` reached only 4.41:1 for the 12 px label on sheened glass over a white page (`contrast_test` caught it). The label is 500 against 400; screen readers announce the selected state, so colour is not the only cue. The colour crossfades in `Motion.enter` (instant under reduced motion), replacing the pill's slide.
+- The dock's layout no longer needs a stack and position maths: one row of places.
+
+**Tests:**
+- `glass_dock_test`: the pill tests become colour tests: the active icon and label in the active colour, 500, the others secondary and 400, no `primaryContainer` shape anywhere in the dock; tapping crossfades the colour to the new place (mid-way it is neither colour) and Add never takes it; under reduced motion it changes at once. The icons stay outlined at weight 300.
+- `contrast_test`: the active colour on glass and sheened glass, over black and white, both themes (8 checks).
+- Goldens regenerated (every phone screen with the dock). Reviewed: 393 px light and dark, Reports active, More active (dark), Activity active (light).
+
+**Gate:** all checks passed. App 1,603 tests (2 skipped), 95.1 % coverage; benchmarks year report 84 ms, dashboard 60 ms.
+
 ## In progress
 - **Redesign v2** (D-11). D1–D10 are built; the second audit closed every finding.
-- **Floating action dock (F1–F3)**, before M6.4: F1 the raised Add button in a notched dock (built), F2 device check (done), F3 lighter dock around the raised Add (built). Next: **M6.4**.
+- **Floating action dock (F1–F7)**, before M6.4: F1 the raised Add button in a notched dock (built), F2 device check (done), F3 lighter dock around the raised Add (built), F4 clean notch (built), F5 outlined icons (built), F6 lighter and closer (built), F7 brand colour instead of an indicator (built). Next: **M6.4**.
 - **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards (built), N4 vertical stack (built), N5 QA and docs (built).
 
 ## Pending (next up)

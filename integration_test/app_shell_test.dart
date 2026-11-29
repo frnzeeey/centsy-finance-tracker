@@ -99,7 +99,10 @@ void main() {
         );
         debugPrint('SHELL add=$button glass=$glass');
         expect(button.width, GlassDock.actionSize);
-        expect(button.center.dy, moreOrLessEquals(glass.top, epsilon: 0.5));
+        expect(
+          button.center.dy,
+          moreOrLessEquals(glass.top - GlassDock.actionLift, epsilon: 0.5),
+        );
         expect(button.center.dx, moreOrLessEquals(size.width / 2, epsilon: 1));
         expect(
           glass.bottom,

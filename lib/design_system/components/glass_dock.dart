@@ -30,11 +30,11 @@ class GlassDockItem {
 /// The phone's navigation dock (redesign N1, raised Add in F1): a floating
 /// Liquid Glass pill above the system gesture area.
 ///
-/// - The active place shows a small round pill behind its icon (and a
-///   heavier label), which slides to the new place in [Motion.enter]
-///   (instant under reduced motion). It stays light, so the raised Add
-///   keeps the eye and neither side of the dock looks heavier (refined
-///   in F3; N1's capsule filled the whole slot).
+/// - The active place is drawn in the brand colour ([CentsyColors.primary]),
+///   its outlined icon and its label, the label a step heavier; the colour
+///   crossfades in [Motion.enter] (instant under reduced motion). No
+///   indicator shape (F7): the pill behind the icon was the one solid shape
+///   beside the raised Add, and it weighed down its side of the dock.
 /// - An action in the middle (Add) is a round button raised on the dock's
 ///   top edge, sitting in a notch cut into the glass
 ///   ([NotchedPillBorder]). Its label is written under it, in line with
@@ -75,13 +75,11 @@ class GlassDock extends StatelessWidget {
 
   /// A place: the icon's box, a small gap, one 16 px line of label; also
   /// the 48 px touch target.
-  static const _placeHeight = indicatorHeight + _labelGap + 16;
+  static const _placeHeight = iconBox + _labelGap + 16;
   static const _labelGap = Space.xs;
 
-  /// The active place's pill behind its icon, at most this wide (narrower
-  /// slots get a narrower pill) and fully rounded.
-  static const indicatorWidth = 56.0;
-  static const indicatorHeight = 32.0;
+  /// The icon's box: a 24 px icon with room around it.
+  static const iconBox = 32.0;
 
   /// The press ripple's corners: concentric with the dock.
   static const capsuleRadius = Radii.xl - sidePadding;
@@ -99,12 +97,32 @@ class GlassDock extends StatelessWidget {
   /// The notch's radius.
   static const notchRadius = actionSize / 2 + notchGap;
 
-  /// How far the raised button rises above the glass: its centre sits on
-  /// the dock's top edge.
-  static const actionRise = actionSize / 2;
+  /// How far the raised button rises above the glass: its centre sits
+  /// [actionLift] above the dock's top edge.
+  static const actionRise = actionSize / 2 + actionLift;
+
+  /// How far the button's centre sits above the glass's top edge (the
+  /// notch follows it, so a lift makes the notch shallower).
+  static const actionLift = 6.0;
 
   /// Width kept free in the row under the notch (its shoulders included).
-  static const centreWidth = 2 * notchRadius + 2 * Space.sm;
+  static const centreWidth = 2 * notchRadius + 2 * Space.xs;
+
+  /// A place's width at the default text size (it grows with the text).
+  /// The dock hugs its places rather than spreading them across the
+  /// screen (F6); narrow screens shrink them, never below the 48 px target.
+  static const placeWidth = 62.0;
+
+  /// Icon stroke: Material Symbols' variable weight, a step lighter than
+  /// the default 400 so the outlines sit calmly beside 12 px labels (F6).
+  static const iconWeight = 300.0;
+
+  /// The active place's colour, icon and label (F7): the brand colour; in
+  /// dark mode lifted a little toward white so 12 px labels keep 4.5:1 on
+  /// the sheened glass over any page (contrast_test.dart).
+  static Color activeColor(CentsyColors c) => c.brightness == Brightness.dark
+      ? Color.lerp(c.primary, const Color(0xFFFFFFFF), 0.2)!
+      : c.primary;
 
   /// The raised button's fill, top to bottom: [CentsyColors.primary]
   /// deepening away from its ink, so [CentsyColors.onPrimary] only gains
@@ -124,7 +142,6 @@ class GlassDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.centsy;
     final duration = Motion.of(context, Motion.enter);
     final raised = _raised;
     assert(
@@ -132,71 +149,56 @@ class GlassDock extends StatelessWidget {
       'An action must be the middle item of an odd number of items.',
     );
 
+    final selected = selectedIndex;
     final row = Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: sidePadding,
         vertical: padding,
       ),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final gap = raised == null ? 0.0 : centreWidth;
-          final places = raised == null ? items.length : items.length - 1;
-          final slot = (box.maxWidth - gap) / places;
-          double left(int i) =>
-              raised == null || i < raised ? slot * i : slot * (i - 1) + gap;
-          final pill = slot - Space.xs < indicatorWidth
-              ? slot - Space.xs
-              : indicatorWidth;
-          final selected = selectedIndex;
-          return Stack(
-            children: [
-              if (selected != null && selected != raised)
-                AnimatedPositioned(
-                  duration: duration,
-                  curve: Motion.curve,
-                  left: left(selected) + (slot - pill) / 2,
-                  width: pill,
-                  top: 0,
-                  height: indicatorHeight,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: c.primaryContainer,
-                      borderRadius: BorderRadius.circular(indicatorHeight / 2),
-                    ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, item) in items.indexed)
+            if (i == raised)
+              SizedBox(
+                width: centreWidth,
+                child: _CentreLabel(item: item, onTap: () => onSelected(i)),
+              )
+            else
+              Expanded(
+                child: FocusTraversalOrder(
+                  order: NumericFocusOrder(i.toDouble()),
+                  child: _DockSlot(
+                    item: item,
+                    order: i,
+                    selected: i == selected,
+                    duration: duration,
+                    onTap: () => onSelected(i),
                   ),
                 ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final (i, item) in items.indexed)
-                    if (i == raised)
-                      SizedBox(
-                        width: gap,
-                        child: _CentreLabel(
-                          item: item,
-                          onTap: () => onSelected(i),
-                        ),
-                      )
-                    else
-                      Expanded(
-                        child: FocusTraversalOrder(
-                          order: NumericFocusOrder(i.toDouble()),
-                          child: _DockSlot(
-                            item: item,
-                            order: i,
-                            selected: i == selected,
-                            duration: duration,
-                            onTap: () => onSelected(i),
-                          ),
-                        ),
-                      ),
-                ],
               ),
-            ],
-          );
-        },
+        ],
       ),
     );
+
+    // The dock hugs its places (F6): as wide as they need at this text
+    // size, centred, never wider than the screen allows.
+    final textScale =
+        MediaQuery.textScalerOf(
+          context,
+        ).clamp(maxScaleFactor: maxLabelScale).scale(16) /
+        16;
+    final places = raised == null ? items.length : items.length - 1;
+    final safe = MediaQuery.paddingOf(context);
+    final margins = inset
+        ? (safe.left > Space.md ? safe.left : Space.md) +
+              (safe.right > Space.md ? safe.right : Space.md)
+        : 0.0;
+    final dockWidth =
+        places * placeWidth * (textScale < 1 ? 1 : textScale) +
+        (raised == null ? 0 : centreWidth) +
+        2 * sidePadding +
+        margins;
 
     return FocusTraversalGroup(
       // The raised button sits higher than the row: keep reading order
@@ -206,27 +208,35 @@ class GlassDock extends StatelessWidget {
         explicitChildNodes: true,
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: maxLabelScale,
-          child: FloatingGlassBar(
-            inset: inset,
-            sheen: true,
-            shape: raised == null
-                ? null
-                : NotchedPillBorder(
-                    borderRadius: Radii.xlAll,
-                    notchRadius: notchRadius,
-                  ),
-            rise: raised == null ? 0 : actionRise,
-            raised: raised == null
-                ? null
-                : FocusTraversalOrder(
-                    order: NumericFocusOrder(raised.toDouble()),
-                    child: _RaisedAction(
-                      item: items[raised],
-                      order: raised,
-                      onTap: () => onSelected(raised),
-                    ),
-                  ),
-            child: row,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: dockWidth),
+              child: FloatingGlassBar(
+                inset: inset,
+                sheen: true,
+                shape: raised == null
+                    ? null
+                    : NotchedPillBorder(
+                        borderRadius: Radii.xlAll,
+                        notchRadius: notchRadius,
+                        notchCenterY: -actionLift,
+                      ),
+                rise: raised == null ? 0 : actionRise,
+                raised: raised == null
+                    ? null
+                    : FocusTraversalOrder(
+                        order: NumericFocusOrder(raised.toDouble()),
+                        child: _RaisedAction(
+                          item: items[raised],
+                          order: raised,
+                          onTap: () => onSelected(raised),
+                        ),
+                      ),
+                child: row,
+              ),
+            ),
           ),
         ),
       ),
@@ -234,9 +244,9 @@ class GlassDock extends StatelessWidget {
   }
 }
 
-/// One place's column: the icon's box (where the pill sits), a small gap,
+/// One place's column: the icon's box, a small gap,
 /// the label; at least the 48 px target tall, top-aligned so every label
-/// shares one line and the pill lines up with every icon.
+/// shares one line and every icon sits at the same height.
 class _Place extends StatelessWidget {
   const _Place({required this.children});
 
@@ -268,8 +278,8 @@ class _DockSlot extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
-    // The icon sits on the pill when selected; the label stays on glass.
-    final fg = selected ? c.onPrimaryContainer : c.onGlassSecondary;
+    // The active place in the brand colour, icon and label alike (F7).
+    final fg = selected ? GlassDock.activeColor(c) : c.onGlassSecondary;
     // The sort key sits outermost, so it orders this slot among the
     // dock's others (and the raised button); the tooltip is inside.
     return Semantics(
@@ -291,16 +301,19 @@ class _DockSlot extends StatelessWidget {
           child: _Place(
             children: [
               SizedBox(
-                height: GlassDock.indicatorHeight,
+                height: GlassDock.iconBox,
                 child: Center(
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(end: selected ? 1 : 0),
+                  // Material 3 outlined, rounded, active or not (F5); the
+                  // colour crossfades.
+                  child: TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: fg),
                     duration: duration,
                     curve: Motion.curve,
-                    builder: (context, fill, _) => Icon(
+                    builder: (context, color, _) => Icon(
                       item.icon,
-                      fill: fill,
-                      color: fg,
+                      fill: 0,
+                      weight: GlassDock.iconWeight,
+                      color: color,
                       size: IconSizes.lg,
                     ),
                   ),
@@ -326,12 +339,12 @@ class _DockSlot extends StatelessWidget {
   }
 }
 
-/// Labels: 12/16 like the rest of the app's small labels; the active one
-/// a step heavier in the glass's main ink, the others secondary.
+/// Labels: 12/16 like the rest of the app's small labels, regular (F6);
+/// the active one a step heavier (500) in the brand colour (F7).
 TextStyle _labelStyle(TextTheme t, CentsyColors c, {required bool selected}) =>
     t.labelSmall!.copyWith(
-      color: selected ? c.onGlass : c.onGlassSecondary,
-      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      color: selected ? GlassDock.activeColor(c) : c.onGlassSecondary,
+      fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
     );
 
 /// The action's label under the notch, in line with the other labels.
@@ -354,9 +367,7 @@ class _CentreLabel extends StatelessWidget {
         child: _Place(
           children: [
             // Where the other slots draw their icon (the notch is above).
-            const SizedBox(
-              height: GlassDock.indicatorHeight + GlassDock._labelGap,
-            ),
+            const SizedBox(height: GlassDock.iconBox + GlassDock._labelGap),
             Text(
               item.label,
               maxLines: 1,
@@ -425,16 +436,16 @@ class _RaisedActionState extends State<_RaisedAction> {
                 end: Alignment.bottomCenter,
                 colors: GlassDock.actionGradient(c),
               ),
-              // Pressed, it sits closer to the dock: a tighter shadow.
-              boxShadow: pressed
-                  ? [
-                      BoxShadow(
-                        color: c.glassShadow,
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ]
-                  : Shadows.floating(c),
+              // A close shadow that hugs the button: a long one fell onto
+              // the glass and the "Add" label below (F4). Pressed, it sits
+              // closer still.
+              boxShadow: [
+                BoxShadow(
+                  color: c.glassShadow,
+                  blurRadius: pressed ? 6 : 12,
+                  offset: Offset(0, pressed ? 2 : 4),
+                ),
+              ],
             ),
             child: Material(
               type: MaterialType.transparency,

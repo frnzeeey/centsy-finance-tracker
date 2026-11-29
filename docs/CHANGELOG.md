@@ -5,6 +5,16 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 No highlight shape (F7): **the place you are on is now shown in Centsy's teal, with no shape behind it.**
+  - Its icon and name turn the same colour as the + button, and the name is a little bolder. The dock looks even, whichever place is open.
+- 2026-11-29 Lighter, tighter dock (F6): **the dock's icons and names are lighter, and the places sit closer together.**
+  - Thinner icon outlines and regular-weight names; the current place's name is a little bolder.
+  - On wider phones the dock is only as wide as its places need, centred, instead of stretching across the screen.
+- 2026-11-29 Outlined icons (F5): **the dock's icons stay outlined, even for the place you are on.**
+  - The current place is shown by its highlight, darker icon and bolder name; its icon no longer fills in.
+- 2026-11-29 Clean notch (F4): **no more dark patch under the Add button.**
+  - In dark mode a shadow gathered in the cut-out under the + button, behind the "Add" label. The cut-out now shows only the page behind it, and the button's own shadow stays close to it.
+  - The button sits slightly higher, so "Add" has more room under it.
 - 2026-11-29 Lighter dock (F3): **the navigation dock is slimmer and calmer around the big Add button.**
   - The place you are on is now marked by a small rounded highlight behind its icon, with its name in semibold, instead of a large block.
   - New, matching icons: a house for Home, a chart for Reports and a grid for More, so no place looks heavier than the others. Home and Reports use the same icons in the sidebar on tablets and computers. Both sides of the dock look even, whichever place is open.
