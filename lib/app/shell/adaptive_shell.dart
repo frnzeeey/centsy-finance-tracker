@@ -92,7 +92,9 @@ class _CompactLayout extends StatelessWidget {
     final moreSelected = _selectedSlot == _moreSlot;
 
     return Scaffold(
-      body: shell,
+      // The bar always blurs, so headers in the pages leave theirs out
+      // (one blur on screen at a time, redesign v2 §5).
+      body: BlurBudget(spent: true, child: shell),
       // Content scrolls under the floating glass bar; the Scaffold passes
       // the bar's height to pages as bottom padding (PageBody adds it).
       extendBody: true,

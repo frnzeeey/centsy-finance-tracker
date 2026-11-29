@@ -34,10 +34,15 @@ class CentsySegmented<T> extends StatelessWidget {
     required this.segments,
     required this.selected,
     required this.onSelectionChanged,
+    this.dense = false,
     super.key,
   }) : assert(selected.length == 1);
 
   final List<CentsySegment<T>> segments;
+
+  /// Less space beside each label, for four or more segments on a phone
+  /// (Activity's filters). Targets stay 48 px tall.
+  final bool dense;
   final Set<T> selected;
   final ValueChanged<Set<T>>? onSelectionChanged;
 
@@ -99,6 +104,7 @@ class CentsySegmented<T> extends StatelessWidget {
                       child: _Segment(
                         segment: s,
                         selected: i == index,
+                        dense: dense,
                         enabled: onSelectionChanged != null,
                         style: t.labelLarge!.copyWith(
                           color: i == index
@@ -127,6 +133,7 @@ class _Segment<T> extends StatelessWidget {
   const _Segment({
     required this.segment,
     required this.selected,
+    required this.dense,
     required this.enabled,
     required this.style,
     required this.onTap,
@@ -134,6 +141,7 @@ class _Segment<T> extends StatelessWidget {
 
   final CentsySegment<T> segment;
   final bool selected;
+  final bool dense;
   final bool enabled;
   final TextStyle style;
   final VoidCallback onTap;
@@ -141,8 +149,8 @@ class _Segment<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.md,
+      padding: EdgeInsets.symmetric(
+        horizontal: dense ? Space.sm : Space.md,
         vertical: Space.sm,
       ),
       child: IconTheme.merge(

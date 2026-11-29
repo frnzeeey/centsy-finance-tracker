@@ -76,7 +76,8 @@ const transactionPageSize = 150;
 /// Search + filters + day-grouped list, loaded a page at a time so very
 /// long histories (tens of thousands) stay fast. Wide windows show a table
 /// with a details pane beside it (master–detail, DESIGN_SYSTEM §5); phones
-/// open a sheet.
+/// open a sheet. Redesign v2 D5 (DESIGN_SYSTEM §22): a glass header with
+/// the search, one segmented filter, and each day as a list group.
 class TransactionsScreen extends ConsumerStatefulWidget {
   const TransactionsScreen({this.initialSelectedId, super.key});
 
@@ -93,6 +94,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   Timer? _debounce;
   late String? _selectedId = widget.initialSelectedId;
   final _scroll = ScrollController();
+
+  /// The search text; kept here so it survives a rebuild of the list.
+  final _searchText = TextEditingController();
 
   /// The last rows shown, kept while a bigger page loads (no flash).
   ({List<TransactionListItem> items, bool hasMore})? _shown;
@@ -116,6 +120,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   void dispose() {
     _debounce?.cancel();
     _scroll.dispose();
+    _searchText.dispose();
     super.dispose();
   }
 
@@ -201,8 +206,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final items = shown.items;
     final files = ref.watch(attachmentCountsProvider).value ?? const {};
 
+    // No app bar: the list's own glass header holds the title and search
+    // (redesign v2 D5).
     return Scaffold(
-      appBar: AppBar(title: const Text('Activity')),
       body: LayoutBuilder(
         builder: (context, box) {
           final wide = box.maxWidth >= 900;
@@ -213,6 +219,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             today: today,
             table: wide,
             controller: _scroll,
+            searchController: _searchText,
             selectedId: wide ? _selectedId : null,
             filter: _filter,
             onQuery: _onSearch,
@@ -225,7 +232,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   context: context,
                   isScrollControlled: true,
                   builder: (_) => SafeArea(
-                    child: Padding(
+                    child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(
                         Space.xl,
                         0,
@@ -257,7 +264,10 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               const VerticalDivider(width: 1),
               SizedBox(
                 width: 380,
-                child: _SelectedDetails(id: _selectedId, today: today),
+                child: SafeArea(
+                  left: false,
+                  child: _SelectedDetails(id: _selectedId, today: today),
+                ),
               ),
             ],
           );
@@ -296,20 +306,28 @@ class _SelectedDetails extends ConsumerWidget {
   }
 }
 
-/// One entry of the flattened list: a day header or a transaction.
-sealed class _Row {}
+/// One day of the list: its date and its transactions, newest first.
+typedef _DayItems = ({CalendarDate date, List<TransactionListItem> items});
 
-final class _HeaderRow extends _Row {
-  _HeaderRow(this.date, this.spent);
-  final CalendarDate date;
-  final List<Money> spent;
+/// [items] (newest first) cut into days.
+List<_DayItems> _daysOf(List<TransactionListItem> items) {
+  final days = <_DayItems>[];
+  for (final t in items) {
+    if (days.isEmpty || days.last.date != t.date) {
+      days.add((date: t.date, items: [t]));
+    } else {
+      days.last.items.add(t);
+    }
+  }
+  return days;
 }
 
-final class _TxRow extends _Row {
-  _TxRow(this.item);
-  final TransactionListItem item;
-}
-
+/// The list under its glass header (redesign v2 D5): the title collapses
+/// and the search stays pinned; the filters scroll with the content, and
+/// each day is one list group under its date and what was spent.
+///
+/// Days are built one at a time as they scroll into view, so very long
+/// histories stay fast.
 class _List extends StatelessWidget {
   const _List({
     required this.items,
@@ -318,6 +336,7 @@ class _List extends StatelessWidget {
     required this.today,
     required this.table,
     required this.controller,
+    required this.searchController,
     required this.selectedId,
     required this.filter,
     required this.onQuery,
@@ -335,6 +354,7 @@ class _List extends StatelessWidget {
   /// Dense columns (wide windows) instead of two-line rows.
   final bool table;
   final ScrollController controller;
+  final TextEditingController searchController;
   final String? selectedId;
   final TxFilter filter;
   final ValueChanged<String> onQuery;
@@ -343,85 +363,218 @@ class _List extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Flattened once per data change; built lazily as it scrolls.
-    final rows = <_Row>[];
-    CalendarDate? day;
-    for (final t in items) {
-      if (t.date != day) {
-        day = t.date;
-        rows.add(_HeaderRow(t.date, spentOn(t.date, items)));
-      }
-      rows.add(_TxRow(t));
-    }
-    // Leading widgets: search, filters, optional column headings.
-    final lead = <Widget>[
-      TextField(
-        decoration: const InputDecoration(
-          prefixIcon: Icon(Symbols.search_rounded),
-          hintText: 'Search payee, category or account',
-        ),
-        onChanged: onQuery,
-      ),
-      const SizedBox(height: Space.md),
-      FilterPills<TxFilter>(
-        values: TxFilter.values,
-        selected: filter,
-        labelOf: (f) => f.label,
-        onSelected: onFilter,
-      ),
-      if (items.isEmpty)
-        const EmptyState(
-          icon: Symbols.search_off_rounded,
-          title: 'Nothing found',
-          message: 'Try another word or filter.',
-        )
-      else if (table)
-        const _TableHeading(),
-    ];
-    final total = lead.length + rows.length + (hasMore ? 1 : 0);
-
-    return ListView.builder(
+    // Grouped once per data change; days are built lazily as they scroll.
+    final days = _daysOf(items);
+    final side = PageBody.sidePadding(context);
+    return CustomScrollView(
       controller: controller,
-      padding: EdgeInsets.fromLTRB(
-        Space.lg,
-        Space.sm,
-        Space.lg,
-        Space.xxl + MediaQuery.paddingOf(context).bottom,
-      ),
-      itemCount: total,
-      itemBuilder: (context, i) {
-        if (i < lead.length) return lead[i];
-        final r = i - lead.length;
-        if (r >= rows.length) {
-          // More is loading (the list asks as the end comes near).
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: Space.lg),
-            child: SkeletonRows(count: 2),
-          );
-        }
-        return switch (rows[r]) {
-          _HeaderRow(:final date, :final spent) => _DayHeader(
-            label: dayLabel(date, today),
-            spent: spent,
+      slivers: [
+        GlassHeader(
+          title: 'Activity',
+          titleSpacing: side,
+          bottom: _SearchBar(
+            controller: searchController,
+            onChanged: onQuery,
+            side: side,
+            height: _SearchBar.heightFor(context),
           ),
-          _TxRow(:final item) =>
-            table
-                ? _TableRow(
-                    item: item,
-                    hasFiles: files.containsKey(item.id),
-                    selected: item.id == selectedId,
-                    onTap: () => onTap(item),
-                  )
-                : TransactionRow(
-                    item: item,
-                    hasFiles: files.containsKey(item.id),
-                    selected: item.id == selectedId,
-                    onTap: () => onTap(item),
-                  ),
-        };
-      },
+        ),
+        SliverToBoxAdapter(
+          child: _Filters(filter: filter, onFilter: onFilter, side: side),
+        ),
+        if (items.isEmpty)
+          const SliverToBoxAdapter(
+            child: EmptyState(
+              icon: Symbols.search_off_rounded,
+              title: 'Nothing found',
+              message: 'Try another word or filter.',
+            ),
+          )
+        else ...[
+          if (table)
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: side),
+              sliver: const SliverToBoxAdapter(child: _TableHeading()),
+            ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              side,
+              0,
+              side,
+              Space.xxl + MediaQuery.paddingOf(context).bottom,
+            ),
+            sliver: SliverList.builder(
+              itemCount: days.length + (hasMore ? 1 : 0),
+              itemBuilder: (context, i) {
+                if (i >= days.length) {
+                  // More is loading (the list asks as the end comes near).
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: Space.lg),
+                    child: SkeletonRows(count: 2),
+                  );
+                }
+                final day = days[i];
+                return _Day(
+                  label: dayLabel(day.date, today),
+                  spent: spentOn(day.date, day.items),
+                  first: i == 0,
+                  table: table,
+                  children: [
+                    for (final item in day.items)
+                      table
+                          ? _TableRow(
+                              item: item,
+                              hasFiles: files.containsKey(item.id),
+                              selected: item.id == selectedId,
+                              onTap: () => onTap(item),
+                            )
+                          : TransactionRow(
+                              item: item,
+                              hasFiles: files.containsKey(item.id),
+                              selected: item.id == selectedId,
+                              onTap: () => onTap(item),
+                            ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ],
     );
   }
+}
+
+/// The search field pinned in the glass header, with a clear button once
+/// something is typed.
+class _SearchBar extends StatelessWidget implements PreferredSizeWidget {
+  const _SearchBar({
+    required this.controller,
+    required this.onChanged,
+    required this.side,
+    required this.height,
+  });
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final double side;
+  final double height;
+
+  /// The field (a 24 px line inside 12 px padding, at least a 48 px
+  /// target) and the space under it, at the current text size.
+  static double heightFor(BuildContext context) {
+    final field = MediaQuery.textScalerOf(context).scale(24) + 2 * Space.md;
+    return (field < TouchTarget.min ? TouchTarget.min : field) + Space.sm;
+  }
+
+  @override
+  Size get preferredSize => Size.fromHeight(height);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(side, 0, side, Space.sm),
+    child: ValueListenableBuilder(
+      valueListenable: controller,
+      builder: (context, value, _) => TextField(
+        controller: controller,
+        onChanged: onChanged,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          prefixIcon: const Icon(Symbols.search_rounded),
+          hintText: 'Search payee, category or account',
+          suffixIcon: value.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  icon: const Icon(Symbols.close_rounded),
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                  },
+                ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The type filters: one segmented control (redesign v2 replaces the
+/// pills). Full width on phones; if the labels need more room than that
+/// (360 px, large text) the row scrolls sideways, using the page's side
+/// padding before any segment is cut off.
+class _Filters extends StatelessWidget {
+  const _Filters({
+    required this.filter,
+    required this.onFilter,
+    required this.side,
+  });
+
+  final TxFilter filter;
+  final ValueChanged<TxFilter> onFilter;
+  final double side;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: Space.xs),
+    child: LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(horizontal: side),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          widthFactor: 1,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              // Stretched on phones; its own width on wider windows.
+              minWidth: box.maxWidth < 600 ? box.maxWidth - 2 * side : 0,
+            ),
+            child: CentsySegmented<TxFilter>(
+              dense: true,
+              segments: [
+                for (final f in TxFilter.values)
+                  CentsySegment(value: f, label: Text(f.label)),
+              ],
+              selected: {filter},
+              onSelectionChanged: (s) => onFilter(s.single),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// One day: its date and what was spent as the header, then its
+/// transactions as one list group (hairlines under the text, not the
+/// icons).
+class _Day extends StatelessWidget {
+  const _Day({
+    required this.label,
+    required this.spent,
+    required this.first,
+    required this.table,
+    required this.children,
+  });
+
+  final String label;
+  final List<Money> spent;
+  final bool first;
+  final bool table;
+  final List<Widget> children;
+
+  /// Dividers start under the text of table rows (a 32 px icon).
+  static const tableIndent = Space.sm + Space.sm + 32 + Space.md;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(top: first ? Space.lg : Space.xl),
+    child: ListGroup(
+      title: label,
+      trailing: spent.isEmpty ? null : _Spent(spent),
+      dividerIndent: table ? tableIndent : ListGroup.iconRowIndent,
+      children: children,
+    ),
+  );
 }
 
 /// The table's amount column: fixed (so columns line up row to row) and
@@ -439,10 +592,12 @@ class _TableHeading extends StatelessWidget {
     ).textTheme.labelMedium?.copyWith(color: context.centsy.textSecondary);
     return ExcludeSemantics(
       child: Padding(
+        // Over the columns of rows inside a day's list group (its own
+        // padding plus the row's).
         padding: const EdgeInsets.fromLTRB(
-          Space.sm + 32 + Space.md,
+          _Day.tableIndent,
           Space.lg,
-          Space.sm,
+          Space.sm + Space.sm,
           0,
         ),
         child: Row(
@@ -572,49 +727,30 @@ List<Money> spentOn(CalendarDate date, List<TransactionListItem> items) {
   ]..sort((a, b) => a.currency.code.compareTo(b.currency.code));
 }
 
-/// Day group header: the day, and what was spent that day.
-class _DayHeader extends StatelessWidget {
-  const _DayHeader({required this.label, required this.spent});
+/// What was spent on a day, per currency, at the end of its header.
+class _Spent extends StatelessWidget {
+  const _Spent(this.spent);
 
-  final String label;
   final List<Money> spent;
 
   @override
   Widget build(BuildContext context) {
     final c = context.centsy;
-    final t = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        Space.sm,
-        Space.xl,
-        Space.sm,
-        Space.xs,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                label,
-                style: t.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-              ),
+    return Wrap(
+      alignment: WrapAlignment.end,
+      spacing: Space.sm,
+      children: [
+        for (final m in spent)
+          Semantics(
+            label: 'Spent that day',
+            child: MoneyText(
+              m,
+              size: MoneySize.small,
+              role: MoneyRole.expense,
+              style: TextStyle(color: c.textSecondary),
             ),
           ),
-          for (final (i, m) in spent.indexed) ...[
-            if (i > 0) const SizedBox(width: Space.sm),
-            Semantics(
-              label: 'Spent that day',
-              child: MoneyText(
-                m,
-                size: MoneySize.small,
-                role: MoneyRole.expense,
-                style: TextStyle(color: c.textSecondary),
-              ),
-            ),
-          ],
-        ],
-      ),
+      ],
     );
   }
 }
@@ -686,6 +822,7 @@ class TransactionDetails extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.centsy;
     final theme = Theme.of(context);
     final role = switch (item.kind) {
       TxKind.expense => MoneyRole.expense,
@@ -699,38 +836,47 @@ class TransactionDetails extends ConsumerWidget {
       TxKind.refund => 'Refund',
       TxKind.balance => 'Balance (not income or spending)',
     };
-    Widget row(String label, String value) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: Space.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 96,
-            child: Text(label, style: theme.textTheme.bodySmall),
-          ),
-          Expanded(child: Text(value, style: theme.textTheme.bodyMedium)),
-        ],
-      ),
-    );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(item.title, style: theme.textTheme.titleLarge),
-        const SizedBox(height: Space.xs),
-        MoneyText(item.amount, role: role, size: MoneySize.display),
-        const SizedBox(height: Space.md),
-        const Divider(),
-        row('Date', dayLabel(item.date, today)),
-        row('Category', item.category),
-        row('Account', item.account),
-        row('Type', type),
-        if (item.note != null) row('Note', item.note!),
-        const Divider(),
-        const SizedBox(height: Space.xs),
+        // What it was, then the figure as the sheet's centrepiece.
+        Row(
+          children: [
+            CategoryIcon(
+              categoryIcon(item.categoryIcon),
+              tint: switch (item.kind) {
+                TxKind.expense => c.primary,
+                TxKind.income || TxKind.refund => c.success,
+                TxKind.transfer || TxKind.balance => c.textSecondary,
+              },
+            ),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(item.title, style: theme.textTheme.titleLarge),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.lg),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: MoneyText(item.amount, role: role, size: MoneySize.display),
+        ),
+        const SizedBox(height: Space.lg),
+        _Facts([
+          ('Date', dayLabel(item.date, today)),
+          ('Category', item.category),
+          ('Account', item.account),
+          ('Type', type),
+          if (item.note != null) ('Note', item.note!),
+        ]),
+        const SizedBox(height: Space.lg),
         AttachmentsSection(transactionId: item.id),
-        const SizedBox(height: Space.md),
+        const SizedBox(height: Space.lg),
         Row(
           children: [
             if (item.editable) ...[
@@ -762,6 +908,60 @@ class TransactionDetails extends ConsumerWidget {
                   _open(context, '/transactions/${item.id}/refund'),
               icon: const Icon(Symbols.undo_rounded),
               label: const Text('Record a refund'),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A transaction's facts as label and value rows between hairlines
+/// (redesign v2: a list on the canvas, not a box). Short values sit at the
+/// end of their row; a note, which can be long, goes under its label.
+/// Each row is heard as one: "Date, Today".
+class _Facts extends StatelessWidget {
+  const _Facts(this.facts);
+
+  final List<(String, String)> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    final label = t.bodyMedium?.copyWith(color: c.textSecondary);
+    final value = t.bodyLarge;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, (name, text)) in facts.indexed) ...[
+          if (i > 0) Divider(height: 1, thickness: 1, color: c.border),
+          MergeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: Space.md),
+              child: name == 'Note'
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name, style: label),
+                        const SizedBox(height: Space.xs),
+                        Text(text, style: value),
+                      ],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name, style: label),
+                        const SizedBox(width: Space.lg),
+                        Expanded(
+                          child: Text(
+                            text,
+                            style: value,
+                            textAlign: TextAlign.end,
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
         ],

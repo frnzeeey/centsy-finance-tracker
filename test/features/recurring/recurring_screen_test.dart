@@ -56,8 +56,7 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, Finder f) async {
-    await tester.ensureVisible(f);
-    await tester.pumpAndSettle();
+    await reveal(tester, f);
     await tester.tap(f);
     await tester.pumpAndSettle();
   }
@@ -203,7 +202,7 @@ void main() {
     expect(find.text('Records Dec 21 · in 30 days'), findsOneWidget);
     // The toast's action opens Transactions.
     await tap(tester, find.text('See'));
-    expect(find.widgetWithText(AppBar, 'Activity'), findsOneWidget);
+    expect(titledAppBar('Activity'), findsOneWidget);
   });
 
   testWidgets('one that cannot record says what to fix; the rest record', (

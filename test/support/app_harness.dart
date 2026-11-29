@@ -30,10 +30,35 @@ import 'package:centsy_finance_tracker/features/sync/data/sync_api.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show AppBar, Scrollable;
 
 import 'fake_app_lock.dart';
 import 'fake_reminder_scheduler.dart';
 import 'sample_data.dart';
+
+/// Scrolls [f] into the middle of its list, then settles. A pinned header
+/// (GlassHeader, redesign v2 D5) covers the top edge of a list, which is
+/// where `ensureVisible` would leave it, so a tap there hits the header.
+Future<void> reveal(WidgetTester tester, Finder f) async {
+  await Scrollable.ensureVisible(tester.element(f), alignment: 0.5);
+  await tester.pumpAndSettle();
+}
+
+/// Each AppBar showing [title], once. (`find.widgetWithText` finds a
+/// GlassHeader's AppBar twice: it holds the title large and collapsed.)
+Finder titledAppBar(String title) => find.byElementPredicate(
+  (e) =>
+      e.widget is AppBar &&
+      find
+          .descendant(
+            of: find.byElementPredicate((x) => identical(x, e)),
+            matching: find.text(title),
+          )
+          .evaluate()
+          .isNotEmpty,
+  description: 'AppBar titled "$title"',
+);
 
 /// The fixed "today" of the sample data (golden images stay stable).
 final sampleToday = SampleData.today;

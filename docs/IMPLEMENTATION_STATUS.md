@@ -1528,8 +1528,43 @@ The plan now comes only from a token the server signs, verified on the device; t
 - At 390 px the category grid has four columns, and "Transportation" still shrinks to about 10 px to fit on one line. This is audit finding 7. Fixes: three columns on phones (5 quick categories instead of 7), or let long names wrap.
 - Not run on a device yet (D10).
 
+### Redesign v2, D5: Activity (2026-11-29)
+
+**What D5 built** (DESIGN_SYSTEM §22):
+- **`GlassHeader`** (new, design system): a large title that collapses into the toolbar, with Activity's search pinned under it and a new clear button. It is a `SliverAppBar`, so the screen has no separate app bar.
+  - Clear at the top. Once the list is under it, it is glass on wide windows: blur, tint and a hairline.
+  - **On phones it is opaque canvas with the hairline, not glass.** The audit allows one blur on screen, and the phone's nav bar always blurs (`BlurBudget`, set by the shell). The first try used the glass tint without blur; the goldens showed rows as ghost text behind the title, including an amount, so where it cannot blur it is opaque. The same applies under Reduce transparency and high contrast.
+  - The large title is decoration; screen readers hear the toolbar title once.
+- **Filters:** one `CentsySegmented` with a new `dense` option. It stretches across a phone, and at 360 px or with large text it scrolls sideways within the page's gutter. **`FilterPills` was removed**; Activity was its only user.
+- **Days as list groups:** each day is a `ListGroup` under its date and what was spent that day, built one day at a time as it scrolls into view. Wide windows keep the table, with the column headings over the rows inside the groups.
+- **Details, in the pane and the sheet:** the category icon and title, a large amount, then the facts as label and value rows between hairlines, each heard as one ("Date, Today"). Edit, Delete and Record a refund are unchanged. The phone sheet now scrolls when it is taller than the screen; before, it could be cut off.
+
+**Tests:**
+- New `activity_v2_test.dart` (14):
+  - the header: clear at the top, then blurred glass on wide windows; opaque with no second blur on phones; opaque under high contrast;
+  - the titles cross-fade, and the search stays pinned and works after scrolling;
+  - the page is named once to screen readers;
+  - the clear button;
+  - the filters are one dense segmented control with no chips, and at 360 px (100 % and 200 % text) and 390 px (130 %) nothing overflows, every segment can be reached and Transfers can be chosen;
+  - a list group per day, holding exactly that day's rows; table headings over their column;
+  - the details' facts as spoken units, the large amount, and the sheet scrolling at 360×640 with 200 % text.
+- Changed, because of the new structure:
+  - `prototype_screens_test`: the filter finders look for the segmented control instead of `ChoiceChip`.
+  - `titledAppBar` (new in `app_harness.dart`) replaces `find.widgetWithText(AppBar, …)` in the shell, prototype and recurring tests. The header's `AppBar` holds its title twice (large and collapsed), and the old finder counted it twice.
+  - `reveal` (new in `app_harness.dart`) centres a target before tapping it. Five tests' tap helpers used `ensureVisible`, which leaves the target at the top edge, under the pinned header: transaction edit, split and refund, reconcile, recurring and attachments.
+- Goldens: 3 changed and reviewed (Activity phone and desktop, the 360 px nav bar over Activity). 4 new and reviewed: Activity dark, scrolled on a phone (opaque header), scrolled on desktop dark (blurred header), and the details sheet.
+
+**Gate:** all checks passed. Engine 363 and app 1,478 tests (2 skipped, as before); coverage engine 99.5 %, app 95.1 %. Benchmarks: dashboard 53 ms in the coverage run and 100 ms in the benchmark run (budget 150; D4 was 102 and 138 ms); year report 154 and 88 ms (budget 500).
+
+**Not done yet:**
+- D6–D10.
+- On desktop, moving keyboard focus **up** the list can leave the focused row under the pinned header. Flutter's scroll-into-view does not account for pinned headers. The same applies to a phone with a keyboard. To look at in D10.
+- While a glass dialog or toast is open over a scrolled desktop list, the header and the dialog both blur. The audit's "header turns opaque while a sheet is open" is not built: Activity has no sheets on wide windows, and dialogs open on the root navigator, where the header cannot see them.
+- At 390 px, "Transportation" in the Add category grid still shrinks to about 10 px (from D4; a fix is still to be chosen).
+- Not run on a device yet (D10).
+
 ## In progress
-- **Redesign v2** (D-11). D1–D4 are built. Next: **D5 — Transactions** (list groups per day, a glass collapsing header with search, one kind of segmented filter, the detail pane and sheet restyled). M6.4 follows D10.
+- **Redesign v2** (D-11). D1–D5 are built. Next: **D6 — Accounts, account detail, debts, reconcile** (wallet objects, a hero per account, the split for card credit and debts, registers as list groups; the sheets' plain amount). M6.4 follows D10.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

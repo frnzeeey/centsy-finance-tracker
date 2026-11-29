@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Redesign v2, D5: **a cleaner Activity list.**
+  - **Each day is one tidy card**, with the day and what you spent that day above it, and fine lines between its transactions.
+  - **The search stays at the top while you scroll.** The big "Activity" title shrinks into the bar as you go down. On wide windows the bar turns to frosted glass over the list; on phones it stays solid, because the frosted navigation bar is already there. A new button clears the search.
+  - **The filters (All, Expenses, Income, Transfers) are one switch** with a sliding marker, like the other choices in the app, instead of separate pills.
+  - **Transaction details are easier to scan:** the amount is large, and each fact (date, category, account, type) sits on its own line with its value at the end. On a small phone the details now scroll instead of being cut off.
 - 2026-11-29 Redesign v2, D4: **a calmer New transaction screen.**
   - **The amount is the centrepiece:** large figures on the page with a single line under them, instead of a small boxed field. Income is shown in green while you type.
   - **Category comes before the payee:** what it was for, then the account, then who it was with (still optional).

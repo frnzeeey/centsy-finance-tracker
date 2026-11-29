@@ -42,9 +42,8 @@ void setSize(WidgetTester tester, Size size) {
 }
 
 /// A section's screen: Dashboard shows the logo, others their title.
-Finder page(String title) => title == 'Dashboard'
-    ? find.byType(DashboardScreen)
-    : find.widgetWithText(AppBar, title);
+Finder page(String title) =>
+    title == 'Dashboard' ? find.byType(DashboardScreen) : titledAppBar(title);
 Finder extendedRail() =>
     find.byWidgetPredicate((w) => w is NavigationRail && w.extended);
 Finder compactRail() =>

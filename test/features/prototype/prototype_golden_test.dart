@@ -17,6 +17,12 @@ Future<void> tapAndSettle(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+/// Scrolls Activity's list by [by] px, so rows pass under its header.
+Future<void> scrollActivity(WidgetTester tester, double by) async {
+  await tester.drag(find.byType(CustomScrollView), Offset(0, -by));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   final cases =
       <
@@ -151,6 +157,37 @@ void main() {
           const Size(390, 844),
           Brightness.light,
           (t) => tapAndSettle(t, 'All categories'),
+        ),
+        // Activity (redesign v2 D5): dark, the header once the list is
+        // under it (phone: tint only, the nav bar blurs; desktop: blurred)
+        // and the details sheet.
+        (
+          'transactions_phone_dark',
+          '/transactions',
+          const Size(390, 1250),
+          Brightness.dark,
+          null,
+        ),
+        (
+          'transactions_scrolled_phone_light',
+          '/transactions',
+          const Size(390, 844),
+          Brightness.light,
+          (t) => scrollActivity(t, 420),
+        ),
+        (
+          'transactions_scrolled_desktop_dark',
+          '/transactions?selected={t03}',
+          const Size(1280, 800),
+          Brightness.dark,
+          (t) => scrollActivity(t, 420),
+        ),
+        (
+          'transaction_sheet_phone_light',
+          '/transactions',
+          const Size(390, 844),
+          Brightness.light,
+          (t) => tapAndSettle(t, 'SM Supermarket'),
         ),
         // Last: drawing "Transfer" here shifts later goldens' glyphs.
         (

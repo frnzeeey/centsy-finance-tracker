@@ -145,8 +145,8 @@ All pairings are in `contrast_test.dart`: text on glass ≥ 4.5:1 and status ico
 ## 15. Transactions and Add (redesign R4, 2026-11-21)
 
 - **Rows:** `CategoryIcon` tinted by type: `primary` for spending, `success` for income and refunds, `textSecondary` for transfers. The amount sign carries the same meaning, so colour is never the only cue.
-- **Day headers:** `titleSmall` w600 with the day's spending on the right (muted, small).
-- **`FilterPills<T>`:** single choice, pill-shaped; active = `primary` fill, `onPrimary` w600 label.
+- **Day headers:** superseded by §22 (each day is a list group under a section header).
+- **`FilterPills<T>`:** removed in v2 D5; Activity's filters are a `CentsySegmented` (§22).
 - **`CategoryTile` / `CategoryGrid`:** about 84 px columns (3–6). Selected = `primaryContainer` fill plus a 1.5 px `primary` outline. Names wrap at spaces only; long single words shrink (min 10 px).
 - **Add screen:** two rows of most-used categories with "All categories" last (opens a glass sheet). The save button lives in a full-width `GlassToolbar` floating above the keyboard; the form adds the bar's height to its bottom padding.
 
@@ -187,9 +187,8 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 | `CentsySegmented` / `CentsySegment` | The only segmented control (replaces `SegmentedButton` in Add, Analytics, Settings, Recurring form, Debt form and the goal sheet). A pill track (`surfaceMuted`) whose thumb (`surface`; `primaryContainer` in dark) slides in `Motion.state`. The chosen label is w700, never colour alone. Segments are equal width, sized to the widest label, and each takes the full 48 px height (the thumb alone is inset). Its API mirrors `SegmentedButton`'s single choice |
 | Type | Manrope; headings and figures 700 |
 
-**Still to come in later steps:**
-- `FilterPills` stays until Transactions (D5).
-- The glass collapsing header comes in D5.
+**Later steps:**
+- `FilterPills` was removed and the glass collapsing header built in D5 (§22).
 - Per-screen composition comes in D2–D9.
 
 ## 19. Navigation (redesign v2 D2, 2026-11-29)
@@ -223,3 +222,15 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 | `nearLimitCounter` | `TextField.buildCounter` for fields with a `maxLength`: nothing until the text is in the last fifth of the limit (at least 10 characters), then "38 characters left" in secondary ink. The limit itself is unchanged. Use it instead of the default "0/200" counter, and instead of hiding the counter with `counterText: ''` |
 | Option rows | Settings of a form that are not typed (date, split) are full-width rows in a `ListGroup`: a 24 px secondary icon, what it is, an optional one-line explanation, the current value at the end (`bodyLarge` 600) and a chevron. Each row is one spoken button ("Date, Today"). They replace chips |
 | Add order | Type, amount, category (or From and To), account, payee, date and split, note, files. What a transaction was for comes before who it was with: the category is required and drives budgets, the payee is optional. The glass save bar floats at the bottom as before; no amount on the glass |
+
+## 22. Activity: the glass header and day groups (redesign v2 D5, 2026-11-29)
+
+| Piece | Rule |
+|---|---|
+| `GlassHeader` | A long screen's header, the first sliver of its `CustomScrollView` (it is a `SliverAppBar`). A large `headlineLarge` title on the canvas collapses into the 18 px toolbar title as the page scrolls; an optional `bottom` (Activity's search) stays pinned. Clear while nothing is beneath; once content scrolls under it: blur σ 18, `glassFill` and a `border` hairline. The large title is excluded from semantics; the toolbar title is always in the tree (drawn transparent until collapsed), so the page is named once. `titleSpacing` is the page's side padding, so both titles line up with the content |
+| One blur on screen | `BlurBudget(spent: true)` wraps the phone shell's pages, because the floating glass nav bar always blurs. A header under a spent budget, or under Reduce transparency or high contrast, is the **opaque canvas** with the hairline, never a tint without blur: the 86 % tint alone shows rows as ghost text behind the title (seen in the D5 goldens). So on phones the nav bar is the glass; on wide windows (no bottom bar) the header is |
+| Search in the header | The pinned search field's height grows with the text size (`_SearchBar.heightFor`: the 24 px line, 12 px padding, at least 48 px). A clear button ("Clear search") appears once something is typed |
+| Filters | One `CentsySegmented(dense: true)` (8 px beside each label instead of 12). On phones it stretches across the content; when the labels need more (360 px, large text) the row scrolls sideways inside a full-width scroller whose padding is the page's side padding, so a few pixels of overflow use up the gutter before any segment is cut off. Its own width on wider windows |
+| Day groups | Each day is a `ListGroup`: the day as its `SectionHeader` title and what was spent that day (per currency, secondary, "Spent that day") at the end, then that day's rows between hairlines indented under the text (`iconRowIndent`; table rows: `sm + sm + 32 + md`). Days are built one at a time as they scroll into view. Wide windows keep the table, with column headings over the rows inside the groups |
+| Details (pane and sheet) | Category icon and title, then the amount in `MoneySize.display`, then the facts as label and value rows between hairlines (value at the end; a note goes under its label). Each row is one spoken unit ("Date, Today"). Then files, Edit and Delete, and Record a refund. The phone sheet scrolls when it is taller than the screen |
+| Tests near a pinned header | `ensureVisible` leaves its target at the list's top edge, under a pinned header, so a tap hits the header. Test helpers use `reveal(tester, finder)` (`app_harness.dart`), which centres the target. `titledAppBar(title)` finds a header's `AppBar` once, although it holds the title twice |

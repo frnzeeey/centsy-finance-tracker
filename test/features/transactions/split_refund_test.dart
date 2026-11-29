@@ -29,7 +29,7 @@ Future<SeededApp> pumpAt(WidgetTester tester, String location) async {
 }
 
 Future<void> tap(WidgetTester tester, Finder f) async {
-  await tester.ensureVisible(f);
+  await reveal(tester, f);
   await tester.tap(f);
   await tester.pumpAndSettle();
 }

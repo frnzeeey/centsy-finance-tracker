@@ -37,7 +37,14 @@ Future<void> pumpAt(WidgetTester tester, String location, Size size) async {
   await tester.pumpAndSettle();
 }
 
-Finder appBarTitled(String t) => find.widgetWithText(AppBar, t);
+Finder appBarTitled(String t) => titledAppBar(t);
+
+/// A type filter on Activity (redesign v2 D5: a segmented control, not
+/// chips).
+Finder filterSegment(String label) => find.descendant(
+  of: find.byType(CentsySegmented<TxFilter>),
+  matching: find.text(label),
+);
 
 void main() {
   group('sample data is internally consistent', () {
@@ -251,13 +258,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Income'));
+      await tester.tap(filterSegment('Income'));
       await tester.pumpAndSettle();
       expect(rows(), 2);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Transfers'));
+      await tester.tap(filterSegment('Transfers'));
       await tester.pumpAndSettle();
       expect(rows(), 2);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Expenses'));
+      await tester.tap(filterSegment('Expenses'));
       await tester.pumpAndSettle();
       expect(rows(), 8, reason: 'expenses include refunds');
 
