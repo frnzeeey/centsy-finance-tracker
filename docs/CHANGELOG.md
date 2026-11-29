@@ -5,6 +5,9 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Device check and privacy fix (N5): **Centsy no longer contacts Google Play unless you can buy.**
+  - On Android, the app used to connect to Google Play's billing service at every launch, even signed out. While connected, Google's billing library sends Google its own usage logs. Now the app connects only when you are signed in, where buying is possible. Using Centsy as a guest makes no Google Play connection.
+  - The account deck was checked on an Android emulator and on Windows: swiping, buttons, keyboard and screen-reader actions all work, and dragging stays smooth.
 - 2026-11-29 Account deck (N4): **your accounts on the dashboard are now a deck of cards.**
   - On phones, one account card sits in front with the next two peeking below it. Swipe up for the next card, down for the previous one.
   - Prefer buttons? "Previous card" and "Next card" sit under the deck with "2 of 5". On a keyboard, Tab to the deck, use the arrow keys, and press Enter to open the account.

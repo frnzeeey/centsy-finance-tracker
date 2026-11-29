@@ -1854,13 +1854,51 @@ The cards now show brand fills with readable ink. Layouts are unchanged.
 
 **Not done yet:** N5 (QA and docs: a device check of the drag on Android and of the keys and Narrator on Windows), then M6.4.
 
+### Dock and account cards, N5: device check and a privacy fix (2026-11-29)
+
+**Device test:** `integration_test/card_deck_test.dart` (new) runs the account deck in the real app on its own seeded database (10 accounts, 50 transactions; the app's real data is untouched). A phone runs at its own size; a desktop window is given a 390 × 844 view, since the deck is the phone layout. It checks:
+- drag up and down, a short drag springing back, a hard fling moving one card only, the give past the first card;
+- a drag on the deck leaving the page still, and a drag beside it scrolling the page;
+- the Previous and Next buttons and "2 of 10";
+- the screen-reader value ("<account>, 2 of 10") and its increase and decrease actions;
+- the arrow keys with the deck focused, and Enter opening the front card's account page.
+
+| Device | Behaviour (debug) | Drag frame times (profile, 3 runs unless noted) |
+|---|---|---|
+| Android emulator, Pixel 10 Pro (427 × 952) | Passes | Build 0.84–0.90 ms average, p99 2.3–2.7 ms. Raster 2.7–3.2 ms average, p99 7.1–16.3 ms. Frames over 16 ms: 4, 21 and 5 of about 1,280 |
+| Windows 11 (390 × 844 view) | Passes | Build 1.26–1.50 ms average, p99 3.8–4.6 ms, worst 6 ms; no frame over 16 ms (4 runs). Windows reports no raster time for this test, so only build times count there |
+
+The emulator's slow frames are its GPU, the same pattern as the scroll measurements in N1 and D10 (the app's own build work stays under 5 ms). A real mid-range phone is still needed for a verdict.
+
+**Found and fixed: a Play connection at every Android launch** (product-owner decision: fix and document).
+- The emulator's log showed the app posting to `firebaselogging.googleapis.com`. Centsy has no Firebase: Google Play Billing Library 9.1.0 (through `in_app_purchase_android`) brings Google's `datatransport` and sends Google its own usage logs while connected to Play.
+- Cause: `PlayBillingStore` read `InAppPurchase.instance` when built, which opens the billing connection, and the store was built at launch by `PurchaseRunner`, signed in or not.
+- Fix: `PlayBillingStore` connects only when first used, and `PurchaseController` uses it only while signed in with a backend. A guest, a signed-out launch or opening Settings makes no Play connection.
+- On the emulator, the two runs with the old build each started Google's upload job (`datatransport` `JobInfoSchedulerService`) within a minute, and one posted to `firebaselogging`; the two runs after the fix (signed out) started neither.
+- While signed in on Android, Play Billing's logging stays, as for any app selling through Play. It is recorded in SECURITY_REQUIREMENTS §2, R-18 and an ADR-057 note, and must be disclosed in the privacy policy and the Play Data safety form (Pending).
+
+**Tests:**
+- `play_billing_store_test` (new): creating the store makes no connection; the first use does.
+- `purchase_test`: signed out, and without a backend, the store is never touched (a new call counter on `FakeBillingStore`).
+- The device test above. Its behaviour test is skipped in profile builds, which drop the key tables that `sendKeyEvent` needs; profile runs measure frame times only.
+- Writing it showed that the deck must be centred before dragging it in a test: scrolled to the top, the floating header covers it and the drag lands on the header (the hung first profile run).
+
+**Docs:** DESIGN_SYSTEM §30 (checked on devices), SECURITY_REQUIREMENTS §2 (third-party telemetry), RISK_ASSESSMENT R-18, ADR-057 N5 note and its dependency row, CHANGELOG.
+
+**Gate:** all checks passed (emulator stopped). Engine 363 tests, 99.5 % coverage; app 1,577 tests (2 skipped), 95.2 % coverage. Benchmarks: year report 171 ms in the coverage run and 83 ms in the benchmark run (budget 500); dashboard 63 and 59 ms (budget 150).
+
+**Not done yet:**
+- A hands-on TalkBack and Narrator session with the deck. The tests check the semantics the platforms read (one adjustable "Accounts" node naming the front card, increase and decrease), not what the screen readers actually say.
+- Real finger drags on a physical phone; the device test drives the gestures through Flutter.
+
 ## In progress
 - **Redesign v2** (D-11). D1–D10 are built; the second audit closed every finding.
-- **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards (built), N4 vertical stack (built), N5 QA and docs. Next: **N5**.
+- **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards (built), N4 vertical stack (built), N5 QA and docs (built). Next: **M6.4**.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
-- Real-device checks the emulator cannot replace: scroll frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`), and a TalkBack / Narrator session.
+- Real-device checks the emulator cannot replace: scroll and deck-drag frame times on a mid-range Android phone (`integration_test/scroll_perf_test.dart`, `integration_test/card_deck_test.dart`), and a TalkBack / Narrator session including the dashboard's account deck (swipe up and down in TalkBack; Narrator with the arrow keys).
+- Disclose Google Play Billing's own usage logging (sent to Google while signed in on Android, N5) in the privacy policy and the Play Data safety form before release.
 - App lock on a real Android device and on Windows: BiometricPrompt (and on Android 7–8 the AppCompat theme), the device screen lock for a forgotten PIN, Windows Hello, `FLAG_SECURE` in recent apps and screenshots, and auto-lock after real backgrounding (including returning from the file pickers).
 - Backup and restore on a real Android device or emulator (none was available for M3.8b): the system save and open dialogs, a restore, and the time of the 600,000-iteration key derivation on a mid-range phone. Run `integration_test/backup_restore_test.dart -d <device>` and try the dialogs by hand.
 - Recurring and card payment reminders on a real Android device or emulator: the permission prompt, delivery at 9:00, tapping one (a card reminder opens the card), and after a reboot.

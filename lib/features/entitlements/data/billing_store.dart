@@ -86,10 +86,19 @@ abstract interface class BillingStore {
 /// [BillingStore] with Google Play through `in_app_purchase`. Only built on
 /// Android; the plugin calls themselves are covered by the live checklist,
 /// not unit tests (docs/TESTING_STRATEGY.md).
+///
+/// Connects to Google Play only when first used. Reading
+/// `InAppPurchase.instance` opens the billing connection at once, and while
+/// connected the Play Billing library sends Google its own usage logs
+/// (`firebaselogging.googleapis.com`, found in N5). [PurchaseController]
+/// uses the store only when signed in with a backend, so a signed-out
+/// launch, or opening Settings, makes no Play connection.
 final class PlayBillingStore implements BillingStore {
-  PlayBillingStore([InAppPurchase? iap]) : _iap = iap ?? InAppPurchase.instance;
+  PlayBillingStore([InAppPurchase Function()? connect])
+    : _connect = connect ?? (() => InAppPurchase.instance);
 
-  final InAppPurchase _iap;
+  final InAppPurchase Function() _connect;
+  late final InAppPurchase _iap = _connect();
 
   @override
   Future<bool> isAvailable() => _iap.isAvailable();

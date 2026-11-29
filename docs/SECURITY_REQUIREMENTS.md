@@ -23,6 +23,7 @@
 | Sensitive data in logs/crash reports | Diagnostics | Redacting logger: no amounts, payees, memos, account names in release logs. Crash reporting opt-in only |
 | CSV injection | Exported CSV opened in Excel | Prefix cells starting with `= + - @` with `'` (except signed numeric amount columns, which are written as plain numbers). Also tab and CR. Implemented M3.8a (`CsvWriter`) |
 | Supply chain | Dependencies | Dependency review per ADR. Pinned lockfile. Minimal plugins |
+| Third-party telemetry from a library | An SDK reporting to its vendor on its own | Found in N5 on the Android emulator: Google Play Billing Library 9.1.0 (through `in_app_purchase_android`) brings Google's `datatransport` and, while connected to Play, sends Google its own usage logs (`firebaselogging.googleapis.com`). Centsy itself has no Firebase or analytics. Since N5 the app connects to Play only when the store is first used, which happens only while signed in with a backend (`PlayBillingStore` connects lazily; tested): a guest, a signed-out launch or opening Settings makes no Play connection. While signed in on Android, Play Billing's logging stays, as with every app that sells through Play: **disclose it in the privacy policy and the Play Data safety form** (Pending in IMPLEMENTATION_STATUS). New dependencies are checked for vendor telemetry in their review |
 
 ## 3. Requirements checklist
 

@@ -21,3 +21,4 @@ Likelihood/Impact: L/M/H. Ordered by severity.
 | R-15 | Brand/trademark conflict with "Centsy" | M | M | Trademark + store search before public assets | 1 |
 | R-16 | Permanent `com.example` app ID shipped | L | H | Fix in M1.0 | 1 |
 | R-17 | Single developer bus factor / undocumented decisions | M | M | ADRs + status doc maintained per milestone | All |
+| R-18 | **A library reports to its vendor**, against the privacy-first promise (found in N5: Play Billing Library sends Google usage logs while connected) | M | M | Connect to Play only when signed in with a backend (since N5; tested); disclose Play Billing's logging in the privacy policy and Play Data safety; check every new dependency for vendor telemetry in its review; watch the device logs on each device run | 6 |

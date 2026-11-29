@@ -21,18 +21,28 @@ final class FakeBillingStore implements BillingStore {
   final buys = <({StoreItem item, String accountRef})>[];
   final finished = <String>[];
   var restores = 0;
+
+  /// Calls to [isAvailable] and [purchases], the first things a controller
+  /// uses (a real store would connect to Google Play).
+  var calls = 0;
   final _updates = StreamController<List<StorePurchase>>.broadcast();
 
   void emit(List<StorePurchase> list) => _updates.add(list);
 
   @override
-  Future<bool> isAvailable() async => available;
+  Future<bool> isAvailable() async {
+    calls++;
+    return available;
+  }
 
   @override
   Future<List<StoreProduct>> products() async => offered;
 
   @override
-  Stream<List<StorePurchase>> get purchases => _updates.stream;
+  Stream<List<StorePurchase>> get purchases {
+    calls++;
+    return _updates.stream;
+  }
 
   @override
   Future<bool> buy(StoreProduct product, {required String accountRef}) async {

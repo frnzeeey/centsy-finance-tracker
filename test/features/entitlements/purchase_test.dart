@@ -86,11 +86,14 @@ void main() {
       final state = await settle(start());
       expect(state.available, isFalse);
       expect(store.restores, 0);
+      // No Play connection, so none of Play Billing's own logging (N5).
+      expect(store.calls, 0, reason: 'the store is never touched');
     });
 
     test('no backend: nothing offered', () async {
       final state = await settle(start(withApi: false));
       expect(state.available, isFalse);
+      expect(store.calls, 0, reason: 'the store is never touched');
     });
 
     test('Google Play unavailable on the device', () async {
