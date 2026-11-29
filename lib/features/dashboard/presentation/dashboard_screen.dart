@@ -1,7 +1,4 @@
-import 'dart:math' as math;
-
 import 'package:centsy_engine/centsy_engine.dart';
-import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -94,7 +91,7 @@ class _DashboardBody extends StatelessWidget {
             return column([
               ...top,
               sectionGap,
-              _AccountsStrip(accounts),
+              _AccountsStack(accounts),
               sectionGap,
               _Recent(vm),
               if (hasBudgets) ...[
@@ -412,14 +409,12 @@ class _AccountCard extends StatelessWidget {
       walletCardFor(context, a, onTap: () => context.go('/accounts/${a.id}'));
 }
 
-/// Phones: the accounts as objects in a strip that runs to the window's
-/// edges, sized so the next card peeks in and shows the strip scrolls.
-class _AccountsStrip extends StatelessWidget {
-  const _AccountsStrip(this.accounts);
+/// Phones: the accounts as a deck of cards (redesign N4), the first in
+/// front and the next two peeking below it. Drag, the buttons, the arrow
+/// keys or a screen reader's adjust gesture bring the next one forward.
+class _AccountsStack extends StatelessWidget {
+  const _AccountsStack(this.accounts);
   final List<AccountSummary> accounts;
-
-  /// How much of the next card shows.
-  static const peek = 36.0;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -432,40 +427,12 @@ class _AccountsStrip extends StatelessWidget {
           child: const Text('See all'),
         ),
       ),
-      LayoutBuilder(
-        builder: (context, box) {
-          final bleed = PageBody.sidePadding(context);
-          final view = box.maxWidth + 2 * bleed;
-          // Two cards and a peek of the third; wider at large text sizes
-          // so nothing is clipped at 200 %.
-          final width = math.min(
-            math.max(
-              (view - bleed - 2 * Space.md - peek) / 2,
-              150 * textGrowth(context),
-            ),
-            320.0,
-          );
-          return OverflowBox(
-            fit: OverflowBoxFit.deferToChild,
-            minWidth: view,
-            maxWidth: view,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.symmetric(horizontal: bleed),
-              // As tall as the tallest card.
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: Space.md,
-                  children: [
-                    for (final a in accounts)
-                      SizedBox(width: width, child: _AccountCard(a)),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+      CardStack(
+        semanticLabel: 'Accounts',
+        itemCount: accounts.length,
+        itemBuilder: (context, i) => _AccountCard(accounts[i]),
+        labelFor: (i) => accounts[i].name,
+        onOpen: (i) => context.go('/accounts/${accounts[i].id}'),
       ),
     ],
   );

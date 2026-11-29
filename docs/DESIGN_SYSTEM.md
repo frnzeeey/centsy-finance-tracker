@@ -1,5 +1,4 @@
-| Wallets | `WalletCard` is an `ObjectSurface` in its card colour (§29; was the type's soft tint before N3)| `accountCardColor` | The chosen colour, else the institution's, else the account type's card colour (`accountKindCardColor`: Cash Green, Bank Navy, Savings Teal, E-wallet Blue, Investment Purple, Owed to you Olive, Other asset Stone, Credit card Ink, Loan Berry, Other liability Red) |
-| `WalletCard` (N3) | Filled with `accountCardColor` in both themes; name, balance, type and icons in `CardInk`. The institution's monogram, outlined in the ink (28 px), else the type's icon. Credit cards: a 4 px used bar in the ink on a 28 % ink track, plus a warning mark from 80 % and an error mark from 100 % (never colour alone). Press, hover and focus overlays in the ink (16 % pressed, 10 % hover and focus). Still one spoken unit with a tap action; the monogram is not read |# Centsy — Design System & UX Architecture
+# Centsy — Design System & UX Architecture
 
 Colours, type, and icon rules are in BRAND_IDENTITY.md. This document covers tokens, components, and screen architecture.
 
@@ -211,7 +210,7 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 | `ListGroup` | One continuous list: an optional `SectionHeader`, one object surface, rows separated by 1 px `border` hairlines. Dividers start under the rows' text (`ListGroup.iconRowIndent` for rows that start with a 40 px icon). Replaces a `SectionCard` around a list |
 | Dashboard hero | Available to spend, then Owed on cards & loans and Net worth in the order of the equation. **What you have** joins them only when it differs from Available to spend; when every asset is spendable it repeated the hero |
 | This month | A `SplitSummary` of money in (`success`) against spent (neutral `borderStrong`; expenses are not red), then the result: **Cash flow** with "Kept N% of money in" (nearest percent, never 100 while anything was spent nor 0 while anything was kept), or **Spent more than came in** in `error` with a trending-down icon. Then a hairline and Where it went |
-| Accounts (phones) | Wallet objects in a strip that runs to the window's edges (it undoes `PageBody.sidePadding`) and starts in line with the content. Cards are sized so two fit with 36 px of the third showing; at least 150 px × text growth, at most 320 px |
+| Accounts (phones) | Since N4, a deck of wallet cards (`CardStack`, §30) in line with the content. Before N4: a strip to the window's edges with the third card peeking |
 | Lists | Recent, Budgets, Coming up and the wide-window Accounts are list groups. Rows with an icon use the transaction row's insets (8 px) and gap (12 px), so every list lines up |
 | Quick actions | Object surfaces like the hero, instead of flat tiles |
 
@@ -240,7 +239,7 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 
 | Piece | Rule |
 |---|---|
-| Wallets | `WalletCard` is an `ObjectSurface` in its type's soft tint (`tintContainer`) with the object shadow (none in dark), one spoken unit (`MergeSemantics`) with a tap action. The same card on Accounts and the dashboard strip |
+| Wallets | `WalletCard` is an `ObjectSurface` in its card colour (§29; was the type's soft tint before N3) with the object shadow (none in dark), one spoken unit (`MergeSemantics`) with a tap action. The same card on Accounts and in the dashboard's deck (§30; a horizontal strip before N4) |
 | Section captions | `SectionHeader` takes an optional `caption`: one line under the whole row, so a figure in `trailing` (a group's total) stays on the title's line. Accounts uses it for "What you have", "What you owe" and "Debts"; the debts' "Owed to you" / "You owe" rows line up with it |
 | A page's figure | Account, debt and reconcile pages lead with the type's tinted icon (32 px `CategoryIcon`) and its name on the canvas, then one `HeroStage`: the balance or amount owed; what is still owed (muted once paid back); the reconciliation's difference (problem colour until it is zero). Actions stay on the canvas below it |
 | The split | A card's credit is a `SplitBar`, used against available (warning colour from 80 % used); a debt is paid back against still owed (red while overdue), on its card and its page. Both keep their spoken summary ("Credit used: 17 percent of limit", "Paid back: 40 percent"); the bar inside is excluded. Figures are not repeated in a `SplitSummary`: the hero already holds one side |
@@ -314,6 +313,21 @@ Glass is for navigation (§28). Account cards instead take the look of their ins
 | `BrandMonogram` | The monogram in `CardInk` on the institution's colour, in a rounded square (radius 30 % of its size), fitted to any length. Decorative: the name is always written next to it |
 | `CardInk.on(fill)` | White or `#121614`, whichever contrasts more with the fill. Every registry colour and palette swatch reaches 4.5:1 (`institution_brand_test`). Fills do not change with dark mode |
 | `CardPalette` | 12 swatches in hue order, from mid to deep tones: Ink, Navy, Blue, Teal, Green, Olive, Amber, Orange, Red, Berry, Purple, Stone |
-| `accountCardColor` | The chosen colour, else the institution's, else the account type's tint (§ wallet cards). N3 fills the card with it |
+| `accountCardColor` | The chosen colour, else the institution's, else the account type's card colour (`accountKindCardColor`: Cash Green, Bank Navy, Savings Teal, E-wallet Blue, Investment Purple, Owed to you Olive, Other asset Stone, Credit card Ink, Loan Berry, Other liability Red) |
+| `WalletCard` (N3) | Filled with `accountCardColor` in both themes; name, balance, type and icons in `CardInk`. The institution's monogram, outlined in the ink (28 px), else the type's icon. Credit cards: a 4 px used bar in the ink on a 28 % ink track, plus a warning mark from 80 % and an error mark from 100 % (never colour alone). Press, hover and focus overlays in the ink (16 % pressed, 10 % hover and focus). Still one spoken unit with a tap action; the monogram is not read |
 | Bank or provider field | Free text that suggests registry entries as you type, the ones that fit the account type first (e-wallets for an e-wallet). Each suggestion shows its monogram, name and type. A known name shows its monogram in the field. Arrow keys move through the list and Enter picks |
 | Card colour | Automatic, then the palette, as 36 px swatches in 48 px targets. The chosen swatch has a 3 px `primary` ring and a check (never colour alone). A hairline keeps light swatches visible. The line underneath says what Automatic gives ("Automatic: BPI's colour.") or names the chosen colour. Screen readers hear each swatch's name, that it is a button, and whether it is chosen, in one group |
+
+## 30. The account deck (redesign N4, 2026-11-29)
+
+On phones the dashboard shows the accounts as a deck of cards: one in front, the next two peeking below it. Wider windows keep the list group. Product-owner decision: the deck owns vertical drags inside its own area.
+
+| Piece | Rule |
+|---|---|
+| `CardStack` | One card in front at full width. The next two show 12 px each below it (`peek`), each 5 % narrower, scaled about the bottom edge so the peeks are even. Cards further back are laid out but not painted, so the deck is as tall as its tallest card and every card takes that height: nothing jumps as cards come forward, and 200 % text grows the deck instead of clipping it |
+| Dragging | Up for the next card, down for the previous one; 120 px moves one card. A fling (300 px/s or faster) moves one card; otherwise the nearest card wins and a short drag springs back. Past either end the deck gives 15 % of a card and springs back. The deck wins vertical drags that start on it; the page scrolls from anywhere else |
+| Motion | The front card leaves upward and fades as the next comes forward (220 ms `Motion.enter`, `Motion.curve`). Under reduced motion the card changes at once |
+| Buttons | Under the deck: "2 of 5" (secondary text), then "Previous card" and "Next card" icon buttons (48 px), each disabled at its end. Hidden for a single card |
+| Keyboard | The deck is one Tab stop; the cards are not. The arrow keys move it (up for previous, down for next), Enter or Space opens the front card. At either end the arrow keys are left for the page. A 2 px `primary` ring around the front card shows keyboard focus (not shown for touch) |
+| Screen readers | The deck is adjustable: its label is "Accounts" and its value names the front card ("GCash, 2 of 5"), with the next and previous values for increase and decrease (swipe up or down in TalkBack). Only the front card is in the semantics tree, as one unit with its tap action. The "2 of 5" text is excluded, since the value already says it |
+| Taps | Only the front card takes taps; the peeks do not |

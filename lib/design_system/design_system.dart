@@ -9,6 +9,7 @@ export 'components/amount_input.dart';
 export 'components/brand_monogram.dart';
 export 'components/budget_progress_bar.dart';
 export 'components/budget_ring.dart';
+export 'components/card_stack.dart';
 export 'components/cards.dart';
 export 'components/cash_flow_chart.dart';
 export 'components/category_breakdown_bar.dart';

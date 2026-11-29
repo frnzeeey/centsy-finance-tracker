@@ -163,6 +163,11 @@ void main() {
       expect(find.text('Budgets'), findsOneWidget);
       expect(find.byType(BudgetProgressBar), findsNWidgets(3));
 
+      // GCash is second in the deck (N4): bring it forward, then open it.
+      await tester.tap(
+        find.widgetWithIcon(IconButton, Symbols.keyboard_arrow_down_rounded),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(WalletCard, 'GCash'));
       await tester.pumpAndSettle();
       expect(appBarTitled('GCash'), findsOneWidget);

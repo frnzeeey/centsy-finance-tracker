@@ -4,12 +4,14 @@ import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:centsy_finance_tracker/features/dashboard/presentation/dashboard_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/sample_data.dart';
 
 /// The redesigned dashboard (redesign v2 D3): the hero without repeated
-/// figures, the month as a split with its result, the accounts strip.
+/// figures, the month as a split with its result, and (N4) the accounts deck.
 void main() {
   Money php(int minor) => Money(minor, Currencies.php);
 
@@ -91,32 +93,50 @@ void main() {
   });
 
   for (final width in [360.0, 390.0]) {
-    testWidgets('$width px: accounts run to the edge, the next one peeks', (
-      tester,
-    ) async {
+    testWidgets('$width px: accounts are a deck, the first in front and two '
+        'peeking; the buttons bring the next forward', (tester) async {
       await pump(tester, size: Size(width, 844));
-      // Below the fold at this height: bring it into view first.
-      // (By scrolling the page: ensureVisible on a card scrolls the strip
-      // as well.)
-      await tester.drag(find.byType(SplitSummary), const Offset(0, -500));
+      final deck = find.byType(CardStack);
+      await tester.ensureVisible(deck);
       await tester.pumpAndSettle();
+      final state = tester.state<CardStackState>(deck);
       final cards = find.byType(WalletCard);
-      final first = tester.getRect(cards.at(0));
-      final third = tester.getRect(cards.at(2));
-      // Lined up with the page's content at the start…
-      expect(first.left, Space.lg);
-      // …and part of the third card shows at the window's edge.
-      expect(third.left, lessThan(width - 16));
-      expect(third.right, greaterThan(width));
-      expect(first.width, greaterThanOrEqualTo(150));
+      expect(cards, findsNWidgets(SampleData.accounts.length));
+      // Lined up with the page's content.
+      final front = tester.getRect(cards.first);
+      expect(front.left, Space.lg);
+      expect(front.right, width - Space.lg);
+      expect(find.text('1 of ${SampleData.accounts.length}'), findsOneWidget);
 
-      // It scrolls to the last account.
-      await tester.drag(cards.at(1), const Offset(-600, 0));
-      await tester.pumpAndSettle();
-      expect(
-        tester.getRect(cards.last).right,
-        moreOrLessEquals(width - Space.lg),
+      await tester.tap(
+        find.widgetWithIcon(IconButton, Symbols.keyboard_arrow_down_rounded),
       );
+      await tester.pumpAndSettle();
+      expect(state.index, 1);
+      expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('wider windows keep the accounts as a list group', (
+    tester,
+  ) async {
+    await pump(tester, size: const Size(1280, 900));
+    expect(find.byType(CardStack), findsNothing);
+    expect(find.byType(WalletCard), findsNothing);
+  });
+
+  testWidgets('a screen reader hears the deck and the front account, with '
+      'its balance', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester);
+    final first = SampleData.accounts.first.name;
+    final node = tester.getSemantics(
+      find
+          .descendant(of: find.byType(CardStack), matching: find.byType(Focus))
+          .first,
+    );
+    expect(node.value, '$first, 1 of ${SampleData.accounts.length}');
+    expect(find.bySemanticsLabel(RegExp('^$first\n')), findsOneWidget);
+    semantics.dispose();
+  });
 }

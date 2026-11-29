@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Account deck (N4): **your accounts on the dashboard are now a deck of cards.**
+  - On phones, one account card sits in front with the next two peeking below it. Swipe up for the next card, down for the previous one.
+  - Prefer buttons? "Previous card" and "Next card" sit under the deck with "2 of 5". On a keyboard, Tab to the deck, use the arrow keys, and press Enter to open the account.
+  - Screen readers hear the deck as one adjustable item that names the account in front ("GCash, 2 of 5"); swipe up or down to change it.
+  - Larger windows keep the accounts list as before.
 - 2026-11-29 Account cards (N3): **your accounts now look like their cards.**
   - Each account card is filled with its bank's or e-wallet's colour, or the colour you chose, with its monogram (BPI, G for GCash). Accounts without a bank get a colour for their type.
   - Text on every card is white or near-black, whichever is easier to read on that colour, in light and dark mode.

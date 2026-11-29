@@ -1830,9 +1830,33 @@ The cards now show brand fills with readable ink. Layouts are unchanged.
 
 **Not done yet:** the vertical stack (N4), then N5 (QA and docs).
 
+### Dock and account cards, N4: the account deck (2026-11-29)
+
+**What N4 built** (DESIGN_SYSTEM §30, ADR-059 N4 note):
+- **`CardStack`** (`lib/design_system/components/card_stack.dart`): a deck with one card in front and the next two peeking 12 px below it, each 5 % narrower. Every card is laid out (unseen ones are not painted), so all cards share the tallest one's height and 200 % text grows the deck.
+- **Moving through it**, all doing the same thing:
+  - drag up or down (120 px a card, a 300 px/s fling moves one, short drags spring back, the ends give 15 % and spring back); the deck owns vertical drags that start on it, as decided;
+  - "Previous card" and "Next card" buttons under it, with "2 of 5";
+  - the arrow keys with the deck focused (one Tab stop), and Enter or Space to open the front card;
+  - a screen reader's increase and decrease: the deck is one adjustable node whose value names the front card ("GCash, 2 of 5").
+- Only the front card takes taps and is in the semantics tree. The front card leaves upward as the next comes forward (220 ms); under reduced motion it changes at once.
+- **Dashboard:** phones show the accounts as the deck instead of the horizontal strip (`_AccountsStack`). Wider windows keep the list group.
+- **Docs fix:** two DESIGN_SYSTEM rows from N3 had been written above the document's title. They are now in their tables (the wallets row and §29).
+
+**Tests:**
+- `card_stack_test` (new, 11 tests): the layout (one height, peeks, painted cards), drags, flings and the ends, drags owned by the deck while the page scrolls from outside it, the buttons, front-card-only taps, the keys, the screen-reader value and actions, reduced motion, one and no cards, and 200 % text.
+- `dashboard_v2_test`: the strip test is replaced by the deck at 360 and 390 px, the list group on wide windows, and what a screen reader hears.
+- `prototype_screens_test`: opening GCash from the dashboard brings it forward first.
+
+**Goldens:** 3 changed and reviewed: `dashboard_phone_light`, `dashboard_phone360_light`, `dashboard_phone_dark`. The accounts section is now the deck with its counter and buttons; nothing else moved.
+
+**Gate:** all checks passed. Engine 363 tests, 99.5 % coverage; app 1,576 tests (2 skipped), 95.2 % coverage. Benchmarks: year report 84 ms, dashboard 59 ms (budgets 500 and 150).
+
+**Not done yet:** N5 (QA and docs: a device check of the drag on Android and of the keys and Narrator on Windows), then M6.4.
+
 ## In progress
 - **Redesign v2** (D-11). D1–D10 are built; the second audit closed every finding.
-- **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards (built), N4 vertical stack, N5 QA and docs. Next: **N4**.
+- **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards (built), N4 vertical stack (built), N5 QA and docs. Next: **N5**.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
