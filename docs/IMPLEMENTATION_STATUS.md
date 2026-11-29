@@ -1715,8 +1715,44 @@ The plan now comes only from a token the server signs, verified on the device; t
 - No goldens yet for Sync review, Onboarding or the Account screen.
 - From D5: focus moving up a list can sit under the pinned header; two blurs while a dialog is open over a scrolled desktop list; "Transportation" shrinking in the Add grid; no device run.
 
+### Redesign v2, D10: QA, device run and the second audit (2026-11-29)
+
+**Second audit** (REDESIGN_V2_AUDIT §8): every §2 finding is closed with evidence. B7 was closed after the product owner chose label-aware columns (below).
+
+**Fixed in D10:**
+- **Empty, error and not-found states on the canvas.** The last 10 states boxed in a `SectionCard` (Budgets 2, Goals 2, Recurring 2, Reports 1, Sync review 2, Account without a backend 1) are plain `EmptyState` / `ErrorState`. Sync review's read error now has Try again. `SectionCard` count: 17 (67 before v2; target < 25).
+- **Brand mark in the first-run state:** `EmptyState(brand: true)` (audit E17), used for the dashboard's "No transactions yet". Decorative, skipped by screen readers.
+- **"Amount received"** in a cross-currency transfer is the plain display field, like the amount above it (B6).
+- **Sidebar overflow on short windows** (found on the device check): the labelled rail overflowed by 110 px at 900 × 530 (Windows' minimum content height), 270 px at 200 % text; the wide rail by 2 px at 200 %. The rail now scrolls when short.
+- **Shift+Tab up Activity:** from the top visible row focus jumped to the search field. The rows are one traversal group now. The D5 worry (a focused row under the pinned header) did not reproduce: the header is a scroll obstruction.
+- **Device tests brought up to v2:** the shell smoke test (Activity, `GlassHeader`, its own seeded database instead of the device's real data), the 50k test (`TransactionRow`, `CentsySegmented`), and `scroll_perf_test` rewritten: its own 2,000-transaction database, dashboard and Activity, glass and opaque.
+- **Windows build:** Visual Studio 18 (MSVC 14.51) rejects `local_auth_windows`'s `<experimental/coroutine>` (error STL1011). `windows/CMakeLists.txt` defines the opt-out the error names, `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS`; to remove when the plugin moves to C++20 coroutines.
+- Two literal paddings replaced by tokens.
+- **Category grids keep every label at full size (B7, product-owner decision):** a grid drops a column, down to 3, while the longest word among its labels would not fit at 13 px; Add picks its quick picks and columns together. Before, "Transportation" and "Entertainment" rendered at 10.6–11.7 px beside 13 px labels at 390–412 px. With the default categories phones now show 3 columns and 5 picks (7 before); desktop is unchanged (5 columns, 9 picks). The shrink stays only as a last resort at 3 columns, still not below 10 px: a 12 px floor was tried and made "Transportation" break mid-word in an existing test, which reads worse.
+
+**Device run:**
+- Android emulator (Pixel 10 Pro, 427 × 952): shell smoke test (bottom bar, navigation) and first transaction (form filled at about 10 s; budget 60 s) pass.
+- Windows 11 (1264 × 761): shell smoke test (sidebar) and first transaction (form filled at 3.6 s) pass.
+- Frame times with glass (profile, REDESIGN_V2_AUDIT §8): the blur costs nothing measurable on either device. Emulator raster average 4.2–4.3 ms with glass, 4.8–7.6 ms opaque; Windows 0.8–0.9 ms either way, no frame over 16.7 ms.
+
+**Tests:**
+- New: Shift+Tab walks up the whole Activity list below the header (fails without the fix); the sidebar at 900 × 530 and 1280 × 530, 100 % and 200 % text, reaches Settings (fails without the fix); `EmptyState` brand on and off.
+- New for B7: every quick-pick label at 13 px in two full rows at 360, 390, 412 and 1280 px; 3 columns at 200 % text without overflow; a grid of short names keeps 4 columns at 358 px and one with "Transportation" takes 3; `columnsFor` with a widest word.
+- Goldens: 6 changed and reviewed: the 360 px nav bar over Goals light and dark and over Recurring light (empty states on the canvas); Add, the recurring form and All categories on a phone (3 columns, every label the same size).
+
+**Gate:** all checks passed (with the emulator stopped; a run beside the running emulator put the dashboard benchmark at 177 ms, then 57–61 ms alone).
+- Engine: 363 tests, 99.5 % coverage.
+- App: 1,530 tests (2 skipped), 95.1 % coverage.
+- Benchmarks: year report 157 ms in the coverage run and 87 ms in the benchmark run (budget 500); dashboard 61 and 61 ms (budget 150).
+
+**Not done yet:**
+- A screenshot tour on the emulator was tried and dropped: the driver lost the app's VM service each time (the emulator's log shows only its own UWB service crashing). The goldens remain the visual check; the device runs above cover behaviour and frame times.
+- Two blurs while a glass dialog is open over a scrolled desktop Activity list (from D5): measured cost on Windows is nil (under 1 ms raster), so left as is.
+- No goldens yet for Sync review, Onboarding or the Account screen.
+- Frame times on a physical mid-range phone; a hands-on TalkBack / Narrator session.
+
 ## In progress
-- **Redesign v2** (D-11). D1–D9 are built. Next: **D10 — QA and the second audit** (device run on the Android emulator and Windows, frame times with glass, the audit against REDESIGN_V2_AUDIT §2). M6.4 follows D10.
+- **Redesign v2** (D-11). D1–D10 are built; the second audit closed every finding. Next: **M6.4**.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

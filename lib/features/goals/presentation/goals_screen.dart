@@ -81,18 +81,16 @@ class _GoalsBody extends StatelessWidget {
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
     if (vm.isEmpty) {
-      return SectionCard(
-        child: EmptyState(
-          icon: Symbols.savings_rounded,
-          title: 'Save towards something',
-          message:
-              'Set a target, then set money aside as you save or follow a '
-              'savings account. '
-              '${vm.freeLimit == null ? '' : 'Free includes ${vm.freeLimit} active goals.'}',
-          action: FilledButton(
-            onPressed: () => showGoalFormSheet(context),
-            child: const Text('Create a goal'),
-          ),
+      return EmptyState(
+        icon: Symbols.savings_rounded,
+        title: 'Save towards something',
+        message:
+            'Set a target, then set money aside as you save or follow a '
+            'savings account. '
+            '${vm.freeLimit == null ? '' : 'Free includes ${vm.freeLimit} active goals.'}',
+        action: FilledButton(
+          onPressed: () => showGoalFormSheet(context),
+          child: const Text('Create a goal'),
         ),
       );
     }
@@ -421,12 +419,10 @@ class GoalDetailScreen extends ConsumerWidget {
         maxWidth: 720,
         child: switch ((vm, item)) {
           (AsyncData(), final GoalItem item) => _GoalDetail(item),
-          (AsyncData(), null) => const SectionCard(
-            child: EmptyState(
-              icon: Symbols.savings_rounded,
-              title: 'Goal not found',
-              message: 'It may have been deleted.',
-            ),
+          (AsyncData(), null) => const EmptyState(
+            icon: Symbols.savings_rounded,
+            title: 'Goal not found',
+            message: 'It may have been deleted.',
           ),
           (AsyncError(), _) => ErrorState(
             title: "Couldn't load this goal",

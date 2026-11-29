@@ -67,11 +67,12 @@ class _NoBackend extends StatelessWidget {
   const _NoBackend();
 
   @override
-  Widget build(BuildContext context) => const SectionCard(
-    child: Text(
-      'This copy of Centsy has no accounts. Everything works on this '
-      'device without one.',
-    ),
+  Widget build(BuildContext context) => const EmptyState(
+    icon: Symbols.phone_android_rounded,
+    title: 'No accounts in this copy',
+    message:
+        'This copy of Centsy has no accounts. Everything works on this '
+        'device without one.',
   );
 }
 

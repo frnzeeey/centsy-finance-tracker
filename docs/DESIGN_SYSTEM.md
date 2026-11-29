@@ -267,7 +267,7 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 | Charts | Each chart sits under a `SectionHeader` on one `ObjectSurface`. One emphasis colour, the rest muted: in the cash flow chart money in is the success colour and spent is `borderStrong`, the split's colours; in the comparison chart this period is the emphasis (primary for spent, success for money in) and last year is `borderStrong` (at least 3:1 against the surface in both themes). The brass chart colour is no longer the spending series |
 | Categories | "Where it went" and "Where it came from" are `ListGroup`s (`iconRowIndent`): icon, name and amount, the share bar (primary for spending, success for income, the same as the chart above) and the caption. An empty list is one sentence inside the group |
 | Wide windows | Summary and chart on the left (2 parts), categories on the right (3 parts), as before |
-| Empty and locked | The first-run empty state and the Pro card stay `SectionCard`s, like the other screens' empty states |
+| Empty and locked | The first-run empty state sits on the canvas (D10, like every empty state); the Pro card stays a `SectionCard` with its badge |
 
 ## 26. Settings and the remaining screens (redesign v2 D9, 2026-11-29)
 
@@ -278,3 +278,14 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 | Explanations with an action | Your data (Back up, Restore, Export), Account, Plan, Sync, Cloud backup and Delete account keep `SectionCard`: a sentence or two and a button, under a header, on one object surface. `SectionCard` is that header and surface, so these already follow the canvas |
 | Amount fields | The recurring form's amount and a new debt's amount are `AmountInput(plain: true)`, the form's hero figure, as on Add. The account form keeps boxed fields: its opening balance and credit limit are optional, and a hero-size figure would make them look required |
 | Character limits | Names, notes and email fields use `nearLimitCounter`. The one-time sign-in code (14 characters) keeps its counter hidden: a near-limit counter would show from the first digit |
+
+## 27. QA fixes and the second audit (redesign v2 D10, 2026-11-29)
+
+| Piece | Rule |
+|---|---|
+| Empty, error and not-found states | Always `EmptyState` / `ErrorState` on the canvas, never inside a `SectionCard`. A box around one sentence is the "stack of boxes" the audit removed (A1). Applies to Budgets, Goals, Recurring, Reports, Sync review ("Nothing is waiting for you", and its read error with Try again) and Account in a build without a backend |
+| Brand mark in empty states | `EmptyState(brand: true)` draws the two-tone C (48 px) in the disc instead of an icon. Only for the first-run "nothing yet" welcome (the dashboard's "No transactions yet"); a feature's empty state keeps its icon, which says what goes there. The mark is decorative (excluded from semantics); the title is read |
+| Amounts | Every screen's or sheet's main amount is `AmountInput(plain: true)`, including a cross-currency transfer's "Amount received", the other side of the same money. Boxed fields remain only where the amount is optional (account form, onboarding's opening balance); `compact` only inside rows (split lines, a debt payment's interest) |
+| Sidebar on short windows | The rail scrolls when the window is shorter than its destinations (Windows allows 530 px of content; the labelled rail needs about 640 px, more at large text) instead of overflowing. Its height is measured at its real width, so "New transaction" wraps in the measurement as it does on screen |
+| Lists under a pinned header | A list's rows are one `FocusTraversalGroup`. Reading order otherwise puts a row half under the pinned header in the search field's band, and Shift+Tab from the top visible row jumps to the search. The pinned header itself is a scroll obstruction, so each focused row is revealed below it |
+| Category grids | Columns are chosen from the labels shown: as many as the width allows (tiles of about 84 px, 3 to 6), less one while the longest single word would not fit at full size, down to 3. Add chooses its quick picks and columns together (two rows, the last slot "All categories") and passes the count to the grid. Labels shrink only as a last resort at 3 columns (very narrow screens, large text), never below 10 px before text scaling, because a word broken mid-way reads worse. With the default categories, "Transportation" is among the first picks, so phones show 3 columns and 5 picks |

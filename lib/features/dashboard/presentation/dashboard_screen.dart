@@ -624,6 +624,7 @@ class _Recent extends StatelessWidget {
       if (vm.recent.isEmpty)
         EmptyState(
           icon: Symbols.receipt_long_rounded,
+          brand: true,
           title: 'No transactions yet',
           message: 'Record what you spend or receive; it shows up here.',
           action: FilledButton.icon(

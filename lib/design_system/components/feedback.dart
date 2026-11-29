@@ -1,6 +1,7 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../brand/centsy_mark.dart';
 import '../tokens.dart';
 import 'category_icon.dart';
 import 'glass.dart';
@@ -12,6 +13,7 @@ class EmptyState extends StatelessWidget {
     required this.title,
     required this.message,
     this.action,
+    this.brand = false,
     super.key,
   });
 
@@ -20,11 +22,21 @@ class EmptyState extends StatelessWidget {
   final String message;
   final Widget? action;
 
+  /// Shows the brand mark (the two-tone C, 48 px) instead of [icon]: for
+  /// a first-run "nothing yet" state, a welcome rather than a feature
+  /// (redesign v2 §4, audit E17). Decorative; the title says it all.
+  final bool brand;
+
   @override
   Widget build(BuildContext context) {
     final c = context.centsy;
     return _StatusMessage(
       icon: icon,
+      glyph: brand
+          ? ExcludeSemantics(
+              child: CentsyMark(size: 48, inks: markInksFor(context)),
+            )
+          : null,
       iconColor: c.onPrimaryContainer,
       iconBackground: c.primaryContainer,
       title: title,
@@ -77,6 +89,7 @@ class ErrorState extends StatelessWidget {
 class _StatusMessage extends StatelessWidget {
   const _StatusMessage({
     required this.icon,
+    this.glyph,
     required this.iconColor,
     required this.iconBackground,
     required this.title,
@@ -85,6 +98,8 @@ class _StatusMessage extends StatelessWidget {
     this.liveRegion = false,
   });
 
+  /// Drawn in the disc instead of [icon] (the brand mark).
+  final Widget? glyph;
   final IconData icon;
   final Color iconColor;
   final Color iconBackground;
@@ -109,7 +124,8 @@ class _StatusMessage extends StatelessWidget {
               color: iconBackground,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: IconSizes.xl, color: iconColor),
+            alignment: Alignment.center,
+            child: glyph ?? Icon(icon, size: IconSizes.xl, color: iconColor),
           ),
           const SizedBox(height: Space.lg),
           Semantics(

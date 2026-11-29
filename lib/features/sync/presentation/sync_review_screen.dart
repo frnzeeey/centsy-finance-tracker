@@ -32,8 +32,12 @@ class SyncReviewScreen extends ConsumerWidget {
         maxWidth: 960,
         child: switch (review) {
           AsyncData(:final value) => _Review(review: value),
-          AsyncError() => const SectionCard(
-            child: Text("Couldn't read what sync is holding. Try again."),
+          AsyncError() => Center(
+            child: ErrorState(
+              title: "Couldn't read what sync is holding",
+              message: 'Nothing was changed. Try again.',
+              onRetry: () => ref.invalidate(syncReviewProvider),
+            ),
           ),
           _ => const Center(child: CircularProgressIndicator()),
         },
@@ -56,9 +60,11 @@ class _Review extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (issues.isEmpty)
-          const SectionCard(
-            title: 'Waiting for you',
-            child: Text('Nothing is waiting for you. Everything is synced.'),
+          // A state, not a box around one sentence (v2 audit A1, E17).
+          const EmptyState(
+            icon: Symbols.cloud_done_rounded,
+            title: 'Nothing is waiting for you',
+            message: 'Everything is synced.',
           )
         else ...[
           Semantics(

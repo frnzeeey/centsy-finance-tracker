@@ -396,47 +396,53 @@ class _List extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: side),
               sliver: const SliverToBoxAdapter(child: _TableHeading()),
             ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              side,
-              0,
-              side,
-              Space.xxl + MediaQuery.paddingOf(context).bottom,
-            ),
-            sliver: SliverList.builder(
-              itemCount: days.length + (hasMore ? 1 : 0),
-              itemBuilder: (context, i) {
-                if (i >= days.length) {
-                  // More is loading (the list asks as the end comes near).
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: Space.lg),
-                    child: SkeletonRows(count: 2),
+          // The rows are one traversal group (D10): otherwise reading order
+          // puts a row half under the pinned header in the search field's
+          // band, and Shift+Tab from the top visible row jumps to the
+          // search instead of revealing the rows above it.
+          FocusTraversalGroup(
+            child: SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                side,
+                0,
+                side,
+                Space.xxl + MediaQuery.paddingOf(context).bottom,
+              ),
+              sliver: SliverList.builder(
+                itemCount: days.length + (hasMore ? 1 : 0),
+                itemBuilder: (context, i) {
+                  if (i >= days.length) {
+                    // More is loading (the list asks as the end comes near).
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: Space.lg),
+                      child: SkeletonRows(count: 2),
+                    );
+                  }
+                  final day = days[i];
+                  return _Day(
+                    label: dayLabel(day.date, today),
+                    spent: spentOn(day.date, day.items),
+                    first: i == 0,
+                    table: table,
+                    children: [
+                      for (final item in day.items)
+                        table
+                            ? _TableRow(
+                                item: item,
+                                hasFiles: files.containsKey(item.id),
+                                selected: item.id == selectedId,
+                                onTap: () => onTap(item),
+                              )
+                            : TransactionRow(
+                                item: item,
+                                hasFiles: files.containsKey(item.id),
+                                selected: item.id == selectedId,
+                                onTap: () => onTap(item),
+                              ),
+                    ],
                   );
-                }
-                final day = days[i];
-                return _Day(
-                  label: dayLabel(day.date, today),
-                  spent: spentOn(day.date, day.items),
-                  first: i == 0,
-                  table: table,
-                  children: [
-                    for (final item in day.items)
-                      table
-                          ? _TableRow(
-                              item: item,
-                              hasFiles: files.containsKey(item.id),
-                              selected: item.id == selectedId,
-                              onTap: () => onTap(item),
-                            )
-                          : TransactionRow(
-                              item: item,
-                              hasFiles: files.containsKey(item.id),
-                              selected: item.id == selectedId,
-                              onTap: () => onTap(item),
-                            ),
-                  ],
-                );
-              },
+                },
+              ),
             ),
           ),
         ],

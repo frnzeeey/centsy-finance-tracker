@@ -156,4 +156,49 @@ void main() {
     expect(find.text('Split'), findsNothing);
     expect(find.text('Category'), findsNothing);
   });
+
+  // Audit B7 (D10): a grid drops a column rather than shrinking one label
+  // below its neighbours, and Add picks as many quick picks as fit.
+  group('quick picks at full size (B7)', () {
+    for (final width in [360.0, 390.0, 412.0, 1280.0]) {
+      testWidgets('${width.round()} px: every label at 13 px, two full rows', (
+        tester,
+      ) async {
+        await pumpAdd(tester, size: Size(width, 1600));
+        final tiles = find.byType(CategoryTile);
+        final full = Theme.of(
+          tester.element(tiles.first),
+        ).textTheme.labelMedium!.fontSize;
+        for (final e in tiles.evaluate()) {
+          final label = (e.widget as CategoryTile).label;
+          final text = tester.widget<Text>(
+            find.descendant(
+              of: find.byWidget(e.widget),
+              matching: find.text(label),
+            ),
+          );
+          expect(text.style?.fontSize, full, reason: '$label at full size');
+        }
+        final tops = {
+          for (final e in tiles.evaluate())
+            tester.getTopLeft(find.byWidget(e.widget)).dy,
+        };
+        final perRow = tiles.evaluate().length / tops.length;
+        expect(tops, hasLength(2), reason: 'two rows of quick picks');
+        expect(perRow, perRow.roundToDouble(), reason: 'rows are full');
+        debugPrint(
+          'B7 ${width.round()} px: ${perRow.round()} columns, '
+          '${tiles.evaluate().length - 1} quick picks',
+        );
+      });
+    }
+
+    testWidgets('200 % text: fewer columns, no overflow', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpAdd(tester, size: const Size(390, 2400));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(CategoryTile), findsNWidgets(6), reason: '3 columns');
+    });
+  });
 }

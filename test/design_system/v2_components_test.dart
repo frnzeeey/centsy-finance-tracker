@@ -318,4 +318,39 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('EmptyState brand (D10, audit E17)', () {
+    testWidgets('shows the mark instead of the icon, silent to readers', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pump(
+        tester,
+        const EmptyState(
+          icon: Icons.receipt_long,
+          title: 'No transactions yet',
+          message: 'Record what you spend.',
+          brand: true,
+        ),
+      );
+      expect(find.byType(CentsyMark), findsOneWidget);
+      expect(find.byIcon(Icons.receipt_long), findsNothing);
+      expect(find.bySemanticsLabel('Centsy'), findsNothing);
+      expect(find.text('No transactions yet'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('off by default: the icon', (tester) async {
+      await pump(
+        tester,
+        const EmptyState(
+          icon: Icons.receipt_long,
+          title: 'Nothing found',
+          message: 'Try another word.',
+        ),
+      );
+      expect(find.byType(CentsyMark), findsNothing);
+      expect(find.byIcon(Icons.receipt_long), findsOneWidget);
+    });
+  });
 }

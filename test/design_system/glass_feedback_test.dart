@@ -428,6 +428,55 @@ void main() {
       expect(CategoryTile.columnsFor(358), 4);
       expect(CategoryTile.columnsFor(2000), 6);
     });
+
+    for (final (labels, cols) in [
+      (['Food', 'Bills', 'Groceries', 'Health'], 4),
+      (['Food', 'Bills', 'Transportation', 'Health'], 3),
+    ]) {
+      testWidgets('a 358 px grid of $labels: $cols columns, all at 13 px', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = const Size(358, 600)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          app(
+            Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: CategoryGrid(
+                  children: [
+                    for (final l in labels)
+                      CategoryTile(
+                        icon: Symbols.label_rounded,
+                        label: l,
+                        onTap: () {},
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        final tops = {
+          for (final l in labels) tester.getTopLeft(find.text(l)).dy.round(),
+        };
+        expect(tops, hasLength(cols == 4 ? 1 : 2));
+        for (final l in labels) {
+          expect(tester.widget<Text>(find.text(l)).style?.fontSize, 13);
+        }
+      });
+    }
+
+    test('columns: fewer, down to 3, until the widest word fits (B7)', () {
+      // 358 px: 4 columns leave 74.5 px for a label; "Transportation"
+      // needs about 91 px at 13 px.
+      expect(CategoryTile.columnsFor(358, widestWord: 60), 4);
+      expect(CategoryTile.columnsFor(358, widestWord: 91), 3);
+      expect(CategoryTile.columnsFor(358, widestWord: 500), 3);
+      expect(CategoryTile.columnsFor(600, widestWord: 91), 5);
+    });
   });
 
   group('BudgetRing', () {

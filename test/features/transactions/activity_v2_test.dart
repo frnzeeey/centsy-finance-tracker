@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:centsy_finance_tracker/features/transactions/presentation/transactions_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -321,5 +322,64 @@ void main() {
       );
       expect(find.text('Delete'), findsOneWidget);
     });
+  });
+
+  // D10, from the D5 note about focus and the pinned header. GlassHeader
+  // is a pinned SliverAppBar, which reports its height as a scroll
+  // obstruction, so a focused row is revealed below it. But a row half
+  // under the header sits in the search field's reading-order band, so
+  // Shift+Tab from the top visible row jumped to the search and the rows
+  // above could not be reached. The rows are now one traversal group.
+  testWidgets('Shift+Tab walks up the whole list, each row revealed below '
+      'the pinned header (D10)', (tester) async {
+    // The shortest desktop window Windows allows (560 px with its frame).
+    await pumpActivity(tester, size: const Size(1280, 530));
+    final position = tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    final rows = find.byWidgetPredicate(
+      (w) => w.runtimeType.toString() == '_TableRow',
+    );
+    Focus.of(
+      tester.element(
+        find.descendant(of: rows.last, matching: find.byType(Text)).first,
+      ),
+    ).requestFocus();
+    await tester.pumpAndSettle();
+
+    final headerBottom = tester
+        .getBottomLeft(
+          find.descendant(of: header, matching: find.byType(AppBar)),
+        )
+        .dy;
+    for (var i = 0; i < 10; i++) {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+      await tester.pumpAndSettle();
+      final focus = FocusManager.instance.primaryFocus!;
+      final focused = find.byElementPredicate(
+        (e) => identical(e, focus.context),
+      );
+      expect(
+        find.ancestor(of: focused, matching: rows),
+        findsOneWidget,
+        reason: 'step $i: focus is still on a row, not in the header',
+      );
+      expect(
+        focus.rect.top,
+        greaterThanOrEqualTo(headerBottom - 0.5),
+        reason: 'step $i: the focused row is not under the header',
+      );
+    }
   });
 }

@@ -429,6 +429,8 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
         key: ValueKey(('received', into)),
         currency: into,
         label: 'Amount received',
+        // The other side of the transfer reads like the first (v2 audit B6).
+        plain: true,
         initialValue: received,
         onChanged: (m) => setState(() {
           _received = m;
@@ -1176,6 +1178,8 @@ class CategoryPicker extends StatelessWidget {
     onTap: onTap,
   );
 
+  static const _allLabel = 'All categories';
+
   Future<void> _showAll(BuildContext context) async {
     final id = await showCategorySheet(context, categories, selectedId);
     if (id != null) onSelected(id);
@@ -1184,19 +1188,43 @@ class CategoryPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final slots = CategoryTile.columnsFor(box.maxWidth) * 2 - 1;
-      final shown = categories.take(slots).toList();
       final picked = categories.where((c) => c.id == selectedId).firstOrNull;
-      if (picked != null && !shown.contains(picked)) {
-        shown[shown.length - 1] = picked;
+      // Two rows of quick picks (the last slot is "All categories"). Start
+      // from the most columns the width allows and drop one while a word
+      // among the picks would not fit at full size (audit B7): users whose
+      // picks are short keep 7 on a 390 px phone; "Transportation" among
+      // them means 3 columns and 5 picks, every label at 13 px. The grid is given
+      // this count: re-measuring the smaller set could add a column back.
+      List<CategoryChoice> picksFor(int cols) {
+        final shown = categories.take(cols * 2 - 1).toList();
+        if (picked != null && !shown.contains(picked)) {
+          shown[shown.length - 1] = picked;
+        }
+        return shown;
+      }
+
+      var cols = CategoryTile.columnsFor(box.maxWidth);
+      var shown = picksFor(cols);
+      while (cols > 3 &&
+          CategoryTile.columnsFor(
+                box.maxWidth,
+                widestWord: CategoryTile.widestWordOf(context, [
+                  for (final c in shown) c.name,
+                  if (categories.length > shown.length) _allLabel,
+                ]),
+              ) <
+              cols) {
+        cols--;
+        shown = picksFor(cols);
       }
       return CategoryGrid(
+        columns: cols,
         children: [
           for (final cat in shown) _tile(cat, () => onSelected(cat.id)),
           if (categories.length > shown.length)
             CategoryTile(
               icon: Symbols.apps_rounded,
-              label: 'All categories',
+              label: _allLabel,
               tint: context.centsy.textSecondary,
               onTap: () => _showAll(context),
             ),

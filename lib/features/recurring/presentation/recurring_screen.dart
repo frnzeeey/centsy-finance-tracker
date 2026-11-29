@@ -136,18 +136,16 @@ class _RecurringBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final today = ref.watch(todayProvider);
     if (vm.isEmpty) {
-      return SectionCard(
-        child: EmptyState(
-          icon: Symbols.event_repeat_rounded,
-          title: 'Bills and income on repeat',
-          message:
-              'Add rent, subscriptions or your salary once. Centsy records '
-              'them on schedule, or shows them as due for you to confirm. '
-              '${vm.freeLimit == null ? '' : 'Free includes ${vm.freeLimit} active items.'}',
-          action: FilledButton(
-            onPressed: () => context.push(newRecurringPath),
-            child: const Text('Add recurring'),
-          ),
+      return EmptyState(
+        icon: Symbols.event_repeat_rounded,
+        title: 'Bills and income on repeat',
+        message:
+            'Add rent, subscriptions or your salary once. Centsy records '
+            'them on schedule, or shows them as due for you to confirm. '
+            '${vm.freeLimit == null ? '' : 'Free includes ${vm.freeLimit} active items.'}',
+        action: FilledButton(
+          onPressed: () => context.push(newRecurringPath),
+          child: const Text('Add recurring'),
         ),
       );
     }
@@ -386,12 +384,10 @@ class RecurringDetailScreen extends ConsumerWidget {
         maxWidth: 720,
         child: switch ((templates, t)) {
           (AsyncData(), final RecurringTemplate t) => _Detail(t),
-          (AsyncData(), null) => const SectionCard(
-            child: EmptyState(
-              icon: Symbols.event_repeat_rounded,
-              title: 'Not found',
-              message: 'It may have been deleted.',
-            ),
+          (AsyncData(), null) => const EmptyState(
+            icon: Symbols.event_repeat_rounded,
+            title: 'Not found',
+            message: 'It may have been deleted.',
           ),
           (AsyncError(), _) => ErrorState(
             title: "Couldn't load it",

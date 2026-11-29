@@ -24,7 +24,45 @@ class CategoryTile extends StatelessWidget {
   final VoidCallback onTap;
 
   /// Grid columns for [width]: tiles of about 84 px, 3 to 6 per row.
-  static int columnsFor(double width) => (width / 84).floor().clamp(3, 6);
+  ///
+  /// With [widestWord] (the longest single word among the labels shown,
+  /// [widestWordOf]), fewer columns, down to 3, until that word fits at
+  /// full size: a grid drops a column rather than shrinking one label
+  /// below its neighbours (redesign v2 audit B7).
+  static int columnsFor(double width, {double widestWord = 0}) {
+    var cols = (width / 84).floor().clamp(3, 6);
+    while (cols > 3 && labelRoom(width, cols) < widestWord) {
+      cols--;
+    }
+    return cols;
+  }
+
+  /// The width a label gets in a grid [width] wide with [cols] columns
+  /// (the tile less its padding, and 1 px spare for subpixel rounding).
+  static double labelRoom(double width, int cols) =>
+      (width - Space.sm * (cols - 1)) / cols - 2 * Space.xs - 1;
+
+  /// The widest single word of [labels] in the tile label style at the
+  /// current text size. Names wrap at spaces, so a word is the unit that
+  /// must fit.
+  static double widestWordOf(BuildContext context, Iterable<String> labels) {
+    final style = Theme.of(context).textTheme.labelMedium!;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    var widest = 0.0;
+    for (final label in labels) {
+      for (final word in label.split(' ')) {
+        final painter = TextPainter(
+          text: TextSpan(text: word, style: style),
+          textDirection: direction,
+          textScaler: scaler,
+        )..layout();
+        widest = math.max(widest, painter.width);
+        painter.dispose();
+      }
+    }
+    return widest;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,8 +107,11 @@ class CategoryTile extends StatelessWidget {
 }
 
 /// A tile name that never breaks inside a word: when its longest word is
-/// wider than the tile ("Transportation"), the font shrinks just enough
-/// (not below 10 px); names with spaces wrap at the spaces.
+/// wider than the tile, the font shrinks just enough (not below 10 px,
+/// before text scaling: breaking a word mid-way would read worse);
+/// names with spaces wrap at the spaces. In a [CategoryGrid] this is the
+/// last resort: the grid first drops columns (down to 3) so the word fits
+/// at full size.
 class _TileLabel extends StatelessWidget {
   const _TileLabel(this.label);
   final String label;
@@ -115,16 +156,29 @@ class _TileLabel extends StatelessWidget {
   }
 }
 
-/// Lays [CategoryTile]s out in equal columns ([CategoryTile.columnsFor]).
+/// Lays [CategoryTile]s out in equal columns ([CategoryTile.columnsFor]),
+/// as many as the widest word among their labels allows at full size.
 class CategoryGrid extends StatelessWidget {
-  const CategoryGrid({required this.children, super.key});
+  const CategoryGrid({required this.children, this.columns, super.key});
 
   final List<Widget> children;
+
+  /// A column count already chosen by the caller (Add's quick picks,
+  /// which choose their picks and columns together); measured otherwise.
+  final int? columns;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final cols = CategoryTile.columnsFor(box.maxWidth);
+      final cols =
+          columns ??
+          CategoryTile.columnsFor(
+            box.maxWidth,
+            widestWord: CategoryTile.widestWordOf(context, [
+              for (final c in children)
+                if (c is CategoryTile) c.label,
+            ]),
+          );
       final width = (box.maxWidth - Space.sm * (cols - 1)) / cols;
       return Wrap(
         spacing: Space.sm,

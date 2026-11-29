@@ -306,51 +306,21 @@ class _RailLayout extends StatelessWidget {
     return Scaffold(
       body: Row(
         children: [
-          NavigationRail(
-            extended: extended,
-            minExtendedWidth: 232,
-            labelType: extended
-                ? NavigationRailLabelType.none
-                : NavigationRailLabelType.all,
-            selectedIndex: current.index,
-            onDestinationSelected: (i) => onSelect(AppDestination.values[i]),
-            // The wide sidebar carries the brand (redesign v2 D2); the
-            // dashboard's app bar then shows its title instead.
-            leading: extended
-                ? SizedBox(
-                    width: 200,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        Space.sm,
-                        Space.lg,
-                        0,
-                        Space.md,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: Space.lg,
-                        children: [
-                          const Padding(
-                            padding: EdgeInsets.only(left: Space.xs),
-                            child: CentsyLogo(height: 20),
-                          ),
-                          add,
-                        ],
-                      ),
-                    ),
-                  )
-                : Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: add,
-                  ),
-            destinations: [
-              for (final d in AppDestination.values)
-                NavigationRailDestination(
-                  icon: Icon(d.icon),
-                  selectedIcon: Icon(d.icon, fill: 1),
-                  label: Text(d.label),
+          // Scrolls when the window is too short for every destination
+          // (D10: the labelled rail needs ~640 px; Windows allows 530, and
+          // large text needs more), instead of overflowing.
+          LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              child: ConstrainedBox(
+                // A bounded width, so the height is measured with "New
+                // transaction" wrapped as it will be at large text sizes.
+                constraints: BoxConstraints(
+                  minHeight: box.maxHeight,
+                  maxWidth: extended ? 232 : double.infinity,
                 ),
-            ],
+                child: IntrinsicHeight(child: _rail(add)),
+              ),
+            ),
           ),
           const VerticalDivider(width: 1, thickness: 1),
           Expanded(child: shell),
@@ -358,4 +328,51 @@ class _RailLayout extends StatelessWidget {
       ),
     );
   }
+
+  Widget _rail(Widget add) => NavigationRail(
+    extended: extended,
+    minExtendedWidth: 232,
+    labelType: extended
+        ? NavigationRailLabelType.none
+        : NavigationRailLabelType.all,
+    selectedIndex: current.index,
+    onDestinationSelected: (i) => onSelect(AppDestination.values[i]),
+    // The wide sidebar carries the brand (redesign v2 D2); the
+    // dashboard's app bar then shows its title instead.
+    leading: extended
+        ? SizedBox(
+            width: 200,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.sm,
+                Space.lg,
+                0,
+                Space.md,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: Space.lg,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(left: Space.xs),
+                    child: CentsyLogo(height: 20),
+                  ),
+                  add,
+                ],
+              ),
+            ),
+          )
+        : Padding(
+            padding: const EdgeInsets.symmetric(vertical: Space.md),
+            child: add,
+          ),
+    destinations: [
+      for (final d in AppDestination.values)
+        NavigationRailDestination(
+          icon: Icon(d.icon),
+          selectedIcon: Icon(d.icon, fill: 1),
+          label: Text(d.label),
+        ),
+    ],
+  );
 }

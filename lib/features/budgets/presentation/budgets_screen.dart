@@ -66,29 +66,25 @@ class _MonthBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!vm.hasBudget) {
-      return SectionCard(
-        child: EmptyState(
-          icon: Symbols.pie_chart_rounded,
-          title: 'Plan your month',
-          message:
-              'Set a monthly limit for the categories you want to watch. '
-              'Everything you record counts, refunds included.',
-          action: FilledButton(
-            onPressed: () => showBudgetLimitSheet(context, vm: vm),
-            child: const Text('Set a limit'),
-          ),
+      return EmptyState(
+        icon: Symbols.pie_chart_rounded,
+        title: 'Plan your month',
+        message:
+            'Set a monthly limit for the categories you want to watch. '
+            'Everything you record counts, refunds included.',
+        action: FilledButton(
+          onPressed: () => showBudgetLimitSheet(context, vm: vm),
+          child: const Text('Set a limit'),
         ),
       );
     }
     if (vm.beforeStart) {
-      return SectionCard(
-        child: EmptyState(
-          icon: Symbols.event_busy_rounded,
-          title: 'No budget for ${monthLabel(vm.year, vm.month)}',
-          message:
-              'Your budget starts in '
-              '${monthLabel(vm.startsOn!.year, vm.startsOn!.month)}.',
-        ),
+      return EmptyState(
+        icon: Symbols.event_busy_rounded,
+        title: 'No budget for ${monthLabel(vm.year, vm.month)}',
+        message:
+            'Your budget starts in '
+            '${monthLabel(vm.startsOn!.year, vm.startsOn!.month)}.',
       );
     }
     return LayoutBuilder(

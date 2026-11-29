@@ -638,6 +638,8 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 - The launcher icon, store icon and lockups are regenerated from the same geometry in the new colours.
 - Manrope's tabular figures are wide, so `StatGroup` and the 200 % text tests keep guarding amounts against truncation.
 
+**Follow-up (D10, 2026-11-29):** the second audit (REDESIGN_V2_AUDIT §8) closed every finding (B7 by a product-owner decision). Four rules were added rather than changed: states are never boxed; the rail scrolls on short windows; a list under a pinned header is its own focus-traversal group; a category grid drops a column rather than shrink a label. Glass costs no measurable frame time on the Android emulator or Windows (profile builds), so the glass rules stand as written.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |

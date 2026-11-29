@@ -5,6 +5,14 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Redesign v2, D10: **checked on real devices, and a last round of polish.**
+  - **Empty pages look calmer:** "nothing here yet" messages sit on the page instead of in a box, and the dashboard greets a new user with the Centsy mark.
+  - **Category names are all the same size:** on phones the category grid shows 3 columns when a long name like "Transportation" would otherwise have to shrink. You may see 5 quick picks on New transaction instead of 7; the rest are one tap away in All categories.
+  - **Sending money between currencies:** "Amount received" uses the same large amount field as the amount sent.
+  - **Short desktop windows:** the sidebar scrolls instead of cutting off its last places.
+  - **Keyboard users** can Shift+Tab up the whole Activity list; before, focus jumped to the search field.
+  - **Sync review** offers Try again if it cannot read what sync is holding.
+  - Builds again with Visual Studio 18 on Windows.
 - 2026-11-29 Redesign v2, D9: **a tidier Settings.**
   - **Settings is a set of short lists**, one per topic, each row with its own icon and fine lines between rows.
   - **Exchange rates and the data check** show their rows as the same tidy lists.

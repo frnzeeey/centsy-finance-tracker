@@ -76,7 +76,9 @@ void main() {
     );
     // Phone rows or the wide table's rows, whichever layout the window gets.
     final rows = find.byWidgetPredicate(
-      (w) => w is TransactionTile || w.runtimeType.toString() == '_TableRow',
+      (w) =>
+          w.runtimeType.toString() == 'TransactionRow' ||
+          w.runtimeType.toString() == '_TableRow',
     );
     await waitFor(rows);
     open.stop();
@@ -99,7 +101,12 @@ void main() {
     tester.state<ScrollableState>(list).position.jumpTo(0);
     await tester.pumpAndSettle();
     final filter = Stopwatch()..start();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Income'));
+    await tester.tap(
+      find.descendant(
+        of: find.byWidgetPredicate((w) => w is CentsySegmented),
+        matching: find.text('Income'),
+      ),
+    );
     // Done when no expense category (C0–C11 in this dataset) is listed any
     // more: C12 alone is already on screen before filtering.
     final expense = RegExp(r'^C([0-9]|1[01])$');

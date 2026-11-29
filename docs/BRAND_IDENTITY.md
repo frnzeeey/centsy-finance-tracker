@@ -151,6 +151,7 @@ The geometry is unchanged; only the colours move to Petrol & Brass.
 - **In-app, dark:** ink + sea glass + brass.
 - **Wordmark:** Manrope Bold, tracking −3.5 %.
 - **Assets:** all regenerated with `flutter test test/brand/brand_assets_test.dart --dart-define=RENDER_BRAND=true`.
+- **In the app (D10):** besides the sidebar lockup and onboarding, the mark appears once more, at 48 px, in the first-run empty state ("No transactions yet" on the dashboard), as a welcome. It stays out of feature empty states, whose icons say what goes there, and screen readers skip it there (the title is read).
 
 ## 7. Iconography
 

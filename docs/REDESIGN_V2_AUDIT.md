@@ -8,7 +8,7 @@
 
 The brief also asks for one screen at a time, each verified before the next.
 
-**Status:** Phases 1–3 done; decisions in §7. **D1 (foundations), D2 (navigation), D3 (dashboard), D4 (Add transaction), D5 (Activity), D6 (Accounts, debts, reconcile), D7 (Budgets, Goals, Recurring), D8 (Reports) and D9 (Settings and the rest) built 2026-11-29**; next D10 (QA and the second audit). *As built:* `HeroStage` and `ListGroup` (planned for D1) were built in D3 with the dashboard, plus `SplitSummary` (the split with its figures); `ObjectCard` is `ObjectSurface`; `GlassHeader` came with D5; on phones it is opaque rather than glass, because the nav bar already blurs (one blur on screen, §5).
+**Status:** Phases 1–3 done; decisions in §7. **D1 (foundations), D2 (navigation), D3 (dashboard), D4 (Add transaction), D5 (Activity), D6 (Accounts, debts, reconcile), D7 (Budgets, Goals, Recurring), D8 (Reports), D9 (Settings and the rest) and D10 (QA and the second audit, §8) built 2026-11-29**; every §2 finding is closed (§8). Next: M6.4. *As built:* `HeroStage` and `ListGroup` (planned for D1) were built in D3 with the dashboard, plus `SplitSummary` (the split with its figures); `ObjectCard` is `ObjectSurface`; `GlassHeader` came with D5; on phones it is opaque rather than glass, because the nav bar already blurs (one blur on screen, §5).
 **Design intelligence:** the `ui-ux-pro-max` skill's data files (products, colors, typography, styles, ui-reasoning, ux-guidelines, stacks/flutter).
 - Python is not installed on this machine, so the skill's `search.py` could not run. The CSVs were queried directly; no `--design-system` output was generated.
 - Where the skill's recommendation is not followed, §4 says why.
@@ -221,3 +221,49 @@ No test is deleted to pass. Finders that match old structure are updated to the 
 - **Problem:** red. **Warning:** amber, distinct from brass by hue and always with an icon.
 - **Typeface:** Manrope, 700 for figures, bundled (SIL OFL). It is adopted only after the bundled files pass the tabular-figure, ₱ and true-minus checks.
 - Final values are whatever `contrast_test.dart` passes: the table is the starting point, and the code is the source of truth.
+
+## 8. Second audit (D10, 2026-11-29)
+
+Each §2 finding, checked against the code, the goldens and the device runs after D1–D9, plus what D10 fixed.
+
+| # | Finding | Status | Evidence |
+|---|---|---|---|
+| A1 | 67 identical `SectionCard`s | **Closed** | 17 left (target < 25), all "a sentence or two and a button" groups: Your data 3, Account 4, Delete account 1, Cloud backup 2, Sync 2, Sync review 2 (an item's versions, the settled log), Plan 1, a debt's terms 1, the Reports Pro card 1. D10 moved the last 10 boxed states (empty, error, not found) onto the canvas |
+| A2 | The hero does not dominate | **Closed** (D3) | `HeroStage` with a display figure on 8 screens: dashboard, account, debt, reconcile, budgets, goals, recurring, reports. "What you have" only shows when it differs from Available to spend |
+| A3 | Repeated summaries | **Closed** (D3, D8) | The dashboard no longer lists "Where it went"; Reports has no "Summary" box, its hero is the month's result. The dashboard's month is one split (money in / spent); Reports holds the detail |
+| A4 | Text-heavy rows | **Closed** (D6, D7) | Recurring rows are two lines (they wrapped to four); goal cards and debt history lead with the split and one status line |
+| B5 | Two segmented controls | **Closed** (D1, D5) | `SegmentedButton` 0, `FilterPills` 0, `CentsySegmented` in 10 places |
+| B6 | Inconsistent amount entry | **Closed** (D4–D10) | Every main amount is the plain display field; D10 added a transfer's "Amount received". Boxed only where the amount is optional (account form, onboarding), `compact` only in rows |
+| B7 | "Transportation" shrinks in the Add grid | **Closed** (D10, product owner chose label-aware columns) | A grid drops a column (down to 3) rather than shrink a label. Before: 10.6–11.7 px beside 13 px at 390–412 px. Now every label is 13 px at 360, 390, 412 and 1280 px (tests). Cost: with the default categories, phones show 5 quick picks instead of 7; users whose top picks are short words keep 7 |
+| B8 | Naming | **Closed** (D2) | No "Transactions" or "Analytics" label or title left; bar, sidebar and titles say Activity and Reports |
+| C9 | Fifth-slot bug | **Closed** (D2) | Always "More"; nav goldens at 360 px with every destination selected |
+| C10 | Plain More sheet | **Closed** (D2) | Live one-line summaries (counts and shares, never amounts on glass) |
+| C11 | Desktop pages feel empty | **Closed** (D2–D8) | Wide layouts per screen (dashboard three zones, Activity table and pane, Reports side by side). D10 found and fixed a sidebar overflow on short windows (below) |
+| D12 | Generic look | **Closed** (D1) | Petrol & Brass, Manrope, the money signature, tinted objects (ADR-058) |
+| D13 | No signature visual | **Closed** (D1–D8) | `SplitBar` / `SplitSummary` on 5 screens; the brand mark in the sidebar, onboarding and (D10) the first-run empty state |
+| D14 | Dark mirrors light | **Closed** (D1) | Deep-sea dark designed on its own; contrast tests in both themes |
+| E15 | Add: order, counters, small chips | **Closed** (D4) | Category before payee; counters only near the limit (now on every form); date and split as rows |
+| E16 | Goals all the same weight | **Closed** (D7) | Reached and overdue status lines with icons; done goals grouped and smaller |
+| E17 | Flat empty states | **Closed** (D10) | On the canvas everywhere; `EmptyState(brand: true)` for the first-run welcome |
+| F | Functionality inventory | **Kept** | No test deleted to pass; app tests grew from about 1,400 to over 1,500. Finders changed to the new structure are listed in each step's report |
+
+### Found in D10 (not in §2)
+
+- **Sidebar overflow on short windows.** The labelled rail (900 px wide windows) needs about 640 px of height; Windows allows 530 px of content. It overflowed by 110 px at normal text (270 px at 200 %); the wide rail by 2 px at 200 %. The rail now scrolls when short. Tests at 900 × 530 and 1280 × 530, 100 % and 200 %, reach Settings; they fail without the fix.
+- **Shift+Tab could not walk up Activity.** From the top visible row, focus jumped to the search field: reading order put the row half under the pinned header in the search's band. The rows are now one traversal group; each row is revealed below the header (the D5 worry about focus under the header did not reproduce: the pinned header is a scroll obstruction). The test fails without the fix.
+- **Device tests had drifted:** the shell smoke test expected "Transactions" and used the device's real data (onboarding on a fresh emulator); the 50k test looked for `ChoiceChip` and `TransactionTile`. All now use their own seeded database and the v2 names.
+
+### Frame times with glass (profile builds, 2,000 transactions)
+
+Scrolling five times down and up, glass nav bar (and, on wide windows, the glass header) blurred versus Reduce transparency. Raster average / p90 in ms; frames over 16.7 ms.
+
+| Device · screen | Glass: raster avg / p90 · over 16.7 ms | Opaque: raster avg / p90 · over 16.7 ms |
+|---|---|---|
+| Android emulator (Pixel 10 Pro) · Dashboard | 4.3 / 5.7 · 38 of 1,080 | 7.6 / 10.9 · 69 of 1,060 |
+| Android emulator · Activity | 4.2 / 4.9 · 42 of 1,220 | 4.8 / 6.1 · 57 of 1,223 |
+| Windows 11 (1264 × 761) · Dashboard | 0.9 / 1.2 · 0 of 922 | 0.9 / 1.2 · 0 of 924 |
+| Windows 11 · Activity | 0.8 / 1.2 · 0 of 916 | 0.8 / 1.2 · 0 of 921 |
+
+Build times stay under 1 ms on average everywhere (p99 under 4 ms on the emulator, under 1 ms on Windows). The emulator's opaque dashboard run had a few isolated long frames (p99 130 ms) that its glass run did not; with nothing drawn differently but the bar, they point at the emulator rather than the screen.
+
+On both devices the blur costs nothing measurable: the opaque runs are not faster. The emulator ran far faster than in R7 (13 ms raster average, 42 % of frames over budget then); that is the emulator and host, not the app, so the comparison that matters is glass against opaque on the same run. Neither device replaces a mid-range phone.

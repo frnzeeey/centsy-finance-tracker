@@ -326,18 +326,16 @@ class _ReportBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (vm.isBlank) {
-      return SectionCard(
-        child: EmptyState(
-          icon: Symbols.insights_rounded,
-          title: 'Your monthly report',
-          message:
-              'Record what comes in and what you spend. This page then '
-              'shows where your money went each month and how months '
-              'compare.',
-          action: FilledButton(
-            onPressed: () => context.push(addTransactionPath),
-            child: const Text('Add a transaction'),
-          ),
+      return EmptyState(
+        icon: Symbols.insights_rounded,
+        title: 'Your monthly report',
+        message:
+            'Record what comes in and what you spend. This page then '
+            'shows where your money went each month and how months '
+            'compare.',
+        action: FilledButton(
+          onPressed: () => context.push(addTransactionPath),
+          child: const Text('Add a transaction'),
         ),
       );
     }

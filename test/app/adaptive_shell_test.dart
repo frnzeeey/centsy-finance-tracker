@@ -340,4 +340,31 @@ void main() {
       expect(page('Budgets'), findsOneWidget);
     },
   );
+
+  // D10: the labelled rail needs about 640 px, but Windows lets the window
+  // shrink to 560 px (530 inside the frame), and large text needs more.
+  // It overflowed by 110 px at 900 x 530 (190 at 150 %, 270 at 200 %).
+  for (final (size, scale) in [
+    (const Size(900, 530), 1.0),
+    (const Size(900, 530), 2.0),
+    (const Size(1280, 530), 2.0),
+  ]) {
+    testWidgets('a short window: the sidebar scrolls instead of overflowing '
+        '(${size.width.round()} x ${size.height.round()}, '
+        '${(scale * 100).round()} % text)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(tester, size);
+      expect(tester.takeException(), isNull);
+      final settings = find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Settings'),
+      );
+      await tester.ensureVisible(settings);
+      await tester.pumpAndSettle();
+      await tester.tap(settings);
+      await tester.pumpAndSettle();
+      expect(page('Settings'), findsOneWidget);
+    });
+  }
 }
