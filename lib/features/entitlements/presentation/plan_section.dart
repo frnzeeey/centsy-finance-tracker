@@ -56,6 +56,12 @@ String purchaseNoticeMessage(PurchaseNotice notice) => switch (notice) {
   PurchaseNotice.canceled => 'Purchase canceled. Nothing was charged.',
   PurchaseNotice.storeError =>
     "Google Play couldn't complete the purchase. Nothing was charged.",
+  PurchaseNotice.switchedNow =>
+    "You're on Pro yearly now. Google Play added the unused part of your "
+        'month to the year.',
+  PurchaseNotice.switchScheduled =>
+    'Pro monthly starts when your paid year ends. Nothing changes until '
+        'then.',
 };
 
 /// A store product's button label.
@@ -191,33 +197,9 @@ class _PlanSectionState extends ConsumerState<PlanSection> {
             ),
           if (purchase.available && tier != Tier.pro) ...[
             const SizedBox(height: Space.lg),
-            Wrap(
-              spacing: Space.sm,
-              runSpacing: Space.sm,
-              children: [
-                for (final p in purchase.products)
-                  if (!(tier == Tier.lifetime && p.item == StoreItem.lifetime))
-                    FilledButton(
-                      onPressed: purchase.busy
-                          ? null
-                          : () => ref
-                                .read(purchaseControllerProvider.notifier)
-                                .buy(p),
-                      child: Text(storeItemLabel(p)),
-                    ),
-              ],
-            ),
-            if (tier == Tier.free &&
-                purchase.products.any((p) => p.item == StoreItem.lifetime))
-              Padding(
-                padding: const EdgeInsets.only(top: Space.sm),
-                child: Text(
-                  'Lifetime is everything on your devices, for good, paid '
-                  'once. Sync and cloud backup need a Pro subscription.',
-                  style: t.bodySmall?.copyWith(color: c.textSecondary),
-                ),
-              ),
+            const PlanOffers(),
           ],
+          if (tier == Tier.pro && purchase.available) const _PlanSwitch(),
           if (tier == Tier.pro)
             Padding(
               padding: const EdgeInsets.only(top: Space.sm),
@@ -255,6 +237,120 @@ class _PlanSectionState extends ConsumerState<PlanSection> {
                   ),
               ],
             ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The store's products as buy buttons, for the plan the account doesn't
+/// have yet (lifetime isn't offered again to lifetime), with what lifetime
+/// leaves out: the Plan card and the upgrade sheet (M6.5).
+class PlanOffers extends ConsumerWidget {
+  const PlanOffers({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final purchase = ref.watch(purchaseControllerProvider);
+    final tier = ref.watch(planTierProvider);
+    final c = context.centsy;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: Space.sm,
+          runSpacing: Space.sm,
+          children: [
+            for (final p in purchase.products)
+              if (!(tier == Tier.lifetime && p.item == StoreItem.lifetime))
+                FilledButton(
+                  onPressed: purchase.busy
+                      ? null
+                      : () => ref
+                            .read(purchaseControllerProvider.notifier)
+                            .buy(p),
+                  child: Text(storeItemLabel(p)),
+                ),
+          ],
+        ),
+        if (tier == Tier.free &&
+            purchase.products.any((p) => p.item == StoreItem.lifetime))
+          Padding(
+            padding: const EdgeInsets.only(top: Space.sm),
+            child: Text(
+              'Lifetime is everything on your devices, for good, paid '
+              'once. Sync and cloud backup need a Pro subscription.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The switch button's label.
+String planSwitchLabel(StoreProduct to) => switch (to.item) {
+  StoreItem.proYearly => 'Switch to yearly · ${to.price}',
+  _ => 'Switch to monthly · ${to.price}',
+};
+
+/// What switching to [to] costs and when it starts, said before the
+/// person taps (M6.5, ADR-061).
+String planSwitchNote(StoreProduct to) => switch (to.item) {
+  StoreItem.proYearly =>
+    'Yearly starts today. Google Play charges ${to.price} now and adds the '
+        'unused part of your month to the year.',
+  _ =>
+    'Monthly starts when your paid year ends and costs ${to.price} a month '
+        'from then. Nothing changes until then.',
+};
+
+/// Pro bought on this Google Play account for this Centsy account: which
+/// subscription it is, and switching to the other one (M6.5, ADR-061).
+class _PlanSwitch extends ConsumerWidget {
+  const _PlanSwitch();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final purchase = ref.watch(purchaseControllerProvider);
+    final current = purchase.subscribed;
+    if (current == null) return const SizedBox.shrink();
+    final target = current == StoreItem.proMonthly
+        ? StoreItem.proYearly
+        : StoreItem.proMonthly;
+    final to = purchase.products.where((p) => p.item == target).firstOrNull;
+    final c = context.centsy;
+    final small = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: c.textSecondary);
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            current == StoreItem.proMonthly
+                ? 'You pay monthly.'
+                : 'You pay yearly.',
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          if (purchase.scheduled == target)
+            Text('Pro monthly starts when your paid year ends.', style: small)
+          else if (to != null) ...[
+            const SizedBox(height: Space.sm),
+            OutlinedButton(
+              onPressed: purchase.busy
+                  ? null
+                  : () => ref
+                        .read(purchaseControllerProvider.notifier)
+                        .switchTo(to),
+              child: Text(planSwitchLabel(to)),
+            ),
+            const SizedBox(height: Space.xs),
+            Text(planSwitchNote(to), style: small),
           ],
         ],
       ),

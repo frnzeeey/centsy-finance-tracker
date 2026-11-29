@@ -78,6 +78,12 @@ enum PurchaseNotice {
 
   /// The store failed or refused.
   storeError,
+
+  /// Switched to yearly: it started today (M6.5).
+  switchedNow,
+
+  /// Switched to monthly: it starts when the paid year ends (M6.5).
+  switchScheduled,
 }
 
 @immutable
@@ -87,6 +93,8 @@ final class PurchaseState {
     this.products = const [],
     this.busy = false,
     this.notice,
+    this.subscription,
+    this.scheduled,
   });
 
   /// The store can sell to the signed-in account.
@@ -99,15 +107,35 @@ final class PurchaseState {
   final bool busy;
   final PurchaseNotice? notice;
 
+  /// The signed-in account's Pro subscription in this store account, when
+  /// the store has it: what a switch between monthly and yearly replaces
+  /// (M6.5). Null on a device that didn't buy it, or bought for another
+  /// account.
+  final StorePurchase? subscription;
+
+  /// The plan a switch was asked for that starts at the next renewal
+  /// (yearly to monthly), so the card says so instead of offering it again.
+  final StoreItem? scheduled;
+
+  /// The subscription the signed-in account has here, as an item.
+  StoreItem? get subscribed => switch (subscription) {
+    final s? => StoreItem.byId(s.productId),
+    null => null,
+  };
+
   PurchaseState copyWith({
     bool? busy,
     PurchaseNotice? notice,
     bool clearNotice = false,
+    StorePurchase? subscription,
+    StoreItem? scheduled,
   }) => PurchaseState(
     available: available,
     products: products,
     busy: busy ?? this.busy,
     notice: clearNotice ? null : notice ?? this.notice,
+    subscription: subscription ?? this.subscription,
+    scheduled: scheduled ?? this.scheduled,
   );
 }
 
@@ -127,8 +155,12 @@ final class PurchaseState {
 class PurchaseController extends Notifier<PurchaseState> {
   final _confirming = <String>{};
 
+  /// The switch asked of the store, until its purchase arrives.
+  ({StoreItem item, bool now})? _switch;
+
   @override
   PurchaseState build() {
+    _switch = null;
     final store = ref.watch(billingStoreProvider);
     final api = ref.watch(billingApiProvider);
     final user = ref.watch(
@@ -164,6 +196,10 @@ class PurchaseController extends Notifier<PurchaseState> {
       debugPrint('Store purchases unreadable: $e');
       return;
     }
+    if (!ref.mounted) return;
+    if (owned.where(_ours).lastOrNull case final s?) {
+      state = state.copyWith(subscription: s);
+    }
     for (final p in owned.where((p) => p.needsFinishing)) {
       if (!ref.mounted) return;
       final outcome = await _settle(p);
@@ -193,11 +229,56 @@ class PurchaseController extends Notifier<PurchaseState> {
     }
   }
 
+  /// Whether [p] is a Pro subscription bought for the signed-in account.
+  bool _ours(StorePurchase p) {
+    final user = ref.read(signedInAccountProvider).value?.userId;
+    return user != null &&
+        p.accountRef == accountRef(user) &&
+        (StoreItem.byId(p.productId)?.isSubscription ?? false);
+  }
+
+  /// Replaces the account's subscription with [product], the other Pro
+  /// subscription (M6.5, ADR-061): to yearly at once, the full yearly
+  /// price charged today with the month's unused time added on; to
+  /// monthly when the paid year ends. Google Play shows its own sheet; the
+  /// outcome arrives as a store update.
+  Future<void> switchTo(StoreProduct product) async {
+    final store = ref.read(billingStoreProvider);
+    final user = ref.read(signedInAccountProvider).value?.userId;
+    final from = state.subscription;
+    if (store == null || user == null || from == null || state.busy) return;
+    if (!product.item.isSubscription || product.item == state.subscribed) {
+      return;
+    }
+    final now = product.item == StoreItem.proYearly;
+    _switch = (item: product.item, now: now);
+    state = state.copyWith(busy: true, clearNotice: true);
+    try {
+      final started = await store.switchPlan(
+        product,
+        from: from,
+        accountRef: accountRef(user),
+        now: now,
+      );
+      if (!started && ref.mounted) {
+        _switch = null;
+        state = state.copyWith(busy: false, notice: PurchaseNotice.storeError);
+      }
+    } on Object catch (e) {
+      debugPrint('Store switch failed to start: $e');
+      _switch = null;
+      if (ref.mounted) {
+        state = state.copyWith(busy: false, notice: PurchaseNotice.storeError);
+      }
+    }
+  }
+
   void _onUpdate(StorePurchase p) {
     switch (p.status) {
       case StorePurchaseStatus.pending:
         state = state.copyWith(busy: false, notice: PurchaseNotice.pending);
       case StorePurchaseStatus.canceled || StorePurchaseStatus.error:
+        _switch = null;
         state = state.copyWith(
           busy: false,
           notice: p.status == StorePurchaseStatus.canceled
@@ -213,10 +294,24 @@ class PurchaseController extends Notifier<PurchaseState> {
   }
 
   Future<void> _confirm(StorePurchase p) async {
+    final switching = _switch;
+    _switch = null;
     state = state.copyWith(busy: true, notice: PurchaseNotice.confirming);
     final outcome = await _settle(p);
     if (!ref.mounted) return;
-    state = state.copyWith(busy: false, notice: _notice(outcome, bought: true));
+    final recorded = outcome == PurchaseVerdict.recorded;
+    state = state.copyWith(
+      busy: false,
+      notice: recorded && switching != null
+          ? (switching.now
+                ? PurchaseNotice.switchedNow
+                : PurchaseNotice.switchScheduled)
+          : _notice(outcome, bought: true),
+      subscription: recorded && _ours(p) ? p : null,
+      scheduled: recorded && switching != null && !switching.now
+          ? switching.item
+          : null,
+    );
   }
 
   /// Asks the store for what the account owns and confirms each with the
@@ -234,6 +329,9 @@ class PurchaseController extends Notifier<PurchaseState> {
         state = state.copyWith(busy: false, notice: PurchaseNotice.storeError);
       }
       return;
+    }
+    if (owned.where(_ours).lastOrNull case final s? when ref.mounted) {
+      state = state.copyWith(subscription: s);
     }
     final outcomes = <Object?>[];
     for (final p in owned) {

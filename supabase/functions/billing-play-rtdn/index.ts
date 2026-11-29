@@ -9,13 +9,17 @@
 // says now (renewed, canceled, in grace, on hold, expired, revoked), so a
 // forged notification can at most cause a re-read. A voided purchase
 // (refund or chargeback) is revoked. Purchases no account has recorded yet
-// are left alone: the app reports them when it sees them.
+// are left alone: the app reports them when it sees them. The exception
+// is a subscription that replaces a recorded one (a monthly/yearly switch,
+// M6.5): it is recorded for the same account.
 //
 // Answers 200 when handled or ignored (Pub/Sub stops sending it) and 5xx
 // when it should be sent again (Play or the database failed).
 
 import {
+  acknowledge,
   answer,
+  catalog,
   configured,
   owner,
   PlayError,
@@ -37,6 +41,31 @@ function sameSecret(given: string, expected: string): boolean {
   let diff = a.length ^ b.length;
   for (let i = 0; i < b.length; i++) diff |= (a[i] ?? 0) ^ b[i];
   return diff === 0;
+}
+
+// A subscription no account has recorded may replace one that is: a
+// switch between monthly and yearly (M6.5) gives a new purchase, which
+// Play links to the old one. A switch to monthly takes effect at the
+// renewal, perhaps with the app closed, so the new purchase is recorded
+// here for the old one's account and acknowledged (Play refunds it after
+// three days otherwise). One made for another account is left alone.
+async function replacement(token: string, ref: string, product: string): Promise<Response> {
+  if (catalog[product]?.kind !== "subscription") {
+    return answer(200, { ignored: "unknown_purchase" });
+  }
+  const purchase = await readPurchase(product, token);
+  const old = purchase.linked ? await owner(await sha256hex(purchase.linked)) : null;
+  if (!old) return answer(200, { ignored: "unknown_purchase" });
+  if (purchase.accountRef !== null && purchase.accountRef !== await sha256hex(old.owner)) {
+    return answer(200, { ignored: "other_account" });
+  }
+  if (purchase.status !== "known") return answer(200, { ignored: purchase.status });
+  await record(old.owner, ref, purchase);
+  if (!purchase.acknowledged && purchase.revoked === null) {
+    // The app acknowledges too when it sees the purchase.
+    await acknowledge(purchase, token).catch((e) => console.error("acknowledge failed", `${e}`));
+  }
+  return answer(200, { recorded: purchase.state, replaced: true });
 }
 
 Deno.serve(async (request) => {
@@ -67,7 +96,10 @@ Deno.serve(async (request) => {
       return answer(200, { revoked: known });
     }
     const row = await owner(ref);
-    if (!row) return answer(200, { ignored: "unknown_purchase" });
+    if (!row) {
+      if (!sub) return answer(200, { ignored: "unknown_purchase" });
+      return await replacement(token, ref, String(sub.subscriptionId ?? ""));
+    }
     const purchase = await readPurchase(row.product, token);
     if (purchase.status !== "known") return answer(200, { ignored: purchase.status });
     await record(row.owner, ref, purchase);

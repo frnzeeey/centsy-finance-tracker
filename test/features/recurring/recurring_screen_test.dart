@@ -1,6 +1,8 @@
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
+import 'package:centsy_finance_tracker/app/data_providers.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
+import 'package:centsy_finance_tracker/features/entitlements/entitlement_service.dart';
 import 'package:centsy_finance_tracker/features/ledger/data/ledger_repository.dart';
 import 'package:centsy_finance_tracker/features/recurring/data/recurring_repository.dart';
 import 'package:drift/drift.dart' show Variable;
@@ -22,6 +24,7 @@ void main() {
     String location = '/recurring',
     bool seed = true,
     bool autoDue = false,
+    bool enforce = false,
     Future<void> Function()? before,
   }) async {
     tester.view
@@ -32,16 +35,22 @@ void main() {
     ids = seed ? await seedSampleRecurring(app, autoDue: autoDue) : {};
     await before?.call();
     final container = ProviderContainer(
-      overrides: appOverrides(
-        app.db,
-        // {Name} is a recurring template; other placeholders are sample ids.
-        location: app.location(
-          location.replaceAllMapped(
-            RegExp(r'\{([^}]+)\}'),
-            (m) => ids[m[1]] ?? m[0]!,
+      overrides: [
+        ...appOverrides(
+          app.db,
+          // {Name} is a recurring template; other placeholders are sample ids.
+          location: app.location(
+            location.replaceAllMapped(
+              RegExp(r'\{([^}]+)\}'),
+              (m) => ids[m[1]] ?? m[0]!,
+            ),
           ),
         ),
-      ),
+        if (enforce)
+          entitlementServiceProvider.overrideWithValue(
+            const EntitlementService(enforcesLimits: true),
+          ),
+      ],
     );
     addTearDown(() async {
       // Unmount before closing: live queries must not outlive the db.
@@ -333,6 +342,24 @@ void main() {
     expect(find.text('Gym resumed'), findsOneWidget);
     // The Monday after today; the Mondays while paused are not filled in.
     expect(status('Due Nov 23 · in 2 days'), findsOneWidget);
+  });
+
+  testWidgets('enforced, all 3 slots used: resuming opens the upgrade '
+      'sheet; it stays paused (M6.5)', (tester) async {
+    await pump(tester, enforce: true);
+    await tap(tester, find.text('Gym'));
+    await menu(tester, 'Resume');
+    expect(find.text('Centsy Pro'), findsOneWidget);
+    expect(
+      find.text(
+        'The free plan includes 3 active recurring items. Pause or delete '
+        'one first.',
+      ),
+      findsOneWidget,
+    );
+    await tap(tester, find.text('Not now'));
+    expect(find.text('Gym resumed'), findsNothing);
+    expect(status('Paused'), findsWidgets);
   });
 
   testWidgets('record early from the details; it is dated today', (

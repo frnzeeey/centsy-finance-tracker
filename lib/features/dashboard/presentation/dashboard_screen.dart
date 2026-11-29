@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/layout/window_size.dart';
 import '../../../design_system/design_system.dart';
+import '../../entitlements/presentation/cloud_paused_banner.dart';
 import '../../settings/presentation/data_check_screen.dart';
 import '../../shared/presentation/account_style.dart';
 import '../../shared/presentation/providers.dart';
@@ -78,6 +79,8 @@ class _DashboardBody extends StatelessWidget {
           final top = [
             // Only when the startup check found a problem.
             const DataCheckBanner(),
+            // Only after a plan with the cloud ended while it was on (M6.5).
+            const CloudPausedBanner(),
             // Only while a limit is over this month (M3.4c).
             _OverBudgetNotice(vm.budgets),
             Entrance(child: _Hero(vm)),

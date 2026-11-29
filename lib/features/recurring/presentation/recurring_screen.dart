@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../entitlements/entitlement_service.dart';
+import '../../entitlements/presentation/upgrade_sheet.dart';
 import '../../shared/presentation/live_view_models.dart' show listItemOf;
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/widgets.dart';
@@ -449,11 +450,12 @@ class _TemplateMenu extends ConsumerWidget {
         ),
       );
     } on RecurringValidationException catch (e) {
-      showToastWith(
-        messenger,
-        recurringViolationText(e.violation, freeLimit: freeLimit),
-        tone: ToastTone.problem,
-      );
+      final text = recurringViolationText(e.violation, freeLimit: freeLimit);
+      if (e.violation == RecurringViolation.limitReached && context.mounted) {
+        await showUpgradeSheet(context, reason: text); // M6.5
+        return;
+      }
+      showToastWith(messenger, text, tone: ToastTone.problem);
     } catch (e) {
       _problem(messenger, e);
     }

@@ -315,6 +315,93 @@ void main() {
       );
     });
 
+    group('switching between monthly and yearly (M6.5, ADR-061)', () {
+      final mine = accountRef('user-1');
+
+      StorePurchase owned(String token, StoreItem item, {String? account}) =>
+          storePurchase(
+            token,
+            item: item,
+            status: StorePurchaseStatus.restored,
+            needsFinishing: false,
+            accountRef: account ?? mine,
+          );
+
+      testWidgets('monthly: yearly offered with what it costs; switched '
+          'at once', (tester) async {
+        api.tiers = [('pro', days(21))];
+        shop.owned = [owned('month', StoreItem.proMonthly)];
+        await pump(tester, billingStore: shop, billingApi: billing);
+        expect(find.text('You pay monthly.'), findsOneWidget);
+        expect(
+          find.text(
+            'Yearly starts today. Google Play charges ₱499.00 now and adds '
+            'the unused part of your month to the year.',
+          ),
+          findsOneWidget,
+        );
+        await tapText(tester, 'Switch to yearly · ₱499.00');
+        expect(shop.switches.single.now, isTrue);
+        shop.emit([
+          storePurchase('year', item: StoreItem.proYearly, accountRef: mine),
+        ]);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            "You're on Pro yearly now. Google Play added the unused part of "
+            'your month to the year.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('You pay yearly.'), findsOneWidget);
+        expect(find.text('Switch to monthly · ₱59.00'), findsOneWidget);
+        expect(find.text(storeManageNote), findsOneWidget);
+      });
+
+      testWidgets('yearly: monthly from the renewal, then not offered again', (
+        tester,
+      ) async {
+        api.tiers = [('pro', days(21))];
+        shop.owned = [owned('year', StoreItem.proYearly)];
+        await pump(tester, billingStore: shop, billingApi: billing);
+        expect(
+          find.text(
+            'Monthly starts when your paid year ends and costs ₱59.00 a '
+            'month from then. Nothing changes until then.',
+          ),
+          findsOneWidget,
+        );
+        await tapText(tester, 'Switch to monthly · ₱59.00');
+        expect(shop.switches.single.now, isFalse);
+        shop.emit([
+          storePurchase(
+            'year',
+            item: StoreItem.proYearly,
+            needsFinishing: false,
+            accountRef: mine,
+          ),
+        ]);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Pro monthly starts when your paid year ends.'),
+          findsOneWidget,
+        );
+        expect(find.text('Switch to monthly · ₱59.00'), findsNothing);
+      });
+
+      testWidgets("Pro from another device or another account's purchase "
+          'here: no switch', (tester) async {
+        api.tiers = [('pro', days(21))];
+        shop.owned = [
+          owned('theirs', StoreItem.proMonthly, account: accountRef('user-2')),
+        ];
+        await pump(tester, billingStore: shop, billingApi: billing);
+        expect(find.text('Centsy Pro'), findsOneWidget);
+        expect(find.textContaining('Switch to'), findsNothing);
+        expect(find.textContaining('You pay'), findsNothing);
+      });
+    });
+
     testWidgets('no store on this device (Windows): how to buy instead', (
       tester,
     ) async {

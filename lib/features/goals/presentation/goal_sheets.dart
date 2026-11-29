@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../entitlements/entitlement_service.dart';
+import '../../entitlements/presentation/upgrade_sheet.dart';
 import '../../ledger/data/activity_query_repository.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/widgets.dart';
@@ -154,7 +155,14 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
         );
       }
     } on GoalValidationException catch (e) {
-      _fail(goalViolationText(e.violation, freeLimit: freeLimit));
+      final text = goalViolationText(e.violation, freeLimit: freeLimit);
+      if (e.violation == GoalViolation.limitReached && mounted) {
+        // What Pro adds, over the sheet kept as typed (M6.5).
+        setState(() => _busy = false);
+        await showUpgradeSheet(context, reason: text);
+        return;
+      }
+      _fail(text);
     } catch (_) {
       _fail("Couldn't save. Nothing was changed; try again.");
     }

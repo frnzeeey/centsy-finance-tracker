@@ -400,10 +400,96 @@ void main() {
       expect(await tierOf(u), Tier.free);
     }, skip: skip);
 
+    test('a switch to yearly or monthly: the new purchase is recorded for '
+        'the account of the one it replaces and acknowledged, with the app '
+        'closed (M6.5)', () async {
+      final u = await user('rtdn-switch');
+      final ref = accountRef(u.id);
+      final monthly = newToken('switch-old');
+      play.subscription(
+        monthly,
+        expiry: now.add(const Duration(days: 10)),
+        accountRef: ref,
+      );
+      await u.billing.verifyPlay('centsy_pro_monthly', monthly);
+      // Play replaces it: the old one ends, the new one is linked to it.
+      play.subscription(
+        monthly,
+        state: 'EXPIRED',
+        expiry: now.subtract(const Duration(minutes: 1)),
+        accountRef: ref,
+        acknowledgedAlready: true,
+      );
+      final yearly = newToken('switch-new');
+      play.subscription(
+        yearly,
+        product: 'centsy_pro_yearly',
+        expiry: now.add(const Duration(days: 375)),
+        accountRef: ref,
+        linked: monthly,
+      );
+      expect((await notify(subNote(monthly, 13))).statusCode, 200); // EXPIRED
+      final response = await notify({
+        'subscriptionNotification': {
+          'version': '1.0',
+          'notificationType': 4, // PURCHASED
+          'purchaseToken': yearly,
+          'subscriptionId': 'centsy_pro_yearly',
+        },
+      });
+      expect(response.statusCode, 200);
+      expect(jsonDecode(response.body), containsPair('replaced', true));
+      expect(play.acknowledged, contains(yearly));
+      expect(await tierOf(u), Tier.pro);
+      // Its own notifications now follow it like any recorded purchase.
+      play.subscription(
+        yearly,
+        product: 'centsy_pro_yearly',
+        state: 'EXPIRED',
+        expiry: now.subtract(const Duration(minutes: 1)),
+        accountRef: ref,
+        acknowledgedAlready: true,
+        linked: monthly,
+      );
+      expect((await notify(subNote(yearly, 13))).statusCode, 200);
+      expect(await tierOf(u), Tier.free);
+    }, skip: skip);
+
+    test('a replacement made for another account is left alone', () async {
+      final u = await user('rtdn-switch-a');
+      final other = await user('rtdn-switch-b');
+      final old = newToken('switch-a');
+      play.subscription(
+        old,
+        expiry: now.add(const Duration(days: 10)),
+        accountRef: accountRef(u.id),
+      );
+      await u.billing.verifyPlay('centsy_pro_monthly', old);
+      final theirs = newToken('switch-b');
+      play.subscription(
+        theirs,
+        product: 'centsy_pro_yearly',
+        expiry: now.add(const Duration(days: 375)),
+        accountRef: accountRef(other.id),
+        linked: old,
+      );
+      final response = await notify(subNote(theirs, 4));
+      expect(
+        jsonDecode(response.body),
+        containsPair('ignored', 'other_account'),
+      );
+      expect(play.acknowledged, isNot(contains(theirs)));
+      expect(await tierOf(other), Tier.free);
+    }, skip: skip);
+
     test('purchases no account recorded, tests and other apps are left '
         'alone', () async {
+      // A subscription is read from Play once, in case it replaces a
+      // recorded one (M6.5); Play doesn't know this one.
+      final nobody = await notify(subNote(newToken('nobody'), 4));
+      expect(nobody.statusCode, 200);
+      expect(jsonDecode(nobody.body), contains('ignored'));
       final before = play.signIns;
-      expect((await notify(subNote(newToken('nobody'), 4))).statusCode, 200);
       expect(
         (await notify({
           'testNotification': {'version': '1.0'},

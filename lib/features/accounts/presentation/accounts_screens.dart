@@ -9,6 +9,7 @@ import '../../../design_system/design_system.dart';
 import '../../debts/presentation/debt_screens.dart';
 import '../../debts/presentation/debt_view_model.dart';
 import '../../entitlements/entitlement_service.dart';
+import '../../entitlements/presentation/upgrade_sheet.dart';
 import '../../goals/presentation/goal_sheets.dart' show runUndo;
 import '../../reconciliation/presentation/reconcile_providers.dart';
 import '../../reconciliation/presentation/reconcile_screen.dart'
@@ -395,11 +396,13 @@ class _AccountDetail extends ConsumerWidget {
           await repo.setArchived(profile, a.id, archived: false);
         } on AccountValidationException catch (e) {
           if (!context.mounted) return;
+          if (e.violation == AccountViolation.limitReached) {
+            await showUpgradeSheet(context, reason: accountLimitText(limit));
+            return;
+          }
           showToast(
             context,
-            e.violation == AccountViolation.limitReached
-                ? accountLimitText(limit)
-                : "Couldn't bring it back. Nothing was changed.",
+            "Couldn't bring it back. Nothing was changed.",
             tone: ToastTone.problem,
           );
           return;

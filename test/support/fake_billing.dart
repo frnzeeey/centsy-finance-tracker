@@ -19,6 +19,8 @@ final class FakeBillingStore implements BillingStore {
   Object? buyError;
   bool buyStarts = true;
   final buys = <({StoreItem item, String accountRef})>[];
+  final switches =
+      <({StoreItem item, String from, String accountRef, bool now})>[];
   final finished = <String>[];
   var restores = 0;
 
@@ -52,6 +54,23 @@ final class FakeBillingStore implements BillingStore {
   }
 
   @override
+  Future<bool> switchPlan(
+    StoreProduct product, {
+    required StorePurchase from,
+    required String accountRef,
+    required bool now,
+  }) async {
+    if (buyError case final e?) throw e;
+    switches.add((
+      item: product.item,
+      from: from.token,
+      accountRef: accountRef,
+      now: now,
+    ));
+    return buyStarts;
+  }
+
+  @override
   Future<List<StorePurchase>> restore() async {
     restores++;
     if (restoreError case final e?) throw e;
@@ -69,11 +88,13 @@ StorePurchase storePurchase(
   StoreItem item = StoreItem.proMonthly,
   StorePurchaseStatus status = StorePurchaseStatus.purchased,
   bool needsFinishing = true,
+  String? accountRef,
 }) => StorePurchase(
   productId: item.productId,
   token: token,
   status: status,
   needsFinishing: needsFinishing,
+  accountRef: accountRef,
 );
 
 /// The verification server: records by default; [answers] by token give

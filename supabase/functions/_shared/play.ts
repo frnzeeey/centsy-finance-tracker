@@ -142,6 +142,9 @@ export type Purchase = {
   state: string;
   accountRef: string | null;
   acknowledged: boolean;
+  // The purchase this one replaces (a switch between monthly and yearly,
+  // M6.5): Play's linkedPurchaseToken. Null for one-time products.
+  linked: string | null;
 };
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -168,6 +171,7 @@ export async function readPurchase(product: string, token: string): Promise<Purc
       state: purchaseState === 1 ? "canceled" : purchaseState === 2 ? "pending" : "purchased",
       accountRef: p.obfuscatedExternalAccountId ?? null,
       acknowledged: Number(p.acknowledgementState ?? 0) === 1,
+      linked: null,
     };
   }
   const s = await play("GET", `subscriptionsv2/tokens/${t}`);
@@ -204,6 +208,9 @@ export async function readPurchase(product: string, token: string): Promise<Purc
     state: state.replace("SUBSCRIPTION_STATE_", "").toLowerCase(),
     accountRef: s.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? null,
     acknowledged: s.acknowledgementState === "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+    linked: typeof s.linkedPurchaseToken === "string" && s.linkedPurchaseToken
+      ? s.linkedPurchaseToken
+      : null,
   };
 }
 

@@ -41,7 +41,8 @@ final class FakeGooglePlay {
   Future<void> close() => _server.close(force: true);
 
   /// A subscription in [state] (`ACTIVE`, `CANCELED`, `IN_GRACE_PERIOD`,
-  /// `ON_HOLD`, `EXPIRED`, `PENDING`, …) ending at [expiry].
+  /// `ON_HOLD`, `EXPIRED`, `PENDING`, …) ending at [expiry]. [linked] is the
+  /// purchase it replaces (a switch between monthly and yearly).
   void subscription(
     String token, {
     String product = 'centsy_pro_monthly',
@@ -49,6 +50,7 @@ final class FakeGooglePlay {
     required DateTime expiry,
     String? accountRef,
     bool acknowledgedAlready = false,
+    String? linked,
   }) => subscriptions[token] = {
     'kind': 'androidpublisher#subscriptionPurchaseV2',
     'subscriptionState': 'SUBSCRIPTION_STATE_$state',
@@ -60,6 +62,7 @@ final class FakeGooglePlay {
     ],
     if (accountRef != null)
       'externalAccountIdentifiers': {'obfuscatedExternalAccountId': accountRef},
+    'linkedPurchaseToken': ?linked,
   };
 
   /// A one-time product: purchaseState 0 bought, 1 canceled, 2 pending.

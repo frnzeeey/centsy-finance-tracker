@@ -1,9 +1,32 @@
 # Centsy — Implementation Status
 
-**Last updated:** 2026-11-28
-**Current phase:** Phase 6 in progress (M6.1 entitlements and Free limits and M6.2 server-signed plan tokens and M6.3 Play Billing and M6.4 Windows Pro through the account done; limits and the cloud gate switch on at release; M6.5 upgrade UX next). Phase 5 is complete (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8 the sync test matrix, full resync and integrity digests done). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Last updated:** 2026-11-29
+**Current phase:** Phase 6 in progress (M6.1 entitlements and Free limits and M6.2 server-signed plan tokens and M6.3 Play Billing and M6.4 Windows Pro through the account and M6.5 upgrade sheet, cloud-paused banner and monthly ↔ yearly switch done; limits and the cloud gate switch on at release; Phase 6 milestones are all built, release steps remain). Phase 5 is complete (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8 the sync test matrix, full resync and integrity digests done). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
+
+### M6.5 — Upgrade UX and downgrade behaviour ✅
+Where the free plan stops something, the person sees what Pro adds; when a plan with the cloud ends, Home says sync and cloud backup are paused; Pro subscribers switch between monthly and yearly in the app (ADR-061). Product-owner decision of 2026-11-29: the switch is built in the app, not "cancel and buy again".
+- **App** (`lib/features/entitlements/`):
+  - `presentation/upgrade_sheet.dart`: `showUpgradeSheet(context, reason:)`. It shows the reason, what Pro adds and "Everything you have keeps working on any plan." On Android, signed in, it sells right there (`PlanOffers`, shared with the Plan card). Elsewhere it offers See plans or Sign in to get Pro (Settings → Account).
+  - Opened by a refused create or un-archive of an account (the form stays as typed), a refused create or reactivation of a goal, a refused create or resume of a recurring item, the locked reports card (**See Centsy Pro**), and the locked note on the Sync and Cloud backup cards (`PlanNote`). A failed undo still says why in its toast.
+  - `presentation/cloud_paused_banner.dart`: `CloudPausedBanner` on Home. It shows while the plan lacks sync or cloud backup and that one is on, and offers Back up to a file and See Centsy Pro. It can be closed for the run, and reads nothing more when the plan includes both.
+  - Switching: `BillingStore.switchPlan` (`GooglePlayPurchaseParam` with `ChangeSubscriptionParam`: `chargeFullPrice` to yearly, `deferred` to monthly). `StorePurchase.accountRef` comes from Play's obfuscated account id. `PurchaseController` keeps the account's own subscription (`subscription`, `subscribed`), `switchTo`, the notices `switchedNow` and `switchScheduled`, and `scheduled`. The Plan card says "You pay monthly/yearly.", the switch button, and its cost before the tap.
+  - `in_app_purchase_android` ^0.5.5 is now a direct dependency (same version as before; dependency log).
+- **Server:** `_shared/play.ts` reads Play's `linkedPurchaseToken`. `billing-play-rtdn` records a subscription no account has recorded when it replaces one that is, for the same account (refused for another account's reference), and acknowledges it, so a deferred switch that starts with the app closed isn't refunded.
+- **Docs:** ADR-061 (and notes on ADR-055 and ADR-057); FREEMIUM_STRATEGY §3 and §6; TESTING_STRATEGY; MASTER_ROADMAP; CHANGELOG; the M6.3 device checklist now includes switching.
+- **Tests:**
+  - `upgrade_test.dart` (9, new): bought from the locked reports in the sheet and the reports open; Windows See plans leads to the Plan card; signed out asks to sign in; the Sync card leads to the sheet; the banner for sync and cloud backup with Back up to a file; sync only with See Centsy Pro and Close; no banner with nothing on, with Pro, or unenforced.
+  - `purchase_test.dart`: 8 new switch tests (own subscription found, another account's or lifetime not; Restore finds it; to yearly; to monthly scheduled; canceled; store refuses or throws; nothing to switch from, the same plan or lifetime).
+  - `plan_screen_test.dart`: 3 new tests (monthly to yearly with its cost, yearly to monthly scheduled, no switch for another account's purchase).
+  - The account, goal and recurring screen tests check the sheet at each refusal (1 new recurring test: resuming with 3 of 3 used).
+  - Live `play_billing_live_test.dart`: 2 new tests (a replacement recorded and acknowledged from its notification alone, then followed like any purchase; one made for another account left alone). The "nobody" test now allows the one Play read. Entitlement and Play Billing live tests: 21 of 21.
+- Gate: engine 363 + app 1,632 tests (2 skipped, as before); engine coverage 99.5 %, app coverage 95.2 %; benchmarks alone: dashboard 58 ms (budget 150), year report 88 ms (budget 500). All checks passed (Supabase stopped).
+- **Not done / found:**
+  - **Not verified on a device**: the Play switch flow, which token Play returns for a deferred switch, and the linked token in a real notification. They are covered with a fake store and a fake Google Play only, and are on the M6.3 licence-tester checklist.
+  - After a switch to monthly, "Pro monthly starts when your paid year ends." is remembered only for the run. After a restart the card may offer the switch again; what Play does with a second request is not verified.
+  - The sheet shows the last purchase notice, even one from earlier in the run.
+  - The free limits are still off until release, so the sheet and the banner don't appear in today's builds.
 
 ### M6.4 — Windows entitlement through the account ✅
 Windows has no store in Centsy for now. Pro and lifetime are bought in Centsy for Android with a Centsy account and reach Windows through the account's signed plan token. Microsoft Store purchases come later (ADR-060; R-08 settled with FREEMIUM §7 option 3). Product-owner decision of 2026-11-29: the plan is re-checked when the Account screen opens, not at app start or on a timer.
@@ -52,13 +75,13 @@ Pro and lifetime can be bought in the Android app. A purchase counts once the se
   3. Create a Pub/Sub topic and give Play's publisher (google-play-developer-notifications@system.gserviceaccount.com) the right to publish to it. Add a push subscription to `…/functions/v1/billing-play-rtdn?secret=<CENTSY_PLAY_RTDN_SECRET>`, set the topic in Play Console (Monetization setup), and send a test notification.
   4. Make the production signing key (M6.2) and build it into the release app.
   5. Build the release with `--dart-define=CENTSY_ENFORCE_LIMITS=true` and set `centsy_billing.settings.enforce_cloud = true`, both at the same time.
-  6. Test on a device with a licence tester: buy each product, cancel, let a test subscription lapse into grace and hold, refund it, and restore on a second device.
+  6. Test on a device with a licence tester: buy each product, cancel, let a test subscription lapse into grace and hold, refund it, and restore on a second device. Switch monthly to yearly and yearly to monthly (M6.5): check the charge Play shows, that Pro never lapses, and that the deferred monthly purchase is recorded when it starts with the app closed.
 - **Not done / found:**
   - **`PlayBillingStore` is untested on a device**: no Play Console account or licence tester here. Everything around it is tested with a fake store, and the server side runs against a fake Google Play that follows the API's documented shapes.
   - **Guest purchases are not built** (deferred by the product owner).
   - **Windows cannot buy** (M6.4), but a plan bought on Android reaches Windows through the account: since M6.4 it arrives when Account is opened (ADR-060), or with Check again.
   - **Billing grace:** Pro is extended 7 days from each read while Play reports grace. If every notification were lost, a subscription in grace could stay Pro up to 7 days after its grace ended.
-  - **Monthly ↔ yearly changes** record the new purchase as its own row, and the old one expires by its own notification. There is no proration UX (M6.5).
+  - **Monthly ↔ yearly changes** record the new purchase as its own row, and the old one expires by its own notification. Since M6.5 they are made in the app, and a replacement is recorded from its notification too (ADR-061).
   - The Free limits and the server gate are **still off** until release (decision above). PlanNote still says "Open to everyone until Pro is available", which is accurate for builds without enforcement.
   - The notification endpoint trusts a URL secret, not Pub/Sub's OIDC token. A forged notification can only cause a re-read from Play.
   - There is no rate limit on `billing-play` beyond the platform's own.
@@ -1387,7 +1410,7 @@ Enforcing limits before Pro can be bought would only take features away, so the 
 - **Not done / found:**
   - **Enforcement is off in the app** until purchases exist (M6.3). Confirmed by the product owner on 2026-11-28: it stays off until M6.3.
   - **The plan is always Free** until signed tokens (M6.2). The client check is not a security boundary: the server refusing cloud for accounts without an entitlement is M6.2. (Both built in M6.2, below.)
-  - No upgrade sheet or downgrade banner yet (M6.5). A device that syncs on a plan without sync shows the refusal on the Sync card at each attempt.
+  - The upgrade sheet and the cloud-paused banner came in M6.5 (ADR-061). A device that syncs on a plan without sync still shows the refusal on the Sync card at each attempt.
   - The daily cloud backup on such a plan records the refusal on the card every 30 minutes; it sends nothing.
 
 ### M6.2 — Verification server and signed entitlement tokens ✅

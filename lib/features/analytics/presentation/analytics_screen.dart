@@ -8,6 +8,7 @@ import '../../../app/data_providers.dart';
 import '../../../app/destinations.dart';
 import '../../../design_system/design_system.dart';
 import '../../entitlements/entitlement_service.dart';
+import '../../entitlements/presentation/upgrade_sheet.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/widgets.dart';
 import 'analytics_view_model.dart';
@@ -235,21 +236,27 @@ class _ProNote extends StatelessWidget {
 }
 
 /// Shown instead of a Year or Custom report when the plan doesn't include
-/// them. The monthly report stays free (FREEMIUM_STRATEGY §3).
+/// them, with what Pro adds (M6.5). The monthly report stays free
+/// (FREEMIUM_STRATEGY §3).
 class _ProLockedCard extends StatelessWidget {
   const _ProLockedCard();
 
+  static const message =
+      'See a year against the one before, or any dates against the same '
+      'days last year, with Centsy Pro. Your monthly report stays free.';
+
   @override
-  Widget build(BuildContext context) => const SectionCard(
-    trailing: ProBadge(),
+  Widget build(BuildContext context) => SectionCard(
+    trailing: const ProBadge(),
     title: 'Year and custom reports',
     child: EmptyState(
       icon: Symbols.query_stats_rounded,
       title: 'Compare whole years and any dates',
-      message:
-          'See a year against the one before, or any dates against the '
-          'same days last year, with Centsy Pro. Your monthly report '
-          'stays free.',
+      message: message,
+      action: FilledButton(
+        onPressed: () => showUpgradeSheet(context, reason: message),
+        child: const Text('See Centsy Pro'),
+      ),
     ),
   );
 }

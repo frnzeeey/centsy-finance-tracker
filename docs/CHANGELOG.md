@@ -5,6 +5,12 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Upgrade and downgrade (M6.5): **when the free plan stops something, Centsy now shows what Pro adds, and you can switch between monthly and yearly in the app.**
+  - Adding a 6th account, a 4th goal or a 4th recurring item on the free plan opens a short sheet: what was stopped, what Pro adds, and that everything you have keeps working. On Android you can buy right there; on Windows it takes you to your plan. What you typed is kept.
+  - The locked Year and Custom reports and the Sync and Cloud backup cards have a **See Centsy Pro** button.
+  - If your Pro subscription ends while sync or cloud backup is on, Home says they are paused, that nothing is lost and everything on this device keeps working, with a button to back up to a file.
+  - With Pro bought on this phone, the Plan card says whether you pay monthly or yearly and offers the other one, with what it costs: yearly starts today (your unused month is added on), monthly starts when your paid year ends.
+  - The free limits are still off until Pro is on sale, so none of this appears yet.
 - 2026-11-29 Pro on Windows through your account (M6.4): **Pro bought in Centsy for Android now shows up on Windows by itself.**
   - Opening Account checks your plan again when the last check is more than an hour old, so you no longer need to tap Check again. Centsy still never goes online on its own while you aren't using it.
   - On Windows, the Plan card explains how to get Pro (buy it on Android with the same account), and with Pro it says where to manage or cancel the subscription: Google Play on the Android device you bought it on.

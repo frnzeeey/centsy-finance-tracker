@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart'
+    show ReplacementMode;
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 import '../entitlement_service.dart';
 
@@ -14,6 +17,9 @@ enum StoreItem {
   const StoreItem(this.productId, this.tier);
   final String productId;
   final Tier tier;
+
+  /// A Pro subscription (monthly or yearly), as opposed to lifetime.
+  bool get isSubscription => tier == Tier.pro;
 
   static StoreItem? byId(String id) {
     for (final item in values) {
@@ -43,6 +49,7 @@ final class StorePurchase {
     required this.token,
     required this.status,
     this.needsFinishing = false,
+    this.accountRef,
     this.handle,
   });
   final String productId;
@@ -51,6 +58,10 @@ final class StorePurchase {
   final String token;
   final StorePurchaseStatus status;
 
+  /// The Centsy account reference it was bought for (accountRef of the
+  /// user id); null when the store doesn't say.
+  final String? accountRef;
+
   /// Not acknowledged yet: Play refunds it after three days unless it is.
   final bool needsFinishing;
 
@@ -58,8 +69,8 @@ final class StorePurchase {
   final Object? handle;
 }
 
-/// The device's app store (Google Play on Android). Windows has none until
-/// M6.4, so the app offers no purchases there.
+/// The device's app store (Google Play on Android). Windows has none; Pro
+/// reaches it through the account (ADR-060).
 abstract interface class BillingStore {
   /// Whether the store can sell now (Play installed and signed in).
   Future<bool> isAvailable();
@@ -75,6 +86,18 @@ abstract interface class BillingStore {
   /// [accountRef]; the result arrives on [purchases]. False when the store
   /// would not start.
   Future<bool> buy(StoreProduct product, {required String accountRef});
+
+  /// Starts replacing the subscription [from] with [product] (M6.5,
+  /// ADR-061): [now] replaces it at once and charges the new plan's full
+  /// price today, the unused time of [from] added on (monthly to yearly);
+  /// otherwise [product] starts when [from]'s paid period ends and is
+  /// charged then (yearly to monthly). The result arrives on [purchases].
+  Future<bool> switchPlan(
+    StoreProduct product, {
+    required StorePurchase from,
+    required String accountRef,
+    required bool now,
+  });
 
   /// The purchases the store account owns now.
   Future<List<StorePurchase>> restore();
@@ -138,6 +161,25 @@ final class PlayBillingStore implements BillingStore {
       );
 
   @override
+  Future<bool> switchPlan(
+    StoreProduct product, {
+    required StorePurchase from,
+    required String accountRef,
+    required bool now,
+  }) => _iap.buyNonConsumable(
+    purchaseParam: GooglePlayPurchaseParam(
+      productDetails: product.handle! as ProductDetails,
+      applicationUserName: accountRef,
+      changeSubscriptionParam: ChangeSubscriptionParam(
+        oldPurchaseDetails: from.handle! as GooglePlayPurchaseDetails,
+        replacementMode: now
+            ? ReplacementMode.chargeFullPrice
+            : ReplacementMode.deferred,
+      ),
+    ),
+  );
+
+  @override
   Future<List<StorePurchase>> restore() async {
     // Play answers restored purchases on the purchase stream, before
     // restorePurchases returns.
@@ -165,6 +207,9 @@ final class PlayBillingStore implements BillingStore {
       PurchaseStatus.error => StorePurchaseStatus.error,
     },
     needsFinishing: p.pendingCompletePurchase,
+    accountRef: p is GooglePlayPurchaseDetails
+        ? p.billingClientPurchase.obfuscatedAccountId
+        : null,
     handle: p,
   );
 }

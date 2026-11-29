@@ -177,6 +177,11 @@ void main() {
         findsOneWidget,
         reason: 'the form stays, nothing lost',
       );
+      // What Pro adds, over the form (M6.5); Not now leaves the form as typed.
+      expect(find.text('Centsy Pro'), findsOneWidget);
+      await tap(tester, find.text('Not now'));
+      expect(find.text('Centsy Pro'), findsNothing);
+      expect(find.text('Travel'), findsOneWidget);
       await tap(tester, find.byTooltip('Close'));
       expect(find.widgetWithText(WalletCard, 'Travel'), findsNothing);
       await addAccount(tester, 'Credit card', 'Metrobank Card');
@@ -203,6 +208,8 @@ void main() {
         find.textContaining('The free plan includes 5 accounts'),
         findsOneWidget,
       );
+      expect(find.text('Centsy Pro'), findsOneWidget);
+      await tap(tester, find.text('Not now'));
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Archived'), findsOneWidget, reason: 'still archived');

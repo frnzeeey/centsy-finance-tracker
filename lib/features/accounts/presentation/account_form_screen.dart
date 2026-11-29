@@ -10,6 +10,7 @@ import '../../../design_system/design_system.dart';
 import '../../app_lock/application/app_lock.dart';
 import '../../debts/presentation/debt_form_screen.dart' show newDebtPath;
 import '../../entitlements/entitlement_service.dart';
+import '../../entitlements/presentation/upgrade_sheet.dart';
 import '../../ledger/data/activity_query_repository.dart';
 import '../../recurring/application/reminders.dart';
 import '../../settings/application/preferences.dart';
@@ -230,16 +231,25 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
     } on AccountValidationException catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      showToast(context, switch (e.violation) {
+      final message = switch (e.violation) {
         AccountViolation.invalidName => 'Names can be up to 100 characters.',
         AccountViolation.invalidCardDetails =>
           'Check the credit limit, statement day and due day.',
         AccountViolation.notFound => 'This account no longer exists.',
         AccountViolation.inUse => 'This account is in use.',
-        AccountViolation.limitReached => accountLimitText(
+        AccountViolation.limitReached => null,
+      };
+      if (message != null) {
+        showToast(context, message, tone: ToastTone.problem);
+        return;
+      }
+      // The free limit: what Pro adds, with the form kept as typed (M6.5).
+      await showUpgradeSheet(
+        context,
+        reason: accountLimitText(
           ref.read(entitlementServiceProvider).limit(Feature.activeAccounts),
         ),
-      }, tone: ToastTone.problem);
+      );
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);

@@ -33,6 +33,7 @@ Archived accounts never count.
 - Only **creating new** items beyond the limit is blocked. The user can archive items to get under the limit.
 - Sync stops pushing and pulling. The local replica stays fully usable. A banner explains and offers export/backup.
 - Pro-only computed views (YoY, etc.) show an upgrade card. Underlying data is untouched.
+- **Implemented (M6.5, ADR-061):** a refused create (account, goal, recurring item) opens the upgrade sheet with the reason, what Pro adds and "Everything you have keeps working on any plan"; on Android it sells right there. The locked reports card and the Sync and Cloud backup cards lead to it. Home shows the cloud-paused banner (Back up to a file, See Centsy Pro) when the plan no longer includes sync or cloud backup while it is on. Pro subscribers switch between monthly and yearly in the app: yearly at once (full price today, the unused month added on), monthly from the next renewal.
 
 ## 4. Pricing (proposal, needs validation)
 
@@ -72,7 +73,7 @@ Server account entitlement (cloud) ──────┘                        
 - **Trust:** a purchase is verified server-side (Google Play Developer API / Microsoft Store collections API). The server returns a token signed with Ed25519 (`{entitlements, expires_at, grace_until, device/user binding}`). The client verifies with an embedded public key. A local "isPro" flag is never trusted.
 - **Offline:** a valid token works offline until `expires_at + grace` (proposal: 14 days for subscriptions, indefinite for lifetime once verified). After that the app falls back to Free behaviour (§3), never data loss.
 - **Guest Pro without registration (Android) — not built; deferred by the product owner on 2026-11-28 (buying needs an account):** the Play purchase token is verified by an anonymous verification endpoint (no user account). The entitlement binds to the Play account and restores via "Restore purchases". Cross-platform Pro (use on Windows) requires registration so the entitlement can follow the user.
-- Lifecycle events handled: purchase, restore, renewal, cancellation (active until period end), billing retry/grace (Play grace period honoured), expiry, refund/revocation (Play RTDN → server → token not renewed), lifetime.
+- Lifecycle events handled: purchase, restore, renewal, cancellation (active until period end), billing retry/grace (Play grace period honoured), expiry, refund/revocation (Play RTDN → server → token not renewed), lifetime, and monthly ↔ yearly switches (M6.5: the replacement is recorded for the same account, even from a notification alone).
 
 ## 7. Windows billing (open risk R-08)
 

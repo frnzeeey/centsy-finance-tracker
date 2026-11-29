@@ -362,6 +362,143 @@ void main() {
     });
   });
 
+  group('switching between monthly and yearly (M6.5, ADR-061)', () {
+    final ref = accountRef(user);
+
+    StorePurchase owned(
+      String token, {
+      StoreItem item = StoreItem.proMonthly,
+      String? account,
+    }) => storePurchase(
+      token,
+      item: item,
+      status: StorePurchaseStatus.restored,
+      needsFinishing: false,
+      accountRef: account ?? ref,
+    );
+
+    test("at start, the account's own subscription is known; another "
+        "account's, or lifetime, is not", () async {
+      store.owned = [owned('mine')];
+      var state = await settle(start());
+      expect(state.subscription?.token, 'mine');
+      expect(state.subscribed, StoreItem.proMonthly);
+
+      store.owned = [
+        owned('theirs', account: accountRef('user-2')),
+        owned('life', item: StoreItem.lifetime),
+      ];
+      state = await settle(start());
+      expect(state.subscription, isNull);
+    });
+
+    test('Restore purchases finds it too', () async {
+      final c = start();
+      await settle(c);
+      store.owned = [owned('later', item: StoreItem.proYearly)];
+      await controller(c).restore();
+      expect(
+        c.read(purchaseControllerProvider).subscribed,
+        StoreItem.proYearly,
+      );
+    });
+
+    test('to yearly: replaced at once; confirmed and said so', () async {
+      store.owned = [owned('month')];
+      final c = start();
+      final before = await settle(c);
+      await controller(c).switchTo(before.products[1]);
+      expect(store.switches.single, (
+        item: StoreItem.proYearly,
+        from: 'month',
+        accountRef: ref,
+        now: true,
+      ));
+      expect(c.read(purchaseControllerProvider).busy, isTrue);
+      store.emit([
+        storePurchase('year', item: StoreItem.proYearly, accountRef: ref),
+      ]);
+      final state = await settle(c);
+      expect(billing.verified, contains('year'));
+      expect(store.finished, ['year']);
+      expect(state.notice, PurchaseNotice.switchedNow);
+      expect(state.subscribed, StoreItem.proYearly);
+      expect(state.scheduled, isNull);
+      expect(c.read(planTierProvider), Tier.pro);
+    });
+
+    test(
+      'to monthly: from the next renewal; said so, not offered again',
+      () async {
+        store.owned = [owned('year', item: StoreItem.proYearly)];
+        final c = start();
+        final before = await settle(c);
+        await controller(c).switchTo(before.products[0]);
+        expect(store.switches.single.now, isFalse);
+        // Play answers with the subscription as it now stands.
+        store.emit([
+          storePurchase(
+            'year',
+            item: StoreItem.proYearly,
+            needsFinishing: false,
+            accountRef: ref,
+          ),
+        ]);
+        final state = await settle(c);
+        expect(state.notice, PurchaseNotice.switchScheduled);
+        expect(state.scheduled, StoreItem.proMonthly);
+        expect(state.busy, isFalse);
+      },
+    );
+
+    test(
+      'canceled in the store: nothing changes, and a later buy is a buy',
+      () async {
+        store.owned = [owned('month')];
+        final c = start();
+        final before = await settle(c);
+        await controller(c).switchTo(before.products[1]);
+        store.emit([storePurchase('x', status: StorePurchaseStatus.canceled)]);
+        var state = await settle(c);
+        expect(state.notice, PurchaseNotice.canceled);
+        expect(state.subscribed, StoreItem.proMonthly);
+        store.emit([storePurchase('other', item: StoreItem.lifetime)]);
+        state = await settle(c);
+        expect(state.notice, PurchaseNotice.bought);
+      },
+    );
+
+    test('the store would not start, or threw', () async {
+      store.owned = [owned('month')];
+      final c = start();
+      final before = await settle(c);
+      store.buyStarts = false;
+      await controller(c).switchTo(before.products[1]);
+      expect(
+        c.read(purchaseControllerProvider).notice,
+        PurchaseNotice.storeError,
+      );
+      store.buyError = Exception('play');
+      await controller(c).switchTo(before.products[1]);
+      final state = c.read(purchaseControllerProvider);
+      expect(state.notice, PurchaseNotice.storeError);
+      expect(state.busy, isFalse);
+    });
+
+    test('nothing to switch from, to the same plan, or to lifetime: '
+        'nothing asked', () async {
+      final c = start();
+      final products = (await settle(c)).products;
+      await controller(c).switchTo(products[1]);
+      store.owned = [owned('month')];
+      final c2 = start();
+      await settle(c2);
+      await controller(c2).switchTo(products[0]);
+      await controller(c2).switchTo(products[2]);
+      expect(store.switches, isEmpty);
+    });
+  });
+
   test('billing problems from the sign-in', () async {
     Future<BillingProblem> problemOf(AuthProblem p) async {
       try {

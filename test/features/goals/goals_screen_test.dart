@@ -296,6 +296,10 @@ void main() {
       ),
       findsOneWidget,
     );
+    // In the upgrade sheet, with what Pro adds (M6.5).
+    expect(find.text('Centsy Pro'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
     expect(find.text('Done'), findsWidgets, reason: 'still done');
   });
 

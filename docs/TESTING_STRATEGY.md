@@ -74,7 +74,7 @@ Since M5.8b (ADR-054), every `expectSame` in the matrix also runs the integrity 
 
 ## 6. Monetization tests (Phase 6)
 
-Fake billing adapter + fake verifier: free limits at boundary (5th vs 6th account), downgrade keeps data editable, expiry + grace, offline token validity, tampered token rejected, restore purchases, lifetime vs cloud scope, refund revocation.
+Fake billing adapter + fake verifier: free limits at boundary (5th vs 6th account), downgrade keeps data editable, expiry + grace, offline token validity, tampered token rejected, restore purchases, lifetime vs cloud scope, refund revocation, the upgrade sheet at each refusal, the cloud-paused banner, monthly ↔ yearly switches (fake store) and a replacement recorded from its notification (fake Google Play, live).
 
 Built so far:
 - **M6.1:** the feature table and every gate enforced and not (ADR-055).

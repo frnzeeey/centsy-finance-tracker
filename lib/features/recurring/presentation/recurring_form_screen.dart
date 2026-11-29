@@ -10,6 +10,7 @@ import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../app_lock/application/app_lock.dart';
 import '../../entitlements/entitlement_service.dart';
+import '../../entitlements/presentation/upgrade_sheet.dart';
 import '../../ledger/data/activity_query_repository.dart';
 import '../../settings/application/preferences.dart';
 import '../../shared/presentation/providers.dart';
@@ -287,7 +288,14 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
       }
       unawaited(Navigator.of(context).maybePop());
     } on RecurringValidationException catch (e) {
-      _fail(recurringViolationText(e.violation, freeLimit: freeLimit));
+      final text = recurringViolationText(e.violation, freeLimit: freeLimit);
+      if (e.violation == RecurringViolation.limitReached && mounted) {
+        // What Pro adds, with the form kept as typed (M6.5).
+        setState(() => _saving = false);
+        await showUpgradeSheet(context, reason: text);
+        return;
+      }
+      _fail(text);
     } catch (_) {
       _fail("Couldn't save. Nothing was changed; try again.");
     }

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/data_providers.dart';
 import '../../../design_system/design_system.dart';
 import '../../entitlements/entitlement_service.dart';
+import '../../entitlements/presentation/upgrade_sheet.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/widgets.dart';
 import '../data/goal_repository.dart';
@@ -501,11 +502,12 @@ class _GoalMenu extends ConsumerWidget {
         ),
       );
     } on GoalValidationException catch (e) {
-      showToastWith(
-        messenger,
-        goalViolationText(e.violation, freeLimit: freeLimit),
-        tone: ToastTone.problem,
-      );
+      final text = goalViolationText(e.violation, freeLimit: freeLimit);
+      if (e.violation == GoalViolation.limitReached && context.mounted) {
+        await showUpgradeSheet(context, reason: text); // M6.5
+        return;
+      }
+      showToastWith(messenger, text, tone: ToastTone.problem);
     } catch (_) {
       showToastWith(
         messenger,
