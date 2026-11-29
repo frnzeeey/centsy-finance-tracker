@@ -122,8 +122,10 @@ class _MonthBody extends StatelessWidget {
   }
 }
 
-/// The month as a whole: ring, totals and how many categories are in
-/// each band.
+/// The month as a whole (redesign v2): what is left is the hero figure
+/// (red, as "Over budget", once spending passes the limits); the ring,
+/// what was budgeted and spent, and how many categories are in each band
+/// support it below the hairline.
 class _BudgetSummary extends StatelessWidget {
   const _BudgetSummary(this.vm);
   final BudgetsViewModel vm;
@@ -133,18 +135,25 @@ class _BudgetSummary extends StatelessWidget {
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
     final left = vm.totalLimit - vm.totalSpent;
+    final over = left.isNegative;
     Widget stat(String label, Money value, MoneyRole role) => MergeSemantics(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: Space.xs),
-        child: Row(
+        // Label above amount, so both fit beside the ring on a phone.
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                label,
-                style: t.bodyMedium?.copyWith(color: c.textSecondary),
+            Text(label, style: t.bodyMedium?.copyWith(color: c.textSecondary)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: MoneyText(
+                value,
+                size: MoneySize.title,
+                role: role,
+                animate: true,
               ),
             ),
-            MoneyText(value, size: MoneySize.title, role: role, animate: true),
           ],
         ),
       ),
@@ -154,33 +163,41 @@ class _BudgetSummary extends StatelessWidget {
       children: [
         stat('Budgeted', vm.totalLimit, MoneyRole.balance),
         stat('Spent', vm.totalSpent, MoneyRole.expense),
-        stat(
-          left.isNegative ? 'Over' : 'Left',
-          left.abs,
-          left.isNegative ? MoneyRole.problem : MoneyRole.balance,
-        ),
       ],
     );
-    return SectionCard(
-      child: LayoutBuilder(
+    return HeroStage(
+      label: over ? 'Over budget' : 'Left to spend',
+      amount: left.abs,
+      role: over ? MoneyRole.problem : MoneyRole.balance,
+      caption:
+          'In ${monthLabel(vm.year, vm.month)}, across '
+          '${vm.lines.length} '
+          '${vm.lines.length == 1 ? 'category' : 'categories'}',
+      footer: LayoutBuilder(
         builder: (context, box) {
-          final ring = BudgetRing(spent: vm.totalSpent, limit: vm.totalLimit);
+          final ring = BudgetRing(
+            spent: vm.totalSpent,
+            limit: vm.totalLimit,
+            size: 96,
+          );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (box.maxWidth < 340) ...[
+              // Side by side when the figures keep room for themselves
+              // beside the ring and its gap.
+              if (box.maxWidth - 96 - Space.lg < 140 * textGrowth(context)) ...[
                 Center(child: ring),
-                const SizedBox(height: Space.lg),
+                const SizedBox(height: Space.md),
                 stats,
               ] else
                 Row(
                   children: [
                     ring,
-                    const SizedBox(width: Space.xl),
+                    const SizedBox(width: Space.lg),
                     Expanded(child: stats),
                   ],
                 ),
-              const SizedBox(height: Space.lg),
+              const SizedBox(height: Space.md),
               _StatusCounts(vm.lines),
             ],
           );
@@ -250,6 +267,8 @@ class _StatusCounts extends StatelessWidget {
   }
 }
 
+/// One list group of limits (redesign v2): each category's icon and bar,
+/// separated by hairlines under the text. Tap one to change or remove it.
 class _BudgetCategories extends ConsumerWidget {
   const _BudgetCategories(this.vm);
   final BudgetsViewModel vm;
@@ -263,7 +282,7 @@ class _BudgetCategories extends ConsumerWidget {
         const [];
     final limited = {for (final l in vm.lines) l.categoryId};
     final canAdd = choices.any((ch) => !limited.contains(ch.id));
-    return SectionCard(
+    return ListGroup(
       title: 'Categories',
       trailing: canAdd
           ? TextButton.icon(
@@ -272,54 +291,51 @@ class _BudgetCategories extends ConsumerWidget {
               label: const Text('Add limit'),
             )
           : null,
-      child: Column(
-        children: [
-          for (final (i, l) in vm.lines.indexed) ...[
-            if (i > 0) const SizedBox(height: Space.sm),
-            Semantics(
-              button: true,
-              hint: 'Change or remove the limit',
-              child: InkWell(
-                borderRadius: Radii.mdAll,
-                onTap: () => showBudgetLimitSheet(context, vm: vm, line: l),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Space.sm),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CategoryIcon(categoryIcon(l.icon)),
-                      const SizedBox(width: Space.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            BudgetProgressBar(
-                              label: l.category,
-                              spent: l.spent,
-                              limit: l.limit,
-                            ),
-                            if (l.otherCurrencies.isNotEmpty) ...[
-                              const SizedBox(height: Space.xs),
-                              Text(
-                                'Also spent '
-                                '${l.otherCurrencies.map(MoneyFormatter().format).join(', ')}'
-                                ' (other currency, not counted)',
-                                style: t.bodySmall?.copyWith(
-                                  color: c.textSecondary,
-                                ),
+      dividerIndent: ListGroup.iconRowIndent,
+      children: [
+        for (final l in vm.lines)
+          Semantics(
+            button: true,
+            hint: 'Change or remove the limit',
+            child: InkWell(
+              borderRadius: Radii.mdAll,
+              onTap: () => showBudgetLimitSheet(context, vm: vm, line: l),
+              child: Padding(
+                padding: const EdgeInsets.all(Space.sm),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CategoryIcon(categoryIcon(l.icon)),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          BudgetProgressBar(
+                            label: l.category,
+                            spent: l.spent,
+                            limit: l.limit,
+                          ),
+                          if (l.otherCurrencies.isNotEmpty) ...[
+                            const SizedBox(height: Space.xs),
+                            Text(
+                              'Also spent '
+                              '${l.otherCurrencies.map(MoneyFormatter().format).join(', ')}'
+                              ' (other currency, not counted)',
+                              style: t.bodySmall?.copyWith(
+                                color: c.textSecondary,
                               ),
-                            ],
+                            ),
                           ],
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
-        ],
-      ),
+          ),
+      ],
     );
   }
 }

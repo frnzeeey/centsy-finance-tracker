@@ -17,7 +17,6 @@ Future<void> showBudgetLimitSheet(
   BudgetLine? line,
 }) => showCentsySheet<void>(
   context: context,
-  glass: true,
   isScrollControlled: true,
   builder: (_) =>
       _LimitSheet(vm: vm, line: line, messenger: ScaffoldMessenger.of(context)),
@@ -197,6 +196,7 @@ class _LimitSheetState extends ConsumerState<_LimitSheet> {
             AmountInput(
               currency: widget.vm.currency,
               label: 'Monthly limit',
+              plain: true,
               initialValue: widget.line?.limit,
               autofocus: _isEdit,
               onChanged: (m) => setState(() => _limit = m),

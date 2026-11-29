@@ -153,17 +153,10 @@ class _RecurringBody extends ConsumerWidget {
     }
     Widget section(String title, List<RecurringTemplate> items) => Padding(
       padding: const EdgeInsets.only(top: Space.lg),
-      child: SectionCard(
+      child: ListGroup(
         title: title,
-        padding: const EdgeInsets.fromLTRB(
-          Space.lg,
-          Space.lg,
-          Space.lg,
-          Space.sm,
-        ),
-        child: Column(
-          children: [for (final t in items) _TemplateRow(t, today: today)],
-        ),
+        dividerIndent: ListGroup.iconRowIndent,
+        children: [for (final t in items) _TemplateRow(t, today: today)],
       ),
     );
     return Column(
@@ -230,21 +223,28 @@ class _PlanCounter extends StatelessWidget {
   }
 }
 
-/// One template: icon, name, schedule and account, when it is next due,
-/// the amount; due ones offer Record and Skip.
+/// One template in two lines (redesign v2; it wrapped to four): the
+/// name and amount, then where it stands (coloured when it waits for you
+/// or needs a fix) with its account under the amount. The schedule is on its details. Due
+/// ones offer Record and Skip under the text.
 class _TemplateRow extends ConsumerWidget {
   const _TemplateRow(this.t, {required this.today});
   final RecurringTemplate t;
   final CalendarDate today;
+
+  /// Where the text starts: the row's padding, the icon and the gap.
+  static const _textStart = Space.sm + 40 + Space.md;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.centsy;
     final text = Theme.of(context).textTheme;
     final due = needsAction(t, today);
-    final status = t.missingReference && t.active
+    final broken = t.missingReference && t.active;
+    final status = broken
         ? 'Needs a fix: its account or category was deleted'
         : nextDueText(t, today);
+    final secondary = text.bodySmall?.copyWith(color: c.textSecondary);
     final row = Semantics(
       button: true,
       hint: 'Open details',
@@ -252,44 +252,76 @@ class _TemplateRow extends ConsumerWidget {
         borderRadius: Radii.mdAll,
         onTap: () => context.go('/recurring/${t.id}'),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.sm),
+          padding: const EdgeInsets.all(Space.sm),
           child: Row(
             children: [
               CategoryIcon(_icon(t)),
               const SizedBox(width: Space.md),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t.name,
-                      style: text.bodyLarge,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      '${scheduleText(t.input.rule, t.input.startsOn)} · '
-                      '${_accountsText(t)}',
-                      style: text.bodySmall?.copyWith(color: c.textSecondary),
-                    ),
-                    Text(
-                      status,
-                      style: text.bodySmall?.copyWith(
-                        color: t.missingReference && t.active
-                            ? c.error
-                            : due
-                            ? c.primary
-                            : c.textSecondary,
-                        fontWeight: due ? FontWeight.w600 : null,
+                child: LayoutBuilder(
+                  builder: (context, box) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              t.name,
+                              style: text.bodyLarge,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: Space.sm),
+                          MoneyText(
+                            t.amount,
+                            role: t.active ? _role(t.type) : MoneyRole.muted,
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                      // The status has the room; the account sits under
+                      // the amount and is what gets cut, never when it
+                      // is due.
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              status,
+                              maxLines: broken ? 2 : 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(
+                                color: broken
+                                    ? c.error
+                                    : due
+                                    ? c.primary
+                                    : c.textSecondary,
+                                fontWeight: broken || due
+                                    ? FontWeight.w600
+                                    : null,
+                              ),
+                            ),
+                          ),
+                          if (!broken) ...[
+                            const SizedBox(width: Space.sm),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: box.maxWidth * 0.4,
+                              ),
+                              child: Text(
+                                _accountsText(t),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.end,
+                                style: secondary,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: Space.sm),
-              MoneyText(
-                t.amount,
-                role: t.active ? _role(t.type) : MoneyRole.muted,
               ),
             ],
           ),
@@ -298,17 +330,22 @@ class _TemplateRow extends ConsumerWidget {
     );
     if (!due || t.missingReference) return row;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         row,
         Padding(
-          padding: const EdgeInsets.only(left: 48, bottom: Space.sm),
-          child: Row(
+          padding: const EdgeInsetsDirectional.only(
+            start: _textStart,
+            bottom: Space.sm,
+          ),
+          child: Wrap(
+            spacing: Space.sm,
+            runSpacing: Space.xs,
             children: [
               FilledButton.tonal(
                 onPressed: () => showRecordSheet(context, t),
                 child: Text('Record', semanticsLabel: 'Record ${t.name}'),
               ),
-              const SizedBox(width: Space.sm),
               TextButton(
                 onPressed: () => skipNextOccurrence(context, ref, t),
                 child: Text('Skip', semanticsLabel: 'Skip ${t.name}'),
@@ -456,37 +493,52 @@ class _Detail extends ConsumerWidget {
     final today = ref.watch(todayProvider);
     final input = t.input;
     final next = t.nextDueOn;
-    final header = Container(
-      padding: const EdgeInsets.all(Space.xl),
-      decoration: BoxDecoration(
-        color: tintContainer(c, c.primary),
-        borderRadius: Radii.lgAll,
-      ),
-      child: Column(
-        children: [
-          CategoryIcon(_icon(t)),
-          const SizedBox(height: Space.md),
-          MoneyText(t.amount, size: MoneySize.title, role: _role(t.type)),
-          const SizedBox(height: Space.xs),
-          Text(
-            scheduleText(input.rule, input.startsOn),
-            textAlign: TextAlign.center,
-            style: text.bodyMedium,
+    final transfer = t.type == TransactionType.transfer;
+    final due = needsAction(t, today);
+    // The type and what it is for above the hero, like an account's;
+    // the amount is the hero, with the schedule and when it is next due.
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: Space.xs,
+            bottom: Space.md,
           ),
-          Text(
+          child: Row(
+            children: [
+              CategoryIcon(_icon(t), size: 32),
+              const SizedBox(width: Space.sm),
+              Expanded(
+                child: Text(
+                  [
+                    _typeLabel(t.type),
+                    if (transfer) _accountsText(t) else ?t.categoryName,
+                  ].join(' · '),
+                  style: text.labelLarge?.copyWith(color: c.textSecondary),
+                ),
+              ),
+            ],
+          ),
+        ),
+        HeroStage(
+          label: 'Each time',
+          amount: t.amount,
+          role: t.active ? _role(t.type) : MoneyRole.muted,
+          caption: scheduleText(input.rule, input.startsOn),
+          footer: Text(
             nextDueText(t, today),
-            textAlign: TextAlign.center,
             style: text.bodyMedium?.copyWith(
-              color: needsAction(t, today) ? c.primary : c.textSecondary,
-              fontWeight: needsAction(t, today) ? FontWeight.w600 : null,
+              color: due ? c.primary : c.textSecondary,
+              fontWeight: due ? FontWeight.w600 : null,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
     Widget fact(String label, String value) => MergeSemantics(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.xs),
+        padding: const EdgeInsets.all(Space.md),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -507,14 +559,14 @@ class _Detail extends ConsumerWidget {
         ),
       ),
     );
-    final transfer = t.type == TransactionType.transfer;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         header,
         const SizedBox(height: Space.lg),
         if (t.missingReference && t.active) ...[
-          SectionCard(
+          ObjectSurface(
+            color: tintContainer(c, c.error),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -548,55 +600,50 @@ class _Detail extends ConsumerWidget {
           ),
           const SizedBox(height: Space.lg),
         ],
-        SectionCard(
+        ListGroup(
           title: 'Details',
-          child: Column(
-            children: [
-              fact('Type', _typeLabel(t.type)),
-              if (transfer) ...[
-                fact('From', t.accountName),
-                fact('To', t.toAccountName ?? '—'),
-              ] else ...[
-                fact('Category', t.categoryName ?? '—'),
-                fact(
-                  t.type == TransactionType.income ? 'Into' : 'Paid from',
-                  t.accountName,
-                ),
-              ],
-              if (input.payee != null) fact('Payee', input.payee!),
+          children: [
+            fact('Type', _typeLabel(t.type)),
+            if (transfer) ...[
+              fact('From', t.accountName),
+              fact('To', t.toAccountName ?? '—'),
+            ] else ...[
+              fact('Category', t.categoryName ?? '—'),
               fact(
-                'Records',
-                input.autoPost
-                    ? 'Automatically on the due date'
-                    : 'When you confirm',
+                t.type == TransactionType.income ? 'Into' : 'Paid from',
+                t.accountName,
               ),
-              fact('Reminder', reminderLabel(input.remindDaysBefore)),
-              fact('Started', longDate(input.startsOn)),
-              fact(
-                'Ends',
-                input.endsOn == null ? 'Never' : longDate(input.endsOn!),
-              ),
-              if (input.memo != null) fact('Note', input.memo!),
             ],
-          ),
+            if (input.payee != null) fact('Payee', input.payee!),
+            fact(
+              'Records',
+              input.autoPost
+                  ? 'Automatically on the due date'
+                  : 'When you confirm',
+            ),
+            fact('Reminder', reminderLabel(input.remindDaysBefore)),
+            fact('Started', longDate(input.startsOn)),
+            fact(
+              'Ends',
+              input.endsOn == null ? 'Never' : longDate(input.endsOn!),
+            ),
+            if (input.memo != null) fact('Note', input.memo!),
+          ],
         ),
         if (t.active) ...[
           const SizedBox(height: Space.lg),
-          SectionCard(
+          ListGroup(
             title: 'Next dates',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final d in t.schedule.upcoming(next!, count: 5))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: Space.xs),
-                    child: Text(
-                      _nextDateText(d, today),
-                      style: text.bodyMedium,
-                    ),
+            children: [
+              for (final d in t.schedule.upcoming(next!, count: 5))
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.md,
+                    vertical: Space.sm + Space.xs,
                   ),
-              ],
-            ),
+                  child: Text(_nextDateText(d, today), style: text.bodyMedium),
+                ),
+            ],
           ),
         ],
         const SizedBox(height: Space.lg),
@@ -606,7 +653,7 @@ class _Detail extends ConsumerWidget {
   }
 }
 
-/// Transactions the template recorded, newest first.
+/// Transactions the template recorded, newest first, as one list group.
 class _History extends ConsumerWidget {
   const _History(this.t);
   final RecurringTemplate t;
@@ -616,32 +663,28 @@ class _History extends ConsumerWidget {
     final c = context.centsy;
     final text = Theme.of(context).textTheme;
     final history = ref.watch(recurringHistoryProvider(t.id)).value;
-    return SectionCard(
+    Widget padded(Widget child) =>
+        Padding(padding: const EdgeInsets.all(Space.md), child: child);
+    return ListGroup(
       title: 'Recorded',
-      padding: const EdgeInsets.fromLTRB(
-        Space.lg,
-        Space.lg,
-        Space.sm,
-        Space.sm,
-      ),
-      child: switch (history) {
-        null => const SkeletonRows(count: 2),
-        [] => Padding(
-          padding: const EdgeInsets.only(bottom: Space.sm),
-          child: Text(
-            'Nothing recorded yet.',
-            style: text.bodyMedium?.copyWith(color: c.textSecondary),
+      dividerIndent: ListGroup.iconRowIndent,
+      children: switch (history) {
+        null => [padded(const SkeletonRows(count: 2))],
+        [] => [
+          padded(
+            Text(
+              'Nothing recorded yet.',
+              style: text.bodyMedium?.copyWith(color: c.textSecondary),
+            ),
           ),
-        ),
-        final rows => Column(
-          children: [
-            for (final a in rows)
-              TransactionRow(
-                item: listItemOf(a),
-                onTap: () => context.go('/transactions?selected=${a.id}'),
-              ),
-          ],
-        ),
+        ],
+        final rows => [
+          for (final a in rows)
+            TransactionRow(
+              item: listItemOf(a),
+              onTap: () => context.go('/transactions?selected=${a.id}'),
+            ),
+        ],
       },
     );
   }
@@ -652,7 +695,6 @@ class _History extends ConsumerWidget {
 Future<void> showRecordSheet(BuildContext context, RecurringTemplate t) =>
     showCentsySheet<void>(
       context: context,
-      glass: true,
       isScrollControlled: true,
       builder: (_) =>
           _RecordSheet(template: t, messenger: ScaffoldMessenger.of(context)),
@@ -760,6 +802,7 @@ class _RecordSheetState extends ConsumerState<_RecordSheet> {
               currency: t.amount.currency,
               label: 'Amount',
               initialValue: t.amount,
+              plain: true,
               onChanged: (m) => setState(() => _amount = m),
             ),
             const SizedBox(height: Space.xs),

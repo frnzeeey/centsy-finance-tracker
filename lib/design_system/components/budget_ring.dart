@@ -55,22 +55,28 @@ class BudgetRing extends StatelessWidget {
             ),
             child: child,
           ),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  percent == null ? '–' : '$percent%',
-                  style: t.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: status == BudgetStatus.onTrack
-                        ? c.textPrimary
-                        : color,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+          // Inside the stroke, scaled down rather than overflowing when the
+          // text is large (found at 200 % text in D7).
+          child: Padding(
+            padding: const EdgeInsets.all(stroke + 4),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    percent == null ? '–' : '$percent%',
+                    style: t.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: status == BudgetStatus.onTrack
+                          ? c.textPrimary
+                          : color,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
-                Text('used', style: t.bodySmall),
-              ],
+                  Text('used', style: t.bodySmall),
+                ],
+              ),
             ),
           ),
         ),

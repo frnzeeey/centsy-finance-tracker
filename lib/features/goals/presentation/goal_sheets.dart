@@ -42,7 +42,6 @@ void runUndo(
 Future<void> showGoalFormSheet(BuildContext context, {GoalItem? goal}) =>
     showCentsySheet<void>(
       context: context,
-      glass: true,
       isScrollControlled: true,
       builder: (_) =>
           _GoalForm(goal: goal, messenger: ScaffoldMessenger.of(context)),
@@ -215,10 +214,10 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
               autofocus: !_isEdit,
               maxLength: 100,
               textCapitalization: TextCapitalization.sentences,
+              buildCounter: nearLimitCounter,
               decoration: const InputDecoration(
                 labelText: 'Name',
                 hintText: 'e.g. Emergency fund',
-                counterText: '',
               ),
               onChanged: (_) => setState(() {}),
             ),
@@ -286,6 +285,7 @@ class _GoalFormState extends ConsumerState<_GoalForm> {
                 key: ValueKey(currency.code),
                 currency: currency,
                 label: 'Target',
+                plain: true,
                 initialValue: _target?.currency == currency ? _target : null,
                 onChanged: (m) => setState(() => _target = m),
               ),
@@ -332,7 +332,6 @@ Future<void> showGoalAmountSheet(
   bool takeBack = false,
 }) => showCentsySheet<void>(
   context: context,
-  glass: true,
   isScrollControlled: true,
   builder: (_) => _AmountSheet(
     goal: goal,
@@ -455,6 +454,7 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
               currency: goal.currency,
               label: 'Amount',
               autofocus: true,
+              plain: true,
               onChanged: (m) => setState(() => _amount = m),
             ),
             const SizedBox(height: Space.xs),
@@ -473,10 +473,8 @@ class _AmountSheetState extends ConsumerState<_AmountSheet> {
             TextField(
               controller: _note,
               maxLength: 200,
-              decoration: const InputDecoration(
-                labelText: 'Note (optional)',
-                counterText: '',
-              ),
+              buildCounter: nearLimitCounter,
+              decoration: const InputDecoration(labelText: 'Note (optional)'),
             ),
             const SizedBox(height: Space.lg),
             FilledButton(

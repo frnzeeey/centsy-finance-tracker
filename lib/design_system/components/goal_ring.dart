@@ -34,8 +34,11 @@ class GoalRing extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final percent = percentOf(saved, target);
     final reached = saved >= target;
-    final stroke = size >= 96 ? 10.0 : 8.0;
-    final figure = size >= 96 ? t.titleLarge : t.titleMedium;
+    // Row-sized rings (40 px, in a list group) keep room for "100%".
+    final stroke = size >= 96 ? 10.0 : (size >= 56 ? 8.0 : 4.0);
+    final figure = size >= 96
+        ? t.titleLarge
+        : (size >= 56 ? t.titleMedium : t.labelSmall);
     return Semantics(
       label: reached
           ? 'Goal reached, $percent percent saved'
@@ -58,22 +61,28 @@ class GoalRing extends StatelessWidget {
             ),
             child: child,
           ),
-          child: Center(
-            child: reached
-                ? Icon(
-                    Symbols.check_rounded,
-                    size: size * 0.4,
-                    color: c.savings,
-                    weight: 600,
-                  )
-                : Text(
-                    '$percent%',
-                    style: figure?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: c.textPrimary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+          // Inside the stroke, scaled down rather than spilling over when
+          // the text is large (found at 200 % text in D7).
+          child: Padding(
+            padding: EdgeInsets.all(stroke + 2),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: reached
+                  ? Icon(
+                      Symbols.check_rounded,
+                      size: size * 0.4,
+                      color: c.savings,
+                      weight: 600,
+                    )
+                  : Text(
+                      '$percent%',
+                      style: figure?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
+            ),
           ),
         ),
       ),

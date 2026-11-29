@@ -55,6 +55,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// A status: on a list row's second line, as a section title or on the
+  /// details' hero.
+  Finder status(String text) => find.text(text);
+
+  /// What template [name]'s list row shows.
+  Finder inRow(String name, String text) => find.descendant(
+    of: find
+        .ancestor(of: find.text(name), matching: find.byType(InkWell))
+        .first,
+    matching: find.text(text),
+  );
+
   Future<void> tap(WidgetTester tester, Finder f) async {
     await reveal(tester, f);
     await tester.tap(f);
@@ -100,12 +112,15 @@ void main() {
     expect(find.text('Pause or delete one to free a slot.'), findsOneWidget);
     expect(find.text('Due'), findsOneWidget);
     expect(find.text('Coming up'), findsOneWidget);
-    expect(find.text('Paused'), findsNWidgets(2)); // section and status
-    expect(find.text('Monthly on the 20th · BPI Savings'), findsOneWidget);
-    expect(find.text('Due Nov 20 · yesterday'), findsOneWidget);
-    expect(find.text('Records Nov 25 · in 4 days'), findsOneWidget);
-    expect(find.text('Records Nov 30 · in 9 days'), findsOneWidget);
-    expect(find.text('Weekly on Mon · Cash'), findsOneWidget);
+    expect(status('Paused'), findsNWidgets(2)); // section and status
+    // Two lines a row: name and amount, then the status and the account
+    // (the schedule is on the details).
+    expect(inRow('Rent', 'Due Nov 20 · yesterday'), findsOneWidget);
+    expect(inRow('Rent', 'BPI Savings'), findsOneWidget);
+    expect(status('Records Nov 25 · in 4 days'), findsOneWidget);
+    expect(status('Records Nov 30 · in 9 days'), findsOneWidget);
+    expect(inRow('Gym', 'Cash'), findsOneWidget);
+    expect(find.textContaining('Monthly on'), findsNothing);
     // Only the due one offers Record and Skip.
     expect(find.bySemanticsLabel('Record Rent'), findsOneWidget);
     expect(find.bySemanticsLabel('Skip Rent'), findsOneWidget);
@@ -127,12 +142,12 @@ void main() {
     expect(find.text('Rent recorded'), findsOneWidget);
     // Recorded on its due date (the past), for the amount entered.
     expect(await recorded('Rent'), [(820000, '2026-11-20')]);
-    expect(find.text('Due Dec 20 · in 29 days'), findsOneWidget);
+    expect(status('Due Dec 20 · in 29 days'), findsOneWidget);
     expect(find.text('Due'), findsNothing);
 
     await tap(tester, find.text('Undo'));
     expect(await recorded('Rent'), isEmpty);
-    expect(find.text('Due Nov 20 · yesterday'), findsOneWidget);
+    expect(status('Due Nov 20 · yesterday'), findsOneWidget);
     // Recording again after the undo works (the occurrence is revived).
     await tap(tester, find.bySemanticsLabel('Record Rent'));
     await tap(tester, find.widgetWithText(FilledButton, 'Record').last);
@@ -145,10 +160,10 @@ void main() {
     await pump(tester);
     await tap(tester, find.bySemanticsLabel('Skip Rent'));
     expect(find.text('Skipped Rent for Nov 20'), findsOneWidget);
-    expect(find.text('Due Dec 20 · in 29 days'), findsOneWidget);
+    expect(status('Due Dec 20 · in 29 days'), findsOneWidget);
     expect(await recorded('Rent'), isEmpty);
     await tap(tester, find.text('Undo'));
-    expect(find.text('Due Nov 20 · yesterday'), findsOneWidget);
+    expect(status('Due Nov 20 · yesterday'), findsOneWidget);
   });
 
   testWidgets('a new user adds a weekly transfer; undo removes it', (
@@ -188,7 +203,7 @@ void main() {
     await tap(tester, find.widgetWithText(FilledButton, 'Add recurring'));
     expect(find.text('Savings added'), findsOneWidget);
     expect(find.text('1 of 3 free recurring items'), findsOneWidget);
-    expect(find.text('Due today'), findsOneWidget);
+    expect(status('Due today'), findsOneWidget);
     await tap(tester, find.text('Undo'));
     expect(find.text('Bills and income on repeat'), findsOneWidget);
   });
@@ -199,7 +214,7 @@ void main() {
     await pump(tester, autoDue: true);
     expect(find.text('1 recurring transaction recorded'), findsOneWidget);
     expect(await recorded('Netflix'), [(54900, '2026-11-21')]);
-    expect(find.text('Records Dec 21 · in 30 days'), findsOneWidget);
+    expect(status('Records Dec 21 · in 30 days'), findsOneWidget);
     // The toast's action opens Transactions.
     await tap(tester, find.text('See'));
     expect(titledAppBar('Activity'), findsOneWidget);
@@ -298,7 +313,7 @@ void main() {
     expect(find.text('Paused'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Skip'), findsNothing);
     await tap(tester, find.text('Undo'));
-    expect(find.text('Records Nov 30 · in 9 days'), findsOneWidget);
+    expect(status('Records Nov 30 · in 9 days'), findsOneWidget);
 
     await menu(tester, 'Delete');
     expect(
@@ -317,7 +332,7 @@ void main() {
     await menu(tester, 'Resume');
     expect(find.text('Gym resumed'), findsOneWidget);
     // The Monday after today; the Mondays while paused are not filled in.
-    expect(find.text('Due Nov 23 · in 2 days'), findsOneWidget);
+    expect(status('Due Nov 23 · in 2 days'), findsOneWidget);
   });
 
   testWidgets('record early from the details; it is dated today', (
@@ -329,7 +344,7 @@ void main() {
     await tap(tester, find.widgetWithText(FilledButton, 'Record').last);
     expect(find.text('PLDT Fibr recorded'), findsOneWidget);
     expect(await recorded('PLDT Fibr'), [(169900, '2026-11-21')]);
-    expect(find.text('Records Dec 25 · in 34 days'), findsOneWidget);
+    expect(status('Records Dec 25 · in 34 days'), findsOneWidget);
     // Its history lists it.
     expect(find.text('Nothing recorded yet.'), findsNothing);
   });
@@ -348,7 +363,7 @@ void main() {
     await tap(tester, find.widgetWithText(FilledButton, 'Save'));
     expect(find.text('Changes saved'), findsOneWidget);
     // Still due: the amount changed, not when.
-    expect(find.text('Due Nov 20 · yesterday'), findsOneWidget);
+    expect(status('Due Nov 20 · yesterday'), findsOneWidget);
     expect(
       tester
           .widgetList<MoneyText>(find.byType(MoneyText))

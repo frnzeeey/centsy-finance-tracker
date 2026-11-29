@@ -5,6 +5,13 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Redesign v2, D7: **budgets, savings goals and recurring, redone.**
+  - **Budgets lead with what you have left to spend this month** as the big number, in red as "Over budget" once you pass your limits. The ring, what you budgeted and what you spent sit under it, and your category limits are one tidy list.
+  - **Each savings goal shows one bar: saved against still to go**, with both amounts above it. A reached goal shows a check mark and an overdue one a warning sign, so it is not told by colour alone. Finished goals are a short list.
+  - **A goal's page leads with how much you have saved**, its target and the bar, then its details and history as tidy lists.
+  - **Recurring items take two lines instead of four**: the name and amount, then when it is next due and the account. How often it repeats is on its page, which now leads with the amount and the schedule.
+  - **Setting a limit, creating a goal, setting money aside and recording a recurring item** use the same large amount field as New transaction, on a solid sheet instead of frosted glass.
+  - **No more hidden character limits** on goal and recurring names and notes: a count of the characters left appears when you are near the limit.
 - 2026-11-29 Redesign v2, D6: **accounts, debts and reconciling, redone.**
   - **Each account page leads with one big number**: the balance, or what you owe on a card or loan, with the account type above it.
   - **A card's credit and a debt's progress are one bar** split where used meets available, or paid back meets still owed, with the brass cent at the split. Overdue debts show in red.

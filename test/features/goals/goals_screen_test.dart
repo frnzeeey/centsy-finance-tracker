@@ -65,14 +65,16 @@ void main() {
     await tap(tester, find.text(item).last);
   }
 
-  GoalRing ringOf(WidgetTester tester, String name) => tester.widget<GoalRing>(
-    find.descendant(
-      of: find
-          .ancestor(of: find.text(name), matching: find.byType(InkWell))
-          .first,
-      matching: find.byType(GoalRing),
-    ),
-  );
+  /// The split on goal [name]'s card: saved, then still to go.
+  SplitSummary splitOf(WidgetTester tester, String name) =>
+      tester.widget<SplitSummary>(
+        find.descendant(
+          of: find
+              .ancestor(of: find.text(name), matching: find.byType(InkWell))
+              .first,
+          matching: find.byType(SplitSummary),
+        ),
+      );
 
   testWidgets('the list: counter, figures and words from the engine', (
     tester,
@@ -88,9 +90,9 @@ void main() {
     expect(find.text('Reached'), findsOneWidget);
     expect(find.text('Target date passed (Oct 31, 2026)'), findsOneWidget);
     expect(find.text('Follows BPI Savings'), findsOneWidget);
-    expect(find.text('Set aside by hand'), findsNWidgets(3));
-    expect(ringOf(tester, 'Emergency fund').saved, php(1800000));
-    expect(ringOf(tester, 'New laptop').saved, php(4362950));
+    expect(find.text('Set aside by hand'), findsNWidgets(2)); // active only
+    expect(splitOf(tester, 'Emergency fund').first, php(1800000));
+    expect(splitOf(tester, 'New laptop').first, php(4362950));
     // Done goals are listed apart and do not count.
     expect(find.text('Done'), findsOneWidget);
     expect(find.text('Phone'), findsOneWidget);
@@ -137,7 +139,7 @@ void main() {
     expect(find.text('Reach it by Nov 21, 2027'), findsOneWidget);
     await tap(tester, create);
     expect(find.text('Follows BPI Savings'), findsOneWidget);
-    expect(ringOf(tester, 'House').saved, php(4362950));
+    expect(splitOf(tester, 'House').first, php(4362950));
     // (100,000 − 43,629.50) over Nov 2026 … Nov 2027 (13 months), up.
     expect(find.text('₱4,336.20 a month until November 2027'), findsOneWidget);
   });
@@ -158,10 +160,16 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, find.widgetWithText(FilledButton, 'Set aside').last);
     expect(find.text('₱1,000.00 set aside for Emergency fund'), findsOneWidget);
-    expect(tester.widget<GoalRing>(find.byType(GoalRing)).saved, php(1900000));
+    expect(
+      tester.widget<HeroStage>(find.byType(HeroStage)).amount,
+      php(1900000),
+    );
     expect(find.textContaining('Payday'), findsOneWidget);
     await tap(tester, find.text('Undo'));
-    expect(tester.widget<GoalRing>(find.byType(GoalRing)).saved, php(1800000));
+    expect(
+      tester.widget<HeroStage>(find.byType(HeroStage)).amount,
+      php(1800000),
+    );
     expect(find.textContaining('Payday'), findsNothing);
 
     // Taking back more than is set aside is not offered.
@@ -181,7 +189,7 @@ void main() {
       find.text('₱18,000.00 taken back from Emergency fund'),
       findsOneWidget,
     );
-    expect(tester.widget<GoalRing>(find.byType(GoalRing)).saved, php(0));
+    expect(tester.widget<HeroStage>(find.byType(HeroStage)).amount, php(0));
     final takeBack = find.widgetWithText(OutlinedButton, 'Take back');
     expect(tester.widget<OutlinedButton>(takeBack).onPressed, isNull);
   });
@@ -238,7 +246,7 @@ void main() {
     expect(find.text('Emergency fund'), findsNothing);
     expect(find.text('2 of 3 free goals'), findsOneWidget);
     await tap(tester, find.text('Undo'));
-    expect(ringOf(tester, 'Emergency fund').saved, php(1800000));
+    expect(splitOf(tester, 'Emergency fund').first, php(1800000));
   });
 
   testWidgets('edit name, target and date; undo restores them', (tester) async {

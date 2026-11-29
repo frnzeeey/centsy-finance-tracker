@@ -436,6 +436,7 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
           autofocus: !_isEdit,
           maxLength: 100,
           textCapitalization: TextCapitalization.sentences,
+          buildCounter: nearLimitCounter,
           decoration: InputDecoration(
             labelText: 'Name',
             hintText: switch (_type) {
@@ -443,7 +444,6 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
               TransactionType.transfer => 'e.g. Monthly savings',
               _ => 'e.g. Rent',
             },
-            counterText: '',
             errorText: _errors['name'],
           ),
         ),
@@ -500,9 +500,9 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
           controller: _payee,
           maxLength: 200,
           textCapitalization: TextCapitalization.sentences,
+          buildCounter: nearLimitCounter,
           decoration: const InputDecoration(
             labelText: 'Payee or description (optional)',
-            counterText: '',
           ),
         ),
         const SizedBox(height: Space.xl),
@@ -696,10 +696,8 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
           maxLength: 1000,
           maxLines: 2,
           minLines: 1,
-          decoration: const InputDecoration(
-            labelText: 'Note (optional)',
-            counterText: '',
-          ),
+          buildCounter: nearLimitCounter,
+          decoration: const InputDecoration(labelText: 'Note (optional)'),
         ),
       ],
     );

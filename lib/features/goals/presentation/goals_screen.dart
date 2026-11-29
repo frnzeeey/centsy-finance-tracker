@@ -188,6 +188,36 @@ class _PlanCounter extends StatelessWidget {
   }
 }
 
+/// The colour of a goal's status line: red when overdue, savings teal
+/// when reached, otherwise secondary text.
+Color _statusColor(CentsyColors c, GoalItem item) => item.progress.overdue
+    ? c.error
+    : item.progress.reached
+    ? c.savings
+    : c.textSecondary;
+
+/// "36%" next to a goal's name; heard as "36 percent saved".
+class _Percent extends StatelessWidget {
+  const _Percent(this.item);
+  final GoalItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final percent = GoalRing.percentOf(item.goal.saved, item.goal.target);
+    return Text(
+      '$percent%',
+      semanticsLabel: '$percent percent saved',
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+        color: context.centsy.textSecondary,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+  }
+}
+
+/// An active goal as an object (redesign v2): its name and share, the
+/// split of saved against still to go, then where it stands (coloured
+/// when it is reached or overdue) and how it is saved.
 class _GoalCard extends StatelessWidget {
   const _GoalCard(this.item);
   final GoalItem item;
@@ -197,52 +227,75 @@ class _GoalCard extends StatelessWidget {
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
     final g = item.goal;
-    return SectionCard(
+    final p = item.progress;
+    final color = _statusColor(c, item);
+    return ObjectSurface(
       padding: EdgeInsets.zero,
       child: Semantics(
         button: true,
         hint: 'Open goal',
         child: InkWell(
-          borderRadius: Radii.lgAll,
           onTap: () => context.go('/goals/${g.id}'),
           child: Padding(
             padding: const EdgeInsets.all(Space.lg),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                GoalRing(saved: g.saved, target: g.target, size: 80),
-                const SizedBox(width: Space.lg),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
                         g.name,
-                        style: t.titleMedium,
+                        style: t.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: Space.xs),
-                      _SavedOfTarget(item),
-                      const SizedBox(height: Space.xs),
-                      Text(
+                    ),
+                    const SizedBox(width: Space.sm),
+                    _Percent(item),
+                  ],
+                ),
+                const SizedBox(height: Space.md),
+                SplitSummary(
+                  first: g.saved,
+                  second: p.remaining,
+                  firstLabel: 'Saved',
+                  secondLabel: 'To go',
+                  secondRole: MoneyRole.muted,
+                  firstColor: c.savings,
+                ),
+                const SizedBox(height: Space.md),
+                Row(
+                  children: [
+                    if (p.reached || p.overdue) ...[
+                      Icon(
+                        p.reached
+                            ? Symbols.check_circle_rounded
+                            : Symbols.error_rounded,
+                        size: IconSizes.sm,
+                        color: color,
+                      ),
+                      const SizedBox(width: Space.xs),
+                    ],
+                    Expanded(
+                      child: Text(
                         goalStatusText(item),
-                        style: t.bodySmall?.copyWith(
-                          color: item.progress.overdue
-                              ? c.error
-                              : item.progress.reached
-                              ? c.savings
-                              : c.textSecondary,
-                          fontWeight: item.progress.reached
+                        style: t.bodyMedium?.copyWith(
+                          color: color,
+                          fontWeight: p.reached || p.overdue
                               ? FontWeight.w600
                               : null,
                         ),
                       ),
-                      Text(
-                        goalSourceText(item),
-                        style: t.bodySmall?.copyWith(color: c.textSecondary),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
+                ),
+                Text(
+                  goalSourceText(item),
+                  style: t.bodySmall?.copyWith(color: c.textSecondary),
                 ),
               ],
             ),
@@ -279,7 +332,8 @@ class _SavedOfTarget extends StatelessWidget {
   }
 }
 
-/// Goals marked done or archived: compact rows.
+/// Goals marked done or archived: one list group of two-line rows (a
+/// row-sized ring, the name, then saved of target).
 class _GoalList extends StatelessWidget {
   const _GoalList({required this.title, required this.items});
   final String title;
@@ -287,56 +341,55 @@ class _GoalList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.centsy;
     final t = Theme.of(context).textTheme;
-    return SectionCard(
+    return ListGroup(
       title: title,
-      child: Column(
-        children: [
-          for (final item in items)
-            Semantics(
-              button: true,
-              hint: 'Open goal',
-              child: InkWell(
-                borderRadius: Radii.mdAll,
-                onTap: () => context.go('/goals/${item.id}'),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Space.sm),
-                  child: Row(
-                    children: [
-                      GoalRing(
-                        saved: item.goal.saved,
-                        target: item.goal.target,
-                        size: 48,
+      dividerIndent: ListGroup.iconRowIndent,
+      children: [
+        for (final item in items)
+          Semantics(
+            button: true,
+            hint: 'Open goal',
+            child: InkWell(
+              borderRadius: Radii.mdAll,
+              onTap: () => context.go('/goals/${item.id}'),
+              child: Padding(
+                padding: const EdgeInsets.all(Space.sm),
+                child: Row(
+                  children: [
+                    GoalRing(
+                      saved: item.goal.saved,
+                      target: item.goal.target,
+                      size: 40,
+                    ),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.name,
+                            style: t.bodyLarge,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          // How it was saved is on its details: a finished
+                          // goal needs only what it reached (two lines).
+                          _SavedOfTarget(item, size: MoneySize.small),
+                        ],
                       ),
-                      const SizedBox(width: Space.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(item.name, style: t.bodyLarge),
-                            _SavedOfTarget(item, size: MoneySize.small),
-                            Text(
-                              goalSourceText(item),
-                              style: t.bodySmall?.copyWith(
-                                color: c.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
 
-/// One goal: ring and figures, set aside / take back (or the account it
+/// One goal: the hero and split, set aside / take back (or the account it
 /// follows), its history, and edit, mark done, archive and delete.
 class GoalDetailScreen extends ConsumerWidget {
   const GoalDetailScreen({required this.goalId, super.key});
@@ -505,27 +558,39 @@ class _GoalDetail extends ConsumerWidget {
     final g = item.goal;
     final p = item.progress;
     final active = item.status == GoalStatus.active;
-    final header = Container(
-      padding: const EdgeInsets.all(Space.xl),
-      decoration: BoxDecoration(
-        color: tintContainer(c, c.savings),
-        borderRadius: Radii.lgAll,
-      ),
-      child: Column(
+    final percent = GoalRing.percentOf(g.saved, g.target);
+    // What is saved is the hero; the split shows it against what is still
+    // to go, with where the goal stands below.
+    final hero = HeroStage(
+      label: 'Saved',
+      amount: g.saved,
+      caption: 'Target ${MoneyFormatter().format(g.target)}',
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GoalRing(saved: g.saved, target: g.target, size: 128),
-          const SizedBox(height: Space.lg),
-          _SavedOfTarget(item, size: MoneySize.title),
-          const SizedBox(height: Space.xs),
+          SplitBar(
+            first: g.saved,
+            second: p.remaining,
+            firstLabel: 'Saved',
+            secondLabel: 'Still to save',
+            firstColor: c.savings,
+          ),
+          const SizedBox(height: Space.sm),
+          Text(
+            '$percent% saved',
+            style: t.bodyMedium?.copyWith(color: c.textSecondary),
+          ),
           Text(
             switch (item.status) {
               GoalStatus.achieved => 'Done',
               GoalStatus.archived => 'Archived',
               GoalStatus.active => goalStatusText(item),
             },
-            textAlign: TextAlign.center,
             style: t.bodyMedium?.copyWith(
-              color: active && p.overdue ? c.error : c.textSecondary,
+              color: active ? _statusColor(c, item) : c.textSecondary,
+              fontWeight: active && (p.overdue || p.reached)
+                  ? FontWeight.w600
+                  : null,
             ),
           ),
         ],
@@ -533,16 +598,33 @@ class _GoalDetail extends ConsumerWidget {
     );
     Widget fact(String label, Widget value) => MergeSemantics(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: Space.xs),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.md,
+          vertical: Space.md,
+        ),
         child: Row(
+          // The label's unused room goes between, not after the value.
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
+            // The label wraps within three fifths of the row; values line up on the
+            // right, amounts scaled down rather than cut at large text.
+            Flexible(
+              flex: 3,
               child: Text(
                 label,
                 style: t.bodyMedium?.copyWith(color: c.textSecondary),
               ),
             ),
-            value,
+            const SizedBox(width: Space.lg),
+            Expanded(
+              flex: 2,
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: value is MoneyText
+                    ? FittedBox(fit: BoxFit.scaleDown, child: value)
+                    : value,
+              ),
+            ),
           ],
         ),
       ),
@@ -550,7 +632,7 @@ class _GoalDetail extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        header,
+        hero,
         const SizedBox(height: Space.lg),
         if (active && p.reached) ...[
           _ReachedCard(item),
@@ -584,60 +666,61 @@ class _GoalDetail extends ConsumerWidget {
           ),
           const SizedBox(height: Space.lg),
         ],
-        SectionCard(
+        ListGroup(
           title: 'Details',
-          child: Column(
-            children: [
-              fact('Still to save', MoneyText(p.remaining)),
-              fact(
-                'Target date',
-                Text(
-                  g.targetOn == null ? 'None' : longDate(g.targetOn!),
-                  style: t.bodyMedium,
-                ),
+          children: [
+            fact('Still to save', MoneyText(p.remaining)),
+            fact(
+              'Target date',
+              Text(
+                g.targetOn == null ? 'None' : longDate(g.targetOn!),
+                style: t.bodyMedium,
+                textAlign: TextAlign.end,
               ),
-              if (active && p.perMonthNeeded != null)
-                fact(
-                  p.monthsLeft == 1
-                      ? 'Needed this month'
-                      : 'Needed a month (${p.monthsLeft} months)',
-                  MoneyText(p.perMonthNeeded!),
-                ),
-              fact('How you save', Text(goalSourceText(item))),
-            ],
-          ),
+            ),
+            if (active && p.perMonthNeeded != null)
+              fact(
+                p.monthsLeft == 1
+                    ? 'Needed this month'
+                    : 'Needed a month (${p.monthsLeft} months)',
+                MoneyText(p.perMonthNeeded!),
+              ),
+            fact(
+              'How you save',
+              Text(goalSourceText(item), textAlign: TextAlign.end),
+            ),
+          ],
         ),
         const SizedBox(height: Space.lg),
-        if (item.linked)
-          SectionCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Progress follows the balance of '
-                  "${g.linkedAccountName ?? 'the account'}. Record deposits "
-                  'there to move closer.',
-                  style: t.bodyMedium,
-                ),
-                if (g.linkedAccountId != null) ...[
-                  const SizedBox(height: Space.sm),
-                  TextButton(
-                    onPressed: () =>
-                        context.go('/accounts/${g.linkedAccountId}'),
-                    child: const Text('Open account'),
-                  ),
-                ],
-              ],
+        if (item.linked) ...[
+          // A note on the canvas, not a box: the account is where the
+          // money moves.
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: Space.xs),
+            child: Text(
+              'Progress follows the balance of '
+              "${g.linkedAccountName ?? 'the account'}. Record deposits "
+              'there to move closer.',
+              style: t.bodyMedium?.copyWith(color: c.textSecondary),
             ),
-          )
-        else
+          ),
+          if (g.linkedAccountId != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () => context.go('/accounts/${g.linkedAccountId}'),
+                child: const Text('Open account'),
+              ),
+            ),
+        ] else
           _History(item),
       ],
     );
   }
 }
 
-/// "You reached your target" with the next step.
+/// "You reached your target" with the next step: an object in the
+/// savings tint, the one accent this page earns.
 class _ReachedCard extends ConsumerWidget {
   const _ReachedCard(this.item);
   final GoalItem item;
@@ -646,7 +729,8 @@ class _ReachedCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
-    return SectionCard(
+    return ObjectSurface(
+      color: tintContainer(c, c.savings),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -678,7 +762,7 @@ class _ReachedCard extends ConsumerWidget {
   }
 }
 
-/// Set-asides and take-backs, newest first.
+/// Set-asides and take-backs, newest first, as one list group.
 class _History extends ConsumerWidget {
   const _History(this.item);
   final GoalItem item;
@@ -689,54 +773,61 @@ class _History extends ConsumerWidget {
     final t = Theme.of(context).textTheme;
     final today = ref.watch(todayProvider);
     final history = ref.watch(goalAllocationsProvider(item.id)).value;
-    return SectionCard(
+    Widget padded(Widget child) =>
+        Padding(padding: const EdgeInsets.all(Space.md), child: child);
+    return ListGroup(
       title: 'History',
-      child: switch (history) {
-        null => const SkeletonRows(count: 2),
-        [] => Text(
-          'Nothing set aside yet.',
-          style: t.bodyMedium?.copyWith(color: c.textSecondary),
-        ),
-        final rows => Column(
-          children: [
-            for (final x in rows)
-              MergeSemantics(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Space.sm),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              x.amount.isNegative ? 'Taken back' : 'Set aside',
-                              style: t.bodyLarge,
+      children: switch (history) {
+        null => [padded(const SkeletonRows(count: 2))],
+        [] => [
+          padded(
+            Text(
+              'Nothing set aside yet.',
+              style: t.bodyMedium?.copyWith(color: c.textSecondary),
+            ),
+          ),
+        ],
+        final rows => [
+          for (final x in rows)
+            MergeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.md,
+                  vertical: Space.sm,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            x.amount.isNegative ? 'Taken back' : 'Set aside',
+                            style: t.bodyLarge,
+                          ),
+                          Text(
+                            [
+                              dayLabel(x.occurredOn, today),
+                              ?x.note,
+                            ].join(' · '),
+                            style: t.bodySmall?.copyWith(
+                              color: c.textSecondary,
                             ),
-                            Text(
-                              [
-                                dayLabel(x.occurredOn, today),
-                                ?x.note,
-                              ].join(' · '),
-                              style: t.bodySmall?.copyWith(
-                                color: c.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                      MoneyText(
-                        x.amount.abs,
-                        role: x.amount.isNegative
-                            ? MoneyRole.expense
-                            : MoneyRole.income,
-                      ),
-                    ],
-                  ),
+                    ),
+                    MoneyText(
+                      x.amount.abs,
+                      role: x.amount.isNegative
+                          ? MoneyRole.expense
+                          : MoneyRole.income,
+                    ),
+                  ],
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       },
     );
   }

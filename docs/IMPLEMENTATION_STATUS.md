@@ -1612,8 +1612,55 @@ The plan now comes only from a token the server signs, verified on the device; t
 - From D5: focus moving up a list can sit under the pinned header; two blurs while a dialog is open over a scrolled desktop list; "Transportation" shrinking in the Add grid; no device run (D10).
 
 
+### Redesign v2, D7: Budgets, goals and recurring (2026-11-29)
+
+**What D7 built** (DESIGN_SYSTEM §24):
+- **Budgets:**
+  - The month is a `HeroStage`: "Left to spend" (or "Over budget" in the problem colour), with the ring, Budgeted, Spent and the status counts below the hairline.
+  - The limits are one `ListGroup`.
+- **Goals:**
+  - Active goals are objects with the `SplitSummary` of Saved against To go. The ring left the cards.
+  - Reached and overdue goals show an icon as well as colour.
+  - Done and archived goals are one list group of two-line rows with a 40 px ring.
+- **Goal page:**
+  - "Saved" is the hero, with the target and the split.
+  - Details and History are list groups.
+  - "You reached your target" is a savings-tinted object; a linked goal's note sits on the canvas.
+- **Recurring:**
+  - Rows are two lines (they wrapped to four): name and amount, then the status with the account under the amount. The schedule moved to the details.
+  - Sections are list groups.
+  - The page leads with the type and category, then the hero "Each time" with the schedule and next due date. Details, Next dates and Recorded are list groups.
+- **Sheets:**
+  - The budget limit, goal form, set aside / take back and record sheets were glass while holding amounts, against §13. All four are now opaque, with the large amount field.
+  - Goal and recurring name, note and payee fields use `nearLimitCounter`, moved forward from D9.
+- **Rings:** `GoalRing` and `BudgetRing` scale their label to fit inside the stroke. The budget ring overflowed by 68 px at 200 % text on a 360 px phone, found by the new test. Rings under 56 px use a thin stroke.
+- No `SectionCard` boxes are left on these pages, except the empty states.
+
+**Tests:**
+- New `planning_v2_test.dart` (16):
+  - budgets: the hero (₱24,000 budgeted, left = limit − spent) with the ring and totals inside; "Over budget" in the problem colour after a ₱20,000 expense (₱2,958.75 over, "1 over"); the limits as one group; the opaque limit sheet with the large field; 360 px at 200 %.
+  - goals: cards with the split (₱18,000 saved, ₱32,000 to go, 36 %) and no ring; the reached icon; done goals as a group with a 40 px ring; the goal hero, split and groups; facts heard as one; the opaque form and set-aside sheets with large fields and the near-limit counter (85 characters → "15 characters left"); 360 px at 200 %.
+  - recurring: sections as groups; two-line rows (status and account each on one line, side by side, the account under the amount, no schedule); the detail hero with schedule and next date; the opaque record sheet; 360 px at 200 %.
+- Changed assertions, because of the new structure:
+  - `goals_screen_test`: amounts are read from the card's `SplitSummary` and the page's `HeroStage` instead of `GoalRing`. "Set aside by hand" appears twice, not three times: done rows no longer repeat how the goal was saved.
+  - `recurring_screen_test`: status lines are matched alone, and the account is checked inside its row ("Due Nov 20 · yesterday" and "BPI Savings" in Rent's row) instead of "Monthly on the 20th · BPI Savings".
+- Goldens: 13 changed and reviewed:
+  - budgets (phone dark, desktop) and the 360 px nav bar over budgets;
+  - goals (phone, 360 dark, desktop) and the goal page (light, dark);
+  - recurring (phone, 360 dark, desktop) and its page (light, dark).
+
+**Gate:** all checks passed.
+- Engine: 363 tests, 99.5 % coverage.
+- App: 1,506 tests (2 skipped), 95.0 % coverage.
+- Benchmarks: dashboard 53 ms in the coverage run and 56 ms in the benchmark run (budget 150); year report 158 ms and 82 ms (budget 500).
+
+**Not done yet:**
+- D8–D10.
+- The recurring form keeps its boxed amount field: it is a full form with several fields, so it goes with D9's forms pass (accounts and debts).
+- From D5: focus moving up a list can sit under the pinned header; two blurs while a dialog is open over a scrolled desktop list; "Transportation" shrinking in the Add grid; no device run (D10).
+
 ## In progress
-- **Redesign v2** (D-11). D1–D6 are built. Next: **D7 — Budgets, Goals, Recurring** (budget ring and objects, goal objects with the saved / to go split, recurring rows shortened to two lines). M6.4 follows D10.
+- **Redesign v2** (D-11). D1–D7 are built. Next: **D8 — Reports** (hero summary, split, cleaner charts with one emphasis colour, insights as a list group). M6.4 follows D10.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
