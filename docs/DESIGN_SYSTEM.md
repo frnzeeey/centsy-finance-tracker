@@ -214,3 +214,12 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 | Accounts (phones) | Wallet objects in a strip that runs to the window's edges (it undoes `PageBody.sidePadding`) and starts in line with the content. Cards are sized so two fit with 36 px of the third showing; at least 150 px × text growth, at most 320 px |
 | Lists | Recent, Budgets, Coming up and the wide-window Accounts are list groups. Rows with an icon use the transaction row's insets (8 px) and gap (12 px), so every list lines up |
 | Quick actions | Object surfaces like the hero, instead of flat tiles |
+
+## 21. Forms: the Add screen (redesign v2 D4, 2026-11-29)
+
+| Piece | Rule |
+|---|---|
+| `AmountInput(plain: true)` | A screen's main amount: `moneyHero` figures on the canvas, no box, end-aligned after the currency sign (`moneyDisplay`, secondary). The label always floats above it at label size. A 1 px `borderStrong` line underneath becomes 2 px `primary` while focused, or `error`. The "0.00" hint is in `borderStrong` (3:1 on the canvas, enough for large text), lighter than typed figures. `color` tints the figure: Add uses `success` for income and refunds, and leaves expenses neutral. The boxed default stays for sheets until their own step (D6–D7) |
+| `nearLimitCounter` | `TextField.buildCounter` for fields with a `maxLength`: nothing until the text is in the last fifth of the limit (at least 10 characters), then "38 characters left" in secondary ink. The limit itself is unchanged. Use it instead of the default "0/200" counter, and instead of hiding the counter with `counterText: ''` |
+| Option rows | Settings of a form that are not typed (date, split) are full-width rows in a `ListGroup`: a 24 px secondary icon, what it is, an optional one-line explanation, the current value at the end (`bodyLarge` 600) and a chevron. Each row is one spoken button ("Date, Today"). They replace chips |
+| Add order | Type, amount, category (or From and To), account, payee, date and split, note, files. What a transaction was for comes before who it was with: the category is required and drives budgets, the payee is optional. The glass save bar floats at the bottom as before; no amount on the glass |

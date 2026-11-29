@@ -20,6 +20,7 @@ export 'components/goal_ring.dart';
 export 'components/hero_stage.dart';
 export 'components/list_group.dart';
 export 'components/money_text.dart';
+export 'components/near_limit_counter.dart';
 export 'components/segmented.dart';
 export 'components/split_bar.dart';
 export 'components/transaction_tile.dart';

@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Redesign v2, D4: **a calmer New transaction screen.**
+  - **The amount is the centrepiece:** large figures on the page with a single line under them, instead of a small boxed field. Income is shown in green while you type.
+  - **Category comes before the payee:** what it was for, then the account, then who it was with (still optional).
+  - **No more "0/200" under empty fields.** A count of the characters left appears only when you are near the limit.
+  - **Date and Split are clear rows** that say what they do ("Split: Share this amount between categories"), instead of small chips that were easy to miss.
 - 2026-11-29 Redesign v2, D3: **a clearer dashboard.**
   - **One big number, no repeats:** Available to spend stands alone, with what you owe and your net worth below it. "What you have" appears only when it differs from what you can spend, for example when you keep savings or investments apart. Before, it repeated the big number.
   - **The month as one bar:** money in and spent sit at either end of a single bar, and the line under it says how much you kept ("Kept 80% of money in"), or that you spent more than came in.

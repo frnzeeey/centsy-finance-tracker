@@ -879,9 +879,15 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                           _errors.clear();
                         }),
                       ),
-                    const SizedBox(height: Space.lg),
+                    const SizedBox(height: Space.xl),
+                    // The figure is the screen's centrepiece (redesign v2):
+                    // hero size, no box; money coming in is green.
                     AmountInput(
                       key: ValueKey(currency),
+                      plain: true,
+                      color: _kind == TxKind.income || _isRefund
+                          ? c.success
+                          : null,
                       currency: currency,
                       label: exchangeInto == null ? 'Amount' : 'Amount sent',
                       autofocus: !_isEdit,
@@ -894,19 +900,7 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                     ),
                     if (_errors['amount'] != null)
                       _ErrorText(_errors['amount']!),
-                    const SizedBox(height: Space.md),
-                    // An exchange has no payee (FxTransferDraft): its note
-                    // says what it was.
-                    if (exchangeInto == null)
-                      TextField(
-                        controller: _payee,
-                        decoration: const InputDecoration(
-                          labelText: 'Payee or description (optional)',
-                        ),
-                        maxLength: 200,
-                        textCapitalization: TextCapitalization.sentences,
-                      ),
-                    const SizedBox(height: Space.lg),
+                    const SizedBox(height: Space.xl),
                     if (_kind == TxKind.transfer) ...[
                       accountMenu(
                         'From',
@@ -935,11 +929,12 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                         ),
                       ],
                     ] else ...[
-                      Text(
-                        _lines == null ? 'Category' : 'Split between',
-                        style: theme.textTheme.labelMedium,
+                      // What it was for comes before who it was with
+                      // (redesign v2): the category is required and drives
+                      // budgets; the payee is optional.
+                      SectionHeader(
+                        title: _lines == null ? 'Category' : 'Split between',
                       ),
-                      const SizedBox(height: Space.sm),
                       if (_lines case final lines?)
                         _splitEditor(context, lines, currency)
                       else
@@ -975,37 +970,48 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
                       ),
                     ],
                     const SizedBox(height: Space.lg),
-                    Wrap(
-                      spacing: Space.sm,
+                    // An exchange has no payee (FxTransferDraft): its note
+                    // says what it was.
+                    if (exchangeInto == null) ...[
+                      TextField(
+                        controller: _payee,
+                        decoration: const InputDecoration(
+                          labelText: 'Payee or description (optional)',
+                        ),
+                        maxLength: payeeMaxLength,
+                        buildCounter: nearLimitCounter,
+                        textCapitalization: TextCapitalization.sentences,
+                      ),
+                      const SizedBox(height: Space.lg),
+                    ],
+                    // Date and split as rows that say what they are, not
+                    // small chips (redesign v2).
+                    ListGroup(
+                      dividerIndent: _rowIndent,
                       children: [
-                        ActionChip(
-                          avatar: Icon(
-                            Symbols.event_rounded,
-                            size: 18,
-                            color: c.textSecondary,
-                          ),
-                          label: Text(dayLabel(_date, today)),
-                          onPressed: _pickDate,
+                        _OptionRow(
+                          icon: Symbols.event_rounded,
+                          title: 'Date',
+                          value: dayLabel(_date, today),
+                          onTap: _pickDate,
                         ),
                         if (_kind != TxKind.transfer && _lines == null)
-                          ActionChip(
-                            avatar: Icon(
-                              Symbols.call_split_rounded,
-                              size: 18,
-                              color: c.textSecondary,
-                            ),
-                            label: const Text('Split'),
-                            onPressed: _startSplit,
+                          _OptionRow(
+                            icon: Symbols.call_split_rounded,
+                            title: 'Split',
+                            subtitle: 'Share this amount between categories',
+                            onTap: _startSplit,
                           ),
                       ],
                     ),
-                    const SizedBox(height: Space.md),
+                    const SizedBox(height: Space.lg),
                     TextField(
                       controller: _note,
                       decoration: const InputDecoration(
                         labelText: 'Note (optional)',
                       ),
-                      maxLength: 1000,
+                      maxLength: noteMaxLength,
+                      buildCounter: nearLimitCounter,
                       maxLines: 2,
                       minLines: 1,
                     ),
@@ -1063,6 +1069,72 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
 
 /// Height the floating save bar takes at the bottom of the form.
 const _saveBarClearance = Heights.button + Space.sm * 2 + Space.lg;
+
+/// The longest payee and note a transaction keeps (characters).
+const payeeMaxLength = 200;
+const noteMaxLength = 1000;
+
+/// Where the dividers between [_OptionRow]s start: under the row's text,
+/// past the group's and the row's padding and the 24 px icon.
+const _rowIndent = Space.sm + Space.sm + 24 + Space.md;
+
+/// A form option as a full-width row (date, split): icon, what it is,
+/// its current value at the end, and a chevron. One spoken button.
+class _OptionRow extends StatelessWidget {
+  const _OptionRow({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.value,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final String? value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.centsy;
+    final t = Theme.of(context).textTheme;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: Space.sm),
+      horizontalTitleGap: Space.md,
+      minVerticalPadding: Space.sm,
+      shape: RoundedRectangleBorder(borderRadius: Radii.mdAll),
+      leading: Icon(icon, color: c.textSecondary),
+      title: Text(title),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle!,
+              style: t.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: Space.xs,
+        children: [
+          if (value != null)
+            ConstrainedBox(
+              // The value never pushes the title off a narrow row.
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+              ),
+              child: Text(
+                value!,
+                style: t.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                textAlign: TextAlign.end,
+              ),
+            ),
+          Icon(Symbols.chevron_right_rounded, color: c.textSecondary),
+        ],
+      ),
+      onTap: onTap,
+    );
+  }
+}
 
 /// [categories] ordered by how often they are used ([postingsByCategory]:
 /// live postings per category id; a child category counts for its parent);

@@ -1495,8 +1495,41 @@ The plan now comes only from a token the server signs, verified on the device; t
 - On the phone strip, the 16 px past the content's edge is drawn but does not take taps or drags: the peeking card is tappable only within the content area.
 - Not run on a device yet (D10).
 
+### Redesign v2, D4: Add transaction (2026-11-29)
+
+**What D4 built** (DESIGN_SYSTEM §21):
+- **The amount as the centrepiece:** `AmountInput(plain: true)`.
+  - Hero-size figures on the canvas, with no box and a line underneath that thickens while focused.
+  - The label sits above at label size. The "0.00" hint is lighter than typed figures.
+  - The figure is green for income and refunds; expenses stay neutral.
+  - Sheets keep the boxed field until D6–D7.
+- **Order:** type, amount, category (or From and To), account, payee, date and split, note, files. Before, the payee came before the category.
+- **Counters only near the limit:** `nearLimitCounter` stays hidden until the last fifth of the limit, then reads "N characters left". The 200 and 1,000 character limits are unchanged. Other forms still hide their counters with `counterText: ''`; they move to the shared counter in their own steps.
+- **Date and Split are rows** in a list group, each one spoken button ("Date, Today"; "Split, Share this amount between categories"). They replace the two chips.
+- **Unchanged:** the type switch (`CentsySegmented`, D1) and the glass save bar, with no amount on the glass.
+
+**Tests:**
+- New `add_transaction_v2_test.dart`:
+  - the counter's threshold and wording;
+  - the counter hidden far from the limit and shown near it, with typing still stopping at the limit;
+  - the plain hero amount, neutral for expenses and green for income;
+  - the order of the fields;
+  - the rows as spoken units: Date opens the date picker, and Split starts a split and goes away;
+  - no split row or category on a transfer.
+- Every existing Add test passed without changes: split, refund, attachments, transfers and exchanges, card payments, edit, validation and categories. So did the accessibility sweep of `/add`: tap targets, and 200 % text at 360 px, 488 px and desktop, linear and non-linear.
+- 3 goldens changed and were reviewed: Add at phone 390, Add at phone 360, and the All categories sheet over Add.
+
+**Gate:** all checks passed. Engine 363 and app 1,460 tests (2 skipped, as before); coverage engine 99.5 %, app 95 %. Benchmarks:
+- Dashboard: 102 ms in the coverage run and 138 ms in the benchmark run (budget 150). This screen did not change. The 138 ms is closer to the budget than D3's 106 ms, so it is worth watching in D5.
+- Year report: 194 and 179 ms (budget 500).
+
+**Not done yet:**
+- D5–D10.
+- At 390 px the category grid has four columns, and "Transportation" still shrinks to about 10 px to fit on one line. This is audit finding 7. Fixes: three columns on phones (5 quick categories instead of 7), or let long names wrap.
+- Not run on a device yet (D10).
+
 ## In progress
-- **Redesign v2** (D-11). D1–D3 are built. Next: **D4 — Add transaction** (display amount, category before payee, counters only near the limit, glass save bar). M6.4 follows D10.
+- **Redesign v2** (D-11). D1–D4 are built. Next: **D5 — Transactions** (list groups per day, a glass collapsing header with search, one kind of segmented filter, the detail pane and sheet restyled). M6.4 follows D10.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

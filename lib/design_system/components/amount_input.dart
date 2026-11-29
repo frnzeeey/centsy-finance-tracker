@@ -56,6 +56,8 @@ class AmountInput extends StatefulWidget {
     this.autofocus = false,
     this.controller,
     this.compact = false,
+    this.plain = false,
+    this.color,
     super.key,
   });
 
@@ -64,6 +66,14 @@ class AmountInput extends StatefulWidget {
   /// Body-size figures for amounts inside rows (split lines); the default
   /// is the large display size of a screen's main amount.
   final bool compact;
+
+  /// The screen's centrepiece (redesign v2, Add): the figure at hero size
+  /// on the canvas, with no box around it, its label always above it and a
+  /// hairline under it that thickens in the primary colour while focused.
+  final bool plain;
+
+  /// The figure's colour (Add: income green); defaults to the text colour.
+  final Color? color;
   final ValueChanged<Money?> onChanged;
   final Money? initialValue;
   final String? label;
@@ -106,6 +116,56 @@ class _AmountInputState extends State<AmountInput> {
   Widget build(BuildContext context) {
     final t = context.centsyText;
     final c = context.centsy;
+    final hint = widget.currency.exponent == 0
+        ? '0'
+        : '0.${'0' * widget.currency.exponent}';
+    if (widget.plain) {
+      final style = t.moneyHero.copyWith(color: widget.color);
+      final labelStyle = Theme.of(context).textTheme.labelLarge!;
+      UnderlineInputBorder line(Color color, [double width = 1]) =>
+          UnderlineInputBorder(
+            borderSide: BorderSide(color: color, width: width),
+          );
+      return TextField(
+        controller: _controller,
+        autofocus: widget.autofocus,
+        keyboardType: TextInputType.numberWithOptions(
+          decimal: widget.currency.exponent > 0,
+        ),
+        inputFormatters: [_formatter],
+        style: style,
+        textAlign: TextAlign.end,
+        decoration: InputDecoration(
+          labelText: widget.label,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+          // A floating label is drawn at 75 %; this cancels that, so the
+          // label reads at label size like the other section labels.
+          floatingLabelStyle: labelStyle.copyWith(
+            color: c.textSecondary,
+            fontWeight: FontWeight.w600,
+            fontSize: labelStyle.fontSize! / 0.75,
+          ),
+          filled: false,
+          isDense: true,
+          contentPadding: const EdgeInsets.only(
+            top: Space.md,
+            bottom: Space.sm,
+          ),
+          hintText: hint,
+          // Lighter than typed figures, so "0.00" never reads as an amount
+          // (borderStrong is 3:1 or more on the canvas: large text).
+          hintStyle: style.copyWith(color: c.borderStrong),
+          prefixText: '${widget.currency.symbol} ',
+          prefixStyle: t.moneyDisplay.copyWith(color: c.textSecondary),
+          border: line(c.borderStrong),
+          enabledBorder: line(c.borderStrong),
+          focusedBorder: line(c.primary, 2),
+          errorBorder: line(c.error),
+          focusedErrorBorder: line(c.error, 2),
+        ),
+        onChanged: (text) => widget.onChanged(_formatter.parse(text)),
+      );
+    }
     final style = widget.compact ? t.moneyTitle : t.moneyDisplay;
     return TextField(
       controller: _controller,
@@ -118,9 +178,7 @@ class _AmountInputState extends State<AmountInput> {
       textAlign: TextAlign.end,
       decoration: InputDecoration(
         labelText: widget.label,
-        hintText: widget.currency.exponent == 0
-            ? '0'
-            : '0.${'0' * widget.currency.exponent}',
+        hintText: hint,
         hintStyle: style.copyWith(color: c.textSecondary),
         prefixText: '${widget.currency.symbol} ',
         prefixStyle: (widget.compact ? t.moneyBody : t.moneyTitle).copyWith(
