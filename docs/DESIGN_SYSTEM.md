@@ -1,4 +1,5 @@
-# Centsy — Design System & UX Architecture
+| Wallets | `WalletCard` is an `ObjectSurface` in its card colour (§29; was the type's soft tint before N3)| `accountCardColor` | The chosen colour, else the institution's, else the account type's card colour (`accountKindCardColor`: Cash Green, Bank Navy, Savings Teal, E-wallet Blue, Investment Purple, Owed to you Olive, Other asset Stone, Credit card Ink, Loan Berry, Other liability Red) |
+| `WalletCard` (N3) | Filled with `accountCardColor` in both themes; name, balance, type and icons in `CardInk`. The institution's monogram, outlined in the ink (28 px), else the type's icon. Credit cards: a 4 px used bar in the ink on a 28 % ink track, plus a warning mark from 80 % and an error mark from 100 % (never colour alone). Press, hover and focus overlays in the ink (16 % pressed, 10 % hover and focus). Still one spoken unit with a tap action; the monogram is not read |# Centsy — Design System & UX Architecture
 
 Colours, type, and icon rules are in BRAND_IDENTITY.md. This document covers tokens, components, and screen architecture.
 
@@ -152,7 +153,7 @@ All pairings are in `contrast_test.dart`: text on glass ≥ 4.5:1 and status ico
 
 ## 16. Wallets and budgets (redesign R5, 2026-11-21)
 
-- **`WalletCard`:** `tintContainer` of the account type's tint (cash leaf, bank primary, savings teal, e-wallet slate blue, credit card clay, loan rose, …), radius lg, no border. Name top, balance (`title`) and type bottom; credit cards add a 4 px used bar in the budget band colour. Two per row on phones (min 160 px).
+- **`WalletCard`:** filled with the account's card colour since N3 (§29); before, `tintContainer` of the type's tint. Radius lg, no border. Name top, balance (`title`) and type bottom; credit cards add a 4 px used bar. Two per row on phones (min 160 px).
 - **Account detail:** the same tint behind the balance header; buttons sit outside the tint.
 - **`BudgetRing`:** 128 px, 12 px stroke, `surfaceMuted` track, band colour (`budgetStatusColor`). The percentage is written inside (band colour once near or over) and spoken ("Spent 76 percent of budget").
 - **Status pills:** icon + count + words on the band's tint container.

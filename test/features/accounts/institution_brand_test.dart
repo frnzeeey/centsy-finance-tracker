@@ -102,6 +102,17 @@ void main() {
       }
     });
 
+    test('ink reaches 4.5:1 on every type colour', () {
+      for (final k in AccountKind.values) {
+        final fill = accountKindCardColor(k);
+        expect(
+          contrastRatio(CardInk.on(fill), fill),
+          greaterThanOrEqualTo(WcagAA.text),
+          reason: k.name,
+        );
+      }
+    });
+
     test('swatches are distinct and found by their stored value', () {
       final argbs = [for (final s in CardPalette.swatches) s.color.toARGB32()];
       expect(argbs.toSet(), hasLength(argbs.length));
@@ -113,10 +124,8 @@ void main() {
     test(
       'a card is the chosen colour, else the institution, else the type',
       () {
-        final c = buildCentsyTheme(Brightness.light).extension<CentsyColors>()!;
         expect(
           accountCardColor(
-            c,
             kind: AccountKind.bank,
             institution: 'BPI',
             chosen: 0xFF0E7C7B,
@@ -124,12 +133,12 @@ void main() {
           const Color(0xFF0E7C7B),
         );
         expect(
-          accountCardColor(c, kind: AccountKind.bank, institution: 'bpi'),
+          accountCardColor(kind: AccountKind.bank, institution: 'bpi'),
           InstitutionBrands.match('BPI')!.color,
         );
         expect(
-          accountCardColor(c, kind: AccountKind.bank, institution: 'My Co-op'),
-          accountKindTint(c, AccountKind.bank),
+          accountCardColor(kind: AccountKind.bank, institution: 'My Co-op'),
+          accountKindCardColor(AccountKind.bank),
         );
       },
     );
@@ -339,6 +348,78 @@ void main() {
         ),
       );
       semantics.dispose();
+    });
+
+    testWidgets('the card on Accounts takes the chosen colour', (tester) async {
+      final app = await pumpAt(tester, '/accounts');
+      final maya = find.widgetWithText(WalletCard, 'Maya');
+      expect(
+        tester.widget<WalletCard>(maya).color,
+        InstitutionBrands.match('Maya')!.color,
+      );
+      await (app.db.update(app.db.accountTable)
+            ..where((a) => a.name.equals('Maya')))
+          .write(const AccountTableCompanion(color: Value(0xFF5B3C9E)));
+      await tester.pumpAndSettle();
+      expect(tester.widget<WalletCard>(maya).color, const Color(0xFF5B3C9E));
+    });
+  });
+
+  group('wallet card', () {
+    Future<void> pumpCard(
+      WidgetTester tester,
+      Color color, {
+      Brightness brightness = Brightness.light,
+      int? used,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        theme: buildCentsyTheme(brightness),
+        home: Scaffold(
+          body: SizedBox(
+            width: 200,
+            child: WalletCard(
+              icon: Symbols.credit_card_rounded,
+              monogram: 'BDO',
+              name: 'Card',
+              balance: Money(874000, Currencies.php),
+              caption: 'Owed · Credit card',
+              color: color,
+              creditUsedPercent: used,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Color inkOf(WidgetTester tester, String text) =>
+        tester.widget<Text>(find.text(text)).style!.color!;
+
+    testWidgets('text is in the ink for its fill, in both themes', (
+      tester,
+    ) async {
+      for (final brightness in Brightness.values) {
+        await pumpCard(tester, const Color(0xFF9FE870), brightness: brightness);
+        expect(inkOf(tester, 'Card'), CardInk.dark);
+        expect(inkOf(tester, 'Owed · Credit card'), CardInk.dark);
+        await pumpCard(tester, const Color(0xFF1F2A30), brightness: brightness);
+        expect(inkOf(tester, 'Card'), CardInk.light);
+        expect(inkOf(tester, '₱8,740.00'), CardInk.light);
+      }
+    });
+
+    testWidgets('near or over the limit is marked in the ink', (tester) async {
+      const fill = Color(0xFF0B3C8C);
+      await pumpCard(tester, fill, used: 30);
+      expect(find.byIcon(Symbols.warning_rounded), findsNothing);
+      expect(find.byIcon(Symbols.error_rounded), findsNothing);
+      await pumpCard(tester, fill, used: 85);
+      expect(find.byIcon(Symbols.warning_rounded), findsOneWidget);
+      await pumpCard(tester, fill, used: 120);
+      expect(find.byIcon(Symbols.error_rounded), findsOneWidget);
+      expect(
+        tester.widget<Icon>(find.byIcon(Symbols.error_rounded)).color,
+        CardInk.light,
+      );
     });
   });
 }

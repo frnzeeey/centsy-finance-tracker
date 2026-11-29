@@ -5,9 +5,13 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Account cards (N3): **your accounts now look like their cards.**
+  - Each account card is filled with its bank's or e-wallet's colour, or the colour you chose, with its monogram (BPI, G for GCash). Accounts without a bank get a colour for their type.
+  - Text on every card is white or near-black, whichever is easier to read on that colour, in light and dark mode.
+  - A credit card near its limit shows a warning mark next to the bar; over the limit, an error mark.
 - 2026-11-29 Account branding (N2): **pick your bank or e-wallet and a card colour.**
   - "Bank or provider" suggests banks and e-wallets as you type (BDO, BPI, GCash, Maya and others), with their monogram. Any other name still works.
-  - Choose a card colour for each account, or leave it on Automatic to use the bank's colour. The cards start using these colours in the next update.
+  - Choose a card colour for each account, or leave it on Automatic to use the bank's colour.
 - 2026-11-29 Navigation dock (N1): **a new floating dock on phones.**
   - The place you are on sits in a soft capsule, icon and name together, that slides when you switch.
   - A faint reflection along the top of the glass; with Reduce transparency the dock stays solid.

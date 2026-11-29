@@ -47,34 +47,61 @@ Color accountKindTint(CentsyColors c, AccountKind k) => switch (k) {
   AccountKind.otherLiability => c.chart[4],
 };
 
+/// The card fill of an account of type [k] with no institution colour or
+/// chosen colour (redesign N3): a [CardPalette] colour, the same in both
+/// themes like the rest of the card, so [CardInk] always reaches 4.5:1
+/// (tested). The type is also always written on the card.
+Color accountKindCardColor(AccountKind k) => CardPalette.named(switch (k) {
+  AccountKind.cash => 'Green',
+  AccountKind.bank => 'Navy',
+  AccountKind.savings => 'Teal',
+  AccountKind.ewallet => 'Blue',
+  AccountKind.investment => 'Purple',
+  AccountKind.receivable => 'Olive',
+  AccountKind.otherAsset => 'Stone',
+  AccountKind.creditCard => 'Ink',
+  AccountKind.loan => 'Berry',
+  AccountKind.otherLiability => 'Red',
+});
+
 /// An account card's fill (redesign N2): the colour the person chose,
-/// else the institution's ([InstitutionBrands]), else its type's tint.
-/// Ink on it is [CardInk.on].
-Color accountCardColor(
-  CentsyColors c, {
+/// else the institution's ([InstitutionBrands]), else its type's
+/// ([accountKindCardColor]). Ink on it is [CardInk.on].
+Color accountCardColor({
   required AccountKind kind,
   String? institution,
   int? chosen,
 }) => chosen != null
     ? Color(chosen)
-    : InstitutionBrands.match(institution)?.color ?? accountKindTint(c, kind);
+    : InstitutionBrands.match(institution)?.color ?? accountKindCardColor(kind);
 
-/// The [WalletCard] for [a]: liabilities read "Owed · Credit card", and
-/// cards with a limit show how much of it is used.
+/// The [WalletCard] for [a] in its card colour (redesign N3): the
+/// institution's monogram when it has one, else the type's icon;
+/// liabilities read "Owed · Credit card", and cards with a limit show how
+/// much of it is used.
 WalletCard walletCardFor(
   BuildContext context,
   AccountSummary a, {
   VoidCallback? onTap,
-}) => WalletCard(
-  icon: accountKindIcon(a.kind),
-  name: a.name,
-  balance: a.balance,
-  caption: a.isLiability
-      ? 'Owed · ${accountKindLabel(a.kind)}'
-      : accountKindLabel(a.kind),
-  tint: accountKindTint(context.centsy, a.kind),
-  creditUsedPercent: a.creditLimit == null
-      ? null
-      : budgetPercent(a.balance, a.creditLimit!),
-  onTap: onTap,
-);
+}) {
+  final institution = a.institution?.trim() ?? '';
+  final monogram = institution.isEmpty ? '' : monogramFor(institution);
+  return WalletCard(
+    icon: accountKindIcon(a.kind),
+    monogram: monogram.isEmpty ? null : monogram,
+    name: a.name,
+    balance: a.balance,
+    caption: a.isLiability
+        ? 'Owed · ${accountKindLabel(a.kind)}'
+        : accountKindLabel(a.kind),
+    color: accountCardColor(
+      kind: a.kind,
+      institution: a.institution,
+      chosen: a.cardColor,
+    ),
+    creditUsedPercent: a.creditLimit == null
+        ? null
+        : budgetPercent(a.balance, a.creditLimit!),
+    onTap: onTap,
+  );
+}

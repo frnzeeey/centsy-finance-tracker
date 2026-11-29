@@ -353,7 +353,6 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
                         return CardColorPicker(
                           value: _color,
                           automatic: accountCardColor(
-                            c,
                             kind: _kind,
                             institution: brand?.name,
                           ),

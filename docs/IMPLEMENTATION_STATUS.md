@@ -1802,9 +1802,37 @@ The plan now comes only from a token the server signs, verified on the device; t
 
 **Not done yet:** the cards do not use the colour yet (N3), and there is no vertical stack (N4). N5 is QA and docs.
 
+### Dock and account cards, N3: branded wallet cards (2026-11-29)
+
+**What N3 built** (DESIGN_SYSTEM §29, ADR-059 N3 note):
+- **`WalletCard`** is filled with the account's card colour (`accountCardColor`: chosen, else the institution's, else the type's) in both themes, with every mark in `CardInk`. It shows the institution's monogram, outlined in the ink (`BrandMonogram(outlined: true)`), else the type's icon. Press, hover and focus overlays are drawn in the ink. It is still one spoken unit with a tap action, on Accounts and on the dashboard strip.
+- **Type fallback colours** (`accountKindCardColor`): one `CardPalette` colour per type, the same in both themes. The theme tints failed contrast as card fills (light-theme Cash reached 4.34:1). `accountCardColor` no longer takes the theme. `accountKindTint` stays for icons and chips.
+- **Credit bar:** drawn in the ink on a 28 % ink track, with a warning mark from 80 % used and an error mark from 100 %, because status colours can't be trusted on every fill.
+- `CardPalette.named` looks up a swatch by name.
+
+**Tests:**
+- `institution_brand_test` grew from 14 to 18 tests:
+  - Ink reaches 4.5:1 on every type card colour.
+  - The card on Accounts follows a colour change.
+  - Card text is in the right ink on a light fill and a dark fill, in both themes.
+  - Near and over the limit show their marks in the ink.
+- `accounts_v2_test` (renamed "wallets are cards in their institution's colour"): GCash's card is GCash's colour with an outlined "G"; Cash has its type colour and no monogram.
+
+**Goldens:** 8 changed and reviewed:
+- `accounts_phone_light`, `accounts_desktop_light`
+- `dashboard_phone_light`, `dashboard_phone360_light`, `dashboard_phone_dark`
+- `debts_accounts_phone_light`, `debts_accounts_desktop_dark`
+- `nav_bar_360_accounts_light`
+
+The cards now show brand fills with readable ink. Layouts are unchanged.
+
+**Gate:** all checks passed. Engine 363 tests; app 1,563 tests (2 skipped), 95.1 % coverage. Benchmarks: year report 85 ms, dashboard 57 ms (budgets 500 and 150).
+
+**Not done yet:** the vertical stack (N4), then N5 (QA and docs).
+
 ## In progress
 - **Redesign v2** (D-11). D1–D10 are built; the second audit closed every finding.
-- **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards, N4 vertical stack, N5 QA and docs. Next: **N3**.
+- **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards (built), N4 vertical stack, N5 QA and docs. Next: **N4**.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

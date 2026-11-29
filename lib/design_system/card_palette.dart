@@ -52,6 +52,11 @@ abstract final class CardPalette {
     CardSwatch('Stone', Color(0xFF8A8478)),
   ];
 
+  /// The swatch called [name] (a fixed choice in code, e.g. a type's
+  /// card colour).
+  static Color named(String name) =>
+      swatches.firstWhere((s) => s.name == name).color;
+
   /// The swatch stored as [argb], or null (no colour, or one this
   /// version doesn't offer, e.g. synced from a newer one).
   static CardSwatch? byArgb(int? argb) {

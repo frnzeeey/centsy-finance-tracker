@@ -2,6 +2,8 @@ import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:centsy_finance_tracker/features/debts/presentation/debt_screens.dart';
+import 'package:centsy_finance_tracker/features/shared/presentation/account_style.dart';
+import 'package:centsy_finance_tracker/features/shared/presentation/institution_brands.dart';
 import 'package:centsy_finance_tracker/features/shared/presentation/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,7 +63,7 @@ Finder listGroupTitled(String title) => find.byWidgetPredicate(
 
 void main() {
   group('Accounts', () {
-    testWidgets('wallets are objects in their type\x27s tint, each one '
+    testWidgets('wallets are cards in their institution\'s colour, each one '
         'spoken unit', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpAt(tester, '/accounts');
@@ -75,10 +77,24 @@ void main() {
         find.descendant(of: gcash, matching: find.byType(Card)),
         findsNothing,
       );
-      final c = tester.element(gcash).centsy;
+      // GCash's colour, its monogram drawn on it (redesign N3).
       expect(
         tester.widget<ObjectSurface>(surface).color,
-        tintContainer(c, tester.widget<WalletCard>(gcash).tint),
+        InstitutionBrands.match('GCash')!.color,
+      );
+      final mark = tester.widget<BrandMonogram>(
+        find.descendant(of: gcash, matching: find.byType(BrandMonogram)),
+      );
+      expect((mark.monogram, mark.outlined), ('G', true));
+      // Cash has no institution: the type's card colour and icon.
+      final cash = find.widgetWithText(WalletCard, 'Cash').first;
+      expect(
+        tester.widget<WalletCard>(cash).color,
+        accountKindCardColor(AccountKind.cash),
+      );
+      expect(
+        find.descendant(of: cash, matching: find.byType(BrandMonogram)),
+        findsNothing,
       );
       expect(
         find.bySemanticsLabel(RegExp(r'^GCash\n.*4,820\.50.*\nE-wallet$')),
