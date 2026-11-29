@@ -40,10 +40,9 @@ class SettingsScreen extends ConsumerWidget {
     final currency = ref.watch(baseCurrencyProvider).value;
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
-    final secondary = t.bodyMedium?.copyWith(color: c.textSecondary);
     final hasAccounts = ref.watch(authServiceProvider) != null;
     final email = ref.watch(signedInAccountProvider).value?.email;
-    const gap = SizedBox(height: Space.lg);
+    const gap = SizedBox(height: Space.xl);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -53,182 +52,146 @@ class SettingsScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (hasAccounts) ...[
-              SectionCard(
+              ListGroup(
                 title: 'Account',
-                child: _NavTile(
-                  icon: Symbols.account_circle_rounded,
-                  title: email ?? 'Sign in',
-                  value: email == null
-                      ? 'Optional. Your data stays on this device.'
-                      : 'Signed in',
-                  onTap: () => context.go(accountPath),
-                ),
+                dividerIndent: settingsRowIndent,
+                children: [
+                  _NavTile(
+                    icon: Symbols.account_circle_rounded,
+                    title: email ?? 'Sign in',
+                    value: email == null
+                        ? 'Optional. Your data stays on this device.'
+                        : 'Signed in',
+                    onTap: () => context.go(accountPath),
+                  ),
+                ],
               ),
               gap,
             ],
-            SectionCard(
+            ListGroup(
               title: 'Appearance',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Theme', style: t.titleSmall),
-                  const SizedBox(height: Space.sm),
-                  CentsySegmented<ThemeChoice>(
-                    segments: const [
-                      CentsySegment(
-                        value: ThemeChoice.system,
-                        label: Text('Device'),
-                        tooltip: 'Follow the device',
+              dividerIndent: settingsRowIndent,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.sm,
+                    0,
+                    Space.sm,
+                    Space.md,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Symbols.contrast_rounded),
+                        title: Text('Theme'),
                       ),
-                      CentsySegment(
-                        value: ThemeChoice.light,
-                        label: Text('Light'),
-                      ),
-                      CentsySegment(
-                        value: ThemeChoice.dark,
-                        label: Text('Dark'),
+                      CentsySegmented<ThemeChoice>(
+                        segments: const [
+                          CentsySegment(
+                            value: ThemeChoice.system,
+                            label: Text('Device'),
+                            tooltip: 'Follow the device',
+                          ),
+                          CentsySegment(
+                            value: ThemeChoice.light,
+                            label: Text('Light'),
+                          ),
+                          CentsySegment(
+                            value: ThemeChoice.dark,
+                            label: Text('Dark'),
+                          ),
+                        ],
+                        selected: {prefs.theme},
+                        onSelectionChanged: (s) => notifier.setTheme(s.single),
                       ),
                     ],
-                    selected: {prefs.theme},
-                    onSelectionChanged: (s) => notifier.setTheme(s.single),
                   ),
-                  const SizedBox(height: Space.md),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: prefs.reduceTransparency,
-                    onChanged: notifier.setReduceTransparency,
-                    title: const Text('Reduce transparency'),
-                    subtitle: const Text(
+                ),
+                _SwitchTile(
+                  icon: Symbols.blur_off_rounded,
+                  value: prefs.reduceTransparency,
+                  onChanged: notifier.setReduceTransparency,
+                  title: 'Reduce transparency',
+                  subtitle:
                       'Menus, dialogs and the navigation bar get solid '
                       'backgrounds instead of frosted glass.',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            gap,
-            SectionCard(
-              title: 'Money and dates',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _NavTile(
-                    icon: Symbols.payments_rounded,
-                    title: 'Main currency',
-                    value: currency == null
-                        ? ''
-                        : '${currency.code} · ${currency.name}',
-                    onTap: currency == null
-                        ? null
-                        : () => _changeCurrency(context, ref, currency),
-                  ),
-                  _NavTile(
-                    icon: Symbols.currency_exchange_rounded,
-                    title: 'Exchange rates',
-                    value: switch (ref.watch(exchangeRatesProvider).value) {
-                      null => '',
-                      [] => 'None yet',
-                      [_] => '1 rate',
-                      final rates => '${rates.length} rates',
-                    },
-                    onTap: () => context.go(exchangeRatesPath),
-                  ),
-                  _NavTile(
-                    icon: Symbols.calendar_month_rounded,
-                    title: 'Date format',
-                    value: prefs.dateStyle.format(_example(ref)),
-                    onTap: () =>
-                        _changeDateStyle(context, ref, prefs.dateStyle),
-                  ),
-                ],
-              ),
-            ),
-            gap,
-            SectionCard(
-              title: 'Notifications',
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: prefs.remindersOn,
-                onChanged: (on) => _setReminders(context, ref, on),
-                title: const Text(
-                  'Reminders for recurring items and card payments',
                 ),
-                subtitle: Text(
-                  prefs.remindersOn
+              ],
+            ),
+            gap,
+            ListGroup(
+              title: 'Money and dates',
+              dividerIndent: settingsRowIndent,
+              children: [
+                _NavTile(
+                  icon: Symbols.payments_rounded,
+                  title: 'Main currency',
+                  value: currency == null
+                      ? ''
+                      : '${currency.code} · ${currency.name}',
+                  onTap: currency == null
+                      ? null
+                      : () => _changeCurrency(context, ref, currency),
+                ),
+                _NavTile(
+                  icon: Symbols.currency_exchange_rounded,
+                  title: 'Exchange rates',
+                  value: switch (ref.watch(exchangeRatesProvider).value) {
+                    null => '',
+                    [] => 'None yet',
+                    [_] => '1 rate',
+                    final rates => '${rates.length} rates',
+                  },
+                  onTap: () => context.go(exchangeRatesPath),
+                ),
+                _NavTile(
+                  icon: Symbols.calendar_month_rounded,
+                  title: 'Date format',
+                  value: prefs.dateStyle.format(_example(ref)),
+                  onTap: () => _changeDateStyle(context, ref, prefs.dateStyle),
+                ),
+              ],
+            ),
+            gap,
+            ListGroup(
+              title: 'Notifications',
+              dividerIndent: settingsRowIndent,
+              children: [
+                _SwitchTile(
+                  icon: Symbols.notifications_rounded,
+                  value: prefs.remindersOn,
+                  onChanged: (on) => _setReminders(context, ref, on),
+                  title: 'Reminders for recurring items and card payments',
+                  subtitle: prefs.remindersOn
                       ? 'At 9:00 AM, for each item or card with a reminder set.'
                       : 'Off. Items and cards keep their reminder settings for '
                             'when you turn this on.',
                 ),
-              ),
+              ],
             ),
             gap,
-            SectionCard(
+            ListGroup(
               title: 'Your data',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _NavTile(
-                    icon: Symbols.database_rounded,
-                    title: 'Back up, restore and export',
-                    onTap: () => context.go(yourDataPath),
-                  ),
-                  _NavTile(
-                    icon: Symbols.fact_check_rounded,
-                    title: 'Check your data',
-                    value: 'Make sure every balance adds up',
-                    onTap: () => context.push<void>('/data-check'),
-                  ),
-                ],
-              ),
+              dividerIndent: settingsRowIndent,
+              children: [
+                _NavTile(
+                  icon: Symbols.database_rounded,
+                  title: 'Back up, restore and export',
+                  onTap: () => context.go(yourDataPath),
+                ),
+                _NavTile(
+                  icon: Symbols.fact_check_rounded,
+                  title: 'Check your data',
+                  value: 'Make sure every balance adds up',
+                  onTap: () => context.push<void>('/data-check'),
+                ),
+              ],
             ),
             gap,
-            SectionCard(
-              title: 'Privacy',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _AppLockSettings(),
-                  if (ref.watch(windowPrivacyProvider).supported)
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: prefs.hideInRecents,
-                      onChanged: notifier.setHideInRecents,
-                      title: const Text('Hide in recent apps'),
-                      subtitle: const Text(
-                        'Recent apps show a blank screen, and screenshots '
-                        'of Centsy are blocked.',
-                      ),
-                    ),
-                  const SizedBox(height: Space.md),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Symbols.lock_rounded,
-                        size: IconSizes.md,
-                        color: c.textSecondary,
-                      ),
-                      const SizedBox(width: Space.md),
-                      Expanded(
-                        child: Text(
-                          hasAccounts
-                              ? 'Centsy has no ads and no analytics. Your data '
-                                    'is encrypted on this device and only leaves '
-                                    'it when you save a backup or an export. '
-                                    'Signing in uploads none of it.'
-                              : 'Centsy has no account, no ads and no '
-                                    'analytics. Your data is encrypted on this '
-                                    'device and only leaves it when you save a '
-                                    'backup or an export.',
-                          style: secondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: Space.xl),
+            _PrivacyGroup(hasAccounts: hasAccounts),
+            const SizedBox(height: Space.xxl),
             Text(
               'Centsy $appVersion',
               textAlign: TextAlign.center,
@@ -438,7 +401,7 @@ class _NavTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
+    contentPadding: _rowPadding,
     leading: Icon(icon),
     title: Text(title),
     subtitle: value == null || value!.isEmpty ? null : Text(value!),
@@ -447,12 +410,114 @@ class _NavTile extends StatelessWidget {
   );
 }
 
+/// Where a settings row's text starts, measured from its list group's
+/// edge: the group's padding, the row's, the 24 px icon and the list
+/// tile's gap. Dividers start here, under the text, not the icon.
+const settingsRowIndent = Space.sm + Space.sm + IconSizes.lg + Space.lg;
+
+const _rowPadding = EdgeInsets.symmetric(horizontal: Space.sm);
+
+/// A row that turns something on or off: icon, title, explanation, switch.
+/// Every row in a group starts with an icon, so the dividers line up.
+class _SwitchTile extends StatelessWidget {
+  const _SwitchTile({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    contentPadding: _rowPadding,
+    secondary: Icon(icon),
+    value: value,
+    onChanged: onChanged,
+    title: Text(title),
+    subtitle: subtitle == null ? null : Text(subtitle!),
+  );
+}
+
+/// The Privacy group: the app lock rows, hiding Centsy in recent apps,
+/// and under the group what Centsy does with your data.
+class _PrivacyGroup extends ConsumerWidget {
+  const _PrivacyGroup({required this.hasAccounts});
+
+  final bool hasAccounts;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs =
+        ref.watch(preferencesProvider).value ?? const AppPreferences();
+    final c = context.centsy;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListGroup(
+          title: 'Privacy',
+          dividerIndent: settingsRowIndent,
+          children: [
+            ..._AppLockSettings.rows(context, ref),
+            if (ref.watch(windowPrivacyProvider).supported)
+              _SwitchTile(
+                icon: Symbols.visibility_off_rounded,
+                value: prefs.hideInRecents,
+                onChanged: ref
+                    .read(preferencesProvider.notifier)
+                    .setHideInRecents,
+                title: 'Hide in recent apps',
+                subtitle:
+                    'Recent apps show a blank screen, and screenshots '
+                    'of Centsy are blocked.',
+              ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Symbols.shield_rounded,
+                size: IconSizes.md,
+                color: c.textSecondary,
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: Text(
+                  hasAccounts
+                      ? 'Centsy has no ads and no analytics. Your data '
+                            'is encrypted on this device and only leaves '
+                            'it when you save a backup or an export. '
+                            'Signing in uploads none of it.'
+                      : 'Centsy has no account, no ads and no '
+                            'analytics. Your data is encrypted on this '
+                            'device and only leaves it when you save a '
+                            'backup or an export.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: c.textSecondary),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// App lock (M3.9b, ADR-036): on or off, fingerprint or face, when it
 /// locks, and changing the PIN. Changing or turning it off asks for the
 /// current PIN first.
-class _AppLockSettings extends ConsumerWidget {
-  const _AppLockSettings();
-
+abstract final class _AppLockSettings {
   static String autoLockLabel(AutoLock a) => switch (a) {
     AutoLock.immediately => 'Immediately',
     AutoLock.after1Minute => 'After 1 minute',
@@ -460,8 +525,9 @@ class _AppLockSettings extends ConsumerWidget {
     AutoLock.after15Minutes => 'After 15 minutes',
   };
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  /// The rows, for the Privacy group to separate with its dividers. Built
+  /// with the group's [ref], so they rebuild when the lock changes.
+  static List<Widget> rows(BuildContext context, WidgetRef ref) {
     final lock = ref.watch(appLockProvider).value ?? const AppLockState();
     final support = ref.watch(deviceAuthSupportProvider).value;
     final notifier = ref.read(appLockProvider.notifier);
@@ -534,41 +600,36 @@ class _AppLockSettings extends ConsumerWidget {
       }
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: lock.enabled,
-          onChanged: setOn,
-          title: const Text('App lock'),
-          subtitle: Text(
-            lock.enabled
-                ? 'Centsy asks for your PIN when you open it.'
-                : 'Ask for a PIN when Centsy opens.',
+    return [
+      _SwitchTile(
+        icon: Symbols.lock_rounded,
+        value: lock.enabled,
+        onChanged: setOn,
+        title: 'App lock',
+        subtitle: lock.enabled
+            ? 'Centsy asks for your PIN when you open it.'
+            : 'Ask for a PIN when Centsy opens.',
+      ),
+      if (lock.enabled) ...[
+        if (support?.biometrics ?? false)
+          _SwitchTile(
+            icon: Symbols.fingerprint_rounded,
+            value: lock.biometrics,
+            onChanged: setBiometrics,
+            title: 'Unlock with ${quickUnlockName()}',
           ),
+        _NavTile(
+          icon: Symbols.timer_rounded,
+          title: 'Lock when away',
+          value: autoLockLabel(lock.autoLock),
+          onTap: chooseAutoLock,
         ),
-        if (lock.enabled) ...[
-          if (support?.biometrics ?? false)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: lock.biometrics,
-              onChanged: setBiometrics,
-              title: Text('Unlock with ${quickUnlockName()}'),
-            ),
-          _NavTile(
-            icon: Symbols.timer_rounded,
-            title: 'Lock when away',
-            value: autoLockLabel(lock.autoLock),
-            onTap: chooseAutoLock,
-          ),
-          _NavTile(
-            icon: Symbols.password_rounded,
-            title: 'Change PIN',
-            onTap: changePin,
-          ),
-        ],
+        _NavTile(
+          icon: Symbols.password_rounded,
+          title: 'Change PIN',
+          onTap: changePin,
+        ),
       ],
-    );
+    ];
   }
 }

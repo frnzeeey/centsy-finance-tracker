@@ -147,6 +147,22 @@ void main() {
       expect(pedro.isSpendable, isFalse);
     });
 
+    testWidgets('v2 (D9): the amount is the hero; the name counts down late', (
+      tester,
+    ) async {
+      await pump(tester, debts: false);
+      await tap(tester, find.text('New debt'));
+      final amount = tester.widget<AmountInput>(find.byType(AmountInput));
+      expect(amount.plain, isTrue);
+      expect(amount.label, 'Amount lent');
+      // No "0/100" under an empty name; the counter shows near the limit.
+      final name = find.widgetWithText(TextField, 'Who owes you');
+      expect(find.textContaining('characters left'), findsNothing);
+      await tester.enterText(name, 'P' * 95);
+      await tester.pump();
+      expect(find.text('5 characters left'), findsOneWidget);
+    });
+
     testWidgets('owed from before, I owe, with rate, due date and notes', (
       tester,
     ) async {

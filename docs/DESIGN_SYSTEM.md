@@ -268,3 +268,13 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 | Categories | "Where it went" and "Where it came from" are `ListGroup`s (`iconRowIndent`): icon, name and amount, the share bar (primary for spending, success for income, the same as the chart above) and the caption. An empty list is one sentence inside the group |
 | Wide windows | Summary and chart on the left (2 parts), categories on the right (3 parts), as before |
 | Empty and locked | The first-run empty state and the Pro card stay `SectionCard`s, like the other screens' empty states |
+
+## 26. Settings and the remaining screens (redesign v2 D9, 2026-11-29)
+
+| Piece | Rule |
+|---|---|
+| Settings | Each section is a `ListGroup` (Account, Appearance, Money and dates, Notifications, Your data, Privacy), 24 px apart. Every row starts with an icon, switch rows included, so every divider starts at `settingsRowIndent`, under the text. The theme row is its icon and "Theme" with the segmented control under it. What Centsy does with your data is a note under the Privacy group, not a row inside it |
+| Exchange rates, Data check | Lists of rows are `ListGroup`s: one group per currency pair, and "What was found" with a count per kind |
+| Explanations with an action | Your data (Back up, Restore, Export), Account, Plan, Sync, Cloud backup and Delete account keep `SectionCard`: a sentence or two and a button, under a header, on one object surface. `SectionCard` is that header and surface, so these already follow the canvas |
+| Amount fields | The recurring form's amount and a new debt's amount are `AmountInput(plain: true)`, the form's hero figure, as on Add. The account form keeps boxed fields: its opening balance and credit limit are optional, and a hero-size figure would make them look required |
+| Character limits | Names, notes and email fields use `nearLimitCounter`. The one-time sign-in code (14 characters) keeps its counter hidden: a near-limit counter would show from the first digit |

@@ -447,9 +447,10 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
             errorText: _errors['name'],
           ),
         ),
-        const SizedBox(height: Space.md),
+        const SizedBox(height: Space.lg),
         AmountInput(
           key: ValueKey(currency),
+          plain: true,
           currency: currency,
           label: 'Amount',
           initialValue: _amount?.currency == currency ? _amount : null,

@@ -190,9 +190,9 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
               maxLength: 254,
+              buildCounter: nearLimitCounter,
               decoration: InputDecoration(
                 labelText: 'Type ${widget.account.email} to confirm',
-                counterText: '',
               ),
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _delete(),

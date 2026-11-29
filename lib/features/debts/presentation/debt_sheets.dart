@@ -513,10 +513,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             TextField(
               controller: _note,
               maxLength: 1000,
-              decoration: const InputDecoration(
-                labelText: 'Note (optional)',
-                counterText: '',
-              ),
+              buildCounter: nearLimitCounter,
+              decoration: const InputDecoration(labelText: 'Note (optional)'),
             ),
             const SizedBox(height: Space.lg),
             FilledButton(
@@ -717,10 +715,8 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
             TextField(
               controller: _note,
               maxLength: 1000,
-              decoration: const InputDecoration(
-                labelText: 'Note (optional)',
-                counterText: '',
-              ),
+              buildCounter: nearLimitCounter,
+              decoration: const InputDecoration(labelText: 'Note (optional)'),
             ),
             const SizedBox(height: Space.lg),
             FilledButton(

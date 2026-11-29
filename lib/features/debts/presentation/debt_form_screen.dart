@@ -300,6 +300,7 @@ class _DebtFormState extends ConsumerState<_DebtForm> {
                       controller: _name,
                       autofocus: !_isEdit,
                       maxLength: 100,
+                      buildCounter: nearLimitCounter,
                       textCapitalization: TextCapitalization.words,
                       decoration: InputDecoration(
                         labelText: _owedToMe ? 'Who owes you' : 'Who you owe',
@@ -307,7 +308,6 @@ class _DebtFormState extends ConsumerState<_DebtForm> {
                             ? 'e.g. Juan'
                             : 'e.g. Mom, or a lending company',
                         errorText: _nameError,
-                        counterText: '',
                       ),
                     ),
                     if (!_isEdit) ...[
@@ -344,6 +344,7 @@ class _DebtFormState extends ConsumerState<_DebtForm> {
                       const SizedBox(height: Space.lg),
                       AmountInput(
                         key: ValueKey(currency.code),
+                        plain: true,
                         currency: currency,
                         label: _throughAccount
                             ? (_owedToMe ? 'Amount lent' : 'Amount borrowed')

@@ -141,33 +141,28 @@ class DataCheckScreen extends ConsumerWidget {
                       style: t.bodyMedium?.copyWith(color: c.textSecondary),
                     ),
                     const SizedBox(height: Space.xl),
-                    SectionCard(
+                    ListGroup(
                       title: 'What was found',
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final e in byKind.entries)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: Space.xs,
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      integrityIssueLabel(e.key),
-                                      style: t.bodyMedium,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${e.value.length}',
-                                    style: t.labelLarge,
-                                  ),
-                                ],
-                              ),
+                      children: [
+                        for (final e in byKind.entries)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: Space.sm,
+                              vertical: Space.md,
                             ),
-                        ],
-                      ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    integrityIssueLabel(e.key),
+                                    style: t.bodyMedium,
+                                  ),
+                                ),
+                                Text('${e.value.length}', style: t.labelLarge),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: Space.lg),
                     Text(

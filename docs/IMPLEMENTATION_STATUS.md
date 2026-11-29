@@ -1690,8 +1690,33 @@ The plan now comes only from a token the server signs, verified on the device; t
 - The recurring, account and debt forms keep boxed amount fields (D9).
 - From D5: focus moving up a list can sit under the pinned header; two blurs while a dialog is open over a scrolled desktop list; "Transportation" shrinking in the Add grid; no device run (D10).
 
+### Redesign v2, D9: Settings and the remaining screens (2026-11-29)
+
+**What D9 built** (DESIGN_SYSTEM §26):
+- **Settings:** every section is a `ListGroup`. Switch rows got leading icons (`_SwitchTile`), so all dividers start at `settingsRowIndent`. The app lock rows come from `_AppLockSettings.rows`, so the Privacy group (`_PrivacyGroup`) can separate them; the privacy note sits under the group with a shield icon (the lock icon is the App lock row's).
+- **Exchange rates:** one `ListGroup` per currency pair. **Data check:** "What was found" is a `ListGroup`.
+- **Amounts:** the recurring form and a new debt use `AmountInput(plain: true)`. The account form keeps boxed fields: both of its amounts are optional.
+- **Counters:** the debt name, both debt sheet notes, the sign-in email and the delete-account email use `nearLimitCounter`. The 14-character sign-in code keeps its hidden counter (commented).
+- **Kept as `SectionCard`** (already a header on an object surface): Your data, Account, Plan, Sync and its review, Cloud backup, Delete account. They hold explanations with an action, not lists.
+
+**Tests:**
+- `settings_screen_test`, 3 new tests: every section is a list group with no `SectionCard`, and the text and dividers start at `settingsRowIndent`, with the privacy note below the group; 360 px at 200 % with no overflow; the recurring amount is plain.
+- `debt_screens_test`, 1 new test: a new debt's amount is plain, and the name shows no counter until "5 characters left".
+- `account_screen_test`: the Account section is found as a `ListGroup`.
+- Goldens: 5 changed and reviewed (Settings phone, 360 dark and desktop, the 360 px nav bar over Settings, the recurring form), plus 2 new ones (Your data, Exchange rates 360 dark with two rates).
+
+**Gate:** all checks passed.
+- Engine: 363 tests, 99.5 % coverage.
+- App: 1,516 tests (2 skipped), 95 % coverage.
+- Benchmarks: year report 147 ms in the coverage run and 82 ms in the benchmark run (budget 500); dashboard 50 and 57 ms (budget 150).
+
+**Not done yet:**
+- D10 (QA, device run, second audit).
+- No goldens yet for Sync review, Onboarding or the Account screen.
+- From D5: focus moving up a list can sit under the pinned header; two blurs while a dialog is open over a scrolled desktop list; "Transportation" shrinking in the Add grid; no device run.
+
 ## In progress
-- **Redesign v2** (D-11). D1–D8 are built. Next: **D9 — Settings and everything else** (the remaining forms with the large amount field and near-limit counters). M6.4 follows D10.
+- **Redesign v2** (D-11). D1–D9 are built. Next: **D10 — QA and the second audit** (device run on the Android emulator and Windows, frame times with glass, the audit against REDESIGN_V2_AUDIT §2). M6.4 follows D10.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

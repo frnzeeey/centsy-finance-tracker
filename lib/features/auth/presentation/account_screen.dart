@@ -337,10 +337,10 @@ class _SignInState extends State<_SignIn> {
           autocorrect: false,
           textInputAction: TextInputAction.send,
           maxLength: 254,
+          buildCounter: nearLimitCounter,
           decoration: InputDecoration(
             labelText: 'Email address',
             errorText: _fieldError,
-            counterText: '',
           ),
           onSubmitted: (_) => _sendCode(),
         ),
@@ -383,6 +383,8 @@ class _SignInState extends State<_SignIn> {
           decoration: InputDecoration(
             labelText: 'Code',
             errorText: _fieldError,
+            // Hidden, not nearLimitCounter: the limit is 14, so a counter
+            // would show from the first digit.
             counterText: '',
           ),
           onSubmitted: (_) => _verify(),

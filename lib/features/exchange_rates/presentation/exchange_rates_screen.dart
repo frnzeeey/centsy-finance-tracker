@@ -108,14 +108,12 @@ class ExchangeRatesScreen extends ConsumerWidget {
                 )
               else
                 for (final group in rateGroupsOf(list)) ...[
-                  SectionCard(
+                  ListGroup(
                     title: group.title,
-                    child: Column(
-                      children: [
-                        for (final (i, r) in group.rates.indexed)
-                          _RateTile(rate: r, inUse: i == 0),
-                      ],
-                    ),
+                    children: [
+                      for (final (i, r) in group.rates.indexed)
+                        _RateTile(rate: r, inUse: i == 0),
+                    ],
                   ),
                   const SizedBox(height: Space.lg),
                 ],
@@ -160,7 +158,7 @@ class _RateTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => ListTile(
-    contentPadding: EdgeInsets.zero,
+    contentPadding: const EdgeInsetsDirectional.only(start: Space.sm),
     title: Text(rateLabel(rate.rate)),
     subtitle: Text(
       inUse

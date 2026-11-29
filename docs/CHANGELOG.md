@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Redesign v2, D9: **a tidier Settings.**
+  - **Settings is a set of short lists**, one per topic, each row with its own icon and fine lines between rows.
+  - **Exchange rates and the data check** show their rows as the same tidy lists.
+  - **A recurring item's amount and a new debt's amount** use the same large amount field as New transaction.
+  - **No more hidden character limits** on debt names, payment notes and email fields: a count of the characters left appears when you are near the limit.
 - 2026-11-29 Redesign v2, D8: **clearer reports.**
   - **Each report leads with its result** as one big number: your cash flow, or how much more you spent than came in, in red. Money in and spent sit under it as one bar, the same as on the dashboard.
   - **What stands out is one short list**, "Insights": how much you kept, your daily spending, and how it compares with before.

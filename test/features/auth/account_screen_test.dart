@@ -256,7 +256,7 @@ void main() {
       tester,
     ) async {
       await pump(tester, location: '/settings', backend: false);
-      expect(find.widgetWithText(SectionCard, 'Account'), findsNothing);
+      expect(find.widgetWithText(ListGroup, 'Account'), findsNothing);
       expect(find.textContaining('Centsy has no account'), findsOneWidget);
     });
 
@@ -264,7 +264,7 @@ void main() {
       tester,
     ) async {
       await pump(tester, location: '/settings');
-      expect(find.widgetWithText(SectionCard, 'Account'), findsOneWidget);
+      expect(find.widgetWithText(ListGroup, 'Account'), findsOneWidget);
       expect(find.text('Optional. Your data stays on this device.'), findsOne);
       expect(find.textContaining('Centsy has no account'), findsNothing);
       expect(find.textContaining('Signing in uploads none of it'), findsOne);

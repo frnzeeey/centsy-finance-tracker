@@ -3,6 +3,8 @@ import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/app/router.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:centsy_finance_tracker/features/settings/data/settings_repository.dart';
+import 'package:centsy_finance_tracker/features/settings/presentation/settings_screen.dart'
+    show settingsRowIndent;
 import 'package:centsy_finance_tracker/features/shared/presentation/date_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,9 +35,10 @@ void main() {
     bool recurring = false,
     bool allowNotifications = true,
     Map<String, String> saved = const {},
+    Size size = phone,
   }) async {
     tester.view
-      ..physicalSize = phone
+      ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     app = await SeededApp.create();
@@ -282,5 +285,66 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, find.text('Check your data'));
     expect(find.widgetWithText(AppBar, 'Data check'), findsOneWidget);
+  });
+
+  group('redesign v2 (D9)', () {
+    testWidgets('each section is a list group; dividers start under text', (
+      tester,
+    ) async {
+      await pump(tester);
+      for (final heading in [
+        'Appearance',
+        'Money and dates',
+        'Notifications',
+        'Your data',
+        'Privacy',
+      ]) {
+        expect(
+          find.widgetWithText(ListGroup, heading),
+          findsOneWidget,
+          reason: heading,
+        );
+      }
+      expect(find.byType(SectionCard), findsNothing);
+      // Every row starts with an icon, so every divider can start at the
+      // same place: where the rows' text starts.
+      final group = find.widgetWithText(ListGroup, 'Money and dates');
+      final left = tester.getTopLeft(group).dx;
+      final textStart = tester.getTopLeft(find.text('Main currency')).dx;
+      expect(textStart - left, settingsRowIndent);
+      for (final divider in tester.widgetList<Divider>(
+        find.descendant(of: group, matching: find.byType(Divider)),
+      )) {
+        expect(divider.indent, settingsRowIndent - Space.sm);
+      }
+      // The note on what Centsy does with your data sits under the group.
+      expect(
+        tester.getTopLeft(find.textContaining('no ads and no analytics')).dy,
+        greaterThan(
+          tester.getBottomLeft(find.widgetWithText(ListGroup, 'Privacy')).dy,
+        ),
+      );
+    });
+
+    testWidgets('360 px at 200 % text: nothing overflows', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(tester, size: const Size(360, 3600));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Reduce transparency'), findsOneWidget);
+    });
+
+    testWidgets('the recurring amount is the form\'s hero figure', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        location: '/recurring/{PLDT Fibr}/edit',
+        recurring: true,
+      );
+      final amount = tester.widget<AmountInput>(find.byType(AmountInput));
+      expect(amount.plain, isTrue);
+      expect(amount.label, 'Amount');
+    });
   });
 }
