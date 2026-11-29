@@ -250,6 +250,12 @@ abstract final class Glass {
 
   /// Width of the edge highlight.
   static const borderWidth = 1.0;
+
+  /// The top-edge sheen on floating bars (white, fading out by mid-height):
+  /// a reflection, kept faint in dark so the glass does not glow. Painted
+  /// under the content; the contrast tests include it.
+  static const sheenLight = 0.45;
+  static const sheenDark = 0.06;
 }
 
 /// Motion. Nothing exceeds 300 ms; components honour

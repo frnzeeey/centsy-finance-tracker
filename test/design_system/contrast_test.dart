@@ -99,6 +99,29 @@ void main() {
             );
           });
         }
+        // The dock's top-edge sheen (N1) lightens the glass under its
+        // icons and labels; tested at full strength, its brightest point.
+        final sheen = Color.alphaBlend(
+          Colors.white.withValues(
+            alpha: t.brightness == Brightness.dark
+                ? Glass.sheenDark
+                : Glass.sheenLight,
+          ),
+          glass,
+        );
+        for (final (fg, fgName) in [
+          (t.onGlass, 'onGlass'),
+          (t.onGlassSecondary, 'onGlassSecondary'),
+        ]) {
+          test('$fgName on sheened glass over $underName ≥ 4.5', () {
+            final r = contrastRatio(fg, sheen);
+            expect(
+              r,
+              greaterThanOrEqualTo(WcagAA.text),
+              reason: '${r.toStringAsFixed(2)}:1',
+            );
+          });
+        }
         // Status icons on glass (toasts) are graphics: 3:1. (The sheet's
         // drag handle uses onGlassSecondary, tested above.)
         for (final (fg, fgName) in [

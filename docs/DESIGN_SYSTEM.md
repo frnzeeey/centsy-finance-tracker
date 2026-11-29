@@ -123,7 +123,7 @@ Following the redesign audit (`docs/REDESIGN_AUDIT.md`) and the 70 / 20 / 10 bal
 |---|---|---|
 | `GlassSurface` | Base of every glass element | Blur σ 18, `glassFill` (86 %), `glassBorder` hairline, floating shadow drawn outside the shape only. Sets `onGlass` as default text/icon colour and `onGlassSecondary` for list icons. Contains a transparent `Material` so ripples and row highlights show |
 | `GlassScope` | Reduce transparency | `reduceTransparency: true` (future Settings switch) or platform high contrast renders glass as opaque `surface` with `border` |
-| `FloatingGlassBar` | Phone navigation | Wraps the Material `NavigationBar`; 64 px high, 12 px from the edges, above the gesture inset. Use with `Scaffold(extendBody: true)`; scrolling pages add `MediaQuery.paddingOf(context).bottom` |
+| `FloatingGlassBar` | Phone navigation | Holds the `GlassDock` (§28; it wrapped the Material `NavigationBar` until N1); about 64 px high, 12 px from the edges, above the gesture inset. Use with `Scaffold(extendBody: true)`; scrolling pages add `MediaQuery.paddingOf(context).bottom` |
 | `showCentsySheet` | Bottom sheets | `glass: true` draws its own drag handle in `onGlassSecondary` |
 | `GlassDialog` / `showGlassDialog` | Confirmations | Names its route for screen readers; rightmost action is primary |
 | `GlassToolbar` | Floating actions (e.g. Add screen save bar, R4) | Prefer filled and icon buttons on glass |
@@ -289,3 +289,16 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 | Sidebar on short windows | The rail scrolls when the window is shorter than its destinations (Windows allows 530 px of content; the labelled rail needs about 640 px, more at large text) instead of overflowing. Its height is measured at its real width, so "New transaction" wraps in the measurement as it does on screen |
 | Lists under a pinned header | A list's rows are one `FocusTraversalGroup`. Reading order otherwise puts a row half under the pinned header in the search field's band, and Shift+Tab from the top visible row jumps to the search. The pinned header itself is a scroll obstruction, so each focused row is revealed below it |
 | Category grids | Columns are chosen from the labels shown: as many as the width allows (tiles of about 84 px, 3 to 6), less one while the longest single word would not fit at full size, down to 3. Add chooses its quick picks and columns together (two rows, the last slot "All categories") and passes the count to the grid. Labels shrink only as a last resort at 3 columns (very narrow screens, large text), never below 10 px before text scaling, because a word broken mid-way reads worse. With the default categories, "Transportation" is among the first picks, so phones show 3 columns and 5 picks |
+
+## 28. The navigation dock (redesign N1, 2026-11-29)
+
+| Piece | Rule |
+|---|---|
+| `GlassDock` | The phone's navigation: Home, Activity, ＋ Add, Reports, More, in equal slots on a floating `FloatingGlassBar` (blur σ 18, 86 % tint, hairline edge, outset shadow, 12 px from the screen edges, above the gesture area). Replaces Material's `NavigationBar`, whose indicator covers only the icon. Same destinations, routes and More sheet |
+| Active place | One capsule in `primaryContainer` holds the icon (filled) and the label (700, `onPrimaryContainer`) together. It slides to the new place in `Motion.enter` with `Motion.curve`, the icon's fill crossfades; everything is instant under reduced motion. Its corners are concentric with the dock's: `Radii.xl` less the 6 px inset (22 px). No glow, no scale |
+| Other places | Outline icon and 500 label in `onGlassSecondary` |
+| Add | An action, never selected: the filled petrol pill (48 × 28) with "Add" under it; read as "New transaction" |
+| Sheen | `GlassSurface(sheen: true)`, floating bars only: white fading out by mid-height (`Glass.sheenLight` 45 %, `Glass.sheenDark` 6 %), painted under the content. None with Reduce transparency or high contrast. Text and icons on sheened glass are in `contrast_test.dart` at full sheen, over black and white, in both themes |
+| Text size | Labels follow the system size up to 130 %, then the tooltip names the place; the dock keeps one line of labels at 200 % |
+| Screen readers | Each slot is one button with its label (More: "More, Budgets open" while a More place is open) and a selected state; tooltips are not read twice |
+| Cost | Same blur as before; on the Android emulator (profile, three runs each) glass and opaque raster times overlap (2.7–3.9 vs 3.3–3.6 ms average) |

@@ -5,6 +5,10 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Navigation dock (N1): **a new floating dock on phones.**
+  - The place you are on sits in a soft capsule, icon and name together, that slides when you switch.
+  - A faint reflection along the top of the glass; with Reduce transparency the dock stays solid.
+  - Same places and the same More menu as before.
 - 2026-11-29 Redesign v2, D10: **checked on real devices, and a last round of polish.**
   - **Empty pages look calmer:** "nothing here yet" messages sit on the page instead of in a box, and the dashboard greets a new user with the Centsy mark.
   - **Category names are all the same size:** on phones the category grid shows 3 columns when a long name like "Transportation" would otherwise have to shrink. You may see 5 quick picks on New transaction instead of 7; the rest are one tap away in All categories.

@@ -56,10 +56,16 @@ class GlassSurface extends StatelessWidget {
     this.borderRadius,
     this.padding,
     this.shadow = true,
+    this.sheen = false,
     super.key,
   });
 
   final Widget child;
+
+  /// A faint white reflection along the top edge ([Glass.sheenLight] /
+  /// [Glass.sheenDark]), under the content. Floating bars only; none when
+  /// transparency is reduced.
+  final bool sheen;
 
   /// Defaults to [Radii.xlAll] (floating bars and toolbars).
   final BorderRadius? borderRadius;
@@ -85,18 +91,21 @@ class GlassSurface extends StatelessWidget {
       ),
       // Ink (row highlights, ripples) inside the glass paints here rather
       // than on an ancestor Material hidden beneath the tint.
-      child: Material(
-        type: MaterialType.transparency,
-        child: IconTheme.merge(
-          data: IconThemeData(color: c.onGlass),
-          child: DefaultTextStyle.merge(
-            style: TextStyle(color: c.onGlass),
-            child: ListTileTheme.merge(
-              iconColor: c.onGlassSecondary,
-              textColor: c.onGlass,
-              child: padding == null
-                  ? child
-                  : Padding(padding: padding!, child: child),
+      child: _Sheen(
+        on: sheen && !reduced,
+        child: Material(
+          type: MaterialType.transparency,
+          child: IconTheme.merge(
+            data: IconThemeData(color: c.onGlass),
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: c.onGlass),
+              child: ListTileTheme.merge(
+                iconColor: c.onGlassSecondary,
+                textColor: c.onGlass,
+                child: padding == null
+                    ? child
+                    : Padding(padding: padding!, child: child),
+              ),
             ),
           ),
         ),
@@ -116,6 +125,35 @@ class GlassSurface extends StatelessWidget {
     return CustomPaint(
       painter: _OutsetShadowPainter(radius, Shadows.floating(c)),
       child: content,
+    );
+  }
+}
+
+/// The top-edge reflection of [GlassSurface.sheen]: white fading out by
+/// mid-height, painted under [child].
+class _Sheen extends StatelessWidget {
+  const _Sheen({required this.on, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!on) return child;
+    final dark = context.centsy.brightness == Brightness.dark;
+    final white = Colors.white.withValues(
+      alpha: dark ? Glass.sheenDark : Glass.sheenLight,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [white, white.withValues(alpha: 0)],
+          stops: const [0, 0.5],
+        ),
+      ),
+      child: child,
     );
   }
 }
@@ -160,7 +198,12 @@ class _OutsetShadowPainter extends CustomPainter {
 /// Scaffold then reports the bar's height as bottom padding to the body,
 /// which scrolling pages add to their own padding (`PageBody`).
 class FloatingGlassBar extends StatelessWidget {
-  const FloatingGlassBar({required this.child, this.inset = true, super.key});
+  const FloatingGlassBar({
+    required this.child,
+    this.inset = true,
+    this.sheen = false,
+    super.key,
+  });
 
   /// Normally a [NavigationBar]; its background is made transparent and
   /// its text/icon colours switched to the glass colours.
@@ -168,6 +211,9 @@ class FloatingGlassBar extends StatelessWidget {
 
   /// False draws the bar without the screen-edge margins (previews).
   final bool inset;
+
+  /// The glass's top-edge reflection ([GlassSurface.sheen]).
+  final bool sheen;
 
   @override
   Widget build(BuildContext context) {
@@ -190,6 +236,7 @@ class FloatingGlassBar extends StatelessWidget {
         removeRight: true,
         removeBottom: true,
         child: GlassSurface(
+          sheen: sheen,
           child: NavigationBarTheme(
             data: base.copyWith(
               backgroundColor: Colors.transparent,

@@ -61,7 +61,7 @@ void main() {
     );
     // Real I/O on a background isolate: wait for the shell, not settle.
     final shell = find.byWidgetPredicate(
-      (w) => w is NavigationBar || w is NavigationRail,
+      (w) => w is GlassDock || w is NavigationRail,
     );
     for (var i = 0; i < 200 && shell.evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -77,7 +77,7 @@ void main() {
 
     switch (cls) {
       case WindowSizeClass.compact:
-        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.byType(GlassDock), findsOneWidget);
         await tester.tap(find.text('Activity'));
       case WindowSizeClass.medium:
         expect(find.byType(NavigationRail), findsOneWidget);

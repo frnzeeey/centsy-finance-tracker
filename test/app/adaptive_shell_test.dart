@@ -75,13 +75,13 @@ void main() {
       tester,
     ) async {
       await pumpApp(tester, phone);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(GlassDock), findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
       expect(page('Dashboard'), findsOneWidget);
       for (final label in ['Home', 'Activity', 'Add', 'Reports', 'More']) {
         expect(
           find.descendant(
-            of: find.byType(NavigationBar),
+            of: find.byType(GlassDock),
             matching: find.text(label),
           ),
           findsOneWidget,
@@ -107,7 +107,7 @@ void main() {
         matching: find.byType(GlassSurface),
       );
       expect(
-        find.descendant(of: glass, matching: find.byType(NavigationBar)),
+        find.descendant(of: find.byType(GlassDock), matching: glass),
         findsOneWidget,
       );
       final barTop = tester.getRect(glass).top;
@@ -135,7 +135,7 @@ void main() {
       await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
       expect(page('New transaction'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing, reason: 'full screen');
+      expect(find.byType(GlassDock), findsNothing, reason: 'full screen');
 
       await tester.tap(find.byIcon(Symbols.close_rounded));
       await tester.pumpAndSettle();
@@ -170,16 +170,16 @@ void main() {
       expect(page('Budgets'), findsOneWidget);
       // The More slot is selected but keeps its own label and icon (the
       // place's label wrapped and its icon clipped, redesign v2 D2).
-      final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      final bar = tester.widget<GlassDock>(find.byType(GlassDock));
       expect(bar.selectedIndex, 4);
       final inBar = find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(GlassDock),
         matching: find.text('More'),
       );
       expect(inBar, findsOneWidget);
       expect(
         find.descendant(
-          of: find.byType(NavigationBar),
+          of: find.byType(GlassDock),
           matching: find.text('Budgets'),
         ),
         findsNothing,
@@ -215,7 +215,7 @@ void main() {
             label: tester
                 .getSize(
                   find.descendant(
-                    of: find.byType(NavigationBar),
+                    of: find.byType(GlassDock),
                     matching: find.text(label),
                   ),
                 )
@@ -265,7 +265,7 @@ void main() {
     ) async {
       await pumpApp(tester, tablet);
       expect(compactRail(), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(GlassDock), findsNothing);
       final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
       expect(rail.destinations, hasLength(8));
       expect(find.byType(FloatingActionButton), findsOneWidget);
@@ -330,7 +330,7 @@ void main() {
 
       setSize(tester, phone);
       await tester.pumpAndSettle();
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(GlassDock), findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
       expect(page('Budgets'), findsOneWidget);
 

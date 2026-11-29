@@ -1751,8 +1751,30 @@ The plan now comes only from a token the server signs, verified on the device; t
 - No goldens yet for Sync review, Onboarding or the Account screen.
 - Frame times on a physical mid-range phone; a hands-on TalkBack / Narrator session.
 
+### Dock and account cards, N1: the navigation dock (2026-11-29)
+
+**What N1 built** (DESIGN_SYSTEM §28):
+- **`GlassDock`** replaces Material's `NavigationBar` on phones. The same five slots, routes and More sheet sit on the same floating glass.
+- **The active place** sits in one capsule, icon and label together, that slides to the next place (220 ms; instant under reduced motion). Its corners are concentric with the dock's (22 px).
+- **A top-edge sheen** on the glass (45 % white in light, 6 % in dark, fading out by mid-height), under the content; none with Reduce transparency.
+- Labels follow text size to 130 %, then the tooltip names the place. Each slot is one labelled button with a selected state.
+- The gallery shows the dock.
+
+**Tests:**
+- `glass_dock_test` (9): the capsule holds icon and label; it slides on tap and Add is never selected; instant under reduced motion; screen-reader labels and states (More names the open place); 48 px targets; one line of labels at 200 % on 360 px; the sheen and the blur on glass and gone with Reduce transparency, in both themes.
+- `contrast_test`: 8 new checks, text on sheened glass at full sheen over black and white, both themes.
+- Changed finders: the shell tests and the device smoke test look for `GlassDock` instead of `NavigationBar`; "floats on glass" checks that the dock holds the glass (it was the other way round).
+- Goldens: 49 changed (every phone screen shows the dock). Reviewed: the dock over the dashboard and Activity (light), over Goals and the dashboard (dark), under the More sheet (dark).
+
+**Frame times** (Android emulator, profile, `scroll_perf_test`, three runs): glass and opaque overlap, 2.7–3.9 ms vs 3.3–3.6 ms raster average; frames over 16 ms swing from 0 to 55 in both modes between runs. Windows uses the sidebar, so the dock does not apply there.
+
+**Gate:** all checks passed. Engine 363 tests, 99.5 % coverage; app 1,546 tests (2 skipped), 95.1 % coverage. Benchmarks: year report 210 ms in the coverage run and 83 ms in the benchmark run (budget 500); dashboard 102 and 55 ms (budget 150).
+
+**Not done yet:** N2–N5.
+
 ## In progress
-- **Redesign v2** (D-11). D1–D10 are built; the second audit closed every finding. Next: **M6.4**.
+- **Redesign v2** (D-11). D1–D10 are built; the second audit closed every finding.
+- **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form, N3 branded cards, N4 vertical stack, N5 QA and docs. Next: **N2**.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

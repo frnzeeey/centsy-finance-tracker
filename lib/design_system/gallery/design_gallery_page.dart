@@ -304,27 +304,20 @@ class _GlassSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    Widget bar() => NavigationBar(
+    Widget bar() => GlassDock(
+      inset: false,
       selectedIndex: 0,
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Symbols.dashboard_rounded),
-          label: 'Home',
-        ),
-        NavigationDestination(
-          icon: Icon(Symbols.receipt_long_rounded),
-          label: 'Activity',
-        ),
-        NavigationDestination(
-          icon: Icon(Symbols.insights_rounded),
-          label: 'Reports',
-        ),
+      onSelected: (_) {},
+      items: const [
+        GlassDockItem(icon: Symbols.dashboard_rounded, label: 'Home'),
+        GlassDockItem(icon: Symbols.receipt_long_rounded, label: 'Activity'),
+        GlassDockItem(icon: Symbols.insights_rounded, label: 'Reports'),
       ],
     );
     Widget sample() => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FloatingGlassBar(inset: false, child: bar()),
+        bar(),
         const SizedBox(height: Space.md),
         Center(
           child: GlassToolbar(

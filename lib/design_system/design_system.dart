@@ -15,6 +15,7 @@ export 'components/category_tile.dart';
 export 'components/comparison_chart.dart';
 export 'components/feedback.dart';
 export 'components/glass.dart';
+export 'components/glass_dock.dart';
 export 'components/glass_header.dart';
 export 'components/goal_ring.dart';
 export 'components/hero_stage.dart';

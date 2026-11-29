@@ -83,12 +83,8 @@ class _CompactLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    NavigationDestination dest(AppDestination d) => NavigationDestination(
-      icon: Icon(d.icon),
-      selectedIcon: Icon(d.icon, fill: 1),
-      label: d.compactLabel,
-    );
+    GlassDockItem dest(AppDestination d) =>
+        GlassDockItem(icon: d.icon, label: d.compactLabel);
     final moreSelected = _selectedSlot == _moreSlot;
 
     return Scaffold(
@@ -98,39 +94,34 @@ class _CompactLayout extends StatelessWidget {
       // Content scrolls under the floating glass bar; the Scaffold passes
       // the bar's height to pages as bottom padding (PageBody adds it).
       extendBody: true,
-      bottomNavigationBar: FloatingGlassBar(
-        child: NavigationBar(
-          selectedIndex: _selectedSlot,
-          onDestinationSelected: (slot) => switch (slot) {
-            0 => onSelect(AppDestination.dashboard),
-            1 => onSelect(AppDestination.transactions),
-            _addSlot => onAdd(),
-            3 => onSelect(AppDestination.analytics),
-            _ => _showMore(context),
-          },
-          destinations: [
-            dest(AppDestination.dashboard),
-            dest(AppDestination.transactions),
-            NavigationDestination(
-              icon: _AddButtonIcon(
-                color: scheme.primary,
-                onColor: scheme.onPrimary,
-              ),
-              label: 'Add',
-              tooltip: 'New transaction',
-            ),
-            dest(AppDestination.analytics),
-            // Always "More" (redesign v2 D2): the slot is selected while a
-            // More place is open, but never takes that place's label or
-            // icon, which wrapped ("Savings Goals") and clipped the icon.
-            NavigationDestination(
-              icon: const Icon(Symbols.menu_rounded),
-              selectedIcon: const Icon(Symbols.menu_rounded, fill: 1),
-              label: 'More',
-              tooltip: moreSelected ? 'More, ${current.label} open' : 'More',
-            ),
-          ],
-        ),
+      bottomNavigationBar: GlassDock(
+        selectedIndex: _selectedSlot,
+        onSelected: (slot) => switch (slot) {
+          0 => onSelect(AppDestination.dashboard),
+          1 => onSelect(AppDestination.transactions),
+          _addSlot => onAdd(),
+          3 => onSelect(AppDestination.analytics),
+          _ => _showMore(context),
+        },
+        items: [
+          dest(AppDestination.dashboard),
+          dest(AppDestination.transactions),
+          const GlassDockItem(
+            icon: Symbols.add_rounded,
+            label: 'Add',
+            tooltip: 'New transaction',
+            action: true,
+          ),
+          dest(AppDestination.analytics),
+          // Always "More" (redesign v2 D2): the slot is selected while a
+          // More place is open, but never takes that place's label or
+          // icon, which wrapped ("Savings Goals") and clipped the icon.
+          GlassDockItem(
+            icon: Symbols.menu_rounded,
+            label: 'More',
+            tooltip: moreSelected ? 'More, ${current.label} open' : null,
+          ),
+        ],
       ),
     );
   }
@@ -253,24 +244,6 @@ class _MorePlace extends ConsumerWidget {
           : Icon(Symbols.chevron_right_rounded, color: c.onGlassSecondary),
     );
   }
-}
-
-/// The centre "＋" is the most prominent control on phones.
-class _AddButtonIcon extends StatelessWidget {
-  const _AddButtonIcon({required this.color, required this.onColor});
-  final Color color;
-  final Color onColor;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 48,
-    height: 32,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Icon(Symbols.add_rounded, color: onColor),
-  );
 }
 
 class _RailLayout extends StatelessWidget {
