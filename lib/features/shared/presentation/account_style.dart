@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design_system/design_system.dart';
+import 'institution_brands.dart';
 import 'view_models.dart';
 
 /// How each account type is named, drawn and tinted across screens.
@@ -45,6 +46,18 @@ Color accountKindTint(CentsyColors c, AccountKind k) => switch (k) {
   AccountKind.loan => c.chart[2],
   AccountKind.otherLiability => c.chart[4],
 };
+
+/// An account card's fill (redesign N2): the colour the person chose,
+/// else the institution's ([InstitutionBrands]), else its type's tint.
+/// Ink on it is [CardInk.on].
+Color accountCardColor(
+  CentsyColors c, {
+  required AccountKind kind,
+  String? institution,
+  int? chosen,
+}) => chosen != null
+    ? Color(chosen)
+    : InstitutionBrands.match(institution)?.color ?? accountKindTint(c, kind);
 
 /// The [WalletCard] for [a]: liabilities read "Owed · Credit card", and
 /// cards with a limit show how much of it is used.

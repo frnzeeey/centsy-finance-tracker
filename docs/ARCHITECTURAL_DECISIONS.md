@@ -640,6 +640,28 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
 
 **Follow-up (D10, 2026-11-29):** the second audit (REDESIGN_V2_AUDIT §8) closed every finding (B7 by a product-owner decision). Four rules were added rather than changed: states are never boxed; the rail scrolls on short windows; a list under a pinned header is its own focus-traversal group; a category grid drops a column rather than shrink a label. Glass costs no measurable frame time on the Android emulator or Windows (profile builds), so the glass rules stand as written.
 
+### ADR-059 Institution branding from a bundled registry, matched by name; card colour in the existing column
+**Status:** Accepted (redesign N2, 2026-11-29). Builds on ADR-058.
+
+**Context:** The dock-and-cards brief has each account card take its institution's branding, while glass stays on the navigation. Product-owner decisions (2026-11-29): brand-inspired colours and a monogram, no official logos without permission; no masked account number; no schema change.
+
+**Decision:**
+- **A registry bundled with the app** (`InstitutionBrands`, `lib/features/shared/presentation/institution_brands.dart`). Each entry holds: a stable id, the display name, aliases, a 1–4 character monogram, one fill colour, bank or e-wallet, and an empty `logoAsset` slot. It covers 22 institutions, mostly Philippine (the default currency is PHP) plus a few international ones (HSBC, Citi, PayPal, Wise).
+- **Only the name is stored.** The account's existing `institution` text is matched against the registry every time the account is drawn. Matching ignores case, spaces and punctuation, and accepts aliases. So a typed name, an imported name and a synced name all resolve the same way, and adding an institution to the registry brands existing accounts without a migration. An unknown name has no brand: its monogram is built from the name's initials.
+- **The card colour goes in the existing `accounts.color` column** (ARGB, nullable, already synced and already hidden from sync review). Null means automatic, which resolves in order: the institution's colour, then the account type's tint (`accountCardColor`). The form offers Automatic plus the 12-swatch `CardPalette`. A colour it does not offer, for example one synced from a newer version, is kept and shown as "Current colour" until the person changes it.
+- **Ink comes from the fill alone** (`CardInk.on`): white or near-black, whichever contrasts more. A card keeps its colour in both themes, as a physical card does. Every registry colour and every swatch reaches 4.5:1 with its ink (tested).
+- `AccountRepository.update` changes the colour only when a value is passed (`Value<int?>`, absent by default), so no other caller can clear it.
+
+**Alternatives rejected:**
+- *Storing a brand id.* It would need a new column and would split the name from the brand.
+- *Bundling logos.* Needs each institution's permission.
+- *Letting users pick any colour.* Contrast could not be guaranteed.
+
+**Consequences:**
+- No schema change, no migration and no server change.
+- The registry is data: add institutions, or tune colours, in one file. The contrast test guards every entry.
+- Brand colours are approximations. If an institution objects, its entry is changed or removed, and accounts keep their names.
+
 ---
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |

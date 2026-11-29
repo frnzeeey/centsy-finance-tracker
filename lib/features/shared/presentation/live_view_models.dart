@@ -16,6 +16,7 @@ AccountSummary accountSummaryOf(AccountState a, CalendarDate today) =>
       kind: a.kind,
       balance: a.displayBalance,
       institution: a.row.institution,
+      cardColor: a.row.color,
       creditLimit: a.creditLimit,
       dueOn: a.row.dueDay == null
           ? null

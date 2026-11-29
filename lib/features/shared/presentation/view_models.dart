@@ -19,6 +19,7 @@ class AccountSummary {
     required this.kind,
     required this.balance,
     this.institution,
+    this.cardColor,
     this.creditLimit,
     this.dueOn,
     this.isArchived = false,
@@ -31,6 +32,10 @@ class AccountSummary {
   /// Display balance: money held, or amount owed for liabilities.
   final Money balance;
   final String? institution;
+
+  /// The card colour the person chose (ARGB); null: automatic
+  /// (accountCardColor in account_style.dart).
+  final int? cardColor;
   final Money? creditLimit;
   final CalendarDate? dueOn;
 

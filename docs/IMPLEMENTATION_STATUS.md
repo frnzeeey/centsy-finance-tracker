@@ -1772,9 +1772,39 @@ The plan now comes only from a token the server signs, verified on the device; t
 
 **Not done yet:** N2–N5.
 
+### Dock and account cards, N2: institution branding and card colours (2026-11-29)
+
+**What N2 built** (DESIGN_SYSTEM §29, ADR-059):
+- **`InstitutionBrands`**: a bundled registry of 22 banks and e-wallets, each with a name, aliases, a monogram and a brand-inspired colour. No logos; there is a `logoAsset` slot for a permitted one. The account's existing `institution` text is matched on every draw (ignoring case, spaces and punctuation), so there is no migration and imported or synced names resolve the same way.
+- **`CardPalette`** (12 swatches) and **`CardInk.on`**, which picks white or near-black ink for a fill. **`BrandMonogram`** draws an institution's monogram.
+- **`accountCardColor`**: the chosen colour, else the institution's, else the type's tint. `AccountSummary.cardColor` carries the stored choice.
+- **Account form:**
+  - "Bank or provider" is now `InstitutionField`: free text with suggestions, the ones that fit the type first, each with its monogram and type. A known name shows its monogram in the field. Arrow keys and Enter work.
+  - **Card colour** (`CardColorPicker`): Automatic plus the palette. The line underneath says what Automatic gives. A colour this version doesn't offer is kept.
+- **Data:** the colour is saved in the existing `accounts.color` column, which is already synced. `AccountService.create` and `AccountRepository.create` take `color`. `update` changes it only when given. No schema change.
+
+**Tests:** `institution_brand_test` (14 tests):
+- Matching and aliases.
+- Unique ids and no name claimed twice.
+- Search order by type.
+- Monograms for unknown names.
+- Ink at 4.5:1 or more on every swatch and institution colour.
+- Colour resolution order.
+- In the form:
+  - Pick a suggestion and a colour, both saved.
+  - An unknown name is kept as typed and stays on Automatic.
+  - Arrow keys and Enter pick a suggestion.
+  - Editing keeps the colour, changes it, then sets it back to Automatic.
+  - A colour from another device is kept.
+  - Swatches are 48 px targets, with screen-reader labels, selected state and one-of-a-group.
+
+**Goldens:** 1 changed and reviewed, `card_form_phone_light`, which now shows the Metrobank monogram in the field and the colour row.
+
+**Not done yet:** the cards do not use the colour yet (N3), and there is no vertical stack (N4). N5 is QA and docs.
+
 ## In progress
 - **Redesign v2** (D-11). D1–D10 are built; the second audit closed every finding.
-- **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form, N3 branded cards, N4 vertical stack, N5 QA and docs. Next: **N2**.
+- **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards, N4 vertical stack, N5 QA and docs. Next: **N3**.
 
 ## Pending (next up)
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).

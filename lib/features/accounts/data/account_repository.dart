@@ -92,6 +92,7 @@ class AccountRepository {
     bool? isSpendable,
     bool includeInNetWorth = true,
     String? institution,
+    int? color,
     Money? creditLimit,
     int? statementDay,
     int? dueDay,
@@ -124,6 +125,7 @@ class AccountRepository {
             isSpendable: Value(isSpendable ?? kind.spendableByDefault),
             includeInNetWorth: Value(includeInNetWorth),
             institution: Value(_blankToNull(institution)),
+            color: Value(color),
             creditLimitMinor: Value(creditLimit?.minorUnits),
             statementDay: Value(statementDay),
             dueDay: Value(dueDay),
@@ -134,7 +136,8 @@ class AccountRepository {
     return id;
   }
 
-  /// Replaces the editable details of account [id].
+  /// Replaces the editable details of account [id]. The card colour
+  /// (ARGB, null: automatic) changes only when [color] is given.
   Future<void> update({
     required String profileId,
     required String id,
@@ -142,6 +145,7 @@ class AccountRepository {
     required bool isSpendable,
     required bool includeInNetWorth,
     String? institution,
+    Value<int?> color = const Value.absent(),
     Money? creditLimit,
     int? statementDay,
     int? dueDay,
@@ -162,6 +166,7 @@ class AccountRepository {
       AccountTableCompanion(
         name: Value(trimmed),
         institution: Value(_blankToNull(institution)),
+        color: color,
         isSpendable: Value(isSpendable),
         includeInNetWorth: Value(includeInNetWorth),
         creditLimitMinor: Value(creditLimit?.minorUnits),

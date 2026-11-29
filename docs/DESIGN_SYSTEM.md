@@ -302,3 +302,17 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 | Text size | Labels follow the system size up to 130 %, then the tooltip names the place; the dock keeps one line of labels at 200 % |
 | Screen readers | Each slot is one button with its label (More: "More, Budgets open" while a More place is open) and a selected state; tooltips are not read twice |
 | Cost | Same blur as before; on the Android emulator (profile, three runs each) glass and opaque raster times overlap (2.7–3.9 vs 3.3–3.6 ms average) |
+
+## 29. Institution branding and card colours (redesign N2, 2026-11-29)
+
+Glass is for navigation (§28). Account cards instead take the look of their institution (ADR-059).
+
+| Piece | Rule |
+|---|---|
+| `InstitutionBrands` | 22 banks and e-wallets. Each has a name, aliases, a monogram and a fill colour. The colours are brand-inspired, not official, and no logos are bundled (`logoAsset` is the slot for a permitted one). The account's institution name is matched every time the account is drawn, ignoring case, spaces and punctuation |
+| `BrandMonogram` | The monogram in `CardInk` on the institution's colour, in a rounded square (radius 30 % of its size), fitted to any length. Decorative: the name is always written next to it |
+| `CardInk.on(fill)` | White or `#121614`, whichever contrasts more with the fill. Every registry colour and palette swatch reaches 4.5:1 (`institution_brand_test`). Fills do not change with dark mode |
+| `CardPalette` | 12 swatches in hue order, from mid to deep tones: Ink, Navy, Blue, Teal, Green, Olive, Amber, Orange, Red, Berry, Purple, Stone |
+| `accountCardColor` | The chosen colour, else the institution's, else the account type's tint (§ wallet cards). N3 fills the card with it |
+| Bank or provider field | Free text that suggests registry entries as you type, the ones that fit the account type first (e-wallets for an e-wallet). Each suggestion shows its monogram, name and type. A known name shows its monogram in the field. Arrow keys move through the list and Enter picks |
+| Card colour | Automatic, then the palette, as 36 px swatches in 48 px targets. The chosen swatch has a 3 px `primary` ring and a check (never colour alone). A hairline keeps light swatches visible. The line underneath says what Automatic gives ("Automatic: BPI's colour.") or names the chosen colour. Screen readers hear each swatch's name, that it is a button, and whether it is chosen, in one group |

@@ -1,4 +1,5 @@
 import 'package:centsy_engine/centsy_engine.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -13,10 +14,12 @@ import '../../ledger/data/activity_query_repository.dart';
 import '../../recurring/application/reminders.dart';
 import '../../settings/application/preferences.dart';
 import '../../shared/presentation/account_style.dart';
+import '../../shared/presentation/institution_brands.dart';
 import '../../shared/presentation/providers.dart';
 import '../../shared/presentation/widgets.dart' show PageBody;
 import '../data/account_repository.dart';
 import 'account_limit.dart';
+import 'institution_picker.dart';
 
 /// Create an account (with its opening balance) or edit one. Type,
 /// currency and opening balance are set only at creation: they decide how
@@ -97,6 +100,9 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
   late final _institution = TextEditingController(
     text: _existing?.row.institution ?? '',
   );
+
+  /// The card colour (ARGB); null: automatic.
+  late int? _color = _existing?.row.color;
   Money? _opening;
   late Money? _creditLimit = _existing?.creditLimit;
   late int? _statementDay = _existing?.row.statementDay;
@@ -183,6 +189,7 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
               id: _existing!.id,
               name: name,
               institution: _institution.text,
+              color: Value(_color),
               isSpendable: _existing.row.isSpendable,
               includeInNetWorth: _existing.row.includeInNetWorth,
               creditLimit: isCard ? _creditLimit : null,
@@ -201,6 +208,7 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
               openedOn: ref.read(todayProvider),
               openingBalance: _opening,
               institution: _institution.text,
+              color: _color,
               creditLimit: isCard ? _creditLimit : null,
               statementDay: isCard ? _statementDay : null,
               dueDay: isCard ? _dueDay : null,
@@ -332,14 +340,30 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
                     ),
                     if (_kind != AccountKind.cash) ...[
                       const SizedBox(height: Space.sm),
-                      TextField(
-                        controller: _institution,
-                        decoration: const InputDecoration(
-                          labelText: 'Bank or provider (optional)',
-                        ),
-                        maxLength: 100,
-                      ),
+                      InstitutionField(controller: _institution, kind: _kind),
                     ],
+                    const SizedBox(height: Space.sm),
+                    ListenableBuilder(
+                      // Automatic follows the institution as it is typed.
+                      listenable: _institution,
+                      builder: (context, _) {
+                        final brand = _kind == AccountKind.cash
+                            ? null
+                            : InstitutionBrands.match(_institution.text);
+                        return CardColorPicker(
+                          value: _color,
+                          automatic: accountCardColor(
+                            c,
+                            kind: _kind,
+                            institution: brand?.name,
+                          ),
+                          automaticSource: brand != null
+                              ? "${brand.name}'s colour"
+                              : 'the ${accountKindLabel(_kind)} colour',
+                          onChanged: (v) => setState(() => _color = v),
+                        );
+                      },
+                    ),
                     if (!_isEdit) ...[
                       const SizedBox(height: Space.sm),
                       DropdownMenu<Currency>(
