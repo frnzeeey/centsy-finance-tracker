@@ -309,9 +309,9 @@ class _GlassSection extends StatelessWidget {
       selectedIndex: 0,
       onSelected: (_) {},
       items: const [
-        GlassDockItem(icon: Symbols.dashboard_rounded, label: 'Home'),
+        GlassDockItem(icon: Symbols.home_rounded, label: 'Home'),
         GlassDockItem(icon: Symbols.receipt_long_rounded, label: 'Activity'),
-        GlassDockItem(icon: Symbols.insights_rounded, label: 'Reports'),
+        GlassDockItem(icon: Symbols.analytics_rounded, label: 'Reports'),
       ],
     );
     Widget sample() => Column(

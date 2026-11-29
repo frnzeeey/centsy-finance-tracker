@@ -5,6 +5,11 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-11-29 Lighter dock (F3): **the navigation dock is slimmer and calmer around the big Add button.**
+  - The place you are on is now marked by a small rounded highlight behind its icon, with its name in semibold, instead of a large block.
+  - New, matching icons: a house for Home, a chart for Reports and a grid for More, so no place looks heavier than the others. Home and Reports use the same icons in the sidebar on tablets and computers. Both sides of the dock look even, whichever place is open.
+  - The dock has more room around its icons and names, with slightly smaller labels and more space between icon and name. Every button is at least 48 px tall.
+  - The Add button is unchanged.
 - 2026-11-29 Device check (F2): **the raised Add button was checked on an Android emulator.**
   - A real tap opens New transaction, the dock clears the gesture area, and scrolling under the notched glass is as smooth as before.
 - 2026-11-29 Raised Add button (F1): **adding a transaction is one big round button in the middle of the dock.**

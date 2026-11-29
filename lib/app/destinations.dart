@@ -9,7 +9,7 @@ enum AppDestination {
     path: '/',
     label: 'Dashboard',
     compactLabel: 'Home',
-    icon: Symbols.space_dashboard_rounded,
+    icon: Symbols.home_rounded,
   ),
   transactions(
     path: '/transactions',
@@ -27,7 +27,7 @@ enum AppDestination {
   analytics(
     path: '/analytics',
     label: 'Reports',
-    icon: Symbols.insights_rounded,
+    icon: Symbols.analytics_rounded,
   ),
   goals(path: '/goals', label: 'Savings Goals', icon: Symbols.savings_rounded),
   recurring(

@@ -98,6 +98,44 @@ void main() {
       expect(page('Reports'), findsOneWidget);
     });
 
+    testWidgets('with the keyboard up the dock stays down behind it (F3)', (
+      tester,
+    ) async {
+      await pumpApp(tester, phone);
+      await tester.tap(find.text('Activity'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField).first);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pump(const Duration(milliseconds: 400));
+      final keyboardTop = phone.height - 320;
+      final dock = tester.getRect(find.byType(GlassDock));
+      expect(
+        dock.top,
+        greaterThanOrEqualTo(keyboardTop),
+        reason: 'the dock does not ride up over the page',
+      );
+      expect(
+        tester.getRect(find.byType(TextField).first).bottom,
+        lessThan(keyboardTop),
+        reason: 'the search field stays in view',
+      );
+      tester.view.resetViewInsets();
+      await tester.pump(const Duration(milliseconds: 400));
+      // Keyboard gone: the glass floats above the bottom edge again.
+      expect(
+        tester
+            .getRect(
+              find.descendant(
+                of: find.byType(GlassDock),
+                matching: find.byType(GlassSurface),
+              ),
+            )
+            .bottom,
+        phone.height - Space.md,
+      );
+    });
+
     testWidgets('the bar floats on glass and pages scroll clear of it', (
       tester,
     ) async {

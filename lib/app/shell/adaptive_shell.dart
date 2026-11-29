@@ -117,7 +117,7 @@ class _CompactLayout extends StatelessWidget {
           // More place is open, but never takes that place's label or
           // icon, which wrapped ("Savings Goals") and clipped the icon.
           GlassDockItem(
-            icon: Symbols.menu_rounded,
+            icon: Symbols.grid_view_rounded,
             label: 'More',
             tooltip: moreSelected ? 'More, ${current.label} open' : null,
           ),

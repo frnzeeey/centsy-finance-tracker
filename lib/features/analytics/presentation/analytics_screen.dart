@@ -327,7 +327,7 @@ class _ReportBody extends StatelessWidget {
   Widget build(BuildContext context) {
     if (vm.isBlank) {
       return EmptyState(
-        icon: Symbols.insights_rounded,
+        icon: Symbols.analytics_rounded,
         title: 'Your monthly report',
         message:
             'Record what comes in and what you spend. This page then '

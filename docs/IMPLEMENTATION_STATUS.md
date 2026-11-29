@@ -1932,9 +1932,34 @@ Build stays at 0.3–0.5 ms on average (p99 under 2 ms). Glass and opaque overla
 
 **Not done yet:** frame times on a physical mid-range phone and a TalkBack pass over the dock (already in Pending).
 
+
+### Floating action dock, F3: a lighter dock around the raised Add (2026-11-29)
+
+**Brief:** "Premium floating navigation dock refinement": keep the oversized raised Add exactly as it is and refine the dock around it. Audit of the F2 dock (3x renders at 320, 360 and 412 px, both themes):
+- The active capsule filled the whole slot (about 60 × 52 px at 360), icon and label together, close to the dock's rounded end. It was the heaviest shape on the dock, competed with Add, and made whichever side held the active place look heavier.
+- The glass was about 66 px tall: 13/18 labels, a 28 px icon box, a 2 px icon-to-label gap that read as cramped against the large label.
+- The icons and labels (raised by the product owner after the first pass): the four icons were drawn four ways, a tile that became a solid block when filled (and did not read as "Home"), a spiky line with sparkles, thin bars; and the active label at 700 widened and darkened its side.
+- The button, the notch, the glass, the shadow and the spacing between places were sound.
+
+**What F3 changed** (DESIGN_SYSTEM §28, ADR-059 F3 note); `glass_dock.dart`, plus the icons in `destinations.dart`, the shell, the gallery and Reports' empty state:
+- **Active place:** a 56 × 32 px round pill behind the icon only (narrower when a slot is under 60 px, at 320 px wide), sliding as before. The label stays on the glass in `onGlass` at 600 (others 500).
+- **Size:** the glass is 68 px (`GlassDock.height`; a 60 px first pass felt too thin to the product owner). Labels are `labelSmall` (12/16). Every place has 8 px above and below, a 32 px icon box, then 4 px, then the label; each place is still a 48 px target, and "Add" under the notch sits on the same line.
+- **Icons:** one outlined family of even weight, chosen by the product owner from rendered sets: Home `home_rounded`, Activity `receipt_long_rounded` (unchanged), Reports `analytics_rounded`, More `grid_view_rounded`. Home and Reports are the destinations' icons, so the tablet and desktop sidebars change too, and Reports' empty state uses the new chart icon.
+- **Unchanged:** the raised button (size, rise, fill, shadow, press), the notch, the glass, the sheen, the routes and callbacks, reading and Tab order, text scaling to 130 %.
+
+**Tests:**
+- `glass_dock_test` (its items use the new icons): the capsule test becomes "a small round pill behind the selected icon only" (centred on the icon, 56 × 32, radius 16, the label outside it, 12 px at 600). New: the glass is 68 px, and at 320 px the pill narrows and clears the rounded end. The slide, reduced-motion, width (320–430 px), target and Add tests pass unchanged.
+- `adaptive_shell_test`: new keyboard test. With a 320 px keyboard over Activity's focused search field, the dock stays behind the keyboard and the field stays in view; with the keyboard gone, the glass is back 12 px above the bottom edge.
+- Contrast: no new pairs. The selected label uses `onGlass`, already tested on glass and sheened glass over black and white; the icon on the pill uses `onPrimaryContainer` on `primaryContainer`.
+- Goldens: 65 changed (every phone screen with the dock, the tablet and desktop screens with the sidebar, the gallery). Reviewed: the dock with Home (light) and More (dark) active, the desktop sidebar, the nav bar with More selected, the dark dashboard, the toast (still clears the button), the More sheet.
+
+**Gate:** all checks passed. App 1,593 tests (2 skipped), 95.1 % coverage; benchmarks year report 86 ms, dashboard 57 ms (budgets 500 and 150).
+
+**Not done yet:** the refined dock on the emulator (F2's smoke test still applies; the change is layout and icons only) and the hands-on TalkBack pass already in Pending.
+
 ## In progress
 - **Redesign v2** (D-11). D1–D10 are built; the second audit closed every finding.
-- **Floating action dock (F1–F2)**, before M6.4: F1 the raised Add button in a notched dock (built), F2 device check (done). Complete; next: **M6.4**.
+- **Floating action dock (F1–F3)**, before M6.4: F1 the raised Add button in a notched dock (built), F2 device check (done), F3 lighter dock around the raised Add (built). Next: **M6.4**.
 - **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards (built), N4 vertical stack (built), N5 QA and docs (built).
 
 ## Pending (next up)

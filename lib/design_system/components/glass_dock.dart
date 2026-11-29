@@ -30,10 +30,11 @@ class GlassDockItem {
 /// The phone's navigation dock (redesign N1, raised Add in F1): a floating
 /// Liquid Glass pill above the system gesture area.
 ///
-/// - The active place sits in a soft capsule, icon and label together,
-///   that slides to the new place in [Motion.enter] (instant under reduced
-///   motion). The capsule's corners are concentric with the dock's
-///   ([Radii.xl] less the inset).
+/// - The active place shows a small round pill behind its icon (and a
+///   heavier label), which slides to the new place in [Motion.enter]
+///   (instant under reduced motion). It stays light, so the raised Add
+///   keeps the eye and neither side of the dock looks heavier (refined
+///   in F3; N1's capsule filled the whole slot).
 /// - An action in the middle (Add) is a round button raised on the dock's
 ///   top edge, sitting in a notch cut into the glass
 ///   ([NotchedPillBorder]). Its label is written under it, in line with
@@ -63,11 +64,27 @@ class GlassDock extends StatelessWidget {
   final int? selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// Space between the dock's edge and the capsule.
-  static const padding = Space.xs + 2;
+  /// Space above and below the places (the glass breathes around them).
+  static const padding = Space.sm;
 
-  /// The capsule's corner radius: concentric with the dock.
-  static const capsuleRadius = Radii.xl - padding;
+  /// Space between the dock's ends and its places.
+  static const sidePadding = Space.xs + 2;
+
+  /// The glass's height at the default text size.
+  static const height = 2 * padding + _placeHeight;
+
+  /// A place: the icon's box, a small gap, one 16 px line of label; also
+  /// the 48 px touch target.
+  static const _placeHeight = indicatorHeight + _labelGap + 16;
+  static const _labelGap = Space.xs;
+
+  /// The active place's pill behind its icon, at most this wide (narrower
+  /// slots get a narrower pill) and fully rounded.
+  static const indicatorWidth = 56.0;
+  static const indicatorHeight = 32.0;
+
+  /// The press ripple's corners: concentric with the dock.
+  static const capsuleRadius = Radii.xl - sidePadding;
 
   /// Largest text scale for the labels (the tooltip names the place above
   /// it).
@@ -116,66 +133,68 @@ class GlassDock extends StatelessWidget {
     );
 
     final row = Padding(
-      padding: const EdgeInsets.all(padding),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: Heights.navBar - 2 * padding,
-        ),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final gap = raised == null ? 0.0 : centreWidth;
-            final places = raised == null ? items.length : items.length - 1;
-            final slot = (box.maxWidth - gap) / places;
-            double left(int i) =>
-                raised == null || i < raised ? slot * i : slot * (i - 1) + gap;
-            final selected = selectedIndex;
-            return Stack(
-              children: [
-                if (selected != null && selected != raised)
-                  AnimatedPositioned(
-                    duration: duration,
-                    curve: Motion.curve,
-                    left: left(selected),
-                    width: slot,
-                    top: 0,
-                    bottom: 0,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: c.primaryContainer,
-                        borderRadius: BorderRadius.circular(capsuleRadius),
-                      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: sidePadding,
+        vertical: padding,
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final gap = raised == null ? 0.0 : centreWidth;
+          final places = raised == null ? items.length : items.length - 1;
+          final slot = (box.maxWidth - gap) / places;
+          double left(int i) =>
+              raised == null || i < raised ? slot * i : slot * (i - 1) + gap;
+          final pill = slot - Space.xs < indicatorWidth
+              ? slot - Space.xs
+              : indicatorWidth;
+          final selected = selectedIndex;
+          return Stack(
+            children: [
+              if (selected != null && selected != raised)
+                AnimatedPositioned(
+                  duration: duration,
+                  curve: Motion.curve,
+                  left: left(selected) + (slot - pill) / 2,
+                  width: pill,
+                  top: 0,
+                  height: indicatorHeight,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: c.primaryContainer,
+                      borderRadius: BorderRadius.circular(indicatorHeight / 2),
                     ),
                   ),
-                Row(
-                  children: [
-                    for (final (i, item) in items.indexed)
-                      if (i == raised)
-                        SizedBox(
-                          width: gap,
-                          child: _CentreLabel(
+                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (i, item) in items.indexed)
+                    if (i == raised)
+                      SizedBox(
+                        width: gap,
+                        child: _CentreLabel(
+                          item: item,
+                          onTap: () => onSelected(i),
+                        ),
+                      )
+                    else
+                      Expanded(
+                        child: FocusTraversalOrder(
+                          order: NumericFocusOrder(i.toDouble()),
+                          child: _DockSlot(
                             item: item,
+                            order: i,
+                            selected: i == selected,
+                            duration: duration,
                             onTap: () => onSelected(i),
                           ),
-                        )
-                      else
-                        Expanded(
-                          child: FocusTraversalOrder(
-                            order: NumericFocusOrder(i.toDouble()),
-                            child: _DockSlot(
-                              item: item,
-                              order: i,
-                              selected: i == selected,
-                              duration: duration,
-                              onTap: () => onSelected(i),
-                            ),
-                          ),
                         ),
-                  ],
-                ),
-              ],
-            );
-          },
-        ),
+                      ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
 
@@ -215,6 +234,21 @@ class GlassDock extends StatelessWidget {
   }
 }
 
+/// One place's column: the icon's box (where the pill sits), a small gap,
+/// the label; at least the 48 px target tall, top-aligned so every label
+/// shares one line and the pill lines up with every icon.
+class _Place extends StatelessWidget {
+  const _Place({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: GlassDock._placeHeight),
+    child: Column(mainAxisSize: MainAxisSize.min, children: children),
+  );
+}
+
 class _DockSlot extends StatelessWidget {
   const _DockSlot({
     required this.item,
@@ -234,6 +268,7 @@ class _DockSlot extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.centsy;
     final t = Theme.of(context).textTheme;
+    // The icon sits on the pill when selected; the label stays on glass.
     final fg = selected ? c.onPrimaryContainer : c.onGlassSecondary;
     // The sort key sits outermost, so it orders this slot among the
     // dock's others (and the raised button); the tooltip is inside.
@@ -253,42 +288,37 @@ class _DockSlot extends StatelessWidget {
           customBorder: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(GlassDock.capsuleRadius),
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: Space.xs - 1),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  height: 28,
-                  child: Center(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(end: selected ? 1 : 0),
-                      duration: duration,
-                      curve: Motion.curve,
-                      builder: (context, fill, _) => Icon(
-                        item.icon,
-                        fill: fill,
-                        color: fg,
-                        size: IconSizes.lg,
-                      ),
+          child: _Place(
+            children: [
+              SizedBox(
+                height: GlassDock.indicatorHeight,
+                child: Center(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: selected ? 1 : 0),
+                    duration: duration,
+                    curve: Motion.curve,
+                    builder: (context, fill, _) => Icon(
+                      item.icon,
+                      fill: fill,
+                      color: fg,
+                      size: IconSizes.lg,
                     ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                AnimatedDefaultTextStyle(
-                  duration: duration,
-                  curve: Motion.curve,
-                  style: _labelStyle(t, c, selected: selected),
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                  ),
+              ),
+              const SizedBox(height: GlassDock._labelGap),
+              AnimatedDefaultTextStyle(
+                duration: duration,
+                curve: Motion.curve,
+                style: _labelStyle(t, c, selected: selected),
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -296,10 +326,12 @@ class _DockSlot extends StatelessWidget {
   }
 }
 
+/// Labels: 12/16 like the rest of the app's small labels; the active one
+/// a step heavier in the glass's main ink, the others secondary.
 TextStyle _labelStyle(TextTheme t, CentsyColors c, {required bool selected}) =>
-    t.labelMedium!.copyWith(
-      color: selected ? c.onPrimaryContainer : c.onGlassSecondary,
-      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    t.labelSmall!.copyWith(
+      color: selected ? c.onGlass : c.onGlassSecondary,
+      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
     );
 
 /// The action's label under the notch, in line with the other labels.
@@ -319,23 +351,20 @@ class _CentreLabel extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.xs - 1),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              // Where the other slots draw their icon (the notch is above).
-              const SizedBox(height: 30),
-              Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: _labelStyle(t, c, selected: false),
-              ),
-            ],
-          ),
+        child: _Place(
+          children: [
+            // Where the other slots draw their icon (the notch is above).
+            const SizedBox(
+              height: GlassDock.indicatorHeight + GlassDock._labelGap,
+            ),
+            Text(
+              item.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: _labelStyle(t, c, selected: false),
+            ),
+          ],
         ),
       ),
     );

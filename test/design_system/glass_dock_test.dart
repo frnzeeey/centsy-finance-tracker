@@ -10,7 +10,7 @@ void main() {
   var pageTaps = 0;
 
   const items = [
-    GlassDockItem(icon: Symbols.space_dashboard_rounded, label: 'Home'),
+    GlassDockItem(icon: Symbols.home_rounded, label: 'Home'),
     GlassDockItem(icon: Symbols.receipt_long_rounded, label: 'Activity'),
     GlassDockItem(
       icon: Symbols.add_rounded,
@@ -18,9 +18,9 @@ void main() {
       tooltip: 'New transaction',
       action: true,
     ),
-    GlassDockItem(icon: Symbols.insights_rounded, label: 'Reports'),
+    GlassDockItem(icon: Symbols.analytics_rounded, label: 'Reports'),
     GlassDockItem(
-      icon: Symbols.menu_rounded,
+      icon: Symbols.grid_view_rounded,
       label: 'More',
       tooltip: 'More, Budgets open',
     ),
@@ -97,27 +97,47 @@ void main() {
     matching: find.byType(GlassSurface),
   );
 
-  testWidgets('the capsule holds the selected place, icon and label', (
+  testWidgets('a small round pill sits behind the selected icon only (F3)', (
     tester,
   ) async {
     await pump(tester, selected: 1);
-    final capsuleRect = tester.getRect(capsule());
+    final pill = tester.getRect(capsule());
+    final icon = tester.getRect(find.byIcon(Symbols.receipt_long_rounded));
+    expect(pill.center.dx, closeTo(icon.center.dx, 0.5));
+    expect(pill.center.dy, closeTo(icon.center.dy, 0.5));
+    expect(pill.size, const Size(56, 32));
     expect(
-      capsuleRect.contains(tester.getCenter(find.text('Activity'))),
-      isTrue,
-    );
-    expect(
-      capsuleRect.contains(
-        tester.getCenter(find.byIcon(Symbols.receipt_long_rounded)),
-      ),
-      isTrue,
+      pill.contains(tester.getCenter(find.text('Activity'))),
+      isFalse,
+      reason: 'the label stays on the glass',
     );
     final box =
         tester.widget<DecoratedBox>(capsule()).decoration as BoxDecoration;
+    expect(box.borderRadius, BorderRadius.circular(16), reason: 'a pill');
+    final label = tester.widget<RichText>(
+      find.descendant(
+        of: find.text('Activity'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(label.text.style!.fontWeight, FontWeight.w600);
+    expect(label.text.style!.fontSize, 12);
+  });
+
+  testWidgets('the glass is 68 px; the pill narrows on narrow screens', (
+    tester,
+  ) async {
+    await pump(tester, size: const Size(320, 640));
+    expect(tester.getSize(glass).height, GlassDock.height);
+    expect(GlassDock.height, 68);
+    final pill = tester.getRect(capsule());
+    final home = tester.getRect(find.byIcon(Symbols.home_rounded));
+    expect(pill.width, lessThan(56));
+    expect(pill.center.dx, closeTo(home.center.dx, 0.5));
     expect(
-      box.borderRadius,
-      BorderRadius.circular(Radii.xl - GlassDock.padding),
-      reason: 'concentric with the dock',
+      pill.left,
+      greaterThan(tester.getRect(glass).left + GlassDock.sidePadding),
+      reason: 'clear of the rounded end',
     );
   });
 
