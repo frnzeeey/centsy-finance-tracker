@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:centsy_engine/centsy_engine.dart';
 import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
 import 'package:centsy_finance_tracker/core/database/encrypted_database.dart';
@@ -5,6 +7,7 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 import '../../drift/centsy/generated/schema.dart';
 
@@ -223,6 +226,44 @@ void main() {
       );
       final php = rows.singleWhere((r) => r.code == 'PHP');
       expect((php.exponent, php.symbol), (2, '₱'));
+    });
+
+    test('each open restores the registry and writes nothing when it is '
+        'unchanged (M7.3)', () async {
+      final dir = Directory.systemTemp.createTempSync('centsy_cur_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File(p.join(dir.path, 'c.db'));
+      CentsyDatabase open() =>
+          CentsyDatabase(NativeDatabase(file, setup: configureConnection));
+
+      var d = open();
+      await d.customSelect('SELECT 1').get();
+      await d.customStatement(
+        "UPDATE currencies SET symbol = 'P', name = 'x' WHERE code = 'PHP'",
+      );
+      await d.customStatement("DELETE FROM currencies WHERE code = 'JPY'");
+      await d.close();
+
+      d = open();
+      final rows = await d.select(d.currencyTable).get();
+      expect(rows.map((r) => r.code).toSet(), {
+        for (final c in Currencies.all) c.code,
+      });
+      final php = rows.singleWhere((r) => r.code == 'PHP');
+      expect(
+        (php.symbol, php.name),
+        (Currencies.php.symbol, Currencies.php.name),
+      );
+      await d.close();
+
+      // An unchanged registry: opening writes no row (an upsert of every
+      // currency cost 1 s per start at 50,000 transactions).
+      d = open();
+      addTearDown(d.close);
+      final changes = await d
+          .customSelect('SELECT total_changes() AS n')
+          .getSingle();
+      expect(changes.read<int>('n'), 0);
     });
 
     test('typed access: enums round-trip through codes', () async {

@@ -109,7 +109,7 @@ Performance: balances are computed with indexed SQL aggregates (`SUM` grouped by
 
 ## 7. Integrity checker
 
-`LedgerIntegrityService` runs on startup (sampled), before backup, after restore, before and after migrations, and before guest→cloud upload. It verifies:
+`LedgerIntegrityService` runs on startup (the ledger checks only, in the background, once the dashboard has its figures; the pass over every posting runs in chunks of 20,000 so screens opened meanwhile do not wait for it, ADR-064), before backup, after restore, before and after migrations, and before guest→cloud upload. It verifies:
 
 1. L1: every non-deleted transaction balances per currency.
 2. Every entry references exactly one live account or category.

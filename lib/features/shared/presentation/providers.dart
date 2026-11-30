@@ -74,21 +74,53 @@ final cardStatusesProvider = FutureProvider<Map<String, CardStatus>>((
   };
 });
 
-/// Every live transaction touching one account, newest first.
-final accountActivityProvider = StreamProvider.family<List<Activity>, String>(
-  (ref, accountId) => ref
-      .watch(activityQueryProvider)
-      .watchActivity(ref.watch(profileIdProvider), accountId: accountId),
-);
+/// Register rows loaded per step; "Show earlier" loads this many more.
+const registerPageSize = 150;
 
-/// One account with its register; null when it does not exist (deleted).
+/// What a register asks for: the account and how many rows at least.
+typedef RegisterKey = ({String accountId, int count});
+
+/// The newest live transactions touching one account: at least `count`
+/// of them, ending on a whole day (M7.3: an account holding 20,000
+/// transactions loaded and built every row at once).
+final accountActivityProvider =
+    StreamProvider.family<ActivityPage, RegisterKey>(
+      (ref, key) => ref
+          .watch(activityQueryProvider)
+          .watchActivityPage(
+            ref.watch(profileIdProvider),
+            minCount: key.count,
+            accountId: key.accountId,
+          ),
+    );
+
+/// Every live transaction touching one account, newest first: a debt's
+/// history, which stays short (an account register pages instead).
+final accountAllActivityProvider =
+    StreamProvider.family<List<Activity>, String>(
+      (ref, accountId) => ref
+          .watch(activityQueryProvider)
+          .watchActivity(ref.watch(profileIdProvider), accountId: accountId),
+    );
+
+/// One account with the newest part of its register; null when it does
+/// not exist (deleted). Each row's balance walks back from the current
+/// balance, so a page shows the same balances as the whole register.
 final accountDetailLiveProvider =
-    FutureProvider.family<AccountDetailViewModel?, String>((ref, id) async {
+    FutureProvider.family<AccountDetailViewModel?, RegisterKey>((
+      ref,
+      key,
+    ) async {
       final accounts = await ref.watch(accountStatesProvider.future);
-      final account = accounts.where((a) => a.id == id).firstOrNull;
+      final account = accounts.where((a) => a.id == key.accountId).firstOrNull;
       if (account == null) return null;
-      final activity = await ref.watch(accountActivityProvider(id).future);
-      return accountDetailOf(account, activity, ref.watch(todayProvider));
+      final page = await ref.watch(accountActivityProvider(key).future);
+      return accountDetailOf(
+        account,
+        page.items,
+        ref.watch(todayProvider),
+        hasMore: page.hasMore,
+      );
     });
 
 /// The raw account (for the edit form).
@@ -284,7 +316,7 @@ final debtHistoryProvider = FutureProvider.family<List<DebtHistoryRow>, String>(
     if (item == null) return const [];
     return debtHistoryOf(
       item.debt,
-      await ref.watch(accountActivityProvider(accountId).future),
+      await ref.watch(accountAllActivityProvider(accountId).future),
     );
   },
 );

@@ -296,69 +296,104 @@ class _AccountGroup extends StatelessWidget {
 /// One account: balance, card details, register with running balance.
 /// The summary sits beside the history on wide windows. An account that
 /// holds a debt shows the debt instead (ADR-037: one page per account).
-class AccountDetailScreen extends ConsumerWidget {
+///
+/// The register shows the newest [registerPageSize] transactions (whole
+/// days) and loads more with "Show earlier" (M7.3).
+class AccountDetailScreen extends ConsumerStatefulWidget {
   const AccountDetailScreen({required this.accountId, super.key});
 
   final String accountId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AccountDetailScreen> createState() =>
+      _AccountDetailScreenState();
+}
+
+class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
+  int _count = registerPageSize;
+
+  /// The register shown before "Show earlier": kept on screen while the
+  /// longer one loads.
+  AccountDetailViewModel? _shown;
+
+  String get accountId => widget.accountId;
+
+  @override
+  void didUpdateWidget(AccountDetailScreen old) {
+    super.didUpdateWidget(old);
+    if (old.accountId != widget.accountId) {
+      _count = registerPageSize;
+      _shown = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final debt = ref.watch(debtOfAccountProvider(accountId));
     // The previous value is kept while it reloads after a change.
     if (debt.value case final item?) return DebtDetailScreen(item);
     return _plainAccount(
       context,
-      ref,
       loadingDebt: !debt.hasValue && !debt.hasError,
     );
   }
 
-  Widget _plainAccount(
-    BuildContext context,
-    WidgetRef ref, {
-    required bool loadingDebt,
-  }) => ref
-      .watch(accountDetailLiveProvider(accountId))
-      .when(
-        data: (vm) => loadingDebt
-            ? Scaffold(
-                appBar: AppBar(),
-                body: const PageBody(child: SkeletonRows()),
-              )
-            : vm == null
-            ? Scaffold(
-                appBar: AppBar(title: const Text('Account')),
-                body: const Center(
-                  child: EmptyState(
-                    icon: Symbols.help_rounded,
-                    title: 'Account not found',
-                    message: 'It may have been deleted.',
-                  ),
+  Widget _plainAccount(BuildContext context, {required bool loadingDebt}) {
+    var detail = ref.watch(
+      accountDetailLiveProvider((accountId: accountId, count: _count)),
+    );
+    if (detail.isLoading && !detail.hasValue && _shown != null) {
+      detail = AsyncData(_shown);
+    } else if (detail.hasValue) {
+      _shown = detail.value;
+    }
+    return detail.when(
+      data: (vm) => loadingDebt
+          ? Scaffold(
+              appBar: AppBar(),
+              body: const PageBody(child: SkeletonRows()),
+            )
+          : vm == null
+          ? Scaffold(
+              appBar: AppBar(title: const Text('Account')),
+              body: const Center(
+                child: EmptyState(
+                  icon: Symbols.help_rounded,
+                  title: 'Account not found',
+                  message: 'It may have been deleted.',
                 ),
-              )
-            : _AccountDetail(vm),
-        loading: () => Scaffold(
-          appBar: AppBar(),
-          body: const PageBody(child: SkeletonRows()),
-        ),
-        error: (_, _) => Scaffold(
-          appBar: AppBar(title: const Text('Account')),
-          body: Center(
-            child: ErrorState(
-              title: "Couldn't load this account",
-              message: 'Your data is safe. Try again.',
-              onRetry: () => ref.invalidate(accountStatesProvider),
+              ),
+            )
+          : _AccountDetail(
+              vm,
+              onShowEarlier: () => setState(() => _count += registerPageSize),
             ),
+      loading: () => Scaffold(
+        appBar: AppBar(),
+        body: const PageBody(child: SkeletonRows()),
+      ),
+      error: (_, _) => Scaffold(
+        appBar: AppBar(title: const Text('Account')),
+        body: Center(
+          child: ErrorState(
+            title: "Couldn't load this account",
+            message: 'Your data is safe. Try again.',
+            onRetry: () => ref.invalidate(accountStatesProvider),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 enum _AccountAction { edit, archive, unarchive, delete }
 
 class _AccountDetail extends ConsumerWidget {
-  const _AccountDetail(this.vm);
+  const _AccountDetail(this.vm, {required this.onShowEarlier});
   final AccountDetailViewModel vm;
+
+  /// Loads older register rows (shown while [vm] has more).
+  final VoidCallback onShowEarlier;
 
   Future<void> _act(
     BuildContext context,
@@ -546,7 +581,7 @@ class _AccountDetail extends ConsumerWidget {
     final reconcileNote = reconcileCaption(reconciliation);
 
     // The register as one list group, rows separated under their text.
-    final history = ListGroup(
+    final group = ListGroup(
       title: 'History',
       dividerIndent: ListGroup.iconRowIndent,
       children: vm.register.isEmpty
@@ -582,6 +617,24 @@ class _AccountDetail extends ConsumerWidget {
                 ),
             ],
     );
+
+    // Older rows load on request: an account can hold tens of thousands.
+    final history = vm.hasMore
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              group,
+              const SizedBox(height: Space.sm),
+              Center(
+                child: TextButton.icon(
+                  onPressed: onShowEarlier,
+                  icon: const Icon(Symbols.expand_more_rounded),
+                  label: const Text('Show earlier transactions'),
+                ),
+              ),
+            ],
+          )
+        : group;
 
     return Scaffold(
       appBar: AppBar(

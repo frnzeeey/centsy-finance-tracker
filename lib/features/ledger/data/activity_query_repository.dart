@@ -175,16 +175,15 @@ class ActivityQueryRepository {
   }) => _db
       .customSelect(
         'SELECT t.id, t.type, t.occurred_on, t.payee, t.memo, t.refund_of_id '
-        'FROM transactions t WHERE t.profile_id = ? AND t.deleted_at IS NULL '
+        'FROM ${accountId == null ? 'transactions t' : _accountTransactions} '
+        'WHERE t.profile_id = ? AND t.deleted_at IS NULL '
         "AND t.status = 'posted' "
-        '${accountId == null ? '' : 'AND EXISTS (SELECT 1 FROM ledger_entries e '
-                  'WHERE e.transaction_id = t.id AND e.account_id = ?) '}'
         '${recurringTemplateId == null ? '' : 'AND t.recurring_template_id = ? '}'
-        'ORDER BY t.occurred_on DESC, t.occurred_time DESC, t.created_at DESC '
+        'ORDER BY t.occurred_on DESC, t.occurred_time DESC, t.created_at DESC, t.rowid DESC '
         '${limit == null ? '' : 'LIMIT $limit'}',
         variables: [
-          Variable.withString(profileId),
           if (accountId != null) Variable.withString(accountId),
+          Variable.withString(profileId),
           if (recurringTemplateId != null)
             Variable.withString(recurringTemplateId),
         ],
@@ -254,6 +253,27 @@ class ActivityQueryRepository {
 
   static const _chunk = 500;
 
+  /// The transactions with a posting on an account (bound first), as `t`,
+  /// reached from the account's postings (M7.3): each posting looks its
+  /// transaction up by id, so the cost follows the account's postings, not
+  /// the ledger; an IN filter walked every transaction (145 ms at 200,000
+  /// for an account holding 30).
+  static const _accountTransactions =
+      '(SELECT DISTINCT e.transaction_id AS id FROM ledger_entries e '
+      'WHERE e.account_id = ?) ids '
+      'CROSS JOIN transactions t ON t.id = ids.id';
+
+  /// "Transaction t has a posting on account ?", for the general page query
+  /// when an account is combined with a filter or a search (M7.3). Written
+  /// as IN, not as a correlated EXISTS: SQLite answered EXISTS (...
+  /// e.transaction_id = t.id AND e.account_id = ?) through the account
+  /// index, reading every posting of the account once per transaction, so
+  /// an account register at 50,000 transactions never finished. IN reads
+  /// the account's postings once.
+  static String _touchesAccountOf(String t) =>
+      '$t.id IN (SELECT e.transaction_id FROM ledger_entries e '
+      'WHERE e.account_id = ?)';
+
   /// One live transaction by id (editor, details); emits null once it is
   /// deleted.
   Stream<Activity?> watchActivityById(String profileId, String id) => _db
@@ -268,11 +288,19 @@ class ActivityQueryRepository {
       .asyncMap((rows) async => (await _withEntries(rows)).firstOrNull);
 
   /// How many live postings use each category (for "most used first").
+  ///
+  /// Counted from the partial covering index of live category postings,
+  /// named because SQLite otherwise picks the category index and reads
+  /// every posting row to check `is_live` (M7.3: 364 ms at 50,000
+  /// transactions, 13 ms like this). The index exists from schema v1;
+  /// schema_v1_test checks it.
   Stream<Map<String, int>> watchCategoryUse(String profileId) => _db
       .customSelect(
         'SELECT e.category_id AS id, COUNT(*) AS n FROM ledger_entries e '
-        'JOIN categories c ON c.id = e.category_id '
-        'WHERE e.is_live = 1 AND c.profile_id = ? GROUP BY e.category_id',
+        'INDEXED BY ledger_entries_live_category_period '
+        'WHERE e.is_live = 1 AND e.category_id IS NOT NULL '
+        'AND e.category_id IN (SELECT c.id FROM categories c '
+        'WHERE c.profile_id = ?) GROUP BY e.category_id',
         variables: [Variable.withString(profileId)],
         readsFrom: {_db.ledgerEntryTable, _db.categoryTable},
       )
@@ -296,6 +324,9 @@ class ActivityQueryRepository {
     String? search,
   }) {
     final q = search?.trim().toLowerCase() ?? '';
+    if (accountId != null && types == null && q.isEmpty) {
+      return _watchRegisterPage(profileId, accountId, minCount);
+    }
     // Typed % and _ are literal: escape them (and the escape character).
     final escaped = q
         .replaceAll(r'\', r'\\')
@@ -307,20 +338,21 @@ class ActivityQueryRepository {
       '$t.profile_id = ?',
       '$t.deleted_at IS NULL',
       "$t.status = 'posted'",
-      if (accountId != null)
-        'EXISTS (SELECT 1 FROM ledger_entries e WHERE '
-            'e.transaction_id = $t.id AND e.account_id = ?)',
+      if (accountId != null) _touchesAccountOf(t),
       if (types != null)
         '$t.type IN (${List.filled(types.length, '?').join(',')})',
+      // Category and account names are matched first (a handful of rows),
+      // then their postings through the category and account indexes
+      // (M7.3): a correlated EXISTS per transaction read every posting
+      // twice, 2.4 s at 50,000 transactions for a search finding nothing.
       if (q.isNotEmpty)
         "(lower(coalesce($t.payee, '')) LIKE ?$esc "
             "OR lower(coalesce($t.memo, '')) LIKE ?$esc "
-            'OR EXISTS (SELECT 1 FROM ledger_entries e '
-            'LEFT JOIN categories c ON c.id = e.category_id '
-            'LEFT JOIN accounts a ON a.id = e.account_id '
-            'WHERE e.transaction_id = $t.id AND '
-            "(lower(coalesce(c.name, '')) LIKE ?$esc "
-            "OR lower(coalesce(a.name, '')) LIKE ?$esc)))",
+            'OR $t.id IN (SELECT e.transaction_id FROM ledger_entries e '
+            'WHERE e.category_id IN (SELECT c.id FROM categories c '
+            'WHERE lower(c.name) LIKE ?$esc) '
+            'OR e.account_id IN (SELECT a.id FROM accounts a '
+            'WHERE lower(a.name) LIKE ?$esc)))',
     ].join(' AND ');
     List<Variable<Object>> vars() => [
       Variable.withString(profileId),
@@ -330,30 +362,95 @@ class ActivityQueryRepository {
       if (q.isNotEmpty)
         for (var i = 0; i < 4; i++) Variable.withString(like),
     ];
+    const select =
+        'SELECT t.id, t.type, t.occurred_on, t.payee, t.memo, t.refund_of_id '
+        'FROM transactions t WHERE ';
+    const order =
+        ' ORDER BY t.occurred_on DESC, t.occurred_time DESC, t.created_at DESC, t.rowid DESC';
+    // The newest [minCount] rows, then the rest of the last one's day (M7.3:
+    // one pass over the matches; finding the [minCount]th date first read
+    // them twice, which a search finding nothing felt most).
     return _db
         .customSelect(
-          'SELECT t.id, t.type, t.occurred_on, t.payee, t.memo, t.refund_of_id '
-          'FROM transactions t WHERE ${where('t')} '
-          // The date of the [minCount]th row: take every row on or after it.
-          'AND t.occurred_on >= coalesce((SELECT t2.occurred_on '
-          'FROM transactions t2 WHERE ${where('t2')} '
-          "ORDER BY t2.occurred_on DESC LIMIT 1 OFFSET ?), '') "
-          'ORDER BY t.occurred_on DESC, t.occurred_time DESC, t.created_at DESC',
-          variables: [...vars(), ...vars(), Variable.withInt(minCount - 1)],
+          '$select${where('t')}$order LIMIT ?',
+          variables: [...vars(), Variable.withInt(minCount)],
           readsFrom: _all,
         )
         .watch()
         .asyncMap((rows) async {
-          final items = await _withEntries(rows);
-          if (items.length < minCount) {
-            return ActivityPage(items, hasMore: false);
+          if (rows.length < minCount) {
+            return ActivityPage(await _withEntries(rows), hasMore: false);
           }
+          final lastDay = rows.last.read<String>('occurred_on');
+          final wholeDay = await _db
+              .customSelect(
+                '$select${where('t')} AND t.occurred_on = ?$order',
+                variables: [...vars(), Variable.withString(lastDay)],
+                readsFrom: _all,
+              )
+              .get();
+          final items = await _withEntries([
+            for (final r in rows)
+              if (r.read<String>('occurred_on') != lastDay) r,
+            ...wholeDay,
+          ]);
           final older = await _db
               .customSelect(
                 'SELECT 1 FROM transactions t WHERE ${where('t')} '
                 'AND t.occurred_on < ? LIMIT 1',
                 variables: [
                   ...vars(),
+                  Variable.withString(items.last.occurredOn.toIso()),
+                ],
+                readsFrom: _all,
+              )
+              .get();
+          return ActivityPage(items, hasMore: older.isNotEmpty);
+        });
+  }
+
+  /// An account register's page (M7.3): the account's live postings from
+  /// the date of its [minCount]th newest one, read backwards from the
+  /// account's covering index, then their transactions. A few hundred rows
+  /// whatever the account or ledger holds (1 ms at 200,000 transactions,
+  /// against 400 ms through the general page query).
+  Stream<ActivityPage> _watchRegisterPage(
+    String profileId,
+    String accountId,
+    int minCount,
+  ) {
+    const cutOff =
+        'coalesce((SELECT e2.occurred_on FROM ledger_entries e2 '
+        'WHERE e2.account_id = ?1 AND e2.is_live = 1 '
+        "ORDER BY e2.occurred_on DESC LIMIT 1 OFFSET ?3), '')";
+    return _db
+        .customSelect(
+          'SELECT t.id, t.type, t.occurred_on, t.payee, t.memo, t.refund_of_id '
+          'FROM (SELECT DISTINCT e.transaction_id AS id FROM ledger_entries e '
+          'WHERE e.account_id = ?1 AND e.is_live = 1 '
+          'AND e.occurred_on >= $cutOff) ids '
+          'CROSS JOIN transactions t ON t.id = ids.id '
+          "WHERE t.profile_id = ?2 AND t.deleted_at IS NULL AND t.status = 'posted' "
+          'ORDER BY t.occurred_on DESC, t.occurred_time DESC, t.created_at DESC, t.rowid DESC',
+          variables: [
+            Variable.withString(accountId),
+            Variable.withString(profileId),
+            Variable.withInt(minCount - 1),
+          ],
+          readsFrom: _all,
+        )
+        .watch()
+        .asyncMap((rows) async {
+          final items = await _withEntries(rows);
+          if (items.isEmpty) return ActivityPage(items, hasMore: false);
+          final older = await _db
+              .customSelect(
+                'SELECT 1 FROM ledger_entries e '
+                'JOIN transactions t ON t.id = e.transaction_id '
+                'WHERE e.account_id = ? AND e.is_live = 1 '
+                "AND e.occurred_on < ? AND t.status = 'posted' LIMIT 1",
+                variables: [
+                  Variable.withString(accountId),
                   Variable.withString(items.last.occurredOn.toIso()),
                 ],
                 readsFrom: _all,

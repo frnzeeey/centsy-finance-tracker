@@ -382,6 +382,11 @@ class _ProgressBodyState extends ConsumerState<_ProgressBody> {
   final _pending = <String, bool>{};
   var _finishing = false;
 
+  /// How many items are built (M7.3): a first reconciliation of an account
+  /// held for years lists thousands. "Tick all" and the figures still
+  /// cover every item.
+  var _shown = reconcilePageSize;
+
   @override
   void didUpdateWidget(_ProgressBody old) {
     super.didUpdateWidget(old);
@@ -610,7 +615,7 @@ class _ProgressBodyState extends ConsumerState<_ProgressBody> {
     );
 
     // The transactions to tick off, as one list group.
-    final list = ListGroup(
+    final group = ListGroup(
       title: 'Transactions up to ${shortDate(p.statementOn)}',
       trailing: vm.items.isEmpty
           ? null
@@ -638,7 +643,7 @@ class _ProgressBodyState extends ConsumerState<_ProgressBody> {
               ),
             ]
           : [
-              for (final i in vm.items)
+              for (final i in vm.items.take(_shown))
                 CheckboxListTile(
                   key: ValueKey(i.entryId),
                   controlAffinity: ListTileControlAffinity.leading,
@@ -659,6 +664,23 @@ class _ProgressBodyState extends ConsumerState<_ProgressBody> {
                 ),
             ],
     );
+
+    final list = vm.items.length > _shown
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              group,
+              const SizedBox(height: Space.sm),
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _shown += reconcilePageSize),
+                  icon: const Icon(Symbols.expand_more_rounded),
+                  label: const Text('Show more transactions'),
+                ),
+              ),
+            ],
+          )
+        : group;
 
     return PageBody(
       child: LayoutBuilder(
@@ -686,3 +708,6 @@ class _ProgressBodyState extends ConsumerState<_ProgressBody> {
     );
   }
 }
+
+/// Items built per step on the reconcile screen.
+const reconcilePageSize = 150;

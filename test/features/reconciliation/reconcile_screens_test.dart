@@ -3,6 +3,9 @@ import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/app/data_providers.dart';
 import 'package:centsy_finance_tracker/app/router.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
+import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
+import 'package:centsy_finance_tracker/features/ledger/data/ledger_repository.dart';
+import 'package:centsy_finance_tracker/features/reconciliation/presentation/reconcile_screen.dart';
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -306,5 +309,57 @@ void main() {
       // The edited posting is the same amount no more: it is unticked.
       expect(await statuses(), ['cleared', 'uncleared']);
     });
+  });
+
+  testWidgets('a long first reconciliation builds a page of items; "Tick '
+      'all" and the counts still cover every one (M7.3)', (tester) async {
+    await pump(tester, '/accounts/{cash}');
+    final clock = FixedClock(1763700000000);
+    final ledger = LedgerService(
+      LedgerRepository(
+        app.db,
+        clock: clock,
+        ids: UuidV7Generator(clock: clock),
+      ),
+    );
+    final food = (await (app.db.select(
+      app.db.categoryTable,
+    )..where((c) => c.name.equals('Food'))).get()).first.id;
+    for (var i = 0; i < 200; i++) {
+      await ledger.record(
+        app.profileId,
+        ExpenseDraft(
+          accountId: cash(),
+          lines: [CategoryLine(food, php(100))],
+          occurredOn: CalendarDate.today(
+            DateTime(2026, 10).subtract(Duration(days: i)),
+          ),
+          payee: 'Bulk $i',
+        ),
+      );
+    }
+    await container
+        .read(reconciliationServiceProvider)
+        .start(
+          app.profileId,
+          accountId: cash(),
+          statementOn: sampleToday,
+          statementBalance: php(215000),
+          today: sampleToday,
+        );
+    await go(tester, reconcilePath(cash()));
+
+    expect(find.text('0 of 202 ticked'), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNWidgets(reconcilePageSize));
+    final more = find.text('Show more transactions');
+    expect(more, findsOneWidget);
+
+    await tap(tester, find.text('Tick all'));
+    expect(find.text('202 of 202 ticked'), findsOneWidget);
+    expect((await statuses()).toSet(), {'cleared'});
+
+    await tap(tester, more);
+    expect(find.byType(CheckboxListTile), findsNWidgets(202));
+    expect(more, findsNothing);
   });
 }

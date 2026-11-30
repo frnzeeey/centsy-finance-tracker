@@ -199,11 +199,18 @@ class RegisterRow {
 
 @immutable
 class AccountDetailViewModel {
-  const AccountDetailViewModel(this.account, this.register);
+  const AccountDetailViewModel(
+    this.account,
+    this.register, {
+    this.hasMore = false,
+  });
   final AccountSummary account;
 
   /// Newest first.
   final List<RegisterRow> register;
+
+  /// Whether older transactions exist beyond [register] (it pages).
+  final bool hasMore;
 }
 
 /// The Budgets screen for one month.

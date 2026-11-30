@@ -250,6 +250,57 @@ void main() {
     expect(await kinds(), {IntegrityIssueKind.copyMismatch});
   });
 
+  test('the chunked passes find the same problems in any chunk size '
+      '(M7.3)', () async {
+    await sql('DROP TRIGGER ledger_entries_copy_check_update');
+    // Every other posting out of sync: problems in every chunk, at both
+    // edges of each.
+    await sql(
+      "UPDATE ledger_entries SET occurred_on = '2020-01-01' "
+      'WHERE rowid % 2 = 0',
+    );
+    final postings = await h.db
+        .customSelect('SELECT count(*) AS n FROM ledger_entries')
+        .getSingle()
+        .then((r) => r.read<int>('n'));
+    addTearDown(() => LedgerIntegrityService.postingChunk = 20000);
+    Future<List<String>> found(int chunk) async {
+      LedgerIntegrityService.postingChunk = chunk;
+      final report = await checker.check(depth: IntegrityCheckDepth.ledgerOnly);
+      return [for (final i in report.issues) '${i.kind.name} ${i.rowId}']
+        ..sort();
+    }
+
+    final whole = await found(20000);
+    expect(whole, hasLength(postings ~/ 2));
+    // Unbalanced transactions and ones left with a single posting too.
+    await sql(
+      'UPDATE ledger_entries SET amount_minor = amount_minor + 1 '
+      'WHERE rowid % 3 = 0',
+    );
+    await sql('PRAGMA foreign_keys = OFF');
+    await sql(
+      'DELETE FROM ledger_entries WHERE rowid IN (SELECT max(rowid) '
+      'FROM ledger_entries GROUP BY transaction_id) AND rowid % 4 = 1',
+    );
+    await sql('PRAGMA foreign_keys = ON');
+    final kinds = (await checker.check(
+      depth: IntegrityCheckDepth.ledgerOnly,
+    )).kinds;
+    expect(
+      kinds,
+      containsAll([
+        IntegrityIssueKind.copyMismatch,
+        IntegrityIssueKind.unbalancedTransaction,
+        IntegrityIssueKind.tooFewPostings,
+      ]),
+    );
+    final all = await found(20000);
+    for (final chunk in [1, 2, 3, postings - 1, postings, postings + 1]) {
+      expect(await found(chunk), all, reason: 'chunk $chunk');
+    }
+  });
+
   test('posting to another profile\'s account', () async {
     final other = await h.profiles.createProfile();
     final foreign = await h.accountsRepo.create(

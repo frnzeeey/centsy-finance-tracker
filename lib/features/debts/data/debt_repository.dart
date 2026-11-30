@@ -132,9 +132,9 @@ class DebtRepository {
       '  JOIN transactions t ON t.id = c.transaction_id '
       '  WHERE c.category_id IS NOT NULL AND c.is_live = 1 '
       "    AND t.type IN ('debt_repay', 'debt_collect') "
-      '    AND EXISTS (SELECT 1 FROM ledger_entries x '
-      '      WHERE x.transaction_id = c.transaction_id '
-      '        AND x.account_id = d.account_id)) AS interest '
+      '    AND c.transaction_id IN (SELECT x.transaction_id '
+      '      FROM ledger_entries x '
+      '      WHERE x.account_id = d.account_id)) AS interest '
       'FROM debts d JOIN accounts a ON a.id = d.account_id '
       'WHERE d.profile_id = ? AND d.deleted_at IS NULL '
       '  AND a.deleted_at IS NULL';

@@ -288,8 +288,32 @@ class _Audit {
         text(a.balance),
         of(book.balance(a.id), mine.currency),
       );
-      final detail = (await read(accountDetailLiveProvider(a.id).future))!;
+      // The whole register (it pages on screen, M7.3), and its first page:
+      // the newest rows with the very same balances.
+      final detail = (await read(
+        accountDetailLiveProvider((accountId: a.id, count: 1 << 30)).future,
+      ))!;
       final rows = detail.register;
+      same('register complete ${a.name}', detail.hasMore, false);
+      final first = (await read(
+        accountDetailLiveProvider((accountId: a.id, count: 5)).future,
+      ))!;
+      same(
+        'register first page ${a.name}',
+        [
+          for (final r in first.register)
+            (r.transaction.id, r.balanceAfter.minorUnits),
+        ].toString(),
+        [
+          for (final r in rows.take(first.register.length))
+            (r.transaction.id, r.balanceAfter.minorUnits),
+        ].toString(),
+      );
+      same(
+        'register first page more ${a.name}',
+        first.hasMore,
+        rows.length > first.register.length,
+      );
       final touching = book.txs.values
           .where((t) => t.balance.containsKey(a.id))
           .length;

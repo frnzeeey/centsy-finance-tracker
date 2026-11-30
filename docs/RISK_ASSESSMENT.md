@@ -15,7 +15,7 @@ Likelihood/Impact: L/M/H. Ordered by severity.
 | R-09 | **Lifetime price (₱299) below yearly (₱499)** undermines revenue; lifetime cloud obligations | H | M | Re-price lifetime; scope to local Pro only | Before 6 |
 | R-10 | Drift/SQLite native bundling or SQLCipher issues on Windows | M | M | Spike in M2.1 on both platforms before building on it | 2 |
 | R-11 | Scope creep (households, OCR, AI) delays a trustworthy core | H | M | Strict phase gates; household deferred post-1.0; on-device OCR only | All |
-| R-12 | Performance at 50k+ transactions (dashboard aggregates, list) | M | M | Indexed aggregates; paging; seeded 100k perf benchmark in CI; cached balances only if needed | 3 |
+| R-12 | Performance at 50k+ transactions (dashboard aggregates, list) | M | M | Indexed aggregates; paging; cached balances only if needed. M7.3 audit (ADR-064): every screen timed at 50k–200k, limits at 50k in the gate (`test/performance/performance_audit_test.dart`); a quadratic register query, a per-start currency rewrite and whole-list builds found and fixed. Mid-range phone numbers outstanding (M7.5) | 3 |
 | R-13 | Recurring generation duplicates (multiple devices/restarts) | M | M | Deterministic UUIDv5 IDs + unique occurrence key | 3 |
 | R-14 | Multi-currency totals misleading (missing rates) | M | M | Never assume 1:1; show per-currency breakdown; rate date shown | 4 |
 | R-15 | Brand/trademark conflict with "Centsy" | M | M | Trademark + store search before public assets | 1 |

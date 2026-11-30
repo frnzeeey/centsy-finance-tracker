@@ -3,8 +3,11 @@ import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/app/data_providers.dart';
 import 'package:centsy_finance_tracker/design_system/design_system.dart';
 import 'package:centsy_finance_tracker/features/entitlements/entitlement_service.dart';
+import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
+import 'package:centsy_finance_tracker/features/ledger/data/ledger_repository.dart';
 import 'package:centsy_finance_tracker/features/onboarding/application/onboarding_service.dart';
 import 'package:centsy_finance_tracker/features/shared/presentation/providers.dart';
+import 'package:centsy_finance_tracker/features/shared/presentation/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -283,6 +286,67 @@ void baseCurrencyTests() {
     final saved = accounts.singleWhere((a) => a.row.name == 'Dollar savings');
     expect(saved.currency, Currencies.usd);
     expect(saved.displayBalance, Money(10000, Currencies.usd));
+  });
+
+  testWidgets('a long register shows the newest days first and loads '
+      'earlier ones on request (M7.3)', (tester) async {
+    tester.view
+      ..physicalSize = phone
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = await SeededApp.create();
+    addTearDown(app.db.close);
+    // 200 older expenses on GCash, one a day, oldest "Bulk 199".
+    final clock = FixedClock(1763700000000);
+    final ledger = LedgerService(
+      LedgerRepository(
+        app.db,
+        clock: clock,
+        ids: UuidV7Generator(clock: clock),
+      ),
+    );
+    final food = (await (app.db.select(
+      app.db.categoryTable,
+    )..where((c) => c.name.equals('Food'))).get()).first.id;
+    for (var i = 0; i < 200; i++) {
+      await ledger.record(
+        app.profileId,
+        ExpenseDraft(
+          accountId: app.accountIds['gcash']!,
+          lines: [CategoryLine(food, Money(100, Currencies.php))],
+          occurredOn: CalendarDate.today(
+            DateTime(2026, 5).subtract(Duration(days: i)),
+          ),
+          payee: 'Bulk $i',
+        ),
+      );
+    }
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: appOverrides(
+          app.db,
+          location: app.location('/accounts/{gcash}'),
+        ),
+        child: const CentsyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final earlier = find.text('Show earlier transactions');
+    expect(find.text('Bulk 0'), findsOneWidget);
+    expect(find.text('Bulk 199'), findsNothing);
+    expect(earlier, findsOneWidget);
+    final firstPage = tester.widgetList(find.byType(TransactionRow)).length;
+    expect(firstPage, lessThan(200));
+
+    await tap(tester, earlier);
+    expect(find.text('Bulk 199'), findsOneWidget);
+    expect(find.text('Bulk 0'), findsOneWidget, reason: 'kept on screen');
+    expect(earlier, findsNothing);
+    expect(
+      tester.widgetList(find.byType(TransactionRow)).length,
+      greaterThan(firstPage),
+    );
   });
 }
 

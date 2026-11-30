@@ -116,6 +116,14 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
   - **The app icon, store icon and logo** use the new colours.
 
 ### Added
+- 2026-11-30 Performance audit (M7.3): **Centsy stays quick with years of records: every screen was timed with 50,000 to 200,000 transactions, and what was slow is fixed.**
+  - An account with thousands of transactions now opens at once. Before, with 50,000 transactions in total, an account's page could fail to open at all. It shows the newest transactions first; **Show earlier transactions** at the end loads more, with the same running balances.
+  - Starting the app no longer takes a second longer for every 50,000 transactions; it opens in a fraction of a second with 200,000.
+  - Searching for something that isn't there answers in a fraction of a second instead of seconds.
+  - The Add screen's categories (most used first) appear without a pause.
+  - A first reconciliation of an account with a long history opens quickly; **Show more transactions** lists more, and **Tick all** still ticks every one.
+  - The data check that runs when the app starts no longer holds up a screen you open meanwhile for more than a moment.
+  - Transactions entered on the same day at the same time are always listed in the same order, newest entered first.
 - 2026-11-29 Security review (M7.2): **every security requirement was checked against the code, and what fell short was fixed.**
   - Release builds no longer write error details to the device log; only where a problem happened and what kind it was. Error details can contain information about your records, and on Android other tools can read the device log.
   - Store builds are signed with a key kept outside the code, and shrunk and obfuscated.

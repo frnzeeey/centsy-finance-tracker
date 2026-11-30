@@ -120,14 +120,16 @@ TransactionListItem listItemOf(Activity a) {
 }
 
 /// Account detail with its register, newest first, each row carrying the
-/// account's display balance after it. [activity] must be every live
-/// transaction touching the account (the walk starts from the current
-/// balance and steps back through each one).
+/// account's display balance after it. [activity] must be the newest live
+/// transactions touching the account, all of them or the newest part (the
+/// walk starts from the current balance and steps back through each one,
+/// so a part shows the same balances); [hasMore] says older ones exist.
 AccountDetailViewModel accountDetailOf(
   AccountState account,
   List<Activity> activity,
-  CalendarDate today,
-) {
+  CalendarDate today, {
+  bool hasMore = false,
+}) {
   final rows = <RegisterRow>[];
   var balance = account.displayBalance;
   for (final a in activity) {
@@ -139,7 +141,11 @@ AccountDetailViewModel accountDetailOf(
     // Balance before = balance after − this transaction's effect.
     balance -= account.isLiability ? -ledger : ledger;
   }
-  return AccountDetailViewModel(accountSummaryOf(account, today), rows);
+  return AccountDetailViewModel(
+    accountSummaryOf(account, today),
+    rows,
+    hasMore: hasMore,
+  );
 }
 
 /// The Budgets screen's month from the engine's [progress] (null when there

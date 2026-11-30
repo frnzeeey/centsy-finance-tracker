@@ -133,6 +133,133 @@ void main() {
     );
   });
 
+  test('an account register pages by whole days (M7.3)', () async {
+    await seed(days: 10); // 30 cash expenses, 3 a day
+    await h.service.record(
+      h.profile,
+      IncomeDraft(
+        accountId: h.acct['bpi']!,
+        lines: [CategoryLine(h.cat['salary']!, php(3000000))],
+        occurredOn: day,
+      ),
+    );
+    Future<ActivityPage> register(
+      int minCount, {
+      Set<TransactionType>? types,
+    }) => h.activity
+        .watchActivityPage(
+          h.profile,
+          minCount: minCount,
+          accountId: h.acct['cash'],
+          types: types,
+        )
+        .first;
+
+    final first = await register(7);
+    expect(first.items, hasLength(9), reason: 'the third day whole');
+    expect(first.hasMore, isTrue);
+    expect(first.items.map((a) => a.occurredOn).toSet(), hasLength(3));
+    final all = await register(100);
+    expect(all.items, hasLength(30));
+    expect(all.hasMore, isFalse);
+    expect(
+      all.items.take(9).map((a) => a.id),
+      first.items.map((a) => a.id),
+      reason: 'the first page is the newest part, in the same order',
+    );
+    final exact = await register(30);
+    expect(exact.items, hasLength(30));
+    expect(exact.hasMore, isFalse);
+    // With a filter the general query runs: same rows.
+    final filtered = await register(100, types: {TransactionType.expense});
+    expect(
+      filtered.items.map((a) => a.id),
+      all.items.map((a) => a.id),
+      reason: 'the same order, ties included (entered later first)',
+    );
+    expect(
+      await h.activity
+          .watchActivity(h.profile, accountId: h.acct['cash'])
+          .first
+          .then((x) => x.map((a) => a.id)),
+      all.items.map((a) => a.id),
+    );
+  });
+
+  // M7.3 rewrote the account filter, the name search and the category
+  // counts for speed (IN instead of a correlated EXISTS, the covering
+  // index); these pin what they return.
+  group('account filter, name search and category use', () {
+    late String transfer;
+    late String deleted;
+    setUp(() async {
+      await seed(days: 2); // 6 cash expenses on food
+      transfer = await h.service.record(
+        h.profile,
+        TransferDraft(
+          fromAccountId: h.acct['bpi']!,
+          toAccountId: h.acct['cash']!,
+          amount: php(50000),
+          occurredOn: day,
+        ),
+      );
+      await h.service.record(
+        h.profile,
+        IncomeDraft(
+          accountId: h.acct['bpi']!,
+          lines: [CategoryLine(h.cat['salary']!, php(3000000))],
+          occurredOn: day,
+        ),
+      );
+      deleted = await h.service.record(
+        h.profile,
+        ExpenseDraft(
+          accountId: h.acct['bpi']!,
+          lines: [CategoryLine(h.cat['food']!, php(700))],
+          occurredOn: day,
+        ),
+      );
+      await h.service.delete(h.profile, deleted);
+    });
+
+    test('an account sees every live transaction posted to it', () async {
+      final cash = await h.activity
+          .watchActivity(h.profile, accountId: h.acct['cash'])
+          .first;
+      expect(cash, hasLength(7)); // 6 expenses + the transfer in
+      final bpi = await h.activity
+          .watchActivityPage(h.profile, minCount: 50, accountId: h.acct['bpi'])
+          .first;
+      expect(bpi.items.map((a) => a.id), contains(transfer));
+      expect(bpi.items.map((a) => a.id), isNot(contains(deleted)));
+      expect(bpi.items, hasLength(2)); // the transfer out + the income
+    });
+
+    test('a name search finds both sides of a transfer', () async {
+      expect(
+        (await page(50, search: 'bpi')).items.map((a) => a.id).toSet(),
+        hasLength(2),
+        reason: 'the transfer and the income, not the deleted expense',
+      );
+      expect(
+        (await page(50, search: 'cash')).items.map((a) => a.id),
+        contains(transfer),
+        reason: 'the receiving account',
+      );
+      expect(
+        (await page(50, search: 'food', types: {TransactionType.income})).items,
+        isEmpty,
+      );
+    });
+
+    test('category use counts live postings only', () async {
+      final use = await h.activity.watchCategoryUse(h.profile).first;
+      expect(use[h.cat['food']], 6);
+      expect(use[h.cat['salary']], 1);
+      expect(use.keys, isNot(contains(null)));
+    });
+  });
+
   test('the page updates live', () async {
     await seed(days: 1);
     final counts = h.activity

@@ -108,3 +108,21 @@ Android and Windows each run the integration suite. Windows-specific: window res
 Engine ≥ 95% lines (100% of posting builders), **enforced by `tool/check.ps1`** since M2.3 (currently 99.3%; `journal_builder.dart` 100%). Data layer ≥ 85%, **enforced by the gate** since M2.5 (lib/ excluding generated code, the Drift table DSL and main.dart; currently 95.6%). UI: goldens for every core component + key screens.
 
 **Timed tests** (wall-clock limits such as PRD §7's dashboard in < 150 ms at 50,000 transactions) are tagged `benchmark` (`dart_test.yaml`). The gate leaves them out of the parallel run and runs them alone afterwards (`flutter test --tags benchmark --concurrency=1`), with the same limits: inside the parallel run they measured CPU contention, not the code (M4.2b: 159–164 ms in the suite, 91–95 ms alone).
+
+**Performance audit** (M7.3, ADR-064). `test/performance/performance_audit_test.dart` (benchmark) opens an encrypted file database the production way and times start-up and every screen's data, cold, through the app's providers. The gate runs it at 50,000 transactions with a limit per step, well above the measured times so only a real regression fails, plus a memory limit. `CENTSY_AUDIT_SIZES=100000,200000` runs larger ledgers, printed only. Host figures (Windows desktop, 2026-11-30; random date order, the worst case for date walks):
+
+| Step | 50,000 | 200,000 |
+|---|---|---|
+| Start-up: open, session, dashboard figures | 160 ms | 195 ms |
+| Transactions: first page / 1,500 rows / a filter | 8 / 65 / 14 ms | 15 / 72 / 17 ms |
+| Search: a category name / nothing found | 99 / 56 ms | 345 / 1,714 ms (168 ms in date order) |
+| Account register (a page) | about 20 ms | about 20 ms |
+| First reconciliation of an account | 112 ms | 593 ms |
+| Analytics: month / year with last year | 15 / 67 ms | 31 / 272 ms |
+| Category use (Add screen) | 14 ms | 75 ms |
+| Full data check before a backup | 0.7 s | 4.3 s |
+| Process memory growth over the whole audit | — | 36 MB at most |
+
+The host slowed about threefold later that day; the register, the chunked start-up check and the transaction list opened during it were measured then, so their figures above are from that slower state (register 15–29 ms; list during the check 94–126 ms at 200,000, 1.3 s before chunking).
+
+On screen, `integration_test/startup_perf_test.dart` (profile mode, `flutter drive`, `--dart-define=CENTSY_PERF_N=…`) times start-up to the dashboard, an account register and a first reconciliation, and records frame times. Windows desktop: at 50,000 the dashboard showed 169 ms after the database began to open, the register 312 ms and reconciliation 279 ms (4 of 73 frames over 16 ms; register before its page query). At 200,000 on the slowed host: dashboard 476 ms, register 237 ms (1,151 ms before the register and check changes), reconciliation 1.5 s. Cold start of the process and any phone are for the person (M7.5).

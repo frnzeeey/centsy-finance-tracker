@@ -268,17 +268,51 @@ class CentsyDatabase extends _$CentsyDatabase {
 
   /// Keeps the `currencies` reference table equal to the engine registry.
   /// Currencies are never deleted (rows may reference them).
-  Future<void> _syncCurrencies() => batch((b) {
-    b.insertAllOnConflictUpdate(currencyTable, [
-      for (final c in Currencies.all)
-        CurrencyTableCompanion.insert(
-          code: c.code,
-          exponent: c.exponent,
-          symbol: c.symbol,
-          name: c.name,
-        ),
-    ]);
-  });
+  ///
+  /// Writes only what is missing or differs, and never the code (M7.3): an
+  /// upsert of every currency set each `code`, a parent key, so SQLite
+  /// looked for referencing rows in every table on every start (postings
+  /// have no index on their currency). That was 1 s of each start at 50,000
+  /// transactions; now an unchanged registry writes nothing.
+  Future<void> _syncCurrencies() async {
+    final stored = {
+      for (final r in await select(currencyTable).get()) r.code: r,
+    };
+    final missing = <CurrencyTableCompanion>[];
+    final changed = <Currency>[];
+    for (final c in Currencies.all) {
+      final row = stored[c.code];
+      if (row == null) {
+        missing.add(
+          CurrencyTableCompanion.insert(
+            code: c.code,
+            exponent: c.exponent,
+            symbol: c.symbol,
+            name: c.name,
+          ),
+        );
+      } else if (row.exponent != c.exponent ||
+          row.symbol != c.symbol ||
+          row.name != c.name) {
+        changed.add(c);
+      }
+    }
+    if (missing.isEmpty && changed.isEmpty) return;
+    await batch((b) {
+      b.insertAll(currencyTable, missing);
+      for (final c in changed) {
+        b.update(
+          currencyTable,
+          CurrencyTableCompanion(
+            exponent: Value(c.exponent),
+            symbol: Value(c.symbol),
+            name: Value(c.name),
+          ),
+          where: (t) => t.code.equals(c.code),
+        );
+      }
+    });
+  }
 
   Future<void> _verifyAfterMigration() async {
     final integrity = await customSelect('PRAGMA integrity_check').get();
