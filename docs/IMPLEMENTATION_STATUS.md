@@ -1,9 +1,36 @@
 # Centsy — Implementation Status
 
-**Last updated:** 2026-11-30
-**Current phase:** Phase 7 in progress (M7.1 financial audit done: every figure on screen equals an independent recomputation on 60 seeded people; M7.2 security review done: every requirement checked, no open High finding; M7.3 performance audit done: every screen timed at 50,000–200,000 transactions, PRD budgets met on the host; M7.4 backup and recovery drills next). Phase 6 is built (M6.1 entitlements and Free limits and M6.2 server-signed plan tokens and M6.3 Play Billing and M6.4 Windows Pro through the account and M6.5 upgrade sheet, cloud-paused banner and monthly ↔ yearly switch done; limits and the cloud gate switch on at release; Phase 6 milestones are all built, release steps remain). Phase 5 is complete (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8 the sync test matrix, full resync and integrity digests done). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
+**Last updated:** 2026-12-11
+**Current phase:** Phase 7 in progress (M7.1 financial audit done: every figure on screen equals an independent recomputation on 60 seeded people; M7.2 security review done: every requirement checked, no open High finding; M7.3 performance audit done: every screen timed at 50,000–200,000 transactions, PRD budgets met on the host; M7.4 backup and recovery drills done: every recovery brings back the same figures or refuses with its reason; M7.5 platform test passes next). Phase 6 is built (M6.1 entitlements and Free limits and M6.2 server-signed plan tokens and M6.3 Play Billing and M6.4 Windows Pro through the account and M6.5 upgrade sheet, cloud-paused banner and monthly ↔ yearly switch done; limits and the cloud gate switch on at release; Phase 6 milestones are all built, release steps remain). Phase 5 is complete (M5.1 sign-in with emailed codes, M5.2 sync server and M5.3 sync client with its screen and automatic syncing, M5.4 conflict rules with their review screen and field-by-field merge, M5.5 joining an account with another device's data (data layer and screens), M5.6 cloud backup (data layer, screens and the daily backup) and M5.7 account deletion and M5.8 the sync test matrix, full resync and integrity digests done). Phase 4 is complete. **Phase 3 is complete**: the Free product works fully offline (M3.1–M3.9: accounts, transactions, dashboard, budgets, savings goals, recurring with reminders, analytics, backup and restore, settings, app lock; Android device passes outstanding). **M4.1 complete:** debts, as data (M4.1a: schema v5, engine, services) and on screen inside Accounts (M4.1b). **M4.2 complete:** credit card statements, payment reminders and available credit, as data (M4.2a: schema v6) and on the card page and form (M4.2b). **M4.3 (reconciliation), M4.4 (multi-currency) and M4.5 (reports) complete.** **M4.6 (local attachments) complete:** as data (M4.6a, schema v9) and on screen (M4.6b).
 
 ## Completed
+
+### M7.4 — Backup and recovery drills ✅
+Each drill takes an M7.1 person's two years, loses the data, recovers it through the app's own services and runs the whole M7.1 audit on what came back (ADR-065). Every drill recovers every figure, or refuses with its reason and leaves the device as it was. **No app code changed.**
+- **Local backup:**
+  - Plain and with a passphrase, for all three people.
+  - Restored on a new install, over a device holding other data (the replaced file kept), and on a device whose key was lost (the restore saves a new key).
+- **Every earlier schema version (v1–v11):**
+  - The person's data is written into the real vN schema, as far as vN could hold it, and restored with the migrations on the way. Every row comes back column for column.
+  - Only figures of data the version could not hold differ: budgets before v2, goals before v3, automatic bills before v4, debt details before v5. From v5 on, nothing differs.
+  - The person abroad starts at v8, where exchange rates arrive.
+- **Refused, device untouched:**
+  - The passphrase: none, or a wrong one.
+  - Broken files: empty, cut at three points, a flipped byte.
+  - Changed contents: encrypted pages changed under a matching manifest (reported as damaged, not as a wrong passphrase), another backup's database or row counts, a newer Centsy.
+  - After each refusal the device still shows every figure, and the right file still restores.
+- **The device's own database damaged:** the damage is noticed and the backup replaces it.
+- **Cloud backup:** restored on another device; a wrong passphrase is refused.
+- **Sync after restore:**
+  - A synced device is restored from a backup older than its last changes. Before syncing, the audit finds those changes missing; one sync brings them back and every figure is equal, with nothing queued or held.
+  - A device joining afterwards shows the same figures.
+- **Tests:** `test/audit/recovery_drill_test.dart` (11 drills, about 45 s in the gate).
+  - The audit's comparison moved to `test/audit/audit_check.dart` (`AuditCheck`).
+  - `AuditRun` runs on a given database and can point its book at a copy (`on`).
+  - The audit reads automatic bills' dates from the database.
+  - The M7.1 audit is unchanged: 3 people, 0 differences.
+- **Not covered:** a restored device joining an account that holds other data (M5.5 tests); the live Storage bucket (cloud live tests); file pickers and restore screens on devices (M7.5).
+- **Docs:** ADR-065; MASTER_ROADMAP (M7.4 ✅); TESTING_STRATEGY §3; RISK_ASSESSMENT R-07; CHANGELOG.
 
 ### M7.3 — Performance audit ✅
 Start-up and every screen's data timed at 50,000, 100,000 and 200,000 transactions on an encrypted file database through the app's providers, and on screen on Windows (ADR-064; figures in TESTING_STRATEGY §3).

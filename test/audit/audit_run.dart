@@ -17,18 +17,43 @@ import 'audit_book.dart';
 class AuditRun {
   AuditRun._(this.h, this.book, this.rng, this.today);
 
-  /// A fresh in-memory database with one profile in [base] currency.
+  /// A fresh database with one profile in [base] currency: [into] when
+  /// given (an empty encrypted file, for the recovery drills), else in
+  /// memory.
   static Future<AuditRun> start({
     required int seed,
     required int today,
     String base = 'PHP',
+    CentsyDatabase? into,
   }) async {
-    final db = CentsyDatabase(
-      NativeDatabase.memory(setup: configureConnection),
-    );
+    final db =
+        into ??
+        CentsyDatabase(NativeDatabase.memory(setup: configureConnection));
     final h = LedgerHarness.unseeded(db, FixedClock(1735689600000));
     h.profile = await h.profiles.createProfile();
     return AuditRun._(h, AuditBook(base), Random(seed), today);
+  }
+
+  /// The same person and book on [db], a copy of this run's database (a
+  /// restored backup, or another device): what the copy shows must equal
+  /// the book. Writes through either run go to its own database but to the
+  /// one shared book, so use one at a time.
+  AuditRun on(CentsyDatabase db) {
+    final copy = AuditRun._(
+      LedgerHarness.unseeded(db, FixedClock(h.clock.millis))..profile = p,
+      book,
+      rng,
+      today,
+    );
+    copy.recurringDates.addAll(recurringDates);
+    copy.goals.addAll(goals);
+    copy.budgetLimits.addAll(budgetLimits);
+    copy.budgetStart = budgetStart;
+    copy.debts.addAll(debts);
+    copy.editable.addAll(editable);
+    copy.refundable.addAll(refundable);
+    copy._bills.addAll(_bills);
+    return copy;
   }
 
   final LedgerHarness h;
@@ -617,6 +642,25 @@ class AuditRun {
       (out[template] ??= []).add(date);
       final (accountId, categoryId, amount) = _bills[template]!;
       book.add(_expenseTx(id, accountId, [(categoryId, amount)], date));
+    }
+    return out;
+  }
+
+  /// Every automatic template's recorded dates, as the database holds them
+  /// (live transactions, oldest first).
+  Future<Map<String, List<int>>> recordedRecurringDates() async {
+    final out = <String, List<int>>{};
+    final rows = await h.db
+        .customSelect(
+          'SELECT occurred_on AS d, recurring_template_id AS t '
+          'FROM transactions WHERE recurring_template_id IS NOT NULL '
+          'AND deleted_at IS NULL ORDER BY occurred_on, id',
+        )
+        .get();
+    for (final row in rows) {
+      (out[row.read<String>('t')] ??= []).add(
+        intOf(CalendarDate.parse(row.read<String>('d'))),
+      );
     }
     return out;
   }

@@ -116,6 +116,13 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
   - **The app icon, store icon and logo** use the new colours.
 
 ### Added
+- 2026-12-11 Backup and recovery drills (M7.4): **every way of getting your data back was rehearsed on two years of records, and each one brought back every figure.**
+  - A backup file, with or without a passphrase, restores everything on a new phone or PC, over other data, and on a device that lost its key after a reset.
+  - Backups made by every earlier version of Centsy restore with all they held.
+  - A file that is damaged, cut short or made by a newer Centsy, and a wrong passphrase, are refused with the reason, and nothing on the device changes.
+  - If the data on the device itself is damaged, a backup brings it all back.
+  - A cloud backup restores on another device.
+  - Restoring an older backup on a synced device, then syncing, brings back everything done since.
 - 2026-11-30 Performance audit (M7.3): **Centsy stays quick with years of records: every screen was timed with 50,000 to 200,000 transactions, and what was slow is fixed.**
   - An account with thousands of transactions now opens at once. Before, with 50,000 transactions in total, an account's page could fail to open at all. It shows the newest transactions first; **Show earlier transactions** at the end loads more, with the same running balances.
   - Starting the app no longer takes a second longer for every 50,000 transactions; it opens in a fraction of a second with 200,000.

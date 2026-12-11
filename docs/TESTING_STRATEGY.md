@@ -43,6 +43,14 @@ Gate for every change: `dart format --set-exit-if-changed`, `flutter analyze` (z
 
 Foreign keys enforced. Rollback on mid-write exception leaves no partial transaction. Unique constraints (occurrence key). Soft-delete exclusion. Each migration path vN→latest on fixtures, with integrity check afterwards. Backup→restore round-trip equality (row-by-row). Corrupted/newer-version backup rejected with the current DB intact.
 
+**Backup and recovery drills** (M7.4, ADR-065). `test/audit/recovery_drill_test.dart` (11 drills) takes the M7.1 people's two years on an encrypted file, recovers them through the app's own services and runs the whole M7.1 audit (`AuditCheck`) on what came back:
+- **Local backup:** plain and with a passphrase, restored on a new install, over other data, and with the device key lost.
+- **Every earlier schema version (v1–v11):** the data is written into the real vN schema from the Drift snapshots, then migrated while it is restored. Every row comes back, and only figures of data vN could not hold may differ.
+- **Refused files:** a wrong passphrase, cut, flipped, mismatched and newer files. Each is refused with its reason, the device file stays byte-identical and every figure is still equal.
+- **The device's own database damaged:** the backup replaces it.
+- **Cloud backup:** restored on another device.
+- **Sync after restore:** a synced device restored from an older backup catches up in one sync, and a device joining afterwards shows the same figures.
+
 Widget tests that drive file I/O or open a database on a background isolate (backup, restore) must start that work outside the fake clock: tap inside `tester.runAsync` and poll with short real delays between pumps (`your_data_screen_test.dart`). Opening a Drift background connection from inside the fake-async zone spins microtasks forever, so `pump` never returns.
 
 ## 4. Guest-mode tests

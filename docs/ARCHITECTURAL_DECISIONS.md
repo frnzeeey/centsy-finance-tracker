@@ -796,6 +796,49 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
   - Splitting the balance check by ranges of transaction id: exact too, but it walks the index with a row lookup per posting, three times the work in total.
   - Loading the register automatically while scrolling: it sits in one scroll view with the account's summary; a button is predictable and works the same with a keyboard and a screen reader.
 
+### ADR-065 Backup and recovery drills: the M7.1 audit run on what each recovery brings back
+**Status:** Accepted (M7.4). Builds on ADR-033 (local backup), ADR-051 (cloud backup), ADR-053 and ADR-054 (sync matrix, full resync) and ADR-062 (financial audit).
+- **What a drill is.** `test/audit/recovery_drill_test.dart`:
+  1. Take one of the M7.1 people's two years, on an encrypted file database, with automatic bills recorded up to the audit day.
+  2. Lose the data one way or another.
+  3. Recover it the way a person would, through the app's own `BackupService`, `CloudBackupService` and `SyncService`.
+  4. Run the **whole M7.1 audit** on the database that came back.
+
+  Every figure on screen must equal the independent book; a drill that cannot recover must refuse with its reason.
+- **What it took.**
+  - The audit's comparison moved from the test into `test/audit/audit_check.dart` (`AuditCheck`).
+  - `AuditRun.on(db)` points the same book at a copy of the database: a restored file, or another device.
+  - The audit now reads the dates of automatic bills from the database instead of from what the run recorded. A bill recorded before a backup comes back with it and is not recorded twice.
+- **The drills (seed 7):**
+  - **A local backup, plain and with a passphrase.** Each person's backup is restored on a new install (no key yet) and over a device holding other data; the replaced file is kept. On a device whose key was lost, the app refuses to open its own file, and the restore saves a new key. Every figure is equal.
+  - **A backup from every earlier schema version (v1–v11).**
+    - The person's data is written into the real vN schema (from the Drift snapshots, with vN's triggers and foreign keys), with the tables and columns vN had. Migrations only add tables and nullable columns, so this is exactly what an older app held.
+    - The file is restored, migrating forward on the way. Every row comes back column for column.
+    - The only figures that differ are those of data vN could not hold: budgets before v2, goals before v3, automatic bills before v4 and debt details before v5. The test asserts each of those differences is seen and that nothing else differs. From v5 on, nothing differs.
+    - The person abroad starts at v8: without exchange rates (v8), none of their peso figures can be computed.
+  - **Files that cannot be restored**, each refused with its reason:
+    - no passphrase, or a wrong one (one letter short, other case, a trailing space);
+    - an empty file, or one cut after 22 bytes, halfway, or one byte short;
+    - a flipped byte in the stored database (the ZIP's check);
+    - encrypted pages changed under a manifest made to match: refused as damaged, by SQLite's integrity check, not as a wrong passphrase;
+    - another backup's database under this manifest, or row counts from another backup;
+    - a backup from a newer Centsy.
+
+    After each refusal the device's file is byte-identical, nothing is staged, and the device still shows every figure. The right file and passphrase then restore on another device.
+  - **The device's own database damaged** (16 KiB of the encrypted file changed): the app notices, and the backup replaces it.
+  - **A cloud backup.** The household's backup is uploaded and listed on another device. A wrong passphrase is refused with nothing staged, and the right one restores every figure.
+  - **Sync after restore.**
+    1. A synced device keeps going after its backup: twelve expenses, an edit, two deletions and an income, all synced.
+    2. It is restored from the older backup. The audit then finds the later changes missing.
+    3. One sync later every figure equals the book, with nothing queued or held.
+    4. A device joining the account afterwards shows the same figures.
+- **Result.** Every drill recovers or refuses as described. **No app code changed.** The drills add about 45 s to the gate (they run beside the other test files).
+- **Not covered.**
+  - A restored device joining an account that holds other data: the M5.5 flows, tested in `join_account_test.dart`.
+  - The live Storage bucket: `test/cloud/cloud_backup_live_test.dart`.
+  - The system's file pickers and the restore screens on a device: the M7.5 checklists.
+  - More seeds: the drills run seed 7. The M7.1 audit covers 20 seeds of the same people.
+
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
 |---|---|---|---|---|
