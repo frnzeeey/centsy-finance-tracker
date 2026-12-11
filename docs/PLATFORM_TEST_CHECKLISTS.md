@@ -61,9 +61,9 @@ Turn TalkBack on (Settings → Accessibility → TalkBack). Use swipe right / le
 - [ ] Onboarding and the first expense can be completed with TalkBack alone.
 - [ ] Every button and field is announced with a name (no "unlabelled", no "button" alone). List any that are not.
 - [ ] Amounts are read as money, e.g. "minus 18,776.00 Philippine Peso", not as digits and symbols.
-- [ ] **The dock's reading order:** Home, Activity, New transaction (the raised Add button), Reports, More (with another section open: "More, Budgets open"). Checked in the phone's accessibility tree (M7.5); still to be heard. The raised Add button is reached in that order, not first or last.
-- [ ] **Dropdown fields:** double-tap the Currency field in New account and "Paid from" in New transaction. Does the list open? (They offer an expand action rather than a click; the phone's accessibility tree cannot say what TalkBack does with that, M7.5.)
-- [ ] **The account deck:** announced as "Accounts", with the front card as its value ("GCash, 2 of 5"). Swipe up / down (or the TalkBack adjust gesture) moves to the next / previous card and announces it. Double-tap opens it.
+- [x] **The dock's reading order:** Home, Activity, New transaction (the raised Add button), Reports, More (with another section open: "More, Budgets open"). Checked in the phone's accessibility tree and heard with TalkBack 17.2 on the TECNO phone (M7.5). The raised Add button is reached in that order, not first or last.
+- [x] **Dropdown fields:** double-tap the Currency field in New account and "Paid from" in New transaction. Does the list open? (They offer an expand action rather than a click.) Heard on the TECNO phone (M7.5): both lists open on a double-tap and an option is picked with another. With the keyboard up, "Paid from" sits at the bottom edge of the form; close the keyboard (or scroll with two fingers) to reach it.
+- [x] **The account deck:** announced as "Accounts", with the front card as its value ("GCash, 2 of 5"). Swipe up / down (or the TalkBack adjust gesture) moves to the next / previous card and announces it. Double-tap opens it. Heard on the TECNO phone (M7.5).
 - [ ] Charts in Reports and on the dashboard: each has a spoken summary; the decorative brand mark is skipped.
 - [ ] Toasts (e.g. after deleting) are announced, and their Undo can be reached before they go.
 - [ ] Dialogs (delete, restore, sign-in code): focus moves into them and back out when closed.
@@ -200,7 +200,7 @@ The tests count a frame as slow when its build and raster times *together* pass 
 
 The dashboard once looked washed out (the whole app lighter, until the app was restarted) after an install over the old one; it did not happen again in a second try. Watch for it.
 
-**Not run here, needs a person or hardware:** Android 8–14 (7.0, 15 and 17 ran on emulators, 16 on the phone), a second physical phone, TalkBack and Narrator by ear (the gestures, the dropdowns, the deck's adjust), Windows Hello, Windows 10, a delivered reminder, Play Billing.
+**Not run here, needs a person or hardware:** Android 8–14 (7.0, 15 and 17 ran on emulators, 16 on the phone), a second physical phone, the rest of TalkBack by ear (the dock, the deck's adjust and the dropdowns were heard on the phone), Narrator by ear, Windows Hello, Windows 10, a delivered reminder, Play Billing.
 
 ## Findings
 
