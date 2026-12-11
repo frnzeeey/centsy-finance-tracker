@@ -84,8 +84,8 @@ Turn Narrator on (Ctrl + Win + Enter). Use Tab / Shift+Tab and Narrator's scan m
 
 - [ ] A3 at the largest font size (200 %) and largest display size: no text is cut off or overlaps on the dashboard, Add, Activity, an account page, Budgets, Goals, Recurring, Reports and Settings. The category grid keeps every label whole. *M7.5, on A1 at 200 % text and the largest display size (about 302 dp): "Net / wor / th", "Expen / se" in the quick actions and "Activ…" / "Repo…" in the dock. Fixed with whole-word layout (DESIGN_SYSTEM §31): figures move under their labels, one-line labels shrink; the accessibility sweep now fails on any split word at 300 and 360 px. Still to look at on A3 itself and on the new build.*
 - [ ] Windows at 200 % text (Settings → Accessibility → Text size) and at 150 % / 200 % display scaling: the same screens.
-- [ ] Settings → Appearance → **Reduce transparency**: glass surfaces become solid and stay readable.
-- [ ] Android: Settings → Accessibility → **Remove animations**: the app's motion is reduced and nothing waits on an animation.
+- [x] Settings → Appearance → **Reduce transparency**: glass surfaces become solid and stay readable. *Phone, M7.5: the dock and the More sheet turn solid and stay readable.*
+- [x] Android: Settings → Accessibility → **Remove animations**: the app's motion is reduced and nothing waits on an animation. *Phone, M7.5: the deck's Next shows the next card with no frame in between; the Add form opens and closes at once; saving an expense and its toast wait on nothing.*
 - [ ] Windows keyboard only (no mouse): record an expense, edit it, delete it, restore a backup. **Ctrl+N** opens the new transaction form; **Ctrl+1 … Ctrl+8** open the sidebar's sections in order; Save is reached with Tab and pressed with Enter or Space.
 - [ ] Windows high contrast theme (Settings → Accessibility → Contrast themes): text stays readable (note what does not adapt).
 
@@ -95,20 +95,20 @@ Turn Narrator on (Ctrl + Win + Enter). Use Tab / Shift+Tab and Narrator's scan m
 
 - [ ] Turn on **App lock** with a PIN, then **Unlock with fingerprint / face** (A1) or **Windows Hello** (W1). Close and reopen: the lock shows, and the biometric prompt is the system's own.
 - [ ] A2 (Android 7–8): the biometric prompt appears and the lock screen looks right (the fallback theme).
-- [ ] Wrong PIN several times: the waiting time shows; the right PIN then works.
+- [x] Wrong PIN several times: the waiting time shows; the right PIN then works. *Phone, M7.5: the third wrong PIN warns "2 tries left before a short wait", the fourth "1 try left"; after the fifth a 28-second countdown shows and the keys are disabled; the right PIN works after it.*
 - [ ] **Forgot PIN:** the device's own screen lock unlocks the app.
-- [ ] **Lock when away:** set it to 1 minute, leave the app (home button / minimise) for over a minute, come back: it is locked. Under a minute: it is not.
-- [ ] Open a file picker (Restore, Attach a receipt) and come back after more than the lock time: the app does **not** lock you out of what you were doing in an unexpected way (note what happens).
-- [ ] **Hide in recent apps** (Android): the recent-apps preview is blank and screenshots of Centsy are blocked. Turned off, both work again.
+- [x] **Lock when away:** set it to 1 minute, leave the app (home button / minimise) for over a minute, come back: it is locked. Under a minute: it is not. *Phone, M7.5: away 30 s, Home came back unlocked; away 70 s, "Centsy is locked".*
+- [x] Open a file picker (Restore, Attach a receipt) and come back after more than the lock time: the app does **not** lock you out of what you were doing in an unexpected way (note what happens). *Phone, M7.5, Lock when away 1 minute: 80 s in Restore's open screen, then Back: still unlocked, on Your data (its own pickers get up to 10 minutes).*
+- [x] **Hide in recent apps** (Android): the recent-apps preview is blank and screenshots of Centsy are blocked. Turned off, both work again. *Phone, M7.5: on, the window is SECURE, a screenshot is black and the Recents card is blank grey; off, the card shows Settings and the flag is gone.*
 
 ### 6b. Backup and restore (Settings → Your data → Back up, restore and export)
 
 - [ ] Back up with a passphrase. Android: the system's save dialog opens; save to Downloads and to Google Drive (if signed in). Windows: the Save dialog opens; save to Documents. Note how long "Preparing" takes on A1 (the passphrase work).
-- [ ] Export CSV; open the file in a spreadsheet app: amounts and dates are right.
+- [ ] Export CSV; open the file in a spreadsheet app: amounts and dates are right. *Phone, M7.5: All transactions saved through the system save screen as `centsy-transactions-20261211.csv` in Downloads (1.1 KB, UTF-8 with BOM); read as text, every row's date, account, signed amount and category is right, the transfer is two rows and the split two rows with one ID, and the accounts add up to Home's ₱10,600. Still to open in a spreadsheet app.*
 - [ ] Restore that backup on the same device: a wrong passphrase is refused with a clear message; the right one restores and the app reopens with the same balances.
 - [ ] Uninstall and reinstall (Android) or, with the app closed, move the app's data folder aside (Windows: `%APPDATA%\Centsy\…`, the application support folder), then go through onboarding and restore the backup from Settings → Your data: every balance comes back, and the onboarding's empty profile is replaced. (Onboarding itself offers no restore; note whether you looked for one there.)
 - [ ] Restore a backup made on Windows on Android, and the other way round.
-- [ ] Try to restore a file that is not a backup (a photo, a PDF): refused with a clear message; nothing changed.
+- [x] Try to restore a file that is not a backup (a photo, a PDF): refused with a clear message; nothing changed. *Phone, M7.5 (an XML file): "This isn't a Centsy backup. Choose a file ending in .centsy that Centsy made with Back up. Nothing …"; the data is unchanged.*
 
 ### 6c. Reminders (Recurring, and card payment reminders)
 
