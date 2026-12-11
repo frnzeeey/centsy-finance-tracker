@@ -27,7 +27,7 @@ Builds:
 
 - [ ] Fresh install, first launch: onboarding appears, no sign-in is asked for, and no network permission prompt or connection happens (Android: airplane mode on still works throughout).
 - [ ] Record a first expense from the dashboard within 60 s of first launch.
-- [ ] On a short phone (A2 or A3), with the keyboard up after typing the amount: the category grid starts under the floating Save bar. Scrolling brings it up. Note whether that feels awkward (a product decision, not a bug).
+- [x] On a short phone (A2 or A3), with the keyboard up after typing the amount: the category grid starts under the floating Save bar. Scrolling brings it up. Note whether that feels awkward (a product decision, not a bug). *M7.5, Android 7.0 emulator (411 × 683 dp), the recurring form: with the keyboard up after the amount, "Category" is the last line above the floating save bar and the grid sits under it; scrolling brings it up. Not awkward enough to call a bug; left for the product owner to judge.*
 - [x] Add an account, an income, a transfer between two accounts and a split expense. The dashboard, the account page and Activity agree on every balance. *Phone, M7.5 (over adb): a Cash account at 1,000, income 2,000, a transfer 500 and a split expense 300 (Food 200, Transportation 100): Home, Accounts, the Gcash page (running balance 5,000 → 4,950 → 6,950 → 6,450 → 6,150) and Activity agree; the transfer is not counted as spending. Found and fixed: register rows read "bal." aloud; they now say "balance after" ("owed after" on cards and loans).*
 - [x] Edit an expense's amount; delete one and use **Undo** on the toast. *Phone, M7.5: 50.00 edited to 75.00 (the day's total followed); deleted, the toast's Undo brought it back.*
 - [x] Close the app completely (swipe it away / close the window) and open it again: everything is still there. *Phone, M7.5: closed (force-stopped) and reopened many times in the pass; everything stayed.*
@@ -94,7 +94,7 @@ Turn Narrator on (Ctrl + Win + Enter). Use Tab / Shift+Tab and Narrator's scan m
 ### 6a. App lock (Settings → Privacy)
 
 - [ ] Turn on **App lock** with a PIN, then **Unlock with fingerprint / face** (A1) or **Windows Hello** (W1). Close and reopen: the lock shows, and the biometric prompt is the system's own.
-- [ ] A2 (Android 7–8): the biometric prompt appears and the lock screen looks right (the fallback theme).
+- [ ] A2 (Android 7–8): the biometric prompt appears and the lock screen looks right (the fallback theme). *M7.5, Android 7.0 emulator: the lock screen looks right (light fallback theme, keys, "Forgot PIN?") and the PIN unlocks. With a fingerprint enrolled (and the screen lock it needs), local_auth reports none (`canCheckBiometrics` false, no biometrics listed), so Settings offers no fingerprint switch: the prompt could not be tried. Needs a real Android 7–8 phone with a fingerprint reader to tell an emulator quirk from a missing feature.*
 - [x] Wrong PIN several times: the waiting time shows; the right PIN then works. *Phone, M7.5: the third wrong PIN warns "2 tries left before a short wait", the fourth "1 try left"; after the fifth a 28-second countdown shows and the keys are disabled; the right PIN works after it.*
 - [ ] **Forgot PIN:** the device's own screen lock unlocks the app.
 - [x] **Lock when away:** set it to 1 minute, leave the app (home button / minimise) for over a minute, come back: it is locked. Under a minute: it is not. *Phone, M7.5: away 30 s, Home came back unlocked; away 70 s, "Centsy is locked".*
@@ -113,7 +113,7 @@ Turn Narrator on (Ctrl + Win + Enter). Use Tab / Shift+Tab and Narrator's scan m
 ### 6c. Reminders (Recurring, and card payment reminders)
 
 - [x] Android 13+ (A1): setting the first reminder on a recurring item asks for notification permission. Refusing still saves the item, and the toast explains. *M7.5, phone (Android 16, data cleared): saving the first recurring item with a reminder asked "Allow Centsy to send you notifications?"; allowed, the item saved and the 9:00 alarm was booked. Refused on the Android 17 emulator (release build, fresh install): "Don't allow", the item is saved and listed as due, and the toast says "Internet added. Reminders won't show until you allow notifications for Centsy in system settings" with Undo.*
-- [ ] A2 (Android 7–8): no permission prompt; reminders arrive.
+- [x] A2 (Android 7–8): no permission prompt; reminders arrive. *M7.5, Android 7.0 emulator (release build), the clock moved to just before 9:00: saving a recurring item with a reminder asked nothing; the reminder ("Internet, ₱1,500.00 due tomorrow") arrived at 9:00 with Centsy in the background, and tapping it opened the item. **Found and fixed:** its small icon was a grey square (the full-colour launcher icon, which Android draws as a silhouette); reminders now use a white Centsy mark, `drawable/ic_notification`, generated with the other brand assets and kept from resource shrinking.*
 - [ ] Set a recurring item due tomorrow with a reminder. It arrives at about 9:00 (Android delivers it inexactly, within minutes).
 - [ ] Tap the reminder: Centsy opens on that item. A card payment reminder opens the card.
 - [ ] Restart the phone before 9:00: the reminder still arrives.

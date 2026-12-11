@@ -396,6 +396,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 - 2026-12-11 M7.5: With very large text on a small phone, category names in New transaction no longer break inside a word or end in "…" ("Shoppin / g", "Housi…"), and Activity shows each name in full with its amount underneath instead of "Sal…".
 - 2026-12-11 M7.5: Settings rows no longer break words across lines at very large text.
 - 2026-12-11 M7.5: With TalkBack, the months in Reports' Last 6 months chart can now be chosen (a double-tap did nothing).
+- 2026-12-11 M7.5: Reminder notifications show the Centsy mark in the status bar and the notification; on Android they showed a grey square.
 - 2026-11-28 M5.8a: On a device whose clock was behind the device that made them, changing a budget limit, a savings goal, a set-aside or the base currency failed. Edits are now never stamped earlier than the record they change.
 - 2026-11-28 M5.8a: A transaction sent again after the server had forgotten its answer (30 days later), or after restoring an older backup, came back as a conflict with two identical sides to review. The device now recognises its own change and settles it without asking.
 - 2026-11-28 M5.8a: Restoring a deleted savings goal brought back a set-aside that had been undone in the same moment the goal was deleted.

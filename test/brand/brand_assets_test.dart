@@ -30,6 +30,14 @@ final textAssets = <String, String>{
     geometry,
     monochrome: true,
   ),
+  // A reminder's small icon (M7.5: the full-colour launcher icon showed as
+  // a grey square, since Android draws small icons as a silhouette).
+  '$_res/drawable/ic_notification.xml': androidVector(
+    geometry,
+    monochrome: true,
+    inset: 26,
+    sizeDp: 24,
+  ),
   '$_res/mipmap-anydpi-v26/ic_launcher.xml': androidAdaptiveIcon,
   '$_res/values/ic_launcher_background.xml': androidBackgroundColor,
   'docs/brand/centsy_mark.svg': geometry.toSvg({

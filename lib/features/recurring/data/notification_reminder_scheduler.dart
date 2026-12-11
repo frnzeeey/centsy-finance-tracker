@@ -38,7 +38,9 @@ final class NotificationReminderScheduler implements ReminderScheduler {
       channelDescription: 'Bills, card payments and other items coming up',
       // Amounts stay off the lock screen unless the user allows it.
       visibility: NotificationVisibility.private,
-      icon: '@mipmap/ic_launcher',
+      // White on transparent: Android draws a small icon as a silhouette,
+      // and the full-colour launcher icon became a grey square (M7.5).
+      icon: '@drawable/ic_notification',
     ),
     windows: WindowsNotificationDetails(),
   );
@@ -46,7 +48,7 @@ final class NotificationReminderScheduler implements ReminderScheduler {
   Future<bool> _init() => _ready ??= _plugin
       .initialize(
         settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('@drawable/ic_notification'),
           windows: WindowsInitializationSettings(
             appName: 'Centsy',
             appUserModelId: 'Centsy.Centsy',

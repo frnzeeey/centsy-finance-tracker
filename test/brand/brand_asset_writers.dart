@@ -23,9 +23,18 @@ String circlePathData(MarkDot d) {
 
 /// Android VectorDrawable on the 108dp adaptive-icon grid. With
 /// [monochrome], every element is white (Android 13+ tints themed icons).
-String androidVector(CentsyMarkGeometry g, {bool monochrome = false}) {
+/// [inset] crops the canvas to the mark, drawn at [sizeDp]: a notification's
+/// small icon (white on transparent at 24 dp, where the adaptive icon's
+/// safe-zone margin would only shrink it).
+String androidVector(
+  CentsyMarkGeometry g, {
+  bool monochrome = false,
+  double inset = 0,
+  int sizeDp = 108,
+}) {
   String color(MarkInk ink) =>
       monochrome ? '#FFFFFFFF' : '#FF${iconInksHex[ink]!.substring(1)}';
+  final view = _n(108 - 2 * inset);
   final b = StringBuffer()
     ..writeln('<?xml version="1.0" encoding="utf-8"?>')
     ..writeln('<!-- Generated from lib/design_system/brand/centsy_mark.dart by')
@@ -35,10 +44,16 @@ String androidVector(CentsyMarkGeometry g, {bool monochrome = false}) {
     ..writeln(
       '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
     )
-    ..writeln('    android:width="108dp"')
-    ..writeln('    android:height="108dp"')
-    ..writeln('    android:viewportWidth="108"')
-    ..writeln('    android:viewportHeight="108">');
+    ..writeln('    android:width="${sizeDp}dp"')
+    ..writeln('    android:height="${sizeDp}dp"')
+    ..writeln('    android:viewportWidth="$view"')
+    ..writeln('    android:viewportHeight="$view">');
+  if (inset != 0) {
+    b.writeln(
+      '    <group android:translateX="${_n(-inset)}" '
+      'android:translateY="${_n(-inset)}">',
+    );
+  }
   for (final a in g.arcs) {
     b
       ..writeln('    <path')
@@ -57,6 +72,7 @@ String androidVector(CentsyMarkGeometry g, {bool monochrome = false}) {
       ..writeln('        android:pathData="${circlePathData(d)}"')
       ..writeln('        android:fillColor="${color(d.ink)}" />');
   }
+  if (inset != 0) b.writeln('    </group>');
   b.write('</vector>\n');
   return b.toString();
 }
