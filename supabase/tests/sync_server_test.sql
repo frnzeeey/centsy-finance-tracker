@@ -2,6 +2,11 @@
 -- isolation between users, privileges and housekeeping.
 -- Run with: npx supabase test db   (needs `npx supabase start`)
 begin;
+-- As postgres, here and after each switch below: the hosted test login
+-- (supabase test db --remote) is a member that does not inherit its rights,
+-- and "reset role" would return to it. Locally the session is postgres
+-- already (M7.6).
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 select no_plan();
@@ -333,14 +338,14 @@ select throws_ok($$ select centsy_sync.prune() $$, '42501', null,
   'the app cannot run the housekeeping');
 select lives_ok($$ select public.sync_pull(0, 1) $$,
   'a signed-in user can pull');
-reset role;
+set local role postgres;
 set local role anon;
 select throws_ok(
   $$ select public.sync_push('00000000-0000-4000-8000-0000000000d1', 9, '[]') $$,
   '42501', null, 'anonymous callers cannot push');
 select throws_ok($$ select public.sync_pull(0, 1) $$, '42501', null,
   'anonymous callers cannot pull');
-reset role;
+set local role postgres;
 
 ------------------------------------------------------------------ housekeeping
 update centsy_sync.records set server_updated_at = now() - interval '181 days'

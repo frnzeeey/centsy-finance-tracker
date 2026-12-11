@@ -4,6 +4,11 @@
 -- policies with the caller's token (test/cloud/cloud_backup_live_test.dart).
 -- Run with: npx supabase test db   (needs `npx supabase start`)
 begin;
+-- As postgres, here and after each switch below: the hosted test login
+-- (supabase test db --remote) is a member that does not inherit its rights,
+-- and "reset role" would return to it. Locally the session is postgres
+-- already (M7.6).
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 select no_plan();
@@ -129,7 +134,7 @@ select lives_ok(
   'after deleting, she can add again');
 
 ------------------------------------------------------------------ signed out
-reset role;
+set local role postgres;
 set local role anon;
 select pg_temp.act_as('nobody');
 select is(

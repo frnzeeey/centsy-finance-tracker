@@ -1,6 +1,11 @@
 -- Integrity digests (M5.8b, ADR-054): public.sync_digest(exclude).
 -- Run with: npx supabase test db   (needs `npx supabase start`)
 begin;
+-- As postgres, here and after each switch below: the hosted test login
+-- (supabase test db --remote) is a member that does not inherit its rights,
+-- and "reset role" would return to it. Locally the session is postgres
+-- already (M7.6).
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 select no_plan();
@@ -107,10 +112,10 @@ select pg_temp.act_as('ana');
 set local role anon;
 select throws_ok($$ select public.sync_digest() $$, '42501', null,
   'anonymous callers cannot ask for a digest');
-reset role;
+set local role postgres;
 set local role authenticated;
 select lives_ok($$ select public.sync_digest() $$, 'a signed-in user can');
-reset role;
+set local role postgres;
 
 ------------------------------------------------------------------ pruned
 update centsy_sync.records set server_updated_at = now() - interval '181 days'
@@ -124,3 +129,4 @@ select is(public.sync_digest() -> 'entities' -> 'transaction' -> 'count', '2'::j
   'live records are unchanged');
 
 select * from finish();
+rollback;

@@ -5,6 +5,11 @@
 -- API, is test/cloud/account_deletion_live_test.dart.
 -- Run with: npx supabase test db   (needs `npx supabase start`)
 begin;
+-- As postgres, here and after each switch below: the hosted test login
+-- (supabase test db --remote) is a member that does not inherit its rights,
+-- and "reset role" would return to it. Locally the session is postgres
+-- already (M7.6).
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 select no_plan();
@@ -56,7 +61,7 @@ select lives_ok(
   'ben adds a backup');
 
 ------------------------------------------------------------------ privileges
-reset role;
+set local role postgres;
 select ok(
   not has_function_privilege('anon', 'public.delete_account()', 'execute'),
   'anon cannot call delete_account');
@@ -76,7 +81,7 @@ select pg_temp.act_as('nobody');
 select throws_ok('select public.delete_account()', '42501', null,
   'signed out, it cannot be called');
 
-reset role;
+set local role postgres;
 set local role authenticated;
 select pg_temp.act_as('nobody');
 select throws_ok('select public.delete_account()', '28000', null,
@@ -85,7 +90,7 @@ select throws_ok('select public.delete_account()', '28000', null,
 select pg_temp.act_as('ana');
 select throws_ok('select public.delete_account()', '55000', 'backups_remain',
   'refused while ana still has a backup');
-reset role;
+set local role postgres;
 select is(
   (select count(*)::int from auth.users where id = :ana),
   1, 'and ana''s account is still there');
@@ -99,7 +104,7 @@ select is(
   public.delete_account(), '{"deleted": true}'::jsonb,
   'with her backups gone, ana deletes her account');
 
-reset role;
+set local role postgres;
 select is(
   (select count(*)::int from auth.users where id = :ana),
   0, 'her auth user is gone');

@@ -527,5 +527,25 @@
       // and column/key alignment. Set to "null" to emit raw, unformatted SQL.
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
+  },
+
+  // The hosted project (M7.6, ADR-067). `supabase config push` sends the
+  // settings above with these in their place: test-only values stay local.
+  "remotes": {
+    "production": {
+      "project_id": "johokflcfwtuvttsgrui",
+      "auth": {
+        // No local redirect; codes are typed, not links.
+        "additional_redirect_urls": [],
+        "email": {
+          // At most one code a minute per address (local tests ask faster).
+          "max_frequency": "1m0s"
+        }
+      },
+      "storage": {
+        // Vector buckets are a paid feature Centsy does not use.
+        "vector": { "enabled": false }
+      }
+    }
   }
 }

@@ -5,6 +5,11 @@
 -- test/cloud/play_billing_live_test.dart.
 -- Run with: npx supabase test db   (needs `npx supabase start`)
 begin;
+-- As postgres, here and after each switch below: the hosted test login
+-- (supabase test db --remote) is a member that does not inherit its rights,
+-- and "reset role" would return to it. Locally the session is postgres
+-- already (M7.6).
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 select no_plan();
@@ -92,7 +97,7 @@ select throws_ok(
     now() + interval '30 days', null, null, 'active') $$, :other, :ref),
   'P0001', 'purchase_owned_elsewhere',
   'another account cannot record the same purchase');
-reset role;
+set local role postgres;
 select is(
   (select count(*)::int from centsy_billing.entitlements where store_ref = :ref), 1,
   'one row per purchase');
@@ -101,14 +106,14 @@ set local role service_role;
 -- Grace keeps it; the claims follow.
 select public.billing_record_play(:buyer, :ref, 'centsy_pro_monthly', 'pro',
   now() - interval '1 hour', now() + interval '6 days', null, 'in_grace_period');
-reset role;
+set local role postgres;
 select is(
   (select pro_until from centsy_billing.state(:buyer, now())) > now(), true,
   'in billing grace: still Pro');
 set local role service_role;
 select public.billing_record_play(:buyer, :ref, 'centsy_pro_monthly', 'pro',
   now() - interval '1 hour', null, null, 'on_hold');
-reset role;
+set local role postgres;
 select is(
   (select pro_until from centsy_billing.state(:buyer, now())), null,
   'on hold: not Pro');
@@ -117,7 +122,7 @@ select is(
 set local role service_role;
 select public.billing_record_play(:buyer, :life_ref, 'centsy_lifetime', 'lifetime',
   null, null, null, 'purchased');
-reset role;
+set local role postgres;
 select is(
   (select lifetime from centsy_billing.state(:buyer, now())), true,
   'lifetime recorded');
@@ -131,7 +136,7 @@ select public.billing_record_play(:buyer, :life_ref, 'centsy_lifetime', 'lifetim
 select is(
   (select revoked from public.billing_play_owner(:life_ref)), true,
   'a refund is final for that purchase');
-reset role;
+set local role postgres;
 select is(
   (select lifetime from centsy_billing.state(:buyer, now())), false,
   'lifetime ends with the refund');
@@ -146,7 +151,7 @@ select throws_ok(
 select throws_ok(
   format($$ select * from public.billing_play_owner(%L) $$, :ref),
   '42501', null, 'nor look one up');
-reset role;
+set local role postgres;
 
 -- Deleting the account deletes its purchases' rows.
 delete from auth.users where id = :buyer;

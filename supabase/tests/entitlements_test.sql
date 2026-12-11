@@ -5,6 +5,11 @@
 -- test/cloud/entitlement_live_test.dart.
 -- Run with: npx supabase test db   (needs `npx supabase start`)
 begin;
+-- As postgres, here and after each switch below: the hosted test login
+-- (supabase test db --remote) is a member that does not inherit its rights,
+-- and "reset role" would return to it. Locally the session is postgres
+-- already (M7.6).
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 select no_plan();
@@ -129,7 +134,7 @@ set local role anon;
 select pg_temp.act_as('nobody');
 select throws_ok('select public.entitlement_claims()', '42501', null,
   'signed out, claims cannot be asked for');
-reset role;
+set local role postgres;
 
 set local role authenticated;
 select pg_temp.act_as('nobody');
@@ -167,7 +172,7 @@ select is(public.entitlement_claims() -> 'tiers',
       'until', floor(extract(epoch from now() + interval '16 days'))::bigint),
     jsonb_build_object('tier', 'lifetime', 'until', null)),
   'two days left: the period end plus 14 days, and lifetime after it');
-reset role;
+set local role postgres;
 
 -- The store retrying a payment extends the period.
 update centsy_billing.entitlements set expires_at = now() - interval '1 day',
@@ -177,7 +182,7 @@ select pg_temp.act_as('both');
 select is((public.entitlement_claims() #>> '{tiers,0,until}')::bigint,
   floor(extract(epoch from now() + interval '17 days'))::bigint,
   'billing grace counts as the period');
-reset role;
+set local role postgres;
 
 -- Ended, or refunded: gone.
 update centsy_billing.entitlements set grace_until = null where user_id = :both and tier = 'pro';
@@ -188,7 +193,7 @@ select is(public.entitlement_claims() -> 'tiers',
   '[{"tier": "lifetime", "until": null}]'::jsonb, 'an ended subscription is gone');
 select pg_temp.act_as('life');
 select is(public.entitlement_claims() -> 'tiers', '[]'::jsonb, 'a refunded lifetime is gone');
-reset role;
+set local role postgres;
 
 ------------------------------------------------------------------ gate off
 set local role authenticated;
@@ -203,7 +208,7 @@ select lives_ok(
   format($$ insert into storage.objects (bucket_id, name) values
     ('backups', '%s/centsy-backup-20261201-090000.centsy') $$, :free),
   'and backs up');
-reset role;
+set local role postgres;
 
 ------------------------------------------------------------------ gate on
 update centsy_billing.settings set enforce_cloud = true;
@@ -229,7 +234,7 @@ select lives_ok(
   format($$ delete from storage.objects where bucket_id = 'backups'
      and name = '%s/centsy-backup-20261201-090000.centsy' $$, :free),
   'and can be deleted');
-reset role;
+set local role postgres;
 select is(
   (select count(*)::int from centsy_sync.records where user_id = :free), 1,
   'nothing more was stored for Free');
@@ -263,7 +268,7 @@ select lives_ok(
 select pg_temp.act_as('nobody');
 select throws_ok('select public.sync_pull(0, 10)', '28000', null,
   'without a user, sync says sign in');
-reset role;
+set local role postgres;
 
 -- Another account's Pro doesn't count, and an expired one stops at once.
 update centsy_billing.entitlements set expires_at = now() - interval '1 second'
@@ -272,7 +277,7 @@ set local role authenticated;
 select pg_temp.act_as('pro');
 select throws_ok('select public.sync_pull(0, 10)', 'P0001', 'not_entitled',
   'an expired subscription is refused');
-reset role;
+set local role postgres;
 
 select * from finish();
 rollback;
