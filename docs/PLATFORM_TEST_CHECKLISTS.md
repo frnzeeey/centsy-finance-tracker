@@ -112,7 +112,7 @@ Turn Narrator on (Ctrl + Win + Enter). Use Tab / Shift+Tab and Narrator's scan m
 
 ### 6c. Reminders (Recurring, and card payment reminders)
 
-- [ ] Android 13+ (A1): setting the first reminder on a recurring item asks for notification permission. Refusing still saves the item, and the toast explains.
+- [ ] Android 13+ (A1): setting the first reminder on a recurring item asks for notification permission. Refusing still saves the item, and the toast explains. *M7.5, phone (Android 16, data cleared): saving the first recurring item with a reminder asked "Allow Centsy to send you notifications?"; allowed, the item saved and the 9:00 alarm was booked. Refusing not tried yet.*
 - [ ] A2 (Android 7–8): no permission prompt; reminders arrive.
 - [ ] Set a recurring item due tomorrow with a reminder. It arrives at about 9:00 (Android delivers it inexactly, within minutes).
 - [ ] Tap the reminder: Centsy opens on that item. A card payment reminder opens the card.
