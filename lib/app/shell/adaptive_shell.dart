@@ -286,17 +286,23 @@ class _RailLayout extends StatelessWidget {
         children: [
           // Scrolls when the window is too short for every destination
           // (D10: the labelled rail needs ~640 px; Windows allows 530, and
-          // large text needs more), instead of overflowing.
-          LayoutBuilder(
-            builder: (context, box) => SingleChildScrollView(
-              child: ConstrainedBox(
-                // A bounded width, so the height is measured with "New
-                // transaction" wrapped as it will be at large text sizes.
-                constraints: BoxConstraints(
-                  minHeight: box.maxHeight,
-                  maxWidth: extended ? 232 : double.infinity,
+          // large text needs more), instead of overflowing. The safe area
+          // sits outside the scroll view: inside, the rail's own status bar
+          // padding scrolled away and its items slid under the clock (A4
+          // tablet at 200 % text, M7.5).
+          SafeArea(
+            right: false,
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  // A bounded width, so the height is measured with "New
+                  // transaction" wrapped as it will be at large text sizes.
+                  constraints: BoxConstraints(
+                    minHeight: box.maxHeight,
+                    maxWidth: extended ? 232 : double.infinity,
+                  ),
+                  child: IntrinsicHeight(child: _rail(add)),
                 ),
-                child: IntrinsicHeight(child: _rail(add)),
               ),
             ),
           ),

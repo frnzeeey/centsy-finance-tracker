@@ -429,4 +429,40 @@ void main() {
       expect(page('Settings'), findsOneWidget);
     });
   }
+
+  // M7.5, A4 tablet at 200 % text: scrolled, the rail's items slid under
+  // the status bar (its own top padding was inside the scroll view).
+  for (final extended in [false, true]) {
+    testWidgets('a short window under a status bar: the scrolled '
+        '${extended ? 'sidebar' : 'rail'} stays below it', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view
+        ..padding = const FakeViewPadding(top: 24)
+        ..viewPadding = const FakeViewPadding(top: 24);
+      await pumpApp(tester, Size(extended ? 1280 : 853, 533));
+      expect(extended ? extendedRail() : compactRail(), findsOneWidget);
+      final settings = find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Settings'),
+      );
+      await tester.ensureVisible(settings);
+      await tester.pumpAndSettle();
+      final scroll = find.ancestor(
+        of: find.byType(NavigationRail),
+        matching: find.byType(SingleChildScrollView),
+      );
+      expect(tester.getTopLeft(scroll).dy, 24);
+      expect(
+        tester
+            .state<ScrollableState>(
+              find.descendant(of: scroll, matching: find.byType(Scrollable)),
+            )
+            .position
+            .pixels,
+        greaterThan(0),
+        reason: 'the rail scrolled',
+      );
+    });
+  }
 }
