@@ -1,0 +1,176 @@
+# Centsy — Platform test checklists (M7.5)
+
+For the person running the device passes before release. Each checklist names the device, what to do and what you should see. Tick a box only when you have seen the result yourself. Write down anything that differs, with the device, its Android or Windows version and a screenshot, under **Findings** at the end. Then hand it back to be fixed.
+
+What was already run on the development PC and its emulator is in §8. You do not need to repeat those runs, but the checks marked **by hand** need a person and a real device. No test replaces them.
+
+Supported platforms: **Android 7.0 (API 24) to Android 16 (API 36, the target)**, phones and tablets, and **Windows 10 and 11** (x64). The app makes no network calls unless the build is given a backend (README).
+
+## 0. Devices and builds
+
+| # | Device | Why |
+|---|---|---|
+| A1 | A mid-range Android phone (e.g. 4–6 GB RAM, a 2–3 year old mid-tier chip), Android 13 or later | PRD §7 budgets: cold start under 2 s, smooth scrolling at 50,000 transactions |
+| A2 | An old Android phone or emulator, **Android 7 or 8** (API 24–27) | The lowest supported version: the app lock's fallback theme, no notification permission prompt |
+| A3 | A small phone, **360 dp wide** (or display size set to largest) | Layout at 200 % text |
+| A4 | An Android tablet, or a phone in landscape | The wide layout (sidebar) on Android |
+| W1 | A Windows 11 PC, 100 % and 150 % or 200 % display scaling | Keyboard, Narrator, file dialogs, Windows Hello |
+| W2 | A Windows 10 PC (if available) | The oldest supported Windows |
+
+Builds:
+
+- **Behaviour checks:** a release build of the store candidate, installed fresh. Android: `flutter build apk --release` (README for signing; until M7.6 it is debug-signed). Windows: `flutter build windows --release`.
+- **Integration tests** (§7) run from a computer with the device plugged in, with USB debugging on.
+- Before you start, write down the build's commit (`git log -1 --oneline`) at the top of your findings.
+
+## 1. First run and everyday use (every device)
+
+- [ ] Fresh install, first launch: onboarding appears, no sign-in is asked for, and no network permission prompt or connection happens (Android: airplane mode on still works throughout).
+- [ ] Record a first expense from the dashboard within 60 s of first launch.
+- [ ] Add an account, an income, a transfer between two accounts and a split expense. The dashboard, the account page and Activity agree on every balance.
+- [ ] Edit an expense's amount; delete one and use **Undo** on the toast.
+- [ ] Close the app completely (swipe it away / close the window) and open it again: everything is still there.
+- [ ] Rotate the phone (A1, A4) while the Add form is half filled: what you typed is kept.
+- [ ] Android: leave the app on the Add form, open several heavy apps (or *Developer options → Don't keep activities*), come back. The app reopens without losing saved data. (Unsaved form text may be lost; note whether it is.)
+- [ ] Android back gesture / back button: closes sheets and forms first, then leaves the section, then leaves the app from the dashboard. Never loses a saved transaction.
+- [ ] Android: dark theme from the system, and Settings → Appearance → Theme Light / Dark. Status and navigation bars stay readable in both.
+
+## 2. Navigation dock (Android phones) and sidebar (Windows, tablets)
+
+- [ ] Phone (A1, A3): the floating dock shows Home, Activity, the raised **Add** button in the middle, Accounts and More. The Add button sits centred on the dock's top edge, above the system gesture bar.
+- [ ] Tap each item: the right section opens and its icon turns the brand colour. Add opens the new transaction form full screen; closing it brings the dock back.
+- [ ] Scroll the dashboard and Activity: the dock stays put and nothing important hides under it at the bottom of the list.
+- [ ] Gesture navigation and 3-button navigation (Settings → System → Navigation): the dock clears both.
+- [ ] Tablet or landscape (A4), and Windows: the sidebar replaces the dock; at a short window (Windows, about 900 × 530) the sidebar scrolls and Settings is reachable.
+- [ ] Windows: resize the window from wide to narrow and back. The layout switches between sidebar and dock without losing the open screen.
+
+## 3. Account deck on the dashboard (phones)
+
+- [ ] With 3 or more accounts, drag the deck up and down with a finger: one card moves at a time; a short drag springs back; a hard fling moves one card only.
+- [ ] A drag *beside* the deck scrolls the page; a drag *on* the deck does not.
+- [ ] The Previous / Next buttons and "2 of N" agree with the front card. Tapping the front card opens that account.
+- [ ] Drag frame times on A1: §7 (`card_deck_test`, profile). Note anything that stutters to the eye.
+
+## 4. Screen readers
+
+### 4a. TalkBack (Android, A1 and A3)
+
+Turn TalkBack on (Settings → Accessibility → TalkBack). Use swipe right / left to move, double-tap to activate.
+
+- [ ] Onboarding and the first expense can be completed with TalkBack alone.
+- [ ] Every button and field is announced with a name (no "unlabelled", no "button" alone). List any that are not.
+- [ ] Amounts are read as money, e.g. "minus 18,776.00 Philippine Peso", not as digits and symbols.
+- [ ] **The dock's reading order:** Home, Activity, New transaction (the raised Add button), Accounts, More (with another section open: "More, Budgets open"). The raised Add button is reached in that order, not first or last.
+- [ ] **The account deck:** announced as "Accounts", with the front card as its value ("GCash, 2 of 5"). Swipe up / down (or the TalkBack adjust gesture) moves to the next / previous card and announces it. Double-tap opens it.
+- [ ] Charts in Reports and on the dashboard: each has a spoken summary; the decorative brand mark is skipped.
+- [ ] Toasts (e.g. after deleting) are announced, and their Undo can be reached before they go.
+- [ ] Dialogs (delete, restore, sign-in code): focus moves into them and back out when closed.
+- [ ] The app lock screen: the PIN keys are announced, and the PIN digits are not read aloud as you type.
+
+### 4b. Narrator (Windows, W1)
+
+Turn Narrator on (Ctrl + Win + Enter). Use Tab / Shift+Tab and Narrator's scan mode (Caps Lock + Space).
+
+- [ ] Every sidebar item, button and field is announced with its name and role.
+- [ ] Tab order follows the screen top to bottom, left to right; focus is always visible; nothing traps focus.
+- [ ] Activity: Shift+Tab from the bottom of the list walks up the rows to the search field.
+- [ ] The account deck (390 px wide window, where the deck shows): focused, the arrow keys move cards and Narrator reads the new front card; Enter opens it.
+- [ ] Amounts are read as money.
+- [ ] Dialogs take focus and return it when closed; Escape closes them.
+
+## 5. Text size, contrast and keyboard
+
+- [ ] A3 at the largest font size (200 %) and largest display size: no text is cut off or overlaps on the dashboard, Add, Activity, an account page, Budgets, Goals, Recurring, Reports and Settings. The category grid keeps every label whole.
+- [ ] Windows at 200 % text (Settings → Accessibility → Text size) and at 150 % / 200 % display scaling: the same screens.
+- [ ] Settings → Appearance → **Reduce transparency**: glass surfaces become solid and stay readable.
+- [ ] Android: Settings → Accessibility → **Remove animations**: the app's motion is reduced and nothing waits on an animation.
+- [ ] Windows keyboard only (no mouse): record an expense, edit it, delete it, restore a backup. **Ctrl+N** opens the new transaction form; **Ctrl+1 … Ctrl+8** open the sidebar's sections in order; Save is reached with Tab and pressed with Enter or Space.
+- [ ] Windows high contrast theme (Settings → Accessibility → Contrast themes): text stays readable (note what does not adapt).
+
+## 6. Platform features
+
+### 6a. App lock (Settings → Privacy)
+
+- [ ] Turn on **App lock** with a PIN, then **Unlock with fingerprint / face** (A1) or **Windows Hello** (W1). Close and reopen: the lock shows, and the biometric prompt is the system's own.
+- [ ] A2 (Android 7–8): the biometric prompt appears and the lock screen looks right (the fallback theme).
+- [ ] Wrong PIN several times: the waiting time shows; the right PIN then works.
+- [ ] **Forgot PIN:** the device's own screen lock unlocks the app.
+- [ ] **Lock when away:** set it to 1 minute, leave the app (home button / minimise) for over a minute, come back: it is locked. Under a minute: it is not.
+- [ ] Open a file picker (Restore, Attach a receipt) and come back after more than the lock time: the app does **not** lock you out of what you were doing in an unexpected way (note what happens).
+- [ ] **Hide in recent apps** (Android): the recent-apps preview is blank and screenshots of Centsy are blocked. Turned off, both work again.
+
+### 6b. Backup and restore (Settings → Your data → Back up, restore and export)
+
+- [ ] Back up with a passphrase. Android: the system's save dialog opens; save to Downloads and to Google Drive (if signed in). Windows: the Save dialog opens; save to Documents. Note how long "Preparing" takes on A1 (the passphrase work).
+- [ ] Export CSV; open the file in a spreadsheet app: amounts and dates are right.
+- [ ] Restore that backup on the same device: a wrong passphrase is refused with a clear message; the right one restores and the app reopens with the same balances.
+- [ ] Uninstall and reinstall (Android) or, with the app closed, move the app's data folder aside (Windows: `%APPDATA%\Centsy\…`, the application support folder), then go through onboarding and restore the backup from Settings → Your data: every balance comes back, and the onboarding's empty profile is replaced. (Onboarding itself offers no restore; note whether you looked for one there.)
+- [ ] Restore a backup made on Windows on Android, and the other way round.
+- [ ] Try to restore a file that is not a backup (a photo, a PDF): refused with a clear message; nothing changed.
+
+### 6c. Reminders (Recurring, and card payment reminders)
+
+- [ ] Android 13+ (A1): setting the first reminder on a recurring item asks for notification permission. Refusing still saves the item, and the toast explains.
+- [ ] A2 (Android 7–8): no permission prompt; reminders arrive.
+- [ ] Set a recurring item due tomorrow with a reminder. It arrives at about 9:00 (Android delivers it inexactly, within minutes).
+- [ ] Tap the reminder: Centsy opens on that item. A card payment reminder opens the card.
+- [ ] Restart the phone before 9:00: the reminder still arrives.
+- [ ] Windows: the same reminder appears as a toast; clicking it opens Centsy on the item.
+
+### 6d. Attachments
+
+- [ ] Attach a photo taken with the camera app, a HEIC photo (if the phone saves HEIC) and a PDF to an expense. Each opens from the transaction.
+- [ ] Windows: attach a JPEG and a PDF through the Open dialog.
+
+### 6e. Accounts, sync and Pro (builds with a backend only)
+
+These need the hosted project (M7.6) and a Play licence tester. They are listed in IMPLEMENTATION_STATUS (M6.3 "Before release", item 6).
+
+- [ ] Sign in with an emailed code on A1 and W1; sync both ways; edit the same transaction on both while offline and resolve the conflict.
+- [ ] Cloud backup and restore on another device.
+- [ ] Buy each product, cancel, grace and hold, refund, restore on a second device, switch monthly ↔ yearly (licence tester).
+- [ ] Signed out or as a guest, Android makes no connection to Google Play (no `datatransport` job in `adb logcat`).
+
+## 7. Integration tests on a real device
+
+Run from the project folder with the device connected (`flutter devices` gives its id). Keep the JSON files the profile runs write in `build/` and attach them.
+
+| Test | Command | Expect |
+|---|---|---|
+| Shell | `flutter test integration_test/app_shell_test.dart -d <id>` | Passes |
+| First transaction | `flutter test integration_test/first_transaction_test.dart -d <id>` | Passes; prints the time (budget 60 s) |
+| Encrypted database | `flutter test integration_test/database_test.dart -d <id> --no-uninstall --dart-define=DB_TEST_RESET=true --dart-define=DB_TEST_EXPECT_RUN=1`, then again with `--dart-define=DB_TEST_EXPECT_RUN=2` and no reset | Both pass (data survives the restart) |
+| Backup and restore | `flutter test integration_test/backup_restore_test.dart -d <id>` | Passes; prints the passphrase work time |
+| Reminders | `flutter test integration_test/reminders_test.dart -d <id>` | Passes |
+| Account deck | `flutter test integration_test/card_deck_test.dart -d <id>` | Passes |
+| Start-up, 50k and 200k | `flutter drive --profile --driver=test_driver/perf_driver.dart --target=integration_test/startup_perf_test.dart -d <id> --dart-define=CENTSY_PERF_N=50000` (then `200000`) | Dashboard on screen well under 2 s at 50k |
+| Scrolling 50k | `flutter drive --profile --driver=test_driver/perf_driver.dart --target=integration_test/transactions_scroll_test.dart -d <id>` | Few frames over 16 ms |
+| Glass scrolling | `… --target=integration_test/scroll_perf_test.dart -d <id>` | Few frames over 16 ms |
+| Deck drag | `… --target=integration_test/card_deck_test.dart -d <id>` | Few frames over 16 ms |
+| Process cold start | `flutter run --profile --trace-startup -d <id>`, then read `build/start_up_info.json` | `timeToFirstFrameMicros` under 2,000,000 on A1 |
+
+## 8. Already run on the development PC
+
+Run on 2026-12-11 (M7.5) with debug builds unless marked profile. Emulators run on a fast PC with an emulated GPU. Their frame times say nothing about a phone, but they show that each test works on that Android version.
+
+| Test | Windows 11 (1264 × 761) | Android 17 emulator, Pixel 10 Pro (API 37, 427 × 952) | Android 15 emulator, Medium Tablet (API 35, 1280 × 800) |
+|---|---|---|---|
+| Shell | Passes (sidebar) | Passes (dock; Add button centred on the dock's top edge) | Passes (sidebar) |
+| First transaction | Passes, 3.8 s | Passes, 5.3 s | Passes, 5.5 s |
+| Encrypted database, two runs | Both pass; 50k seeded in 8.4 s, balance sheet 10 ms, full check 680 ms | Both pass (SQLite3 Multiple Ciphers 2.5.0); balance sheet 11 ms, full check 679 ms | — |
+| Backup and restore (lost key) | Passes; backup from the screen 1.1 s | Passes; backup 1.6 s, restore check 0.5 s, backup from the screen 1.2 s | Passes; backup 1.5 s, restore check 0.6 s |
+| Reminders (the real plugin) | Passes | Passes (the system holds the replanned reminders, not duplicates) | Passes |
+| Account deck | Passes (390 × 844 view) | Passes | — |
+| Start-up at 50k (profile) | M7.3: dashboard 169 ms | Dashboard 406 ms after the database starts to open; register 225 ms; reconciliation 638 ms | — |
+| Scrolling 50k (profile) | Not repeated (M3.2, M7.3) | Passes; first rows 324 ms, filter 120 ms; build 1.6 ms a frame on average; 343 of 1,971 frames over 16 ms, all raster (the emulator's GPU) | — |
+| Process cold start (profile, `--trace-startup`) | — | First frame built at 0.31 s, drawn at 2.6 s (the emulator's GPU compiling shaders on the first draw) | — |
+
+Earlier device runs (IMPLEMENTATION_STATUS): the dock, deck and glass frame times on the Pixel emulator (N1, N5, F2, D10) and the Android accessibility tree (R7, labels and amounts in words).
+
+**Not run here, needs a person or hardware:** Android 7–14 on a phone (no image below API 34 is installed), any physical phone, TalkBack and Narrator by ear, biometrics and Windows Hello, `FLAG_SECURE`, the system file pickers, a delivered reminder and one after a reboot, Play Billing.
+
+## Findings
+
+| # | Device and version | Checklist item | What happened | Screenshot |
+|---|---|---|---|---|
+| | | | | |

@@ -71,7 +71,7 @@ Financial audit (independent recomputation on seeded datasets), security review 
 | M7.2 ✅ | Security review against SECURITY_REQUIREMENTS: each requirement checked in code and tests, findings fixed or recorded | — | Checklist complete, no open High finding |
 | M7.3 ✅ | Performance audit: start-up, large ledgers (50k–200k), memory, the slowest screens; device numbers where a device is at hand | — | PRD §7 budgets met on the host; device numbers recorded or listed for the person |
 | M7.4 ✅ | Backup and recovery drills: restore from every schema version with data, damaged and wrong-passphrase files, cloud restore, sync after restore | — | Every drill recovers the same figures (the M7.1 audit after restore) or refuses with its reason |
-| M7.5 | Platform test passes: Android devices and versions, Windows, TalkBack and Narrator, the dock on a device | Devices, the person | Checklists done; findings fixed |
+| M7.5 🟡 | Platform test passes: Android devices and versions, Windows, TalkBack and Narrator, the dock on a device. Checklists ready (`docs/PLATFORM_TEST_CHECKLISTS.md`); every integration test passes on Windows and the Android 15 and 17 emulators; the person's passes remain | Devices, the person | Checklists done; findings fixed |
 | M7.6 | Signing and production keys: Android upload keystore, Windows MSIX certificate, production entitlement key, hosted Supabase project and secrets | The product owner's accounts and secrets | Release builds signed; no debug key (A-3) |
 | M7.7 | Store listings, privacy policy (with the Play Billing disclosure), Data safety, release docs | The product owner's decisions | Listings ready to submit |
 

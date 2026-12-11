@@ -839,6 +839,19 @@ The redesign brief asks for Material Symbols Rounded. Measured in a release APK,
   - The system's file pickers and the restore screens on a device: the M7.5 checklists.
   - More seeds: the drills run seed 7. The M7.1 audit covers 20 seeds of the same people.
 
+### ADR-066 Platform test passes: one checklist for the person, and every integration test run on Windows and two Android emulators
+**Status:** Accepted (M7.5, the part that can be done without a person). Builds on ADR-062 (Phase 7 in milestones: "these need devices and people; Claude prepares the checklists").
+- **One checklist.** Device checks left open since M3 were spread over IMPLEMENTATION_STATUS (Pending, Outstanding tests and many "Not done" notes). They are now gathered in `docs/PLATFORM_TEST_CHECKLISTS.md`, written for the person who runs them:
+  - the devices to use (a mid-range phone, Android 7–8, a 360 dp phone at 200 %, a tablet, Windows 11 and 10) and the builds;
+  - first run and everyday use; the dock and the sidebar; the account deck;
+  - TalkBack and Narrator, step by step (the dock's reading order, the deck's adjust actions, amounts read as money);
+  - text size, contrast and keyboard (the real shortcuts: Ctrl+N, Ctrl+1–8);
+  - app lock, backup and restore with the system dialogs, reminders, attachments, and the backend and Play items (which wait for M7.6);
+  - each integration test with its command and what to expect, and a findings table to hand back.
+- **Run here** (§8 of the checklist): every behaviour integration test on Windows 11, on an Android 17 emulator (Pixel 10 Pro) and, for the wide layout and another version, on an Android 15 tablet emulator. Backup and restore, reminders through the real plugin and the encrypted database across a restart had never run on Android; all pass. In profile on the Pixel emulator: start-up at 50,000 transactions (dashboard 406 ms after the database starts to open), scrolling 50,000 and the process cold start (first frame built at 0.31 s, drawn at 2.6 s with the emulator's GPU).
+- **Findings: none in the app.** One harmless debug warning is explained: Drift warns about two `CentsyDatabase` instances during a restore, because the structure check compares the file with an in-memory copy of the app's schema, which has its own connection and is closed at once. The draft checklist's own mistakes (a Ctrl+Enter shortcut that does not exist, a restore offered at onboarding that is not) were corrected against the code.
+- **Not done, so M7.5 stays open:** the person's passes in the checklist. Android 7–14 (no system image below API 34 is installed here; one can be downloaded, or a phone used), any physical phone (the PRD's 2 s cold start and 60 fps), TalkBack and Narrator by ear, biometrics and Windows Hello, `FLAG_SECURE`, the system file pickers, a delivered reminder and one after a reboot, and Play Billing with a licence tester.
+
 ## Dependency log
 | Package | Version | Licence | Added in | Justification |
 |---|---|---|---|---|

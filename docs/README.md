@@ -16,6 +16,7 @@
 | [DESIGN_SYSTEM](DESIGN_SYSTEM.md) | Tokens, components, Android/Windows UX |
 | [SECURITY_REQUIREMENTS](SECURITY_REQUIREMENTS.md) | Threat model, controls, backup format |
 | [TESTING_STRATEGY](TESTING_STRATEGY.md) | Test layers and required suites |
+| [PLATFORM_TEST_CHECKLISTS](PLATFORM_TEST_CHECKLISTS.md) | Device passes by hand before release (M7.5) and what already ran on Windows and the emulators |
 | [RISK_ASSESSMENT](RISK_ASSESSMENT.md) | Ranked risk register |
 | [ARCHITECTURAL_DECISIONS](ARCHITECTURAL_DECISIONS.md) | ADRs + dependency log |
 | [CHANGELOG](CHANGELOG.md) | Release notes |

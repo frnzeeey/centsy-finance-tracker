@@ -109,7 +109,7 @@ Built so far:
 
 ## 7. Platform
 
-Android and Windows each run the integration suite. Windows-specific: window resize across breakpoints, keyboard shortcuts, file dialogs, high-DPI (150%/200%), secure storage. Android-specific: back gesture, notification permission (13+), process death restoration, small screen (360 dp) at 200% font.
+Android and Windows each run the integration suite. The device passes a person makes before release, and the commands for each integration test, are in `docs/PLATFORM_TEST_CHECKLISTS.md` (M7.5, ADR-066), with what has already run on Windows and the emulators. Windows-specific: window resize across breakpoints, keyboard shortcuts, file dialogs, high-DPI (150%/200%), secure storage. Android-specific: back gesture, notification permission (13+), process death restoration, small screen (360 dp) at 200% font.
 
 ## 8. Coverage targets
 
