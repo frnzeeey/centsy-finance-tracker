@@ -82,18 +82,21 @@ void main() {
       ];
     }
 
-    test('7 daily, then the newest of 4 weeks', () {
+    test('2 daily, then the newest of 1 week (D-FI-8)', () {
       // One a day, 1 to 28 November 2026 (the 28th is a Saturday).
       final entries = [
         for (var d = 28; d >= 1; d--) entry(DateTime.utc(2026, 11, d, 9)),
       ];
       expect(kept(entries), [
-        for (var d = 28; d >= 22; d--) '202611$d',
-        '20261121', // week of Mon 16
-        '20261115', // week of Mon 9
-        '20261108', // week of Mon 2
-        '20261101', // week of Mon 26 Oct
+        '20261128',
+        '20261127',
+        '20261126', // week of Mon 23: its newest left
       ]);
+      // Monday to Thursday: the week's newest before the 2 days.
+      final week = [
+        for (var d = 26; d >= 23; d--) entry(DateTime.utc(2026, 11, d, 9)),
+      ];
+      expect(kept(week), ['20261126', '20261125', '20261124']);
     });
 
     test('a second backup the same day replaces the first', () {
@@ -106,19 +109,19 @@ void main() {
     });
 
     test('days are the ones that have a backup, not calendar days', () {
-      // Weekly backups only: the 7 newest are the "daily" ones.
+      // Weekly backups only: the 2 newest are the "daily" ones.
       final entries = [
         for (var w = 0; w < 12; w++)
           entry(DateTime.utc(2026, 11, 28).subtract(Duration(days: 7 * w))),
       ];
       final gone = CloudBackupRetention.toDelete(entries);
-      expect(gone, [entries.last.name]);
+      expect(gone, [for (final e in entries.skip(3)) e.name]);
     });
 
     test('few backups: nothing goes; the order given does not matter', () {
       expect(CloudBackupRetention.toDelete(const []), isEmpty);
       final entries = [
-        for (var d = 1; d <= 5; d++) entry(DateTime.utc(2026, 11, d)),
+        for (var d = 1; d <= 3; d++) entry(DateTime.utc(2026, 11, d)),
       ];
       expect(CloudBackupRetention.toDelete(entries), isEmpty);
       final many = [
@@ -133,6 +136,48 @@ void main() {
         isNot(contains(many.last.name)),
         reason: 'the newest is always kept',
       );
+    });
+  });
+
+  group('space (D-FI-8)', () {
+    const mib = 1 << 20;
+    final days = [for (var d = 28; d >= 20; d--) DateTime.utc(2026, 11, d, 9)];
+
+    test('kept backups over the account\'s bytes go, oldest first, never '
+        'the newest', () {
+      final entries = [for (final at in days.take(3)) entry(at, 45 * mib)];
+      // 135 MiB: the oldest goes, 90 MiB stays.
+      expect(CloudBackupRetention.toDelete(entries), [entries[2].name]);
+      final huge = [for (final at in days.take(3)) entry(at, 50 * mib + 1)];
+      expect(CloudBackupRetention.toDelete(huge), [huge[2].name, huge[1].name]);
+      final small = [for (final at in days.take(3)) entry(at, 30 * mib)];
+      expect(CloudBackupRetention.toDelete(small), isEmpty);
+    });
+
+    test('before an upload: room for its bytes and below the count, '
+        'never the newest', () {
+      final three = [for (final at in days.take(3)) entry(at, 30 * mib)];
+      expect(CloudBackupRetention.toMakeRoom(three, 10 * mib), isEmpty);
+      expect(CloudBackupRetention.toMakeRoom(three, 30 * mib), [three[2].name]);
+      expect(CloudBackupRetention.toMakeRoom(three, 40 * mib), [three[2].name]);
+      expect(CloudBackupRetention.toMakeRoom(three, 50 * mib), [
+        three[2].name,
+        three[1].name,
+      ]);
+      // The order given does not matter.
+      expect(
+        CloudBackupRetention.toMakeRoom(three.reversed.toList(), 50 * mib),
+        [three[2].name, three[1].name],
+      );
+      // Even a newest that leaves no room stays.
+      final big = [entry(days[0], 60 * mib), entry(days[1], 10 * mib)];
+      expect(CloudBackupRetention.toMakeRoom(big, 50 * mib), [big[1].name]);
+
+      final many = [
+        for (final at in days.take(CloudBackupApi.maxCount)) entry(at),
+      ];
+      expect(CloudBackupRetention.toMakeRoom(many, 10), [many.last.name]);
+      expect(CloudBackupRetention.toMakeRoom(const [], 50 * mib), isEmpty);
     });
   });
 
@@ -252,23 +297,17 @@ void main() {
       expect(seen.bodyBytes, [1, 2, 3]);
     });
 
-    test('a refused upload with room left is the plan, full is full '
-        '(M6.2)', () async {
+    test('a refused upload is explained by backup_quota: the plan, a full '
+        'account or a full server (M6.2, D-FI-8)', () async {
       final file = File(p.join(dir.path, 'b'))..writeAsBytesSync([1]);
-      Future<CloudBackupProblem?> refusedWith(int backups) => problemOf(
+      late http.Request asked;
+      Future<CloudBackupProblem?> refusedWith(
+        Future<http.Response> Function() quota,
+      ) => problemOf(
         () => api((r) async {
-          if (r.url.path.contains('/object/list/')) {
-            return http.Response(
-              jsonEncode([
-                for (var i = 0; i < backups; i++)
-                  {
-                    'name':
-                        'centsy-backup-20261101-${i.toString().padLeft(6, '0')}.centsy',
-                    'metadata': {'size': 1},
-                  },
-              ]),
-              200,
-            );
+          if (r.url.path == '/rest/v1/rpc/backup_quota') {
+            asked = r;
+            return quota();
           }
           return http.Response(
             '{"statusCode":"403","error":"Unauthorized",'
@@ -277,10 +316,49 @@ void main() {
           );
         }).upload('centsy-backup-20261128-090000.centsy', file),
       );
-      expect(await refusedWith(3), CloudBackupProblem.notIncluded);
+      Future<http.Response> refusal(String? why) async =>
+          http.Response(jsonEncode({'backups': 3, 'refusal': why}), 200);
+
       expect(
-        await refusedWith(CloudBackupApi.maxCount),
+        await refusedWith(() => refusal('not_included')),
+        CloudBackupProblem.notIncluded,
+      );
+      expect(asked.method, 'POST');
+      expect(asked.headers['Authorization'], 'Bearer token-1');
+      expect(
+        await refusedWith(() => refusal('server_full')),
+        CloudBackupProblem.serverFull,
+      );
+      expect(
+        await refusedWith(() => refusal('count')),
         CloudBackupProblem.full,
+      );
+      expect(
+        await refusedWith(() => refusal('bytes')),
+        CloudBackupProblem.full,
+      );
+      // Unexplained, or the question failing: the account is taken as full.
+      expect(await refusedWith(() => refusal(null)), CloudBackupProblem.full);
+      expect(
+        await refusedWith(() async => http.Response('not json', 200)),
+        CloudBackupProblem.full,
+      );
+      expect(
+        await refusedWith(() async => http.Response('[]', 200)),
+        CloudBackupProblem.full,
+      );
+      expect(
+        await refusedWith(() async => http.Response('oops', 500)),
+        CloudBackupProblem.full,
+      );
+      // Losing the connection or the sign-in meanwhile says so.
+      expect(
+        await refusedWith(() async => throw http.ClientException('down')),
+        CloudBackupProblem.offline,
+      );
+      expect(
+        await refusedWith(() async => http.Response('', 401)),
+        CloudBackupProblem.signedOut,
       );
     });
 
@@ -710,30 +788,52 @@ void main() {
       );
     });
 
-    test('keeps 7 daily and 4 weekly backups', () async {
+    test('keeps 2 daily and 1 weekly backup (D-FI-8)', () async {
       await service.turnOn(passphrase);
-      // A backup a day for the 27 days before, and another device's file.
-      for (var d = 1; d <= 27; d++) {
+      // A backup a day for the 4 days before, and another device's file.
+      for (var d = 24; d <= 27; d++) {
         server.files[CloudBackupNames.forTime(DateTime.utc(2026, 11, d, 8))] =
             Uint8List.fromList([1, 2, 3]);
       }
       server.addStray('notes.txt');
       final result = await service.backUp(db);
-      expect(result.pruned, 28 - 11);
+      expect(result.pruned, 5 - 3);
       expect(
         [
           for (final n in server.files.keys)
             if (n != 'notes.txt') n.substring(14, 22),
         ]..sort(),
-        [
-          '20261101',
-          '20261108',
-          '20261115',
-          '20261121',
-          for (var d = 22; d <= 28; d++) '202611$d',
-        ],
+        ['20261126', '20261127', '20261128'],
       );
       expect(server.files, contains('notes.txt'));
+    });
+
+    test('makes room before uploading when the account is full, keeping '
+        'the newest (D-FI-8)', () async {
+      await service.turnOn(passphrase);
+      // 5 backups (as after failed deletes), the newest two of 50 MiB.
+      for (var d = 23; d <= 27; d++) {
+        server.files[CloudBackupNames.forTime(DateTime.utc(2026, 11, d, 8))] =
+            Uint8List(d >= 26 ? 50 << 20 : 1);
+      }
+      final result = await service.backUp(db);
+      final names = server.files.keys.toList()..sort();
+      expect(names.map((n) => n.substring(14, 22)), ['20261127', '20261128']);
+      expect(result.pruned, 4);
+      expect(server.deletes, 1, reason: 'all before the upload');
+    });
+
+    test('a full server refuses; the backups in the account stay', () async {
+      await service.turnOn(passphrase);
+      final old = CloudBackupNames.forTime(DateTime.utc(2026, 11, 27, 8));
+      server.files[old] = Uint8List.fromList([1, 2, 3]);
+      server.serverFull = true;
+      expect(
+        await problemOf(() => service.backUp(db)),
+        CloudBackupProblem.serverFull,
+      );
+      expect(server.files.keys, [old]);
+      expect(workLeft(), isFalse);
     });
 
     test('a failed delete does not fail the backup', () async {

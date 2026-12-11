@@ -1,6 +1,6 @@
 -- Cloud backups (M5.6, ADR-051): the private bucket and the policies that
 -- keep every user in their own folder, with the backup name format, no
--- overwriting and at most 30 backups. The Storage API applies the same
+-- overwriting and the space limits (D-FI-8). The Storage API applies the same
 -- policies with the caller's token (test/cloud/cloud_backup_live_test.dart).
 -- Run with: npx supabase test db   (needs `npx supabase start`)
 begin;
@@ -114,24 +114,88 @@ select is(
   0,
   'ben cannot rename or replace his own either');
 
------------------------------------------------------------------- the limit
+------------------------------------------------------------------ the limits
+-- D-FI-8 (ADR-069): at most 5 backups, under 100 MiB an account, under
+-- 800 MiB all together. Sizes are Storage's metadata of finished uploads.
 select pg_temp.act_as('ana');
--- She has 1; 29 more reach the limit of 30.
+-- She has 1; 4 more reach the limit of 5.
 select lives_ok(
   format($$ insert into storage.objects (bucket_id, name)
     select 'backups', format('%s/centsy-backup-202611%%s-000000.centsy',
                              lpad(d::text, 2, '0'))
-    from generate_series(1, 29) d $$, :ana),
-  '30 backups are accepted');
+    from generate_series(1, 4) d $$, :ana),
+  '5 backups are accepted');
 select throws_ok(
   format($$ insert into storage.objects (bucket_id, name) values
     ('backups', '%s/centsy-backup-20261130-120000.centsy') $$, :ana),
-  '42501', null, 'the 31st is refused');
-select is(pg_temp.deleted(:ana || '/%'), 30, 'ana deletes her own backups');
+  '42501', null, 'the 6th is refused');
+select is(public.backup_quota() ->> 'refusal', 'count',
+  'backup_quota says the account holds too many');
+select is(pg_temp.deleted(:ana || '/%'), 5, 'ana deletes her own backups');
 select lives_ok(
   format($$ insert into storage.objects (bucket_id, name) values
     ('backups', '%s/centsy-backup-20261130-120000.centsy') $$, :ana),
   'after deleting, she can add again');
+
+-- Bytes: two finished backups of 50 MiB reach the account's 100 MiB.
+select lives_ok(
+  format($$ insert into storage.objects (bucket_id, name, metadata) values
+    ('backups', '%s/centsy-backup-20261201-000000.centsy', '{"size": 52428800}'),
+    ('backups', '%s/centsy-backup-20261202-000000.centsy', '{"size": 52428800}') $$,
+    :ana, :ana),
+  'backups under 100 MiB in all are accepted');
+select is(
+  public.backup_quota() - 'refusal',
+  jsonb_build_object('backups', 3, 'bytes', 104857600,
+                     'max_backups', 5, 'max_bytes', 104857600),
+  'backup_quota counts the account''s backups and bytes');
+select throws_ok(
+  format($$ insert into storage.objects (bucket_id, name) values
+    ('backups', '%s/centsy-backup-20261203-000000.centsy') $$, :ana),
+  '42501', null, 'at 100 MiB another backup is refused');
+select is(public.backup_quota() ->> 'refusal', 'bytes',
+  'backup_quota says the account is out of space');
+select is(pg_temp.deleted(:ana || '/centsy-backup-20261201-%'), 1,
+  'ana deletes an old one');
+select is(public.backup_quota() ->> 'refusal', null,
+  'and has room again');
+
+-- The whole bucket: ben's backups plus ana's reach 800 MiB.
+set local role postgres;
+insert into storage.objects (bucket_id, name, metadata)
+select 'backups',
+       format('%s/centsy-backup-202612%s-000000.centsy', :ben, lpad(d::text, 2, '0')),
+       '{"size": 52428800}'
+from generate_series(1, 4) d;
+-- Other accounts, as many more as it takes (ana 50 MiB, ben 200 MiB, 12 others 600 MiB).
+insert into storage.objects (bucket_id, name, metadata)
+select 'backups',
+       format('00000000-0000-4000-8000-%s/centsy-backup-20261201-000000.centsy',
+              lpad(n::text, 12, '0')),
+       '{"size": 52428800}'
+from generate_series(100, 111) n;
+set local role authenticated;
+select pg_temp.act_as('ana');
+select is(public.backup_quota() ->> 'refusal', 'server_full',
+  'backup_quota says the server is out of space');
+select throws_ok(
+  format($$ insert into storage.objects (bucket_id, name) values
+    ('backups', '%s/centsy-backup-20261203-000000.centsy') $$, :ana),
+  '42501', null, 'with 800 MiB used in all, no one can add a backup');
+select is(
+  (select count(*)::int from storage.objects where bucket_id = 'backups'),
+  2, 'she still sees only her own, and they stay');
+set local role postgres;
+delete from storage.objects where bucket_id = 'backups'
+  and name like '00000000-0000-4000-8000-0000000001%';
+set local role authenticated;
+select pg_temp.act_as('ana');
+select is(public.backup_quota() ->> 'refusal', null,
+  'below 800 MiB again, uploads are accepted');
+select lives_ok(
+  format($$ insert into storage.objects (bucket_id, name) values
+    ('backups', '%s/centsy-backup-20261203-000000.centsy') $$, :ana),
+  'and she adds one');
 
 ------------------------------------------------------------------ signed out
 set local role postgres;

@@ -4,9 +4,11 @@ import 'dart:typed_data';
 import 'package:centsy_finance_tracker/features/cloud_backup/data/cloud_backup_api.dart';
 
 /// The account's cloud backups in memory, with the server's rules
-/// (supabase/migrations/20261128000000_cloud_backups.sql): names in the
-/// backup format, no overwriting, at most [CloudBackupApi.maxCount] files
-/// and [CloudBackupApi.maxBytes] each. Switches make it fail like the real
+/// (supabase/migrations/20261128000000_cloud_backups.sql and
+/// 20261212000000_backup_quota.sql): names in the backup format, no
+/// overwriting, [CloudBackupApi.maxBytes] a file, and an upload refused
+/// once the account holds [CloudBackupApi.maxCount] files or
+/// [CloudBackupApi.maxAccountBytes]. Switches make it fail like the real
 /// one.
 final class FakeCloudBackupApi implements CloudBackupApi {
   /// Name → bytes.
@@ -20,6 +22,15 @@ final class FakeCloudBackupApi implements CloudBackupApi {
 
   /// Lists an upload with one byte less than was sent (a cut upload).
   bool truncateListing = false;
+
+  /// The server's storage as a whole is full: uploads are refused.
+  bool serverFull = false;
+
+  /// The account's backups that count against its limits.
+  Iterable<Uint8List> get _backups => [
+    for (final MapEntry(:key, :value) in files.entries)
+      if (CloudBackupNames.parse(key) != null) value,
+  ];
 
   /// Another device's file: kept but not a backup name, never listed.
   void addStray(String name) => files[name] = Uint8List(1);
@@ -59,8 +70,14 @@ final class FakeCloudBackupApi implements CloudBackupApi {
     if (bytes.length > CloudBackupApi.maxBytes) {
       throw const CloudBackupFailure(CloudBackupProblem.tooLarge);
     }
-    if (files.length >= CloudBackupApi.maxCount) {
+    final held = _backups;
+    if (held.length >= CloudBackupApi.maxCount ||
+        held.fold(0, (sum, b) => sum + b.length) >=
+            CloudBackupApi.maxAccountBytes) {
       throw const CloudBackupFailure(CloudBackupProblem.full);
+    }
+    if (serverFull) {
+      throw const CloudBackupFailure(CloudBackupProblem.serverFull);
     }
     files[name] = bytes;
     uploads++;

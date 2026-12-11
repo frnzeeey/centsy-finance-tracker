@@ -271,6 +271,7 @@ Question → `IntentParser` (engine, pure: keywords, date phrases such as "this 
     - add a per-user byte cap on the server;
     - exclude attachment bytes from cloud backups.
   - Recommendation: a per-user byte cap (e.g. 100 MB) and 3 kept backups, plus a "receipt images aren't in cloud backups" choice once receipts ship. Paid Storage would break the brief's constraint.
+  - **Fixed (2026-12-12, ADR-069):** 3 kept backups, 100 MiB an account, and every upload refused once all accounts together reach 800 MiB. The hosted project gets the migration before release.
 - **Q-2: Inactivity pause.** The hosted project already paused once (ADR-067). With real users this is unlikely, but a paused project stops sign-in and sync until it is restored. Sync and backup already fail softly (offline-style problems), so local use is unaffected.
 - **Q-3: Egress.** Daily backups are uploads, which count as ingress. Restores and full resyncs are downloads. At 5 GB a month the margin is fine for an early user base, but it is not unlimited. Add usage monitoring to the M7 release checklist.
 

@@ -29,9 +29,17 @@ import '../data/cloud_backup_api.dart';
           'Settings → Your data instead. Nothing was changed.',
     ),
     CloudBackupProblem.full => (
-      'Your account holds too many backups',
-      'It can keep ${CloudBackupApi.maxCount}. Centsy removes old ones '
-          'after each backup; try again later. Nothing was changed.',
+      "Your account's backup space is full",
+      'It can hold ${CloudBackupApi.maxCount} backups and '
+          '${CloudBackupApi.maxAccountBytes ~/ (1 << 20)} MB. Centsy removes '
+          'old ones after each backup; try again later, or back up to a '
+          'file in Settings → Your data. Nothing was changed.',
+    ),
+    CloudBackupProblem.serverFull => (
+      'Cloud backup is out of space for now',
+      'No new cloud backups can be made until space is freed. The backups '
+          'already in your account are safe and can be restored. Back up to '
+          'a file in Settings → Your data meanwhile. Nothing was changed.',
     ),
     CloudBackupProblem.notFound => (
       'That backup is no longer in your account',

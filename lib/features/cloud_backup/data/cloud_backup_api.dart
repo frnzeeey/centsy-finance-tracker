@@ -24,8 +24,14 @@ enum CloudBackupProblem {
   /// ([CloudBackupApi.maxBytes]).
   tooLarge,
 
-  /// The account holds as many backups as the server allows.
+  /// The account holds as many backups, or as many bytes of them, as the
+  /// server allows ([CloudBackupApi.maxCount], [CloudBackupApi.maxAccountBytes]).
   full,
+
+  /// The server's backup storage as a whole is full (D-FI-8, ADR-069): no
+  /// account can add a backup until there is room again. Existing backups
+  /// can still be listed, restored and deleted.
+  serverFull,
 
   /// The backup is not in the account (any more).
   notFound,
@@ -116,8 +122,16 @@ abstract interface class CloudBackupApi {
   /// Largest backup the server accepts (its bucket limit).
   static const maxBytes = 50 << 20; // 50 MiB
 
-  /// Most backups the server keeps for one account.
-  static const maxCount = 30;
+  /// Most backups the server keeps for one account: the 3 kept
+  /// ([CloudBackupRetention]), one being added and one spare for a failed
+  /// delete (supabase/migrations/20261212000000_backup_quota.sql).
+  static const maxCount = 5;
+
+  /// An upload is refused once the account's backups add up to this much
+  /// (the server's check, which cannot see the new file's size). The app
+  /// keeps the account under it with the new backup counted
+  /// ([CloudBackupRetention]).
+  static const maxAccountBytes = 100 << 20; // 100 MiB
 
   /// The account's backups, newest first. Files that are not cloud
   /// backups are left out (and never deleted).
@@ -230,15 +244,40 @@ final class SupabaseCloudBackupApi implements CloudBackupApi {
       );
     } on CloudBackupFailure catch (e) {
       if (e.problem != CloudBackupProblem.full) rethrow;
-      // The insert policy refuses a full account and, from M6.2, an
-      // account without a cloud entitlement (ADR-056) with the same
-      // answer. Room left means it was the plan.
-      final count = (await list()).length;
-      if (count < CloudBackupApi.maxCount) {
-        throw CloudBackupFailure(CloudBackupProblem.notIncluded, e.detail);
-      }
-      rethrow;
+      // The insert policy refuses a full account, a full server (D-FI-8)
+      // and an account without a cloud entitlement (ADR-056) with the same
+      // answer; backup_quota says which.
+      throw CloudBackupFailure(await _refusal(), e.detail);
     }
+  }
+
+  /// Why the server refuses an upload now, from `public.backup_quota()`.
+  /// When it cannot say, the account is taken as full.
+  Future<CloudBackupProblem> _refusal() async {
+    final Object? quota;
+    try {
+      final response = await _send(
+        'POST',
+        '${_config.url}/rest/v1/rpc/backup_quota',
+        body: '{}',
+        json: true,
+      );
+      quota = jsonDecode(response.body);
+    } on CloudBackupFailure catch (e) {
+      if (e.problem == CloudBackupProblem.offline ||
+          e.problem == CloudBackupProblem.signedOut) {
+        rethrow;
+      }
+      return CloudBackupProblem.full;
+    } on FormatException {
+      return CloudBackupProblem.full;
+    }
+    final refusal = quota is Map<String, Object?> ? quota['refusal'] : null;
+    return switch (refusal) {
+      'not_included' => CloudBackupProblem.notIncluded,
+      'server_full' => CloudBackupProblem.serverFull,
+      _ => CloudBackupProblem.full,
+    };
   }
 
   @override
@@ -380,8 +419,9 @@ final class SupabaseCloudBackupApi implements CloudBackupApi {
       return CloudBackupFailure(CloudBackupProblem.notFound, detail);
     }
     if (code == '403' || lower.contains('row-level security')) {
-      // The insert policy refuses a full account (and a name or folder
-      // the app never sends).
+      // The insert policy refuses a full account or server, the plan
+      // (upload tells them apart), and a name or folder the app never
+      // sends.
       return CloudBackupFailure(CloudBackupProblem.full, detail);
     }
     return CloudBackupFailure(CloudBackupProblem.server, detail);

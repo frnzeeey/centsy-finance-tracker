@@ -5,6 +5,13 @@
 
 ## Completed
 
+### M7.6 (part) — Cloud backup space (D-FI-8) ✅ locally; the hosted project waits for its migration
+- **Why:** the free plan's 1 GB of Storage is shared by every account's backups; with 11 kept backups an account, about five Pro users could fill it (FINANCIAL_INTELLIGENCE_GAP_ANALYSIS §6.4 Q-1). ADR-069.
+- **App:** `CloudBackupRetention` keeps 3 (2 daily, 1 weekly) and drops the oldest kept ones while they add up to more than 100 MiB; `toMakeRoom` deletes old backups before an upload when the account would have no room, never the newest. `CloudBackupApi.maxCount` 30 → 5, new `maxAccountBytes` (100 MiB). A refused upload asks `backup_quota` why: the plan, a full account, or the new `CloudBackupProblem.serverFull`, with its message.
+- **Server:** migration `20261212000000_backup_quota.sql`: the insert policy refuses at 5 backups, 100 MiB in the account, or 800 MiB across all accounts; `public.backup_quota()` for the app.
+- **Tests:** pgTAP `cloud_backup_test.sql` (34 checks; count, bytes and server limits, what `backup_quota` says) and `privileges_test.sql` (the new callable functions): the local suite passes, 246 checks. `cloud_backup_test.dart` (29): retention, byte trimming, making room, the quota answers mapped, the service against the fake's new limits and a full server. `cloud_backup_live_test.dart` adds the account limits through the real Storage API (5 backups, then two 50 MiB files); the whole cloud suite passes on the local stack (44).
+- **Not done:** pushing the migration to the hosted project (`supabase db push --remote`, then `supabase test db --remote`), which needs the product owner's go-ahead.
+
 ### M8.1a — Insight rules in the engine ✅ (Phase 8 starts; no schema, screen or dependency)
 - **Phase 8 approved (2026-12-12).** The audit and plan are `docs/FINANCIAL_INTELLIGENCE_GAP_ANALYSIS.md`; the product owner approved its recommendations D-FI-1…8 (Decisions below). Phase 8 proper waits for 1.0; M8.1a went ahead because it touches only the engine.
 - **`package:centsy_engine/insights.dart`** (ADR-068), a library inside the engine under the same gate (no `double`, ≥ 95% coverage):
@@ -2169,7 +2176,7 @@ Build stays at 0.3–0.5 ms on average (p99 under 2 ms). Glass and opaque overla
 - **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards (built), N4 vertical stack (built), N5 QA and docs (built).
 
 ## Pending (next up)
-- **Before public release (D-FI-8, FINANCIAL_INTELLIGENCE_GAP_ANALYSIS §6.4 Q-1):** the free plan's 1 GB of Storage is shared by every user's cloud backups; at up to 11 kept backups a user, about five Pro users with 20 MB databases fill it. Keep fewer backups and cap each user's bytes on the server.
+- **Before public release (D-FI-8, ADR-069):** push `20261212000000_backup_quota.sql` to the hosted project and run the server tests there; then watch Storage use in the dashboard against the 800 MiB stop, from release on.
 - **The device passes in `docs/PLATFORM_TEST_CHECKLISTS.md` (M7.5)**, which gather every device item below with steps and a findings table.
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
 - Real-device checks: a TalkBack / Narrator session including the dashboard's account deck (swipe up and down in TalkBack; Narrator with the arrow keys) and the dock's reading order with the raised Add button (F1).
@@ -2209,7 +2216,7 @@ Build stays at 0.3–0.5 ms on average (p99 under 2 ms). Glass and opaque overla
 | D-FI-5 | New tables local-only first; sync once their shapes settle | Approved 2026-12-12 |
 | D-FI-6 | Receipt images never uploaded | Approved 2026-12-12 |
 | D-FI-7 | ML Kit (Android), a WinRT OCR channel (Windows) and `image`; in-app camera decided after the M8.4a spike | Approved 2026-12-12 (each logged when added) |
-| D-FI-8 | Fix cloud backup storage sizing (Q-1) before public release | Approved 2026-12-12 |
+| D-FI-8 | Fix cloud backup storage sizing (Q-1) before public release | Approved 2026-12-12; **built (ADR-069): 3 kept, 100 MiB an account, 800 MiB in all**; hosted push pending |
 | D-11 | Redesign v2 before M6.4: new identity Direction A "Petrol & Brass" (palette + Manrope), expenses stay neutral (REDESIGN_V2_AUDIT §7, ADR-058) | Approved 2026-11-28 |
 
 ## Known issues

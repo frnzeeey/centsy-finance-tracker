@@ -116,6 +116,44 @@ void main() {
     expect(await anaApi.list(), isEmpty);
   }, skip: cloud.skip);
 
+  test('the account space limits hold through Storage, and backup_quota '
+      'says which (D-FI-8)', () async {
+    final ana = await cloud.signIn(Cloud.newEmail('d-fi-8'));
+    final api = apiFor(ana);
+    addTearDown(api.close);
+    String nameOn(int day) =>
+        CloudBackupNames.forTime(DateTime.utc(2026, 12, day, 9));
+
+    // Count: 5 small backups, then the 6th is refused as a full account.
+    final small = File(p.join(dir.path, 's'))..writeAsBytesSync([1, 2, 3]);
+    for (var d = 1; d <= CloudBackupApi.maxCount; d++) {
+      await api.upload(nameOn(d), small);
+    }
+    expect(
+      await problemOf(() => api.upload(nameOn(20), small)),
+      CloudBackupProblem.full,
+    );
+    await api.delete([for (final e in await api.list()) e.name]);
+
+    // Bytes: Storage's own sizes count. Two 50 MiB backups reach 100 MiB.
+    final big = File(p.join(dir.path, 'b'))
+      ..writeAsBytesSync(List.filled(CloudBackupApi.maxBytes, 7));
+    await api.upload(nameOn(1), big);
+    await api.upload(nameOn(2), big);
+    expect(
+      (await api.list()).fold(0, (sum, e) => sum + e.bytes),
+      CloudBackupApi.maxAccountBytes,
+    );
+    expect(
+      await problemOf(() => api.upload(nameOn(3), small)),
+      CloudBackupProblem.full,
+    );
+    await api.delete([nameOn(1)]);
+    await api.upload(nameOn(3), small);
+    await api.delete([for (final e in await api.list()) e.name]);
+    expect(await api.list(), isEmpty);
+  }, skip: cloud.skip);
+
   test('backs up on one device and restores on another', () async {
     final ana = await cloud.signIn(Cloud.newEmail('m56-restore'));
     final api = apiFor(ana);

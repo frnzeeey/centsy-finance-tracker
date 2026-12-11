@@ -12,7 +12,8 @@ import '../data/cloud_backup_api.dart';
 import '../data/cloud_backup_key_store.dart';
 import '../data/cloud_backup_retention.dart';
 
-/// A backup that reached the account, and how many old ones were removed.
+/// A backup that reached the account, and how many old ones were removed
+/// (before the upload to make room, and after it).
 typedef CloudBackupResult = ({CloudBackupEntry entry, int pruned});
 
 /// Cloud backup (M5.6, ADR-051, CLOUD_SYNC_ARCHITECTURE §9): the same
@@ -21,8 +22,9 @@ typedef CloudBackupResult = ({CloudBackupEntry entry, int pruned});
 ///
 /// * [turnOn] keeps the passphrase on this device so backups can run by
 ///   themselves; [turnOff] forgets it (the backups stay in the account).
-/// * [backUp] makes a backup, uploads it, confirms the server has it, then
-///   deletes what [CloudBackupRetention] does not keep.
+/// * [backUp] makes a backup, deletes old ones that would leave no room
+///   for it on the server (never the newest), uploads it, confirms the
+///   server has it, then deletes what [CloudBackupRetention] does not keep.
 /// * [stageRestore] downloads one and stages it like a local restore:
 ///   the caller commits it with [BackupService.commit] and reopens.
 ///
@@ -104,9 +106,11 @@ class CloudBackupService {
 
   /// Backs up [db] to the account: the full data check (problems stop it
   /// with [BackupLedgerIssuesException] unless [allowLedgerIssues]), a
-  /// local backup encrypted with the kept passphrase and read back, the
-  /// upload, a listing that shows it arrived whole, then old backups are
-  /// deleted. Deleting is best effort: the new backup is already safe.
+  /// local backup encrypted with the kept passphrase and read back, old
+  /// backups deleted when the account has no room for it
+  /// ([CloudBackupRetention.toMakeRoom]), the upload, a listing that shows
+  /// it arrived whole, then old backups are deleted. Deleting after the
+  /// upload is best effort: the new backup is already safe.
   ///
   /// Throws [CloudBackupFailure] (with [CloudBackupProblem.notSetUp] when
   /// cloud backup is off), [CloudBackupProblem.notIncluded] when the plan
@@ -139,6 +143,15 @@ class CloudBackupService {
       if (bytes > CloudBackupApi.maxBytes) {
         throw const CloudBackupFailure(CloudBackupProblem.tooLarge);
       }
+      var pruned = 0;
+      final crowding = CloudBackupRetention.toMakeRoom(
+        await _api.list(),
+        bytes,
+      );
+      if (crowding.isNotEmpty) {
+        await _api.delete(crowding);
+        pruned = crowding.length;
+      }
       await _api.upload(name, file);
 
       final listed = await _api.list();
@@ -149,12 +162,11 @@ class CloudBackupService {
           'uploaded backup not listed whole',
         );
       }
-      var pruned = 0;
       final old = CloudBackupRetention.toDelete(listed)..remove(name);
       if (old.isNotEmpty) {
         try {
           await _api.delete(old);
-          pruned = old.length;
+          pruned += old.length;
         } on CloudBackupFailure catch (e) {
           // Tried again after the next backup.
           logProblem('Cloud backup: old backups not deleted', e);

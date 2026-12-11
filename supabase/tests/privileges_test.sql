@@ -46,6 +46,8 @@ select set_eq(
     'centsy_billing.cloud_allowed()',
     'centsy_storage.account_exists()',
     'centsy_storage.backup_count()',
+    'centsy_storage.space_refusal()',
+    'backup_quota()',
     'delete_account()',
     'entitlement_claims()',
     'sync_digest(jsonb)',
