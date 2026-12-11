@@ -76,5 +76,22 @@ Financial audit (independent recomputation on seeded datasets), security review 
 | M7.7 | Store listings, privacy policy (with the Play Billing disclosure), Data safety, release docs | The product owner's decisions | Listings ready to submit |
 
 ---
+## Phase 8 — Financial Intelligence (after 1.0; approved 2026-12-12)
+Plan and audit: `docs/FINANCIAL_INTELLIGENCE_GAP_ANALYSIS.md`. Everything runs on the device; no new backend use. Order and scope per decisions D-FI-1…8.
+
+| ID | Milestone | Depends | Acceptance |
+|---|---|---|---|
+| M8.1a ✅ | Engine insight rules (`insights.dart`): model, integer statistics, rules; no schema or UI (ADR-068) | — | Table tests per rule incl. insufficient data; deterministic; ≥ 95% coverage |
+| M8.1b | `InsightService`, `insight_states` (v13), Insights page, dashboard card, Reports' sentences on the model | M8.1a, 1.0 | Reports goldens unchanged; dismissals survive restarts; 50k benchmark |
+| M8.2 | Cash flow forecast: engine, dashboard card, Forecast page with assumptions | M8.1a | Hand-computed fixtures; a range, never false precision |
+| M8.3 | Behaviour rules and recommendations, dismiss and acknowledge | M8.1b, M8.2 | Nothing changes without the user saving |
+| M8.4a–c | Receipts: OCR spike, parser and tables (v14), capture and review | — | Nothing saved without Confirm; one transaction per receipt |
+| M8.5 | Purchase intelligence: products (v15), price history | M8.4 | No comparison across units or unconfirmed matches |
+| M8.6 | Deterministic assistant over the app's services | M8.2 | Every figure from a service; unknown questions get help, not guesses |
+| M8.7 | Weekly and monthly briefings, local notifications without figures | M8.1b, M8.2 | Figures equal `PeriodReport`; no network |
+| M8.8 | Phase 8 QA: the M7.1 audit extended, device passes, 200k performance | All | As Phase 7 |
+| (M8.H) | External AI | — | Deferred (D-FI-4) |
+
+---
 ## Suggested near-term order
 M1.0 → M2.0 (engine, can start immediately) → M2.1 spike → M1.1/M1.2 → M2.2–M2.5 → M1.3/M1.4 → Phase 3.

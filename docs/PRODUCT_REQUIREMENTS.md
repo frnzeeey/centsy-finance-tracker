@@ -77,7 +77,7 @@ These are distinct figures with distinct labels everywhere. See FINANCIAL_ENGINE
 
 ## 8. Out of scope for v1.0
 
-iOS, macOS, Linux, web. Bank API aggregation. Investment price tracking. AI chat. Household sharing (deferred, see roadmap).
+iOS, macOS, Linux, web. Bank API aggregation. Investment price tracking. AI chat (Phase 8 adds an on-device assistant that answers from the user's records without an AI service; external AI stays deferred, D-FI-4). Household sharing (deferred, see roadmap).
 
 ## 9. Success metrics (post-launch)
 

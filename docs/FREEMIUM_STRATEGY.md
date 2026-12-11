@@ -14,10 +14,11 @@ Free must be enough to run one's whole financial life. Pro sells **convenience a
 | Savings goals (active) | **3** | Unlimited |
 | Recurring templates (active) | **3** | Unlimited |
 | Debts, credit cards, splits, reconciliation | ✓ (cards/loans count as accounts) | ✓ |
-| Dashboard, basic analytics, monthly report | ✓ | + YoY, custom periods, advanced reports, insights, custom dashboard |
+| Dashboard, basic analytics, monthly report | ✓ | + YoY, custom periods, advanced reports, custom dashboard |
+| Insights, forecast, assistant, briefings (Phase 8, D-FI-2) | Basic insights, this month's forecast, the on-device assistant, briefings | + advanced insights (year over year, multi-month trends), forecast scenarios and longer windows, briefing history |
 | CSV export, local backup/restore, offline, themes (light/dark) | ✓ | + advanced export (PDF/XLSX), premium themes |
 | Cloud backup, multi-device sync | — | ✓ (requires registration) |
-| Receipt OCR | — | ✓ |
+| Receipt scanning (on the device, Phase 8, D-FI-2) | ✓ no monthly cap (costs nothing to run) | + purchase history and price changes |
 | Household sharing | — | Post-1.0 |
 
 ### Open decision D-1: account-limit counting
