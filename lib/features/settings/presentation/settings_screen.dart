@@ -367,8 +367,10 @@ class SettingsScreen extends ConsumerWidget {
                 children: [
                   for (final o in options)
                     ListTile(
-                      title: Text(o.title),
-                      subtitle: o.subtitle == null ? null : Text(o.subtitle!),
+                      title: WholeWordsText(o.title),
+                      subtitle: o.subtitle == null
+                          ? null
+                          : WholeWordsText(o.subtitle!),
                       selected: o.value == selected,
                       trailing: o.value == selected
                           ? const Icon(Symbols.check_rounded)
@@ -403,8 +405,8 @@ class _NavTile extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     contentPadding: _rowPadding,
     leading: Icon(icon),
-    title: Text(title),
-    subtitle: value == null || value!.isEmpty ? null : Text(value!),
+    title: WholeWordsText(title),
+    subtitle: value == null || value!.isEmpty ? null : WholeWordsText(value!),
     trailing: const Icon(Symbols.chevron_right_rounded),
     onTap: onTap,
   );
@@ -440,8 +442,8 @@ class _SwitchTile extends StatelessWidget {
     secondary: Icon(icon),
     value: value,
     onChanged: onChanged,
-    title: Text(title),
-    subtitle: subtitle == null ? null : Text(subtitle!),
+    title: WholeWordsText(title),
+    subtitle: subtitle == null ? null : WholeWordsText(subtitle!),
   );
 }
 

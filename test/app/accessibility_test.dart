@@ -32,6 +32,8 @@ const routes = [
   '/recurring/{rent}',
   '/recurring/new',
   '/add',
+  '/analytics',
+  '/settings',
 ];
 
 Future<void> pumpRoute(
@@ -77,17 +79,28 @@ Future<void> pumpRoute(
   await tester.pumpAndSettle();
 }
 
-/// Android 14-style non-linear 200 % text: body sizes double, larger
-/// sizes grow less, and 100 px and up stay as they are. Found on the
-/// emulator: a layout threshold scaled like a font size barely grew.
+/// Android 14+'s non-linear 200 % text: its own table
+/// (FontScaleConverterFactory), interpolated between points, and 100 sp
+/// and up as they are. Found on the emulator: a layout threshold scaled
+/// like a font size barely grew. Found on a 360 dp emulator (M7.5): the
+/// table is not proportional even below 14 sp (12 → 24 but 14 → 26), so
+/// shrinking a font size shrinks the drawn text less than intended.
 class AndroidLikeScaler extends TextScaler {
   const AndroidLikeScaler();
 
+  static const _sp = [8.0, 10, 12, 14, 18, 20, 24, 30, 100];
+  static const _dp = [16.0, 20, 24, 26, 30, 34, 36, 38, 100];
+
   @override
   double scale(double fontSize) {
-    if (fontSize <= 14) return fontSize * 2;
     if (fontSize >= 100) return fontSize;
-    return fontSize * (2 - (fontSize - 14) / 86);
+    if (fontSize <= _sp.first) return fontSize * _dp.first / _sp.first;
+    var i = 1;
+    while (_sp[i] < fontSize) {
+      i++;
+    }
+    final t = (fontSize - _sp[i - 1]) / (_sp[i] - _sp[i - 1]);
+    return _dp[i - 1] + t * (_dp[i] - _dp[i - 1]);
   }
 
   @override
@@ -138,6 +151,18 @@ void main() {
         // No word broken across lines ("Net / wor / th", "Expen / se" on a
         // phone, M7.5).
         expect(splitWords(tester), isEmpty, reason: 'words split');
+        // Category names are never cut off ("Housi…", "categori…" on a
+        // 360 dp emulator, M7.5).
+        final cutNames = [
+          for (final p in tester.renderObjectList<RenderParagraph>(
+            find.descendant(
+              of: find.byType(CategoryTile),
+              matching: find.byType(RichText),
+            ),
+          ))
+            if (p.didExceedMaxLines) p.text.toPlainText(),
+        ];
+        expect(cutNames, isEmpty, reason: 'category names cut off');
         // Amounts fade rather than overflow, so check them directly: no
         // figure may be cut off.
         final cut = [

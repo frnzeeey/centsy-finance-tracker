@@ -254,8 +254,11 @@ class RenderTrailingRow extends RenderBox
 /// Marks a one-line child that shortens itself with an ellipsis (a
 /// `Text` with `maxLines: 1`). Such text reports its whole length as its
 /// minimum width, so a [TrailingRow] would move its neighbour under it for
-/// no reason; it reports none instead (M7.5: "SM Supermarket" lost its
-/// amount to the next line at normal text size).
+/// no reason (M7.5: "SM Supermarket" lost its amount to the next line at
+/// normal text size). It reports the width of its first word instead:
+/// the rest may shorten to "…", but with no room for even that word
+/// ("Sal…", "Tran…" at 200 % text on a 360 dp phone, M7.5) the
+/// neighbour moves under it.
 class Ellipsizes extends SingleChildRenderObjectWidget {
   const Ellipsizes({required Widget super.child, super.key});
 
@@ -265,5 +268,22 @@ class Ellipsizes extends SingleChildRenderObjectWidget {
 
 class _RenderEllipsizes extends RenderProxyBox {
   @override
-  double computeMinIntrinsicWidth(double height) => 0;
+  double computeMinIntrinsicWidth(double height) {
+    final p = child;
+    if (p is! RenderParagraph) return 0;
+    final words = p.text.toPlainText().trim().split(RegExp(r'\s+'));
+    final span = p.text;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: words.first,
+        style: span is TextSpan ? span.style : null,
+      ),
+      textScaler: p.textScaler,
+      textDirection: p.textDirection,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return math.min(width, p.getMinIntrinsicWidth(height));
+  }
 }

@@ -102,6 +102,10 @@ class CashFlowChart extends StatelessWidget {
                       '${MoneyText(m.income, role: MoneyRole.income).semanticsLabel}, '
                       'spent ${MoneyText(m.expenses).semanticsLabel}',
                   excludeSemantics: true,
+                  // The tap goes here too: excludeSemantics drops the
+                  // InkWell's, and a screen reader heard a button that
+                  // did nothing (M7.5).
+                  onTap: onSelect == null ? null : () => onSelect!(i),
                   child: InkWell(
                     borderRadius: Radii.smAll,
                     onTap: onSelect == null ? null : () => onSelect!(i),

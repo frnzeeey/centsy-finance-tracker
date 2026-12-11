@@ -96,6 +96,46 @@ void main() {
       expect(row(tester).stacked, isTrue);
     });
 
+    testWidgets('Ellipsizes: a long name shortens beside its amount, but '
+        'with no room for its first word the amount goes under it', (
+      tester,
+    ) async {
+      Widget tile() => TrailingRow(
+        leading: const Ellipsizes(
+          child: Text(
+            'Salary from Acme Corporation',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        trailing: const Text('+₱25,000.00'),
+      );
+      await pump(tester, tile());
+      expect(row(tester).stacked, isFalse);
+      expect(
+        tester
+            .renderObject<RenderParagraph>(find.textContaining('Salary'))
+            .didExceedMaxLines,
+        isTrue,
+      );
+      // 200 % text on a 360 dp phone (M7.5): "Sal…" beside the amount.
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: MaterialApp(
+            theme: buildCentsyTheme(Brightness.light),
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(width: 250, child: tile()),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(row(tester).stacked, isTrue);
+    });
+
     testWidgets('intrinsics: as wide as both side by side at most, as the '
         'wider one at least', (tester) async {
       await pump(

@@ -393,6 +393,9 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 - 2026-12-11 M7.5: With TalkBack on, a message with **Undo** (after deleting, after saving) now stays until you use it, dismiss it or another message replaces it. It went after 4 seconds, often before Undo could be reached.
 - 2026-12-11 M7.5: Screen readers no longer stop on the currency symbol in front of an amount field by itself; the field says its name and the currency instead ("Amount, Philippine Peso").
 - 2026-12-11 M7.5: Screen readers call the dimmed area behind a sheet "Close" (it said "Scrim"), read a day with one transaction as a heading and a transaction rather than one long button, and name the recurring form's date buttons "Change start date" and "Set an end date".
+- 2026-12-11 M7.5: With very large text on a small phone, category names in New transaction no longer break inside a word or end in "…" ("Shoppin / g", "Housi…"), and Activity shows each name in full with its amount underneath instead of "Sal…".
+- 2026-12-11 M7.5: Settings rows no longer break words across lines at very large text.
+- 2026-12-11 M7.5: With TalkBack, the months in Reports' Last 6 months chart can now be chosen (a double-tap did nothing).
 - 2026-11-28 M5.8a: On a device whose clock was behind the device that made them, changing a budget limit, a savings goal, a set-aside or the base currency failed. Edits are now never stamped earlier than the record they change.
 - 2026-11-28 M5.8a: A transaction sent again after the server had forgotten its answer (30 days later), or after restoring an older backup, came back as a conflict with two identical sides to review. The device now recognises its own change and settles it without asking.
 - 2026-11-28 M5.8a: Restoring a deleted savings goal brought back a set-aside that had been undone in the same moment the goal was deleted.

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
 import 'category_icon.dart';
+import 'whole_words_text.dart';
 
 /// A selectable category in a picker grid: tinted icon above a short
 /// name. Selection shows as a filled container *and* an outline.
@@ -140,21 +141,22 @@ class _TileLabel extends StatelessWidget {
         }
         // 1 px spare so subpixel rounding cannot wrap the word anyway.
         final room = box.maxWidth - 1;
-        var style = base;
+        var factor = 1.0;
         if (widest > room) {
-          final size = base.fontSize!;
-          // The floor is on the drawn size: enlarged text may shrink back
-          // as far as the word needs ("Transport / ation" at 200 %, M7.5).
-          final drawn = scaler.scale(size);
-          final factor = math.max(_minFontSize / drawn, room / widest);
-          style = base.copyWith(fontSize: size * math.min(1, factor));
+          // The drawn size shrinks, not the font size: Android scales
+          // text non-linearly, so a smaller font size is enlarged more
+          // and the word still broke ("Shoppin / g" on a 360 dp phone at
+          // 200 %, M7.5). The floor is on the drawn size too.
+          final drawn = scaler.scale(base.fontSize!);
+          factor = math.min(1, math.max(_minFontSize / drawn, room / widest));
         }
         return Text(
           label,
-          style: style,
+          style: base,
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
+          textScaler: factor < 1 ? ShrunkTextScaler(scaler, factor) : null,
         );
       },
     );

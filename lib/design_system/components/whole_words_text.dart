@@ -40,7 +40,7 @@ class WholeWordsText extends StatelessWidget {
             : 1.0;
         return TextPainter(
           text: TextSpan(text: data, style: resolved),
-          textScaler: shrink < 1 ? _Shrunk(scaler, shrink) : scaler,
+          textScaler: shrink < 1 ? ShrunkTextScaler(scaler, shrink) : scaler,
           textDirection: direction,
           maxLines: maxLines,
         )..layout(maxWidth: width);
@@ -56,7 +56,7 @@ class WholeWordsText extends StatelessWidget {
             textAlign: textAlign,
             maxLines: maxLines,
             overflow: overflow,
-            textScaler: shrink < 1 ? _Shrunk(scaler, shrink) : null,
+            textScaler: shrink < 1 ? ShrunkTextScaler(scaler, shrink) : null,
           );
         },
       ),
@@ -159,9 +159,12 @@ class _RenderOwnIntrinsics extends RenderProxyBox {
   );
 }
 
-/// [inner] scaled down by [factor].
-class _Shrunk extends TextScaler {
-  const _Shrunk(this.inner, this.factor);
+/// [inner] with every drawn size multiplied by [factor]. Shrinking the
+/// font size instead would not shrink the drawn text in proportion
+/// where the system scales text non-linearly (Android 14+: at 200 %,
+/// 12 sp draws at 24 dp but 14 sp at 26 dp).
+class ShrunkTextScaler extends TextScaler {
+  const ShrunkTextScaler(this.inner, this.factor);
 
   final TextScaler inner;
   final double factor;
@@ -176,7 +179,9 @@ class _Shrunk extends TextScaler {
 
   @override
   bool operator ==(Object other) =>
-      other is _Shrunk && other.inner == inner && other.factor == factor;
+      other is ShrunkTextScaler &&
+      other.inner == inner &&
+      other.factor == factor;
 
   @override
   int get hashCode => Object.hash(inner, factor);
