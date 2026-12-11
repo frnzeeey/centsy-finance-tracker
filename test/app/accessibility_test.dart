@@ -126,6 +126,8 @@ void main() {
     // The emulator's width (1280 px at 420 dpi), where the bug showed.
     ('phone 488 non-linear', const Size(488, 1000), const AndroidLikeScaler()),
     ('desktop non-linear', const Size(1280, 900), const AndroidLikeScaler()),
+    // The largest display size on a phone (M7.5: about 300 dp wide).
+    ('phone 300 non-linear', const Size(300, 680), const AndroidLikeScaler()),
   ]) {
     for (final route in routes) {
       testWidgets('$device $route: 200 % text lays out without overflow', (
@@ -133,6 +135,9 @@ void main() {
       ) async {
         await pumpRoute(tester, route, size, textScale: 2, textScaler: scaler);
         expect(tester.takeException(), isNull);
+        // No word broken across lines ("Net / wor / th", "Expen / se" on a
+        // phone, M7.5).
+        expect(splitWords(tester), isEmpty, reason: 'words split');
         // Amounts fade rather than overflow, so check them directly: no
         // figure may be cut off.
         final cut = [
@@ -298,4 +303,34 @@ void walkthroughTests() {
     );
     semantics.dispose();
   });
+}
+
+/// Words on screen drawn across two lines, as "word in text".
+List<String> splitWords(WidgetTester tester) => [
+  for (final p in tester.renderObjectList<RenderParagraph>(
+    find.byType(RichText),
+  ))
+    if (p.attached && p.hasSize)
+      for (final m in RegExp(r'\S{2,}').allMatches(p.text.toPlainText()))
+        if (_linesOf(p, m.start, m.end) > 1)
+          '"${m[0]}" in "${p.text.toPlainText()}"',
+];
+
+/// How many lines the text from [start] to [end] is drawn on: boxes on
+/// one line overlap vertically, whatever their spans' sizes.
+int _linesOf(RenderParagraph p, int start, int end) {
+  final boxes = p.getBoxesForSelection(
+    TextSelection(baseOffset: start, extentOffset: end),
+  )..sort((a, b) => a.top.compareTo(b.top));
+  var lines = 0;
+  var bottom = double.negativeInfinity;
+  for (final b in boxes) {
+    if (b.top >= bottom - 0.5) {
+      lines++;
+      bottom = b.bottom;
+    } else if (b.bottom > bottom) {
+      bottom = b.bottom;
+    }
+  }
+  return lines;
 }

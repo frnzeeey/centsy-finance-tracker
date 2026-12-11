@@ -275,7 +275,18 @@ class _QuickAction extends StatelessWidget {
                 children: [
                   CategoryIcon(icon, tint: tint),
                   const SizedBox(height: Space.xs),
-                  Text(label, style: Theme.of(context).textTheme.labelMedium),
+                  // Smaller rather than broken inside the word ("Expen /
+                  // se" at 200 % text on a phone, M7.5).
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -370,27 +381,30 @@ class _MonthResult extends StatelessWidget {
             color: overspent ? c.error : c.success,
           ),
           const SizedBox(width: Space.sm),
+          // The amount goes under the words when they do not fit beside
+          // it (a letter or two a line at 200 % text on a phone, M7.5).
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  overspent ? 'Spent more than came in' : 'Cash flow',
-                  style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                if (kept != null)
+            child: TrailingRow(
+              leading: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    'Kept $kept% of money in',
-                    style: t.bodySmall?.copyWith(color: c.textSecondary),
+                    overspent ? 'Spent more than came in' : 'Cash flow',
+                    style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
-              ],
+                  if (kept != null)
+                    Text(
+                      'Kept $kept% of money in',
+                      style: t.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                ],
+              ),
+              trailing: MoneyText(
+                net,
+                size: MoneySize.title,
+                role: overspent ? MoneyRole.problem : MoneyRole.balance,
+              ),
             ),
-          ),
-          const SizedBox(width: Space.sm),
-          MoneyText(
-            net,
-            size: MoneySize.title,
-            role: overspent ? MoneyRole.problem : MoneyRole.balance,
           ),
         ],
       ),
@@ -501,10 +515,27 @@ class _GroupTile extends StatelessWidget {
     contentPadding: const EdgeInsets.symmetric(horizontal: Space.sm),
     horizontalTitleGap: Space.md,
     shape: RoundedRectangleBorder(borderRadius: Radii.mdAll),
+    // A two-line tile's height: the subtitle is part of the title here.
+    minTileHeight: 72,
     leading: leading,
-    title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-    subtitle: Text(subtitle, style: subtitleStyle),
-    trailing: trailing,
+    // The amount goes under the words when they do not fit beside it
+    // ("Due Nov 20 · yester / day" at 200 % text on a phone, M7.5).
+    title: TrailingRow(
+      leading: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Ellipsizes(
+            child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          // As ListTile draws a subtitle.
+          DefaultTextStyle.merge(
+            style: Theme.of(context).listTileTheme.subtitleTextStyle,
+            child: Text(subtitle, style: subtitleStyle),
+          ),
+        ],
+      ),
+      trailing: trailing,
+    ),
     onTap: onTap,
   );
 }

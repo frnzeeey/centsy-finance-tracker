@@ -240,22 +240,17 @@ class _GoalCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        g.name,
-                        style: t.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: Space.sm),
-                    _Percent(item),
-                  ],
+                // The share goes under the name when the name's words
+                // would not fit beside it ("Emer / gency" at 200 % text on
+                // a narrow phone, M7.5).
+                TrailingRow(
+                  leading: Text(
+                    g.name,
+                    style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: _Percent(item),
                 ),
                 const SizedBox(height: Space.md),
                 SplitSummary(
@@ -643,7 +638,12 @@ class _GoalDetail extends ConsumerWidget {
                 child: FilledButton.icon(
                   onPressed: () => showGoalAmountSheet(context, goal: item),
                   icon: const Icon(Symbols.add_rounded),
-                  label: const Text('Set aside'),
+                  // Half a phone wide: smaller rather than broken inside
+                  // a word ("Tak / e" at 200 % text, M7.5).
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Set aside'),
+                  ),
                 ),
               ),
               const SizedBox(width: Space.md),
@@ -657,7 +657,10 @@ class _GoalDetail extends ConsumerWidget {
                         )
                       : null,
                   icon: const Icon(Symbols.remove_rounded),
-                  label: const Text('Take back'),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Take back'),
+                  ),
                 ),
               ),
             ],
@@ -793,35 +796,28 @@ class _History extends ConsumerWidget {
                   horizontal: Space.md,
                   vertical: Space.sm,
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            x.amount.isNegative ? 'Taken back' : 'Set aside',
-                            style: t.bodyLarge,
-                          ),
-                          Text(
-                            [
-                              dayLabel(x.occurredOn, today),
-                              ?x.note,
-                            ].join(' · '),
-                            style: t.bodySmall?.copyWith(
-                              color: c.textSecondary,
-                            ),
-                          ),
-                        ],
+                // The amount goes under the words when it does not fit
+                // beside them (200 % text on a narrow phone, M7.5).
+                child: TrailingRow(
+                  leading: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        x.amount.isNegative ? 'Taken back' : 'Set aside',
+                        style: t.bodyLarge,
                       ),
-                    ),
-                    MoneyText(
-                      x.amount.abs,
-                      role: x.amount.isNegative
-                          ? MoneyRole.expense
-                          : MoneyRole.income,
-                    ),
-                  ],
+                      Text(
+                        [dayLabel(x.occurredOn, today), ?x.note].join(' · '),
+                        style: t.bodySmall?.copyWith(color: c.textSecondary),
+                      ),
+                    ],
+                  ),
+                  trailing: MoneyText(
+                    x.amount.abs,
+                    role: x.amount.isNegative
+                        ? MoneyRole.expense
+                        : MoneyRole.income,
+                  ),
                 ),
               ),
             ),

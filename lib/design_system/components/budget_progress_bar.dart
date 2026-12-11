@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
 import 'money_text.dart';
+import 'trailing_row.dart';
+import 'whole_words_text.dart';
 
 // Budget health bands use the engine's [BudgetStatus] and its rule
 // ([BudgetCalculator.statusOf]: near from 80 %, over above the limit).
@@ -78,18 +80,16 @@ class BudgetProgressBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
-              Text(
-                percent == null ? '—' : '$percent%',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: status == BudgetStatus.onTrack
-                      ? c.textSecondary
-                      : color,
-                ),
+          // The share goes under the name when it does not fit beside it
+          // ("Transport / ation" at 200 % text on a phone, M7.5).
+          TrailingRow(
+            leading: WholeWordsText(label, style: theme.textTheme.bodyMedium),
+            trailing: Text(
+              percent == null ? '—' : '$percent%',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: status == BudgetStatus.onTrack ? c.textSecondary : color,
               ),
-            ],
+            ),
           ),
           const SizedBox(height: Space.sm),
           ClipRRect(

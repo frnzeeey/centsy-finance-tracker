@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../tokens.dart';
 import 'category_icon.dart';
 import 'money_text.dart';
+import 'trailing_row.dart';
 
 /// How a list row's amount reads.
 enum TileAmountKind { expense, income, transfer, refund }
@@ -79,47 +80,54 @@ class TransactionTile extends StatelessWidget {
                   },
                 ),
                 const SizedBox(width: Space.md),
+                // The amount goes under the title when it does not fit
+                // beside it (200 % text on a narrow phone, M7.5).
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              title,
-                              style: theme.textTheme.bodyLarge,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                  child: TrailingRow(
+                    leading: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Ellipsizes(
+                                child: Text(
+                                  title,
+                                  style: theme.textTheme.bodyLarge,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ),
-                          ),
-                          if (hasFiles) ...[
-                            const SizedBox(width: Space.xs),
-                            Icon(
-                              Symbols.attach_file_rounded,
-                              size: 16,
-                              color: c.textSecondary,
-                              semanticLabel: 'Has files',
-                            ),
+                            if (hasFiles) ...[
+                              const SizedBox(width: Space.xs),
+                              Icon(
+                                Symbols.attach_file_rounded,
+                                size: 16,
+                                color: c.textSecondary,
+                                semanticLabel: 'Has files',
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodySmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                        ),
+                        Ellipsizes(
+                          child: Text(
+                            subtitle,
+                            style: theme.textTheme.bodySmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    trailing: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        MoneyText(amount, role: role),
+                        ?trailingCaption,
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: Space.sm),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    MoneyText(amount, role: role),
-                    ?trailingCaption,
-                  ],
                 ),
               ],
             ),

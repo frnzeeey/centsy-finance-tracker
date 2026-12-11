@@ -600,8 +600,11 @@ class _AccountDetail extends ConsumerWidget {
                 TransactionRow(
                   item: r.transaction,
                   showAccount: false,
-                  trailingCaption: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  // Wraps rather than overflowing on a narrow phone at 200 %
+                  // text (M7.5).
+                  trailingCaption: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         a.isLiability ? 'owed ' : 'bal. ',

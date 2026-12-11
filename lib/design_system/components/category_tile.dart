@@ -110,8 +110,8 @@ class CategoryTile extends StatelessWidget {
 }
 
 /// A tile name that never breaks inside a word: when its longest word is
-/// wider than the tile, the font shrinks just enough (not below 10 px,
-/// before text scaling: breaking a word mid-way would read worse);
+/// wider than the tile, the font shrinks just enough (never drawn below
+/// 10 px: breaking a word mid-way would read worse);
 /// names with spaces wrap at the spaces. In a [CategoryGrid] this is the
 /// last resort: the grid first drops columns (down to 3) so the word fits
 /// at full size.
@@ -143,9 +143,11 @@ class _TileLabel extends StatelessWidget {
         var style = base;
         if (widest > room) {
           final size = base.fontSize!;
-          style = base.copyWith(
-            fontSize: math.max(_minFontSize, size * room / widest),
-          );
+          // The floor is on the drawn size: enlarged text may shrink back
+          // as far as the word needs ("Transport / ation" at 200 %, M7.5).
+          final drawn = scaler.scale(size);
+          final factor = math.max(_minFontSize / drawn, room / widest);
+          style = base.copyWith(fontSize: size * math.min(1, factor));
         }
         return Text(
           label,

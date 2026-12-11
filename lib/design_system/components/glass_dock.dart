@@ -324,12 +324,7 @@ class _DockSlot extends StatelessWidget {
                 duration: duration,
                 curve: Motion.curve,
                 style: _labelStyle(t, c, selected: selected),
-                child: Text(
-                  item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                ),
+                child: _DockLabel(item.label),
               ),
             ],
           ),
@@ -337,6 +332,20 @@ class _DockSlot extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A place's label on one line, shrunk to fit its slot rather than cut
+/// ("Activ…" at 200 % text on a 300 dp phone, M7.5).
+class _DockLabel extends StatelessWidget {
+  const _DockLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(label, maxLines: 1, textAlign: TextAlign.center),
+  );
 }
 
 /// Labels: 12/16 like the rest of the app's small labels, regular (F6);
@@ -368,12 +377,9 @@ class _CentreLabel extends StatelessWidget {
           children: [
             // Where the other slots draw their icon (the notch is above).
             const SizedBox(height: GlassDock.iconBox + GlassDock._labelGap),
-            Text(
-              item.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
+            DefaultTextStyle.merge(
               style: _labelStyle(t, c, selected: false),
+              child: _DockLabel(item.label),
             ),
           ],
         ),

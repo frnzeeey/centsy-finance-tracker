@@ -467,6 +467,18 @@ void main() {
     });
   });
 
+  // M7.5, phone at 200 % text and the largest display size (about 300 dp
+  // wide): "Activ…" and "Repo…". A label shrinks to fit instead.
+  testWidgets('200 % text at 300 px: every label whole', (tester) async {
+    await pump(tester, textScale: 2, size: const Size(300, 640));
+    expect(tester.takeException(), isNull);
+    for (final l in ['Home', 'Activity', 'Add', 'Reports', 'More']) {
+      final p = tester.renderObject<RenderParagraph>(find.text(l));
+      expect(p.didExceedMaxLines, isFalse, reason: '$l is cut');
+      expect(p.size.width, greaterThanOrEqualTo(p.getMaxIntrinsicWidth(0)));
+    }
+  });
+
   testWidgets('200 % text at 360 px: one line of labels, no overflow', (
     tester,
   ) async {

@@ -169,7 +169,12 @@ class _Segment<T> extends StatelessWidget {
               if (segment.icon != null) segment.icon!,
               if (segment.icon != null && segment.label != null)
                 const SizedBox(width: Space.xs + 2),
-              if (segment.label != null) Flexible(child: segment.label!),
+              // One line, smaller when the segment is too narrow, never
+              // broken inside a word ("Expe / nse" at 200 % text, M7.5).
+              if (segment.label != null)
+                Flexible(
+                  child: FittedBox(fit: BoxFit.scaleDown, child: segment.label),
+                ),
             ],
           ),
         ),

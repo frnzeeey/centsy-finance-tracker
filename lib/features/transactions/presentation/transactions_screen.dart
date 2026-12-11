@@ -608,9 +608,21 @@ class _TableHeading extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Expanded(flex: 4, child: Text('Payee', style: t)),
-            Expanded(flex: 3, child: Text('Category', style: t)),
-            Expanded(flex: 3, child: Text('Account', style: t)),
+            // Headings shrink rather than break inside a word in narrow
+            // columns ("Categ / ory" at 200 % text, M7.5).
+            for (final (flex, name) in [
+              (4, 'Payee'),
+              (3, 'Category'),
+              (3, 'Account'),
+            ])
+              Expanded(
+                flex: flex,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(name, style: t),
+                ),
+              ),
             SizedBox(
               width: amountColumnWidth(context),
               child: Text('Amount', style: t, textAlign: TextAlign.end),

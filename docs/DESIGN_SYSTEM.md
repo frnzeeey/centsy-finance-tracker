@@ -338,3 +338,17 @@ On phones the dashboard shows the accounts as a deck of cards: one in front, the
 | Screen readers | The deck is adjustable: its label is "Accounts" and its value names the front card ("GCash, 2 of 5"), with the next and previous values for increase and decrease (swipe up or down in TalkBack). Only the front card is in the semantics tree, as one unit with its tap action. The "2 of 5" text is excluded, since the value already says it |
 | Taps | Only the front card takes taps; the peeks do not |
 | Checked on devices (N5) | `integration_test/card_deck_test.dart` runs the deck in the real app: drag, fling, the page scrolling from outside it, the buttons, the screen-reader value and actions, the arrow keys and Enter, on the Android emulator (427 × 952) and on Windows (a 390 × 844 view). Frame times while dragging are in IMPLEMENTATION_STATUS (N5). Since M7.5 also on a physical phone (TECNO Camon 40 Pro 5G, 393 × 886), where the drag was found rebuilding every card on every frame; the cards are now built once per build and only moved and faded while dragging. A hands-on TalkBack and Narrator session is still to do |
+
+## 31. Large text on narrow phones: words are never broken (M7.5, 2026-12-11)
+
+At 200 % text and the largest display size (about 300 dp wide) on a phone, labels broke inside words: "Net / wor / th" beside its amount, "Expe / nse" in a segment, "Transport / ation" in a tile, "New tran / saction" in the sidebar. The rule now: **a word is never split across lines.** Two tools carry it.
+
+| Component | Behaviour |
+|---|---|
+| `TrailingRow` | A label with a figure (or action) at the end of its line. The figure goes under the label when the label's widest word would not fit beside it. Measured, not guessed: the figure's width against the label's minimum intrinsic width. With `wrapsTrailing`, the label keeps its width and the value wraps beside it, going under only when one of its words cannot fit (detail rows: "Records · When you confirm") |
+| `Ellipsizes` | Marks a one-line `Text` (`maxLines: 1`) inside a `TrailingRow`. Flutter reports such text's whole length as its minimum width; this reports none, so it shortens with an ellipsis instead of pushing the figure down |
+| `WholeWordsText` | Text that shrinks until its widest word fits its slot, and wraps only between words. It answers intrinsic sizes as full-size text, so a `TrailingRow` moves its neighbour first and the text shrinks only if it must |
+| One-line labels in fixed slots | Segments, dock places, sidebar destinations and "New transaction", Home's quick actions, Record / Skip and Set aside / Take back: a `FittedBox` (scale down), so the label stays whole and gets smaller |
+| Category tiles | The 10 px floor on a shrunk tile name is on the drawn size, so enlarged text can shrink as far as its longest word needs |
+
+Where it is used: `StatGroup` rows, `SectionHeader` with a trailing action or total, `TransactionTile`, `BudgetProgressBar`, the breakdown legend, Home's cash flow line and Coming up rows, recurring rows, details and date rows, a goal's name and history. The recurring "Every" stepper and an account page's running balance caption wrap instead of overflowing. At normal text sizes nothing moves (two goldens shift by a pixel). `test/app/accessibility_test.dart` checks every route at 200 % for words split across lines, at 360 px, 488 px, desktop and now 300 px.

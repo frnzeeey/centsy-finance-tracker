@@ -261,22 +261,21 @@ class _TemplateRow extends ConsumerWidget {
                   builder: (context, box) => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              t.name,
-                              style: text.bodyLarge,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                      // The amount goes under the name when it does not
+                      // fit beside it (200 % text on a phone, M7.5).
+                      TrailingRow(
+                        leading: Ellipsizes(
+                          child: Text(
+                            t.name,
+                            style: text.bodyLarge,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(width: Space.sm),
-                          MoneyText(
-                            t.amount,
-                            role: t.active ? _role(t.type) : MoneyRole.muted,
-                          ),
-                        ],
+                        ),
+                        trailing: MoneyText(
+                          t.amount,
+                          role: t.active ? _role(t.type) : MoneyRole.muted,
+                        ),
                       ),
                       // The status has the room; the account sits under
                       // the amount and is what gets cut, never when it
@@ -537,23 +536,21 @@ class _Detail extends ConsumerWidget {
     Widget fact(String label, String value) => MergeSemantics(
       child: Padding(
         padding: const EdgeInsets.all(Space.md),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: text.bodyMedium?.copyWith(color: c.textSecondary),
-            ),
-            const SizedBox(width: Space.lg),
-            // Values line up on the right, short or wrapped.
-            Expanded(
-              child: Text(
-                value,
-                style: text.bodyMedium,
-                textAlign: TextAlign.end,
-              ),
-            ),
-          ],
+        // Values line up on the right, short or wrapped; under the label
+        // when a word of theirs would not fit beside it ("When you con /
+        // firm" at 200 % text on a narrow phone, M7.5).
+        child: TrailingRow(
+          wrapsTrailing: true,
+          gap: Space.lg,
+          leading: Text(
+            label,
+            style: text.bodyMedium?.copyWith(color: c.textSecondary),
+          ),
+          trailing: Text(
+            value,
+            style: text.bodyMedium,
+            textAlign: TextAlign.end,
+          ),
         ),
       ),
     );
@@ -583,7 +580,14 @@ class _Detail extends ConsumerWidget {
                 child: FilledButton.icon(
                   onPressed: () => showRecordSheet(context, t),
                   icon: const Icon(Symbols.check_rounded),
-                  label: Text(next!.isAfter(today) ? 'Record early' : 'Record'),
+                  // Half a phone wide: smaller rather than broken inside
+                  // the word ("Recor / d" at 200 % text, M7.5).
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      next!.isAfter(today) ? 'Record early' : 'Record',
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: Space.md),
@@ -591,7 +595,10 @@ class _Detail extends ConsumerWidget {
                 child: OutlinedButton.icon(
                   onPressed: () => skipNextOccurrence(context, ref, t),
                   icon: const Icon(Symbols.skip_next_rounded),
-                  label: const Text('Skip'),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Skip'),
+                  ),
                 ),
               ),
             ],

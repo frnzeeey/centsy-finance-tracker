@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
 import 'money_text.dart';
+import 'trailing_row.dart';
 
 /// A titled section (redesign v2, "canvas, not boxes"): the [title] and
 /// [trailing] action sit on the page as a [SectionHeader]; the content
@@ -43,38 +44,38 @@ class SectionHeader extends StatelessWidget {
   final Widget? trailing;
   final String? caption;
 
+  Widget _title(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      title!,
+      style: Theme.of(
+        context,
+      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+    ),
+  );
+
   Widget _row(BuildContext context, {required double bottom}) => Padding(
     padding: EdgeInsetsDirectional.only(start: Space.xs, bottom: bottom),
     child: ConstrainedBox(
       // Same height with or without an action, so sections line up.
       constraints: const BoxConstraints(minHeight: 32),
-      child: LayoutBuilder(
-        builder: (context, box) => Row(
-          children: [
-            if (title != null)
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title!,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              )
-            else
-              const Spacer(),
-            // Its own width at the end of the row, but never more than half
-            // of it, so a narrow window cannot overflow.
-            if (trailing != null)
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
-                child: trailing,
-              ),
-          ],
-        ),
-      ),
+      child: title != null && trailing != null
+          // The action or total at the end, or under the title when the
+          // title's words would not fit beside it ("Yester / day" at 200 %
+          // text on a narrow phone, M7.5).
+          ? Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TrailingRow(leading: _title(context), trailing: trailing!),
+            )
+          : Row(
+              children: [
+                if (title != null)
+                  Expanded(child: _title(context))
+                else
+                  const Spacer(),
+                if (trailing != null) Flexible(child: trailing!),
+              ],
+            ),
     ),
   );
 
@@ -264,23 +265,26 @@ class StatGroup extends StatelessWidget {
       }
       final theme = Theme.of(context);
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (n, i) in items.indexed)
             Padding(
               padding: EdgeInsets.only(top: n == 0 ? 0 : Space.sm),
+              // The amount goes under its label when they do not fit on a
+              // line ("Net / wor / th" at 200 % text on a phone, M7.5).
               child: MergeSemantics(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        i.label,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: context.centsy.textSecondary,
-                        ),
-                      ),
+                child: TrailingRow(
+                  leading: Text(
+                    i.label,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: context.centsy.textSecondary,
                     ),
-                    MoneyText(i.value, role: i.role, size: MoneySize.title),
-                  ],
+                  ),
+                  trailing: MoneyText(
+                    i.value,
+                    role: i.role,
+                    size: MoneySize.title,
+                  ),
                 ),
               ),
             ),

@@ -543,7 +543,10 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
         ),
         const SizedBox(height: Space.md),
         MergeSemantics(
-          child: Row(
+          // Wraps rather than overflowing on a narrow phone at 200 % text
+          // (M7.5).
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text('Every', style: t.bodyLarge),
               IconButton(
@@ -657,7 +660,8 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
           contentPadding: EdgeInsets.zero,
           value: _autoPost,
           onChanged: (v) => setState(() => _autoPost = v),
-          title: const Text('Record automatically'),
+          // Smaller rather than "automatic / ally" at 200 % text (M7.5).
+          title: const WholeWordsText('Record automatically'),
           subtitle: Text(
             _autoPost
                 ? 'Recorded on its due date, next time you open Centsy.'
@@ -756,27 +760,39 @@ class _DateRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Row(
-      children: [
-        SizedBox(
-          width: 72,
-          child: Text(
-            label,
-            style: t.bodyMedium?.copyWith(color: context.centsy.textSecondary),
+    // The buttons go under the label and date when all three do not fit
+    // on a line (200 % text on a phone, M7.5).
+    return TrailingRow(
+      leading: Row(
+        children: [
+          SizedBox(
+            // Grows with the text ("Star / ts" at 200 %, M7.5).
+            width: 72 * textGrowth(context),
+            child: Text(
+              label,
+              style: t.bodyMedium?.copyWith(
+                color: context.centsy.textSecondary,
+              ),
+            ),
           ),
-        ),
-        Expanded(child: Text(value, style: t.bodyLarge)),
-        TextButton(
-          onPressed: onPressed,
-          child: Text(action, semanticsLabel: spoken),
-        ),
-        if (onClear != null)
-          IconButton(
-            onPressed: onClear,
-            icon: const Icon(Symbols.close_rounded),
-            tooltip: 'Remove end date',
+          Expanded(child: Text(value, style: t.bodyLarge)),
+        ],
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextButton(
+            onPressed: onPressed,
+            child: Text(action, semanticsLabel: spoken),
           ),
-      ],
+          if (onClear != null)
+            IconButton(
+              onPressed: onClear,
+              icon: const Icon(Symbols.close_rounded),
+              tooltip: 'Remove end date',
+            ),
+        ],
+      ),
     );
   }
 }

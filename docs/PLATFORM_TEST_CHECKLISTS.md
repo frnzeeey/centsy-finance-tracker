@@ -38,18 +38,18 @@ Builds:
 
 ## 2. Navigation dock (Android phones) and sidebar (Windows, tablets)
 
-- [ ] Phone (A1, A3): the floating dock shows Home, Activity, the raised **Add** button in the middle, Reports and More. The Add button sits centred on the dock's top edge, above the system gesture bar.
-- [ ] Tap each item: the right section opens and its icon turns the brand colour. Add opens the new transaction form full screen; closing it brings the dock back.
-- [ ] Scroll the dashboard and Activity: the dock stays put and nothing important hides under it at the bottom of the list.
-- [ ] Gesture navigation and 3-button navigation (Settings → System → Navigation): the dock clears both.
+- [x] Phone (A1, A3): the floating dock shows Home, Activity, the raised **Add** button in the middle, Reports and More. The Add button sits centred on the dock's top edge, above the system gesture bar. *A1 (TECNO), M7.5: as described, in light and dark.*
+- [x] Tap each item: the right section opens and its icon turns the brand colour. Add opens the new transaction form full screen; closing it brings the dock back. *A1, M7.5: each section opens with its icon in the brand colour; Add opens full screen and closing it brings the dock back.*
+- [x] Scroll the dashboard and Activity: the dock stays put and nothing important hides under it at the bottom of the list. *A1, M7.5: at the bottom of Home the last card clears the dock.*
+- [x] Gesture navigation and 3-button navigation (Settings → System → Navigation): the dock clears both. *A1, M7.5: the dock moves up over the 3-button bar; content scrolls behind the translucent system bar, buttons readable. Back on gestures after.*
 - [ ] Tablet or landscape (A4), and Windows: the sidebar replaces the dock; at a short window (Windows, about 900 × 530) the sidebar scrolls and Settings is reachable.
 - [ ] Windows: resize the window from wide to narrow and back. The layout switches between sidebar and dock without losing the open screen.
 
 ## 3. Account deck on the dashboard (phones)
 
-- [ ] With 3 or more accounts, drag the deck up and down with a finger: one card moves at a time; a short drag springs back; a hard fling moves one card only.
-- [ ] A drag *beside* the deck scrolls the page; a drag *on* the deck does not.
-- [ ] The Previous / Next buttons and "2 of N" agree with the front card. Tapping the front card opens that account.
+- [x] With 3 or more accounts, drag the deck up and down with a finger: one card moves at a time; a short drag springs back; a hard fling moves one card only. *A1, M7.5 (adb, 3 accounts): a drag moves one card; a 40 px drag springs back; a hard fling from card 1 lands on card 2.*
+- [x] A drag *beside* the deck scrolls the page; a drag *on* the deck does not. *A1, M7.5: dragging on the deck leaves the page still; dragging the Recent list below scrolls it.*
+- [x] The Previous / Next buttons and "2 of N" agree with the front card. Tapping the front card opens that account. *A1, M7.5: Next / Previous match "n of 3"; tapping the front card opened Cash.*
 - [ ] Drag frame times on A1: §7 (`card_deck_test`, profile). Note anything that stutters to the eye.
 
 ## 4. Screen readers
@@ -82,7 +82,7 @@ Turn Narrator on (Ctrl + Win + Enter). Use Tab / Shift+Tab and Narrator's scan m
 
 ## 5. Text size, contrast and keyboard
 
-- [ ] A3 at the largest font size (200 %) and largest display size: no text is cut off or overlaps on the dashboard, Add, Activity, an account page, Budgets, Goals, Recurring, Reports and Settings. The category grid keeps every label whole.
+- [ ] A3 at the largest font size (200 %) and largest display size: no text is cut off or overlaps on the dashboard, Add, Activity, an account page, Budgets, Goals, Recurring, Reports and Settings. The category grid keeps every label whole. *M7.5, on A1 at 200 % text and the largest display size (about 302 dp): "Net / wor / th", "Expen / se" in the quick actions and "Activ…" / "Repo…" in the dock. Fixed with whole-word layout (DESIGN_SYSTEM §31): figures move under their labels, one-line labels shrink; the accessibility sweep now fails on any split word at 300 and 360 px. Still to look at on A3 itself and on the new build.*
 - [ ] Windows at 200 % text (Settings → Accessibility → Text size) and at 150 % / 200 % display scaling: the same screens.
 - [ ] Settings → Appearance → **Reduce transparency**: glass surfaces become solid and stay readable.
 - [ ] Android: Settings → Accessibility → **Remove animations**: the app's motion is reduced and nothing waits on an animation.

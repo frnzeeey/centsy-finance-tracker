@@ -267,7 +267,12 @@ class _RailLayout extends StatelessWidget {
         ? FilledButton.icon(
             onPressed: onAdd,
             icon: const Icon(Symbols.add_rounded),
-            label: const Text('New transaction'),
+            // One line, smaller rather than broken ("New tran / saction"
+            // at 200 % text, M7.5).
+            label: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('New transaction'),
+            ),
           )
         : FloatingActionButton(
             onPressed: onAdd,
@@ -344,7 +349,15 @@ class _RailLayout extends StatelessWidget {
         NavigationRailDestination(
           icon: Icon(d.icon),
           selectedIcon: Icon(d.icon, fill: 1),
-          label: Text(d.label),
+          // Smaller rather than broken inside a word ("Dashboar / d" at
+          // 200 % text, M7.5).
+          label: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: extended
+                ? AlignmentDirectional.centerStart
+                : Alignment.center,
+            child: Text(d.label),
+          ),
         ),
     ],
   );
