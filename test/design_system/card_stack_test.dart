@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   late List<int> taps;
   late List<int> opened;
+  late List<int> builds;
 
   /// A deck of [count] cards labelled "Card 0"…; card 2 is taller, so the
   /// deck must take the tallest card's height.
@@ -26,6 +27,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     taps = [];
     opened = [];
+    builds = [];
     await tester.pumpWidget(
       MaterialApp(
         theme: buildCentsyTheme(Brightness.light),
@@ -49,9 +51,14 @@ void main() {
                   padding: EdgeInsets.zero,
                   child: InkWell(
                     onTap: () => taps.add(i),
-                    child: Padding(
-                      padding: EdgeInsets.all(i == 2 ? 40 : Space.lg),
-                      child: Text('Card $i'),
+                    child: Builder(
+                      builder: (_) {
+                        builds.add(i);
+                        return Padding(
+                          padding: EdgeInsets.all(i == 2 ? 40 : Space.lg),
+                          child: Text('Card $i'),
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -134,6 +141,27 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(deck(tester).index, 0);
+  });
+
+  testWidgets('a drag only moves and fades the cards: each card is built '
+      'once per card change, not on every frame (M7.5, a phone)', (
+    tester,
+  ) async {
+    await pump(tester);
+    builds.clear();
+    // About 60 frames of dragging, across one card; card 3 comes into
+    // view and card 0 leaves it.
+    await tester.timedDrag(
+      find.byType(CardStack),
+      const Offset(0, -150),
+      const Duration(seconds: 1),
+    );
+    await tester.pumpAndSettle();
+    expect(deck(tester).index, 1);
+    // The front card changed once, so the deck was built once: each of
+    // the 5 cards at most once more.
+    expect(builds.length, lessThanOrEqualTo(5), reason: '$builds');
+    expect(painted(tester, 3), isTrue);
   });
 
   testWidgets('a fling moves one card; past either end the deck gives and '

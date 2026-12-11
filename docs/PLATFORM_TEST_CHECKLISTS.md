@@ -152,7 +152,7 @@ Run from the project folder with the device connected (`flutter devices` gives i
 
 ## 8. Already run on the development PC
 
-Run on 2026-12-11 (M7.5) with debug builds unless marked profile. Emulators run on a fast PC with an emulated GPU. Their frame times say nothing about a phone, but they show that each test works on that Android version.
+Run on 2026-12-11 (M7.5) with debug builds unless marked profile, on emulators and on a physical phone (below). Emulators run on a fast PC with an emulated GPU. Their frame times say nothing about a phone, but they show that each test works on that Android version.
 
 | Test | Windows 11 (1264 × 761) | Android 17 emulator, Pixel 10 Pro (API 37, 427 × 952) | Android 15 emulator, Medium Tablet (API 35, 1280 × 800) | Android 7.0 emulator (API 24, the lowest supported, 411 × 683) |
 |---|---|---|---|---|
@@ -168,9 +168,23 @@ Run on 2026-12-11 (M7.5) with debug builds unless marked profile. Emulators run 
 
 Earlier device runs (IMPLEMENTATION_STATUS): the dock, deck and glass frame times on the Pixel emulator (N1, N5, F2, D10) and the Android accessibility tree (R7, labels and amounts in words).
 
+**On a physical phone:** TECNO Camon 40 Pro 5G (TECNO CM7), Android 16 (API 36, the target), MediaTek Dimensity 7300 (MT6878), 8 GB RAM, 393 × 886 dp, a 120 Hz screen. A mid-range phone, device A1 above.
+
+| Test | Result |
+|---|---|
+| Shell, first transaction, encrypted database (two runs, ARM build), backup and restore, reminders, account deck (debug) | All pass. First transaction 10.9 s in a debug build (budget 60 s); passphrase backup 4.2 s and restore check 1.1 s in debug |
+| Process cold start (profile, `--trace-startup`, 3 runs) | First frame on screen at **1.22 s** on the first launch after install, then **0.40 s** and **0.35 s** (PRD: under 2 s) |
+| Start-up at 50k (profile) | Dashboard **327 ms** after the database starts to open; register 309 ms; reconciliation 802 ms; 5 of the frames over 16 ms |
+| Start-up at 200k (profile) | Dashboard 1.56 s; register 623 ms; reconciliation 2.5 s |
+| Scrolling 50k (profile) | First rows 313 ms, filter 146 ms; build 2.8 ms and raster 6.2 ms a frame on average; **47 of 2,055 frames** over 16 ms (2 %) |
+| Glass scrolling (profile) | Dashboard 3 of 1,091 frames over 16 ms with glass, 4 of 1,094 opaque; Activity 30 of 1,226 with glass, 32 of 1,224 opaque. The blur costs nothing measurable |
+| Account deck drag (profile) | **Found and fixed:** 233 of 1,197 frames (19 %) over 16 ms, build 4.4 ms average (p90 9.4 ms). The deck rebuilt every card on every frame of a drag (280 card builds for one card's drag in the widget test). After the fix, two runs: 109 and 129 of about 1,240 (9–10 %), build 3.0 ms (p90 5.4–5.6 ms, worst 14 ms); what remains is raster (8.3 ms average), the cards themselves |
+
+The tests count a frame as slow when its build and raster times *together* pass 16.7 ms, which overstates dropped frames (the two run on separate threads), and this phone runs at up to 120 Hz, where the budget is 8.3 ms.
+
 **Found on Android 7, in the test:** on the 683 dp screen with the keyboard up, the category grid sits under the floating Save bar, and the first-transaction test tapped "Food" through the bar. The app is right (the form scrolls and its end clears the bar, so a person scrolls the tile up); the test now scrolls the tile into view before tapping, as a person would. One run of the database test hung for 25 minutes in `adb install` on this emulator; run again, it passed.
 
-**Not run here, needs a person or hardware:** Android 8–14 (7.0, 15 and 17 ran on emulators), any physical phone, TalkBack and Narrator by ear, biometrics and Windows Hello, `FLAG_SECURE`, the system file pickers, a delivered reminder and one after a reboot, Play Billing.
+**Not run here, needs a person or hardware:** Android 8–14 (7.0, 15 and 17 ran on emulators, 16 on the phone), a second physical phone, TalkBack and Narrator by ear, biometrics and Windows Hello, `FLAG_SECURE`, the system file pickers, a delivered reminder and one after a reboot, Play Billing.
 
 ## Findings
 

@@ -181,20 +181,23 @@ class CardStackState extends State<CardStack>
     final hasPrevious = _index > 0;
     final hasNext = _index < _last;
     final value = '${widget.labelFor(_index)}, ${_index + 1} of $n';
+    // Built once per build, not on every frame of a drag: the animation
+    // only moves and fades them, and the same instances let Flutter skip
+    // rebuilding each card (found on a phone, M7.5).
+    final cards = [for (var i = 0; i < n; i++) widget.itemBuilder(context, i)];
 
     final deck = AnimatedBuilder(
       animation: _position,
       builder: (context, _) {
         final p = _position.value;
-        // Back to front: deepest first, the card leaving on top.
-        final order = [for (var i = 0; i < n; i++) i]
-          ..sort((a, b) => (b - p).compareTo(a - p));
+        // Back to front: deepest first, so the card leaving is on top.
         return IntrinsicHeight(
           child: Stack(
             fit: StackFit.expand,
             clipBehavior: Clip.none,
             children: [
-              for (final i in order) _card(context, i, i - p, reserve),
+              for (var i = n - 1; i >= 0; i--)
+                _card(cards[i], i, i - p, reserve),
             ],
           ),
         );
@@ -286,36 +289,39 @@ class CardStackState extends State<CardStack>
 
   /// Card [i] at depth [d] from the front: 0 in front, 1 and 2 peeking
   /// below it, negative while leaving upward.
-  Widget _card(BuildContext context, int i, double d, double reserve) {
+  Widget _card(Widget card, int i, double d, double reserve) {
     final visible = d > -1 && d < CardStack.behind + 1;
     final front = d.abs() < 0.5;
-    Widget card = widget.itemBuilder(context, i);
-    if (visible) {
-      final double dy;
-      final double scale;
-      final double opacity;
-      if (d >= 0) {
-        // Behind: lower and narrower, fading out past the last peek.
-        dy = d * CardStack.peek;
-        scale = 1 - d * CardStack.shrink;
-        opacity = (CardStack.behind + 1 - d).clamp(0.0, 1.0);
-      } else {
-        // Leaving: up and away.
-        dy = d * CardStack.dragPerCard;
-        scale = 1;
-        opacity = (1 + d).clamp(0.0, 1.0);
-      }
-      card = Opacity(
-        opacity: opacity,
-        child: Transform(
-          // Scaled about the bottom edge, so the peeks stay even.
-          alignment: Alignment.bottomCenter,
-          transform: Matrix4.translationValues(0, dy, 0)
-            ..scaleByDouble(scale, scale, 1, 1),
-          child: card,
-        ),
-      );
+    final double dy;
+    final double scale;
+    final double opacity;
+    if (!visible) {
+      // Not painted (Visibility below); the same wrappers keep the card's
+      // element, so it is not rebuilt when it comes back into view.
+      dy = 0;
+      scale = 1;
+      opacity = 0;
+    } else if (d >= 0) {
+      // Behind: lower and narrower, fading out past the last peek.
+      dy = d * CardStack.peek;
+      scale = 1 - d * CardStack.shrink;
+      opacity = (CardStack.behind + 1 - d).clamp(0.0, 1.0);
+    } else {
+      // Leaving: up and away.
+      dy = d * CardStack.dragPerCard;
+      scale = 1;
+      opacity = (1 + d).clamp(0.0, 1.0);
     }
+    card = Opacity(
+      opacity: opacity,
+      child: Transform(
+        // Scaled about the bottom edge, so the peeks stay even.
+        alignment: Alignment.bottomCenter,
+        transform: Matrix4.translationValues(0, dy, 0)
+          ..scaleByDouble(scale, scale, 1, 1),
+        child: card,
+      ),
+    );
     return Padding(
       key: ValueKey(i),
       padding: EdgeInsets.only(bottom: reserve),

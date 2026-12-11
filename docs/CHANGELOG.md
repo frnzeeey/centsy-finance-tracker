@@ -118,7 +118,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ### Added
 - 2026-12-11 Platform test checklists (M7.5): **one list of everything to check by hand on phones and Windows before release**, from TalkBack and Narrator to app lock, backups with the system dialogs and reminders after a restart.
   - Every automatic device test now passes on Windows and on Android 7, 15 and 17 emulators, including backup and restore, reminders and the encrypted database, which had not run on Android before.
-  - Nothing in the app changed.
+  - Tested on a mid-range phone too: Centsy opens in well under 2 seconds and scrolls 50,000 transactions smoothly. Dragging the account cards was smoothed (see Fixed).
 - 2026-12-11 Backup and recovery drills (M7.4): **every way of getting your data back was rehearsed on two years of records, and each one brought back every figure.**
   - A backup file, with or without a passphrase, restores everything on a new phone or PC, over other data, and on a device that lost its key after a reset.
   - Backups made by every earlier version of Centsy restore with all they held.
@@ -384,6 +384,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 - 2026-11-21: Phase 0 planning documentation (`docs/`).
 
 ### Fixed
+- 2026-12-11 M7.5: Dragging the account cards on Home is smoother on phones: the cards are no longer redrawn from scratch on every frame of a drag (on a mid-range phone, half as many slow frames).
 - 2026-11-28 M5.8a: On a device whose clock was behind the device that made them, changing a budget limit, a savings goal, a set-aside or the base currency failed. Edits are now never stamped earlier than the record they change.
 - 2026-11-28 M5.8a: A transaction sent again after the server had forgotten its answer (30 days later), or after restoring an older backup, came back as a conflict with two identical sides to review. The device now recognises its own change and settles it without asking.
 - 2026-11-28 M5.8a: Restoring a deleted savings goal brought back a set-aside that had been undone in the same moment the goal was deleted.
