@@ -76,11 +76,11 @@ same release flags as Android (obfuscation, symbols in
 - **Test package, on this computer:** once, in PowerShell as
   administrator, `tool/msix_test_certificate.ps1` makes a self-signed
   certificate (`%USERPROFILE%keyscentsy-msix-test.pfx`, outside the repo)
-  and trusts it on this computer. Then
+  and trusts it on this computer; it has the Store publisher, so the test
+  install is the same app the Store updates later. Then
   `powershell -ExecutionPolicy Bypass -File tool/build_msix.ps1 -Test`
   and double-click the package to install it.
-- **Store upload:** put the Partner Center values (Product identity:
-  Package/Identity/Name, Publisher, PublisherDisplayName) in
-  `msix_config` in pubspec.yaml, then run `tool/build_msix.ps1 -Store`
-  with the production `-DartDefine` values listed in the script. The
-  script refuses a Store build while the placeholder identity is there.
+- **Store upload:** `msix_config` in pubspec.yaml holds Partner Center's
+  Product identity (`FRNZ.Centsy`). Run `tool/build_msix.ps1 -Store`
+  with the production `-DartDefine` values listed in the script, and
+  upload `build/msix/centsy.msix` in Partner Center.

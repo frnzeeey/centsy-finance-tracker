@@ -5,7 +5,7 @@
 #   powershell -ExecutionPolicy Bypass -File tool/build_msix.ps1 -Test
 #
 #   # The Microsoft Store upload, unsigned (the Store signs it); needs the
-#   # Partner Center identity in pubspec.yaml's msix_config:
+#   # Partner Center identity in pubspec.yaml's msix_config (it is there):
 #   powershell -ExecutionPolicy Bypass -File tool/build_msix.ps1 -Store `
 #     -DartDefine 'CENTSY_SUPABASE_URL=https://<project>.supabase.co', `
 #                 'CENTSY_SUPABASE_ANON_KEY=<anon key>', `
@@ -27,9 +27,12 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 if ($Test -eq $Store) { throw 'Pass exactly one of -Test or -Store.' }
 
 if ($Store) {
-  if (Select-String -Path pubspec.yaml -Pattern '^\s*identity_name: Centsy\.Test\s*$' -Quiet) {
-    throw ('msix_config still has the placeholder identity. Put the Partner ' +
-      'Center values (Product identity) in pubspec.yaml first.')
+  # Partner Center publishers are CN=<GUID>; anything else is not the
+  # Store identity.
+  if (-not (Select-String -Path pubspec.yaml -Quiet `
+      -Pattern '^\s*publisher:\s*CN=[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\s*$')) {
+    throw ('msix_config: publisher is not a Partner Center publisher ' +
+      '(CN=<GUID>). Put the Product identity values in pubspec.yaml first.')
   }
 } elseif (-not (Test-Path $CertificatePath)) {
   throw ("No test certificate at $CertificatePath. Create it with " +

@@ -8,11 +8,14 @@
 #
 # It writes %USERPROFILE%\keys\centsy-msix-test.pfx (outside the repo, with a
 # password you choose) and trusts its public half on this computer only
-# (Local Machine > Trusted People). The subject must equal msix_config:
-# publisher in pubspec.yaml.
+# (Local Machine > Trusted People). Its subject is msix_config: publisher
+# from pubspec.yaml (Partner Center's publisher), which signing requires.
 $ErrorActionPreference = 'Stop'
 
-$subject = 'CN=Centsy Test'
+$match = Select-String -Path (Join-Path $PSScriptRoot '..\pubspec.yaml') `
+  -Pattern '^\s*publisher:\s*(CN=\S+)\s*$'
+if (-not $match) { throw 'No msix_config: publisher in pubspec.yaml.' }
+$subject = $match.Matches[0].Groups[1].Value
 $keys = Join-Path $env:USERPROFILE 'keys'
 $pfx = Join-Path $keys 'centsy-msix-test.pfx'
 

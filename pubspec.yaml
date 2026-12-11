@@ -77,14 +77,14 @@ hooks:
 # Windows MSIX package (M7.6, ADR-067), built by tool/build_msix.ps1: -Test
 # signs it with the local test certificate (tool/msix_test_certificate.ps1),
 # -Store leaves it unsigned for the Microsoft Store, which signs it.
-# identity_name, publisher and publisher_display_name are placeholders until
-# the name is reserved in Partner Center (Product identity), whose values
-# replace them.
+# identity_name, publisher and publisher_display_name are Partner Center's
+# Product identity for the reserved name; the test certificate takes the
+# same publisher, so a test install is the app the Store will update.
 msix_config:
   display_name: Centsy
-  publisher_display_name: Centsy
-  identity_name: Centsy.Test
-  publisher: CN=Centsy Test
+  publisher_display_name: FRNZ
+  identity_name: FRNZ.Centsy
+  publisher: CN=E04D42EB-CA15-4849-A86B-5F3C17558F05
   logo_path: windows/runner/resources/msix_logo.png
   languages: en-us
   # Sync, cloud backup and Pro use the network; a build with no backend
