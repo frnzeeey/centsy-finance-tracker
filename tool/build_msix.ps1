@@ -9,7 +9,7 @@
 #   powershell -ExecutionPolicy Bypass -File tool/build_msix.ps1 -Store `
 #     -DartDefine 'CENTSY_SUPABASE_URL=https://<project>.supabase.co', `
 #                 'CENTSY_SUPABASE_ANON_KEY=<anon key>', `
-#                 'CENTSY_ENTITLEMENT_KEYS=<kid>:<production public key>', `
+#                 'CENTSY_ENTITLEMENT_KEYS=prod-2026-12:S4NZSLKIIdEop4oanrgoxVGRMJn7CcdcwJaDNfQuN9k', `
 #                 'CENTSY_ENFORCE_LIMITS=true'
 #
 # Either way the app is a release build with Dart obfuscation; the symbols

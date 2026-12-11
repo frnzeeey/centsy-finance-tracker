@@ -57,14 +57,19 @@ flutter build appbundle --release --obfuscate `
   --split-debug-info=build/symbols `
   --dart-define=CENTSY_SUPABASE_URL=https://<project>.supabase.co `
   --dart-define=CENTSY_SUPABASE_ANON_KEY=<anon key> `
-  --dart-define=CENTSY_ENTITLEMENT_KEYS=<kid>:<production public key> `
+  --dart-define=CENTSY_ENTITLEMENT_KEYS=prod-2026-12:S4NZSLKIIdEop4oanrgoxVGRMJn7CcdcwJaDNfQuN9k `
   --dart-define=CENTSY_ENFORCE_LIMITS=true
 ```
 
 A release build refuses a plain `http` backend. `build/symbols` is needed
 to read stack traces later; keep it with the release, not in git. The
 entitlement key is the production public key only, never the local
-development key from `tool/entitlement_dev_key.dart`.
+development key from `tool/entitlement_dev_key.dart`. The one above is the
+production key's public half (`prod-2026-12`), made by
+`tool/entitlement_production_key.dart`; the private half is in
+`%USERPROFILE%\keys\centsy-entitlement-production.env`, outside the repo,
+and goes to the hosted project with
+`npx supabase secrets set --env-file <that file>`.
 
 ## Releasing (Windows)
 
