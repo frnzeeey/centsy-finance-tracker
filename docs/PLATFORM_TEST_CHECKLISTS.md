@@ -67,7 +67,7 @@ Turn TalkBack on (Settings → Accessibility → TalkBack). Use swipe right / le
 - [ ] Charts in Reports and on the dashboard: each has a spoken summary; the decorative brand mark is skipped. *M7.5: Reports' "Last 6 months" heard, one line per month with both figures; the dashboard's charts still to hear.*
 - [x] Toasts (e.g. after deleting) are announced, and their Undo can be reached before they go. *M7.5 finding, fixed: "Transaction deleted" was announced, but went (4 s) before TalkBack reached Undo, so two deletes meant to be undone stayed. A toast with an action now stays while a screen reader is on, until used, dismissed (TalkBack's actions menu) or replaced. Heard again on the new build: Undo is still there when reached, and the row comes back.*
 - [ ] Dialogs (delete, restore, sign-in code): focus moves into them and back out when closed. *M7.5: deleting a transaction has no dialog (the sheet's Delete, then Undo on the toast); the sheet took focus. The restore and sign-in code dialogs still to hear.*
-- [ ] The app lock screen: the PIN keys are announced, and the PIN digits are not read aloud as you type.
+- [x] The app lock screen: the PIN keys are announced, and the PIN digits are not read aloud as you type. *Heard with TalkBack on the phone (M7.5) on the PIN setup screen, which uses the same `PinEntry` as the lock screen.*
 
 ### 4b. Narrator (Windows, W1)
 
