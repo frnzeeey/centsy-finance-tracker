@@ -119,6 +119,23 @@ class _AmountInputState extends State<AmountInput> {
     final hint = widget.currency.exponent == 0
         ? '0'
         : '0.${'0' * widget.currency.exponent}';
+    // The symbol is drawn, not read: a screen reader stopped on it alone
+    // (M7.5). The field says the currency's name after its label instead.
+    final symbol = ExcludeSemantics(child: Text('${widget.currency.symbol} '));
+    final name = widget.label;
+    // As InputDecorator draws a labelText, with the currency for screen
+    // readers.
+    final label = name == null
+        ? null
+        : Text(
+            name,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            semanticsLabel: '$name, ${widget.currency.name}',
+          );
+    Widget named(Widget field) => name != null
+        ? field
+        : Semantics(label: widget.currency.name, child: field);
     if (widget.plain) {
       final style = t.moneyHero.copyWith(color: widget.color);
       final labelStyle = Theme.of(context).textTheme.labelLarge!;
@@ -126,7 +143,51 @@ class _AmountInputState extends State<AmountInput> {
           UnderlineInputBorder(
             borderSide: BorderSide(color: color, width: width),
           );
-      return TextField(
+      return named(
+        TextField(
+          controller: _controller,
+          autofocus: widget.autofocus,
+          keyboardType: TextInputType.numberWithOptions(
+            decimal: widget.currency.exponent > 0,
+          ),
+          inputFormatters: [_formatter],
+          style: style,
+          textAlign: TextAlign.end,
+          decoration: InputDecoration(
+            label: label,
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+            // A floating label is drawn at 75 %; this cancels that, so the
+            // label reads at label size like the other section labels.
+            floatingLabelStyle: labelStyle.copyWith(
+              color: c.textSecondary,
+              fontWeight: FontWeight.w600,
+              fontSize: labelStyle.fontSize! / 0.75,
+            ),
+            filled: false,
+            isDense: true,
+            contentPadding: const EdgeInsets.only(
+              top: Space.md,
+              bottom: Space.sm,
+            ),
+            hintText: hint,
+            // Lighter than typed figures, so "0.00" never reads as an amount
+            // (borderStrong is 3:1 or more on the canvas: large text).
+            hintStyle: style.copyWith(color: c.borderStrong),
+            prefix: symbol,
+            prefixStyle: t.moneyDisplay.copyWith(color: c.textSecondary),
+            border: line(c.borderStrong),
+            enabledBorder: line(c.borderStrong),
+            focusedBorder: line(c.primary, 2),
+            errorBorder: line(c.error),
+            focusedErrorBorder: line(c.error, 2),
+          ),
+          onChanged: (text) => widget.onChanged(_formatter.parse(text)),
+        ),
+      );
+    }
+    final style = widget.compact ? t.moneyTitle : t.moneyDisplay;
+    return named(
+      TextField(
         controller: _controller,
         autofocus: widget.autofocus,
         keyboardType: TextInputType.numberWithOptions(
@@ -136,56 +197,16 @@ class _AmountInputState extends State<AmountInput> {
         style: style,
         textAlign: TextAlign.end,
         decoration: InputDecoration(
-          labelText: widget.label,
-          floatingLabelBehavior: FloatingLabelBehavior.always,
-          // A floating label is drawn at 75 %; this cancels that, so the
-          // label reads at label size like the other section labels.
-          floatingLabelStyle: labelStyle.copyWith(
-            color: c.textSecondary,
-            fontWeight: FontWeight.w600,
-            fontSize: labelStyle.fontSize! / 0.75,
-          ),
-          filled: false,
-          isDense: true,
-          contentPadding: const EdgeInsets.only(
-            top: Space.md,
-            bottom: Space.sm,
-          ),
+          label: label,
           hintText: hint,
-          // Lighter than typed figures, so "0.00" never reads as an amount
-          // (borderStrong is 3:1 or more on the canvas: large text).
-          hintStyle: style.copyWith(color: c.borderStrong),
-          prefixText: '${widget.currency.symbol} ',
-          prefixStyle: t.moneyDisplay.copyWith(color: c.textSecondary),
-          border: line(c.borderStrong),
-          enabledBorder: line(c.borderStrong),
-          focusedBorder: line(c.primary, 2),
-          errorBorder: line(c.error),
-          focusedErrorBorder: line(c.error, 2),
+          hintStyle: style.copyWith(color: c.textSecondary),
+          prefix: symbol,
+          prefixStyle: (widget.compact ? t.moneyBody : t.moneyTitle).copyWith(
+            color: c.textSecondary,
+          ),
         ),
         onChanged: (text) => widget.onChanged(_formatter.parse(text)),
-      );
-    }
-    final style = widget.compact ? t.moneyTitle : t.moneyDisplay;
-    return TextField(
-      controller: _controller,
-      autofocus: widget.autofocus,
-      keyboardType: TextInputType.numberWithOptions(
-        decimal: widget.currency.exponent > 0,
       ),
-      inputFormatters: [_formatter],
-      style: style,
-      textAlign: TextAlign.end,
-      decoration: InputDecoration(
-        labelText: widget.label,
-        hintText: hint,
-        hintStyle: style.copyWith(color: c.textSecondary),
-        prefixText: '${widget.currency.symbol} ',
-        prefixStyle: (widget.compact ? t.moneyBody : t.moneyTitle).copyWith(
-          color: c.textSecondary,
-        ),
-      ),
-      onChanged: (text) => widget.onChanged(_formatter.parse(text)),
     );
   }
 }
