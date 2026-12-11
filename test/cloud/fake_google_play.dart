@@ -19,7 +19,7 @@ final class FakeGooglePlay {
   FakeGooglePlay._(this._server, this._keys);
 
   static const port = 54390;
-  static const package = 'app.centsy';
+  static const package = 'com.frnz.centsy';
   static const _access = 'fake-google-access';
 
   /// The push identity tool/entitlement_dev_key.dart gives the local

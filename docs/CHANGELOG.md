@@ -5,6 +5,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 ## [Unreleased]
 
 ### Changed
+- 2026-12-12 Android app ID (M7.6): **Centsy for Android is now `com.frnz.centsy`**, its permanent name on Google Play. A test install made before this is a separate app: move its data with a backup file and Settings → Your data → Restore, then uninstall the old one.
 - 2026-11-29 Upgrade and downgrade (M6.5): **when the free plan stops something, Centsy now shows what Pro adds, and you can switch between monthly and yearly in the app.**
   - Adding a 6th account, a 4th goal or a 4th recurring item on the free plan opens a short sheet: what was stopped, what Pro adds, and that everything you have keeps working. On Android you can buy right there; on Windows it takes you to your plan. What you typed is kept.
   - The locked Year and Custom reports and the Sync and Cloud backup cards have a **See Centsy Pro** button.

@@ -19,7 +19,7 @@ Supported platforms: **Android 7.0 (API 24) to Android 16 (API 36, the target)**
 
 Builds:
 
-- **Behaviour checks:** a release build of the store candidate, installed fresh. Android: `flutter build apk --release`, signed with the upload key when `android/key.properties` is present (README; M7.6). A phone that has a debug-signed Centsy can't take it as an update: uninstall first, which deletes its data. Windows: the test MSIX package from `tool/build_msix.ps1 -Test` (README "Releasing (Windows)"), or `flutter build windows --release` for the bare app.
+- **Behaviour checks:** a release build of the store candidate, installed fresh. Android: `flutter build apk --release`, signed with the upload key when `android/key.properties` is present (README; M7.6). A phone that has a debug-signed Centsy can't take it as an update: uninstall first, which deletes its data. Since M7.6 the app ID is `com.frnz.centsy`: an older `app.centsy` install stays as a separate app beside it (move data by backup and restore). Windows: the test MSIX package from `tool/build_msix.ps1 -Test` (README "Releasing (Windows)"), or `flutter build windows --release` for the bare app.
 - **Integration tests** (§7) run from a computer with the device plugged in, with USB debugging on.
 - Before you start, write down the build's commit (`git log -1 --oneline`) at the top of your findings.
 

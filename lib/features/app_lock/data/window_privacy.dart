@@ -10,11 +10,11 @@ abstract interface class WindowPrivacy {
   Future<void> setHidden(bool hidden);
 }
 
-/// [WindowPrivacy] through the `app.centsy/privacy` channel (Android).
+/// [WindowPrivacy] through the `com.frnz.centsy/privacy` channel (Android).
 final class ChannelWindowPrivacy implements WindowPrivacy {
   const ChannelWindowPrivacy();
 
-  static const _channel = MethodChannel('app.centsy/privacy');
+  static const _channel = MethodChannel('com.frnz.centsy/privacy');
 
   @override
   bool get supported => true;

@@ -11,6 +11,7 @@
 - **Test package installed on this computer** (the person's certificate, `Add-AppxPackage`): opens on onboarding from WindowsApps. Data: an `%APPDATA%\Centsy\Centsy` that existed before install keeps being used; otherwise the package's own LocalCache folder, deleted on uninstall (ADR-067).
 - **Production entitlement key** (`prod-2026-12`): made by `tool/entitlement_production_key.dart`, private half outside the repo for `supabase secrets set --env-file`, public half in the README release commands.
 - **Hosted Supabase** (`centsy-finance-tracking`, Singapore): migrations pushed; 234 server tests pass against it (tests now take the postgres role explicitly, ADR-067); entitlement key set and `entitlement` deployed (401 `signed_out` with no user). Sign-in email through Gmail SMTP (interim, no domain yet); the 6-digit code settings pushed; signed in from Windows with a real code, and the plan check got 200 from `entitlement`.
+- **Android application ID `com.frnz.centsy`** (D-5 decided): build, `MainActivity`, privacy channel, Play package setting and fake Play moved. An `app.centsy` install is a separate app; data moves by backup and restore.
 - **Not done:** a reminder toast clicked under package identity; a domain and a transactional sender before public release; Play billing settings, the authenticated push subscription and the billing functions deployed, with Play Console.
 - **Signed push (F3, fixed):** `billing-play-rtdn` checks Pub/Sub's Google-signed token (`_shared/google_push.ts`) instead of a URL secret; the fake Google signs and publishes test keys; nine refusal cases added; the cloud suite passes twice in a row (43). ADR-067.
 
@@ -167,7 +168,7 @@ Pro and lifetime can be bought in the Android app. A purchase counts once the se
 - Gate: engine 363 + app 1416 tests (2 skipped, as before); engine coverage 99.5%, app coverage 94.9%; benchmarks alone: dashboard 126 ms (budget 150), year report 189 ms (budget 500). Both are slower than M6.2's 61 and 86 ms, measured with the local Supabase containers running; nothing in M6.3 touches those paths. All checks passed.
 - **Before release** (needs the Play Console account; none of it can be done here):
   1. Create the products `centsy_pro_monthly`, `centsy_pro_yearly` (subscriptions, one base plan each, with a billing grace period) and `centsy_lifetime` (one-time) at the chosen prices (FREEMIUM §4).
-  2. Create a Google Cloud service account, link it in Play Console with "View financial data" and "Manage orders", and set its JSON key as `CENTSY_PLAY_SERVICE_ACCOUNT`, together with `CENTSY_PLAY_PACKAGE` (the final application id, D-5; `app.centsy` is a placeholder), on the hosted project (`supabase secrets set`).
+  2. Create a Google Cloud service account, link it in Play Console with "View financial data" and "Manage orders", and set its JSON key as `CENTSY_PLAY_SERVICE_ACCOUNT`, together with `CENTSY_PLAY_PACKAGE` (`com.frnz.centsy` since M7.6; D-5), on the hosted project (`supabase secrets set`).
   3. Create a Pub/Sub topic and give Play's publisher (google-play-developer-notifications@system.gserviceaccount.com) the right to publish to it. Add a push subscription to `…/functions/v1/billing-play-rtdn` **with authentication on**: a service account of your own as its identity and an audience of your choice; set those as `CENTSY_PLAY_PUSH_ACCOUNT` and `CENTSY_PLAY_PUSH_AUDIENCE` (M7.6, ADR-067), deploy `billing-play` and `billing-play-rtdn`, set the topic in Play Console (Monetization setup), and send a test notification.
   4. Make the production signing key (M6.2) and build it into the release app.
   5. Build the release with `--dart-define=CENTSY_ENFORCE_LIMITS=true` and set `centsy_billing.settings.enforce_cloud = true`, both at the same time.
@@ -189,7 +190,7 @@ Documentation set in `docs/`. Recommendations for D-1…D-8 approved, except D-5
 Verified 2026-11-21:
 - Git repository initialized (nothing committed yet).
 - Removed `ios/`, `linux/`, `macos/`, `web/` (D-4).
-- Android `namespace`/`applicationId` → `app.centsy` (**placeholder**, D-5 still open). `MainActivity` moved to `app.centsy`. Label "Centsy".
+- Android `namespace`/`applicationId` → `app.centsy` (**placeholder**, D-5 still open; `com.frnz.centsy` since M7.6). `MainActivity` moved to `app.centsy`. Label "Centsy".
 - Windows: binary `centsy.exe`, window title and version resources "Centsy".
 - Strict analyzer settings (strict casts/inference/raw types + extra lints) for the app and the engine.
 - Pub workspace with `packages/centsy_engine`. The app depends on it by path.
@@ -834,7 +835,7 @@ Verified 2026-11-22. **M3.9 complete; Phase 3 is feature-complete offline** (And
   - **Logic:** `AppLockNotifier` holds the rules. Auto-lock counts background time on a monotonic stopwatch, and Centsy's own system dialogs (file pickers, notification permission, biometric prompt) get a 10-minute grace through `whileOwnDialog`.
   - **Gate:** `AppLockGate` sits above the keyboard shortcuts in `MaterialApp.builder`. If the lock settings can't be read, the app stays covered with "Try again".
   - **Android:**
-    - `MainActivity` is a `FlutterFragmentActivity` with the `app.centsy/privacy` channel;
+    - `MainActivity` is a `FlutterFragmentActivity` with the `app.centsy/privacy` channel (`com.frnz.centsy/privacy` since M7.6);
     - `USE_BIOMETRIC`;
     - AppCompat DayNight themes (`androidx.appcompat` 1.7.1).
   - **New dependency:** `local_auth` 3.0.2.
@@ -2185,7 +2186,7 @@ Build stays at 0.3–0.5 ms on average (p99 under 2 ms). Glass and opaque overla
 | D-2 | Encrypt local DB | **Done.** sqlite3mc (ChaCha20-Poly1305) instead of SQLCipher, see ADR-014 |
 | D-3 | Lifetime ₱1,299–1,499 (intro ₱999), local-Pro only | Approved (final number before Phase 6) |
 | D-4 | Remove unused platforms | Approved, **done** |
-| D-5 | Final application ID | **Open.** Placeholder `app.centsy`. Must be confirmed against an owned domain before first store upload |
+| D-5 | Final application ID | **Decided (M7.6): `com.frnz.centsy`**, after the publisher name (no domain owned; Play needs it unique only). Was the placeholder `app.centsy` |
 | D-6 | Logo direction B "Balanced C" | **Done.** Concept B "Two-tone C + cent" (BRAND_IDENTITY §6a), on Petrol since redesign v2 (§6b) |
 | D-7 | Initialize git | Approved, **done** (no commits yet) |
 | D-8 | Windows Pro via account first, MS Store IAP later | Approved |

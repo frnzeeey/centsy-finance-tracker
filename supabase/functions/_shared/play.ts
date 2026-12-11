@@ -6,7 +6,7 @@
 //
 // Secrets (supabase/functions/.env locally, `supabase secrets set` on the
 // hosted project, never in git):
-//   CENTSY_PLAY_PACKAGE          the Android app id (app.centsy)
+//   CENTSY_PLAY_PACKAGE          the Android app id (com.frnz.centsy)
 //   CENTSY_PLAY_SERVICE_ACCOUNT  the service account's JSON key, with the
 //                                "View financial data" and "Manage orders"
 //                                permissions in Play Console

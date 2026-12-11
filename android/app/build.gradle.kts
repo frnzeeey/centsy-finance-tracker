@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "app.centsy"
+    namespace = "com.frnz.centsy"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -20,7 +20,7 @@ android {
 
     defaultConfig {
         // Placeholder ID (decision D-5): confirm against an owned domain before first store upload.
-        applicationId = "app.centsy"
+        applicationId = "com.frnz.centsy"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

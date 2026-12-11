@@ -1,4 +1,4 @@
-package app.centsy
+package com.frnz.centsy
 
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -12,7 +12,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         // "Hide in recent apps": FLAG_SECURE blanks the recent-apps preview
         // and blocks screenshots (WindowPrivacy in Dart).
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.centsy/privacy")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.frnz.centsy/privacy")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "setSecure" -> {

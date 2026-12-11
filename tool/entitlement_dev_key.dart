@@ -102,7 +102,7 @@ Future<void> main() async {
     file.writeAsStringSync(
       [
         ...current,
-        '$_playPackage=app.centsy',
+        '$_playPackage=com.frnz.centsy',
         'CENTSY_PLAY_SERVICE_ACCOUNT=$account',
         'CENTSY_PLAY_API_URL=http://host.docker.internal:$fakePlayPort',
         'CENTSY_GOOGLE_TOKEN_URL=http://host.docker.internal:$fakePlayPort/token',
