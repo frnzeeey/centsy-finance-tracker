@@ -116,6 +116,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
   - **The app icon, store icon and logo** use the new colours.
 
 ### Added
+- 2026-12-11 Release signing (M7.6): **Centsy for Windows can be installed as an app package (MSIX), ready for the Microsoft Store**, with its own Start menu tiles, and reminders that open Centsy when clicked. Android release builds are signed with Centsy's own key.
 - 2026-12-11 Platform test checklists (M7.5): **one list of everything to check by hand on phones and Windows before release**, from TalkBack and Narrator to app lock, backups with the system dialogs and reminders after a restart.
   - Every automatic device test now passes on Windows and on Android 7, 15 and 17 emulators, including backup and restore, reminders and the encrypted database, which had not run on Android before.
   - Tested on a mid-range phone too: Centsy opens in well under 2 seconds and scrolls 50,000 transactions smoothly. Dragging the account cards was smoothed (see Fixed).

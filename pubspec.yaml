@@ -46,6 +46,7 @@ dev_dependencies:
   build_runner: ^2.15.1
   integration_test:
     sdk: flutter
+  msix: ^3.18.0
 
 flutter:
   uses-material-design: true
@@ -72,3 +73,30 @@ hooks:
   user_defines:
     sqlite3:
       source: sqlite3mc
+
+# Windows MSIX package (M7.6, ADR-067), built by tool/build_msix.ps1: -Test
+# signs it with the local test certificate (tool/msix_test_certificate.ps1),
+# -Store leaves it unsigned for the Microsoft Store, which signs it.
+# identity_name, publisher and publisher_display_name are placeholders until
+# the name is reserved in Partner Center (Product identity), whose values
+# replace them.
+msix_config:
+  display_name: Centsy
+  publisher_display_name: Centsy
+  identity_name: Centsy.Test
+  publisher: CN=Centsy Test
+  logo_path: windows/runner/resources/msix_logo.png
+  languages: en-us
+  # Sync, cloud backup and Pro use the network; a build with no backend
+  # makes no connection.
+  capabilities: internetClient
+  # tool/build_msix.ps1 builds Windows itself, with the release flags.
+  build_windows: false
+  install_certificate: false
+  # Reminders: with package identity, Windows starts Centsy through this COM
+  # activator when a toast is clicked. The CLSID is the notification guid in
+  # notification_reminder_scheduler.dart and must stay equal to it.
+  toast_activator:
+    clsid: 6d380417-60a2-4fc7-97d7-83f438e18f34
+    arguments: msix-args
+    display_name: Centsy

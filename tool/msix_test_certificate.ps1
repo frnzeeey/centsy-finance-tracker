@@ -1,0 +1,50 @@
+# Creates the self-signed certificate that signs test MSIX packages of Centsy
+# on this computer (M7.6, ADR-067). Store packages don't use it: the
+# Microsoft Store signs those.
+#
+# Run once, in PowerShell as administrator (trusting the certificate needs
+# it):
+#   powershell -ExecutionPolicy Bypass -File tool/msix_test_certificate.ps1
+#
+# It writes %USERPROFILE%\keys\centsy-msix-test.pfx (outside the repo, with a
+# password you choose) and trusts its public half on this computer only
+# (Local Machine > Trusted People). The subject must equal msix_config:
+# publisher in pubspec.yaml.
+$ErrorActionPreference = 'Stop'
+
+$subject = 'CN=Centsy Test'
+$keys = Join-Path $env:USERPROFILE 'keys'
+$pfx = Join-Path $keys 'centsy-msix-test.pfx'
+
+$admin = ([Security.Principal.WindowsPrincipal] `
+    [Security.Principal.WindowsIdentity]::GetCurrent()
+).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $admin) {
+  throw 'Run this in PowerShell as administrator: trusting the certificate needs it.'
+}
+if (Test-Path $pfx) {
+  throw "$pfx already exists. Delete it first to make a new one."
+}
+
+$password = Read-Host -AsSecureString 'Choose a password for the test certificate'
+
+New-Item -ItemType Directory -Force $keys | Out-Null
+# Code signing (EKU 1.3.6.1.5.5.7.3.3), not a CA (basic constraints empty).
+$cert = New-SelfSignedCertificate -Type Custom -Subject $subject `
+  -KeyUsage DigitalSignature -FriendlyName 'Centsy MSIX test' `
+  -CertStoreLocation 'Cert:\CurrentUser\My' `
+  -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') `
+  -NotAfter (Get-Date).AddYears(2)
+
+Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $password | Out-Null
+
+$cer = Join-Path $env:TEMP 'centsy-msix-test.cer'
+Export-Certificate -Cert $cert -FilePath $cer | Out-Null
+Import-Certificate -FilePath $cer `
+  -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
+Remove-Item $cer
+# The .pfx holds the private key now; the personal store needn't.
+Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)"
+
+Write-Host "Created $pfx ($subject, thumbprint $($cert.Thumbprint))."
+Write-Host 'Trusted on this computer (Local Machine > Trusted People).'

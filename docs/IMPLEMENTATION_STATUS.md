@@ -5,6 +5,11 @@
 
 ## Completed
 
+### M7.6 — Signing and production keys 🟡 (Android key and Windows packaging done; keys and accounts remain)
+- **Android upload key** (ADR-067): a keystore for Centsy alone, outside the repo; `android/key.properties` points to it. A release APK verified with `apksigner`: signed by the upload key (SHA-256 `CB:B2:E2:6A…3E:00:44`), not the debug key. Play Console waits for a developer account.
+- **Windows MSIX** (Microsoft Store chosen; the Store signs): `msix` config in pubspec.yaml, `tool/build_msix.ps1` (`-Test` / `-Store`), `tool/msix_test_certificate.ps1`, the logo rendered with the brand assets. A trial package was built and its manifest checked: identity placeholders, version 0.1.0.0, the toast activator on the notification guid, tiles from the logo.
+- **Not done:** a signed test package installed and tried (needs the person's certificate, made as administrator): reminders clicked under package identity and where the data folder lands; the Partner Center identity; the production entitlement key; the hosted Supabase project and signed push (F3).
+
 ### M7.5 — Platform test passes 🟡 (checklists ready; the person's passes remain)
 **On a physical mid-range phone** (TECNO Camon 40 Pro 5G, Android 16, Dimensity 7300, 8 GB, 120 Hz): every behaviour test passes, the PRD budgets hold, and the account deck was found rebuilding every card on every drag frame, now fixed. **A hands-on pass on the same phone** (release build) found and fixed buttons TalkBack could not press, the typed-in field hidden behind the floating Save bar, a restore from Settings that never reopened, and screen-reader wording (below).
 The device checks left open since M3 are gathered in one checklist for the person, `docs/PLATFORM_TEST_CHECKLISTS.md` (ADR-066). Everything that runs without a person was run on Windows, Android 7, 15 and 17 emulators and a physical phone. **One app change: the account deck no longer rebuilds its cards while dragging (below).**

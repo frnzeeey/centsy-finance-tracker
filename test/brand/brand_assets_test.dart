@@ -183,6 +183,12 @@ void main() {
       'windows/runner/resources/app_icon.ico',
     ).writeAsBytesSync(buildIco(ico));
 
+    // Windows MSIX logo (M7.6): the package's Start, taskbar and Store
+    // tiles are made from it, rounded like the .ico.
+    File('windows/runner/resources/msix_logo.png').writeAsBytesSync(
+      await renderPng(tester, iconTile(512), const Size(512, 512)),
+    );
+
     // Store listing (full bleed; the store applies its own mask).
     File('docs/brand/play_store_icon_512.png').writeAsBytesSync(
       await renderPng(

@@ -65,3 +65,22 @@ A release build refuses a plain `http` backend. `build/symbols` is needed
 to read stack traces later; keep it with the release, not in git. The
 entitlement key is the production public key only, never the local
 development key from `tool/entitlement_dev_key.dart`.
+
+## Releasing (Windows)
+
+Centsy for Windows ships as an MSIX package through the Microsoft Store,
+which signs it (ADR-067). `tool/build_msix.ps1` builds the app with the
+same release flags as Android (obfuscation, symbols in
+`build/symbols/windows`) and packages it into `build/msix/centsy.msix`.
+
+- **Test package, on this computer:** once, in PowerShell as
+  administrator, `tool/msix_test_certificate.ps1` makes a self-signed
+  certificate (`%USERPROFILE%keyscentsy-msix-test.pfx`, outside the repo)
+  and trusts it on this computer. Then
+  `powershell -ExecutionPolicy Bypass -File tool/build_msix.ps1 -Test`
+  and double-click the package to install it.
+- **Store upload:** put the Partner Center values (Product identity:
+  Package/Identity/Name, Publisher, PublisherDisplayName) in
+  `msix_config` in pubspec.yaml, then run `tool/build_msix.ps1 -Store`
+  with the production `-DartDefine` values listed in the script. The
+  script refuses a Store build while the placeholder identity is there.
