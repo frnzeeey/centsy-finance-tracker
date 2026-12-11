@@ -117,7 +117,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 
 ### Added
 - 2026-12-11 Platform test checklists (M7.5): **one list of everything to check by hand on phones and Windows before release**, from TalkBack and Narrator to app lock, backups with the system dialogs and reminders after a restart.
-  - Every automatic device test now passes on Windows and on Android 15 and 17 emulators, including backup and restore, reminders and the encrypted database, which had not run on Android before.
+  - Every automatic device test now passes on Windows and on Android 7, 15 and 17 emulators, including backup and restore, reminders and the encrypted database, which had not run on Android before.
   - Nothing in the app changed.
 - 2026-12-11 Backup and recovery drills (M7.4): **every way of getting your data back was rehearsed on two years of records, and each one brought back every figure.**
   - A backup file, with or without a passphrase, restores everything on a new phone or PC, over other data, and on a device that lost its key after a reset.

@@ -93,7 +93,13 @@ void main() {
     step('add screen shown');
     await tester.enterText(find.byType(TextField).first, '250');
     await tester.pumpAndSettle();
-    await tap(find.widgetWithText(CategoryTile, 'Food'));
+    // On a short phone with the keyboard up (Android 7, 411 × 683), the
+    // grid sits under the floating Save bar: scroll it up, as a person
+    // would, before tapping.
+    final food = find.widgetWithText(CategoryTile, 'Food');
+    await tester.ensureVisible(food);
+    await tester.pumpAndSettle();
+    await tap(food);
     step('form filled');
     await tap(find.widgetWithText(FilledButton, 'Save'));
     await waitFor(find.text('Expense saved'));

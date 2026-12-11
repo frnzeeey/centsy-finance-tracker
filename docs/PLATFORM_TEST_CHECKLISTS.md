@@ -27,6 +27,7 @@ Builds:
 
 - [ ] Fresh install, first launch: onboarding appears, no sign-in is asked for, and no network permission prompt or connection happens (Android: airplane mode on still works throughout).
 - [ ] Record a first expense from the dashboard within 60 s of first launch.
+- [ ] On a short phone (A2 or A3), with the keyboard up after typing the amount: the category grid starts under the floating Save bar. Scrolling brings it up. Note whether that feels awkward (a product decision, not a bug).
 - [ ] Add an account, an income, a transfer between two accounts and a split expense. The dashboard, the account page and Activity agree on every balance.
 - [ ] Edit an expense's amount; delete one and use **Undo** on the toast.
 - [ ] Close the app completely (swipe it away / close the window) and open it again: everything is still there.
@@ -153,21 +154,23 @@ Run from the project folder with the device connected (`flutter devices` gives i
 
 Run on 2026-12-11 (M7.5) with debug builds unless marked profile. Emulators run on a fast PC with an emulated GPU. Their frame times say nothing about a phone, but they show that each test works on that Android version.
 
-| Test | Windows 11 (1264 × 761) | Android 17 emulator, Pixel 10 Pro (API 37, 427 × 952) | Android 15 emulator, Medium Tablet (API 35, 1280 × 800) |
-|---|---|---|---|
-| Shell | Passes (sidebar) | Passes (dock; Add button centred on the dock's top edge) | Passes (sidebar) |
-| First transaction | Passes, 3.8 s | Passes, 5.3 s | Passes, 5.5 s |
-| Encrypted database, two runs | Both pass; 50k seeded in 8.4 s, balance sheet 10 ms, full check 680 ms | Both pass (SQLite3 Multiple Ciphers 2.5.0); balance sheet 11 ms, full check 679 ms | — |
-| Backup and restore (lost key) | Passes; backup from the screen 1.1 s | Passes; backup 1.6 s, restore check 0.5 s, backup from the screen 1.2 s | Passes; backup 1.5 s, restore check 0.6 s |
-| Reminders (the real plugin) | Passes | Passes (the system holds the replanned reminders, not duplicates) | Passes |
-| Account deck | Passes (390 × 844 view) | Passes | — |
-| Start-up at 50k (profile) | M7.3: dashboard 169 ms | Dashboard 406 ms after the database starts to open; register 225 ms; reconciliation 638 ms | — |
-| Scrolling 50k (profile) | Not repeated (M3.2, M7.3) | Passes; first rows 324 ms, filter 120 ms; build 1.6 ms a frame on average; 343 of 1,971 frames over 16 ms, all raster (the emulator's GPU) | — |
-| Process cold start (profile, `--trace-startup`) | — | First frame built at 0.31 s, drawn at 2.6 s (the emulator's GPU compiling shaders on the first draw) | — |
+| Test | Windows 11 (1264 × 761) | Android 17 emulator, Pixel 10 Pro (API 37, 427 × 952) | Android 15 emulator, Medium Tablet (API 35, 1280 × 800) | Android 7.0 emulator (API 24, the lowest supported, 411 × 683) |
+|---|---|---|---|---|
+| Shell | Passes (sidebar) | Passes (dock; Add button centred on the dock's top edge) | Passes (sidebar) | Passes (dock) |
+| First transaction | Passes, 3.8 s | Passes, 5.3 s | Passes, 5.5 s | Passes, 5.4 s (after the test fix below) |
+| Encrypted database, two runs | Both pass; 50k seeded in 8.4 s, balance sheet 10 ms, full check 680 ms | Both pass (SQLite3 Multiple Ciphers 2.5.0); balance sheet 11 ms, full check 679 ms | — | Both pass; balance sheet 10 ms, full check 570 ms |
+| Backup and restore (lost key) | Passes; backup from the screen 1.1 s | Passes; backup 1.6 s, restore check 0.5 s, backup from the screen 1.2 s | Passes; backup 1.5 s, restore check 0.6 s | Passes; backup 1.4 s, restore check 0.6 s |
+| Reminders (the real plugin) | Passes | Passes (the system holds the replanned reminders, not duplicates) | Passes | Passes (no permission prompt below Android 13) |
+| Account deck | Passes (390 × 844 view) | Passes | — | Passes |
+| Start-up at 50k (profile) | M7.3: dashboard 169 ms | Dashboard 406 ms after the database starts to open; register 225 ms; reconciliation 638 ms | — | — |
+| Scrolling 50k (profile) | Not repeated (M3.2, M7.3) | Passes; first rows 324 ms, filter 120 ms; build 1.6 ms a frame on average; 343 of 1,971 frames over 16 ms, all raster (the emulator's GPU) | — | — |
+| Process cold start (profile, `--trace-startup`) | — | First frame built at 0.31 s, drawn at 2.6 s (the emulator's GPU compiling shaders on the first draw) | — | — |
 
 Earlier device runs (IMPLEMENTATION_STATUS): the dock, deck and glass frame times on the Pixel emulator (N1, N5, F2, D10) and the Android accessibility tree (R7, labels and amounts in words).
 
-**Not run here, needs a person or hardware:** Android 7–14 on a phone (no image below API 34 is installed), any physical phone, TalkBack and Narrator by ear, biometrics and Windows Hello, `FLAG_SECURE`, the system file pickers, a delivered reminder and one after a reboot, Play Billing.
+**Found on Android 7, in the test:** on the 683 dp screen with the keyboard up, the category grid sits under the floating Save bar, and the first-transaction test tapped "Food" through the bar. The app is right (the form scrolls and its end clears the bar, so a person scrolls the tile up); the test now scrolls the tile into view before tapping, as a person would. One run of the database test hung for 25 minutes in `adb install` on this emulator; run again, it passed.
+
+**Not run here, needs a person or hardware:** Android 8–14 (7.0, 15 and 17 ran on emulators), any physical phone, TalkBack and Narrator by ear, biometrics and Windows Hello, `FLAG_SECURE`, the system file pickers, a delivered reminder and one after a reboot, Play Billing.
 
 ## Findings
 
