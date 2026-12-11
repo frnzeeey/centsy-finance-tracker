@@ -28,13 +28,13 @@ Builds:
 - [ ] Fresh install, first launch: onboarding appears, no sign-in is asked for, and no network permission prompt or connection happens (Android: airplane mode on still works throughout).
 - [ ] Record a first expense from the dashboard within 60 s of first launch.
 - [ ] On a short phone (A2 or A3), with the keyboard up after typing the amount: the category grid starts under the floating Save bar. Scrolling brings it up. Note whether that feels awkward (a product decision, not a bug).
-- [ ] Add an account, an income, a transfer between two accounts and a split expense. The dashboard, the account page and Activity agree on every balance.
-- [ ] Edit an expense's amount; delete one and use **Undo** on the toast.
-- [ ] Close the app completely (swipe it away / close the window) and open it again: everything is still there.
-- [ ] Rotate the phone (A1, A4) while the Add form is half filled: what you typed is kept.
-- [ ] Android: leave the app on the Add form, open several heavy apps (or *Developer options → Don't keep activities*), come back. The app reopens without losing saved data. (Unsaved form text may be lost; note whether it is.)
-- [ ] Android back gesture / back button: closes sheets and forms first, then leaves the section, then leaves the app from the dashboard. Never loses a saved transaction.
-- [ ] Android: dark theme from the system, and Settings → Appearance → Theme Light / Dark. Status and navigation bars stay readable in both.
+- [x] Add an account, an income, a transfer between two accounts and a split expense. The dashboard, the account page and Activity agree on every balance. *Phone, M7.5 (over adb): a Cash account at 1,000, income 2,000, a transfer 500 and a split expense 300 (Food 200, Transportation 100): Home, Accounts, the Gcash page (running balance 5,000 → 4,950 → 6,950 → 6,450 → 6,150) and Activity agree; the transfer is not counted as spending. Found and fixed: register rows read "bal." aloud; they now say "balance after" ("owed after" on cards and loans).*
+- [x] Edit an expense's amount; delete one and use **Undo** on the toast. *Phone, M7.5: 50.00 edited to 75.00 (the day's total followed); deleted, the toast's Undo brought it back.*
+- [x] Close the app completely (swipe it away / close the window) and open it again: everything is still there. *Phone, M7.5: closed (force-stopped) and reopened many times in the pass; everything stayed.*
+- [x] Rotate the phone (A1, A4) while the Add form is half filled: what you typed is kept. *Phone (A1), M7.5: amount, category and payee kept through landscape and back.*
+- [x] Android: leave the app on the Add form, open several heavy apps (or *Developer options → Don't keep activities*), come back. The app reopens without losing saved data. (Unsaved form text may be lost; note whether it is.) *Phone, M7.5, Don't keep activities on: the half-filled form came back with its amount, category and payee.*
+- [x] Android back gesture / back button: closes sheets and forms first, then leaves the section, then leaves the app from the dashboard. Never loses a saved transaction. *Phone, M7.5: the More sheet closes, then Activity goes back to Home, then the app closes. Note for a product decision: Back on a filled form closes it without asking (the typed transfer was dropped; nothing saved was lost).*
+- [x] Android: dark theme from the system, and Settings → Appearance → Theme Light / Dark. Status and navigation bars stay readable in both. *Phone, M7.5: Device follows the system (dark and light); Light on a dark system and Dark on a light system both keep the status bar icons readable and the gesture bar visible.*
 
 ## 2. Navigation dock (Android phones) and sidebar (Windows, tablets)
 

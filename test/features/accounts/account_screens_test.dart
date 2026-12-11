@@ -288,6 +288,40 @@ void baseCurrencyTests() {
     expect(saved.displayBalance, Money(10000, Currencies.usd));
   });
 
+  // M7.5: a register row's caption "bal." was read as "bal".
+  for (final (account, spoken) in [
+    ('gcash', 'balance after'),
+    ('bdo-card', 'owed after'),
+  ]) {
+    testWidgets('register rows say "$spoken" to screen readers', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      tester.view
+        ..physicalSize = phone
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final app = await SeededApp.create();
+      addTearDown(app.db.close);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: appOverrides(
+            app.db,
+            location: app.location('/accounts/{$account}'),
+          ),
+          child: const CentsyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel(RegExp('$spoken\\W+[0-9,.]+ Philippine Peso')),
+        findsWidgets,
+      );
+      expect(find.bySemanticsLabel(RegExp(r'\bbal\.')), findsNothing);
+      semantics.dispose();
+    });
+  }
+
   testWidgets('a long register shows the newest days first and loads '
       'earlier ones on request (M7.3)', (tester) async {
     tester.view

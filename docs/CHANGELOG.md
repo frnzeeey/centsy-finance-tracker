@@ -388,6 +388,7 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 - 2026-12-11 M7.5: With TalkBack, the account types, the categories in a new transaction, the PIN keys and Home's Expense, Income and Transfer can now be pressed (a double-tap did nothing before, so setup, a first expense and unlocking could not be done).
 - 2026-12-11 M7.5: In the account, debt, recurring and new transaction forms, the field you are typing in is no longer hidden behind the floating Save button while the keyboard is up.
 - 2026-12-11 M7.5: Restoring a backup from Settings no longer leaves Centsy on "Opening Centsy"; it reopens with the restored data straight away.
+- 2026-12-11 M7.5: Screen readers say "balance after" (or "owed after") for the running balance on an account's page, not "bal.".
 - 2026-12-11 M7.5: With TalkBack on, a message with **Undo** (after deleting, after saving) now stays until you use it, dismiss it or another message replaces it. It went after 4 seconds, often before Undo could be reached.
 - 2026-12-11 M7.5: Screen readers no longer stop on the currency symbol in front of an amount field by itself; the field says its name and the currency instead ("Amount, Philippine Peso").
 - 2026-12-11 M7.5: Screen readers call the dimmed area behind a sheet "Close" (it said "Scrim"), read a day with one transaction as a heading and a transaction rather than one long button, and name the recurring form's date buttons "Change start date" and "Set an end date".

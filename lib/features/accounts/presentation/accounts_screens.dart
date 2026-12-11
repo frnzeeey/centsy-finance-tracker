@@ -605,6 +605,10 @@ class _AccountDetail extends ConsumerWidget {
                     children: [
                       Text(
                         a.isLiability ? 'owed ' : 'bal. ',
+                        // Not "bal" (M7.5).
+                        semanticsLabel: a.isLiability
+                            ? 'owed after'
+                            : 'balance after',
                         style: theme.textTheme.bodySmall,
                       ),
                       MoneyText(
