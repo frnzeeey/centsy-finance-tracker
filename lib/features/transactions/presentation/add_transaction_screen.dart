@@ -829,7 +829,7 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
       ],
     );
 
-    return Scaffold(
+    return SaveBarScaffold(
       appBar: AppBar(
         title: Text(_isEdit ? 'Edit transaction' : 'New transaction'),
         leading: IconButton(
@@ -838,239 +838,168 @@ class _TransactionFormState extends ConsumerState<_TransactionForm> {
           onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),
-      body: SafeArea(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // The form scrolls under the floating save bar; its end
-            // clears the bar.
-            MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                padding: MediaQuery.paddingOf(
-                  context,
-                ).copyWith(bottom: _saveBarClearance),
-              ),
-              child: PageBody(
-                maxWidth: 560,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_isRefund)
-                      _RefundHeader(original: _refundOf)
-                    else
-                      CentsySegmented<TxKind>(
-                        segments: const [
-                          CentsySegment(
-                            value: TxKind.expense,
-                            label: Text('Expense'),
-                          ),
-                          CentsySegment(
-                            value: TxKind.income,
-                            label: Text('Income'),
-                          ),
-                          CentsySegment(
-                            value: TxKind.transfer,
-                            label: Text('Transfer'),
-                          ),
-                        ],
-                        selected: {_kind},
-                        onSelectionChanged: (s) => setState(() {
-                          _kind = s.first;
-                          _categoryId = null;
-                          _lines = null;
-                          _errors.clear();
-                        }),
-                      ),
-                    const SizedBox(height: Space.xl),
-                    // The figure is the screen's centrepiece (redesign v2):
-                    // hero size, no box; money coming in is green.
-                    AmountInput(
-                      key: ValueKey(currency),
-                      plain: true,
-                      color: _kind == TxKind.income || _isRefund
-                          ? c.success
-                          : null,
-                      currency: currency,
-                      label: exchangeInto == null ? 'Amount' : 'Amount sent',
-                      autofocus: !_isEdit,
-                      initialValue: _amount,
-                      // A split shows what is left to assign, an exchange
-                      // its rate: keep them current.
-                      onChanged: (m) => _lines == null && exchangeInto == null
-                          ? _amount = m
-                          : setState(() => _amount = m),
-                    ),
-                    if (_errors['amount'] != null)
-                      _ErrorText(_errors['amount']!),
-                    const SizedBox(height: Space.xl),
-                    if (_kind == TxKind.transfer) ...[
-                      accountMenu(
-                        'From',
-                        _accountId,
-                        (v) => setState(() => _accountId = v ?? _accountId),
-                      ),
-                      const SizedBox(height: Space.md),
-                      accountMenu(
-                        'To',
-                        _toAccountId,
-                        (v) => setState(() => _toAccountId = v),
-                        error: _errors['to'],
-                      ),
-                      if (exchangeInto != null && !_isEdit)
-                        ..._exchangeFields(
-                          context,
-                          currency,
-                          exchangeInto,
-                          today,
-                        )
-                      else ...[
-                        const SizedBox(height: Space.sm),
-                        Text(
-                          'Transfers move money between your accounts. They are never counted as spending or income.',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ] else ...[
-                      // What it was for comes before who it was with
-                      // (redesign v2): the category is required and drives
-                      // budgets; the payee is optional.
-                      SectionHeader(
-                        title: _lines == null ? 'Category' : 'Split between',
-                      ),
-                      if (_lines case final lines?)
-                        _splitEditor(context, lines, currency)
-                      else
-                        CategoryPicker(
-                          categories: categoriesByUse(
-                            ref.watch(categoryUseProvider).value ?? const {},
-                            _withCurrent(
-                              ref
-                                      .watch(
-                                        categoryChoicesProvider(_categoryKind),
-                                      )
-                                      .value ??
-                                  const [],
-                            ),
-                          ),
-                          selectedId: _categoryId,
-                          onSelected: (id) => setState(() {
-                            _categoryId = id;
-                            _errors.remove('category');
-                          }),
-                        ),
-                      if (_errors['category'] != null)
-                        _ErrorText(_errors['category']!),
-                      const SizedBox(height: Space.lg),
-                      accountMenu(
-                        switch (_kind) {
-                          TxKind.income => 'Into account',
-                          TxKind.refund => 'Refunded to',
-                          _ => 'Paid from',
-                        },
-                        _accountId,
-                        (v) => setState(() => _accountId = v ?? _accountId),
-                      ),
-                    ],
-                    const SizedBox(height: Space.lg),
-                    // An exchange has no payee (FxTransferDraft): its note
-                    // says what it was.
-                    if (exchangeInto == null) ...[
-                      TextField(
-                        controller: _payee,
-                        decoration: const InputDecoration(
-                          labelText: 'Payee or description (optional)',
-                        ),
-                        maxLength: payeeMaxLength,
-                        buildCounter: nearLimitCounter,
-                        textCapitalization: TextCapitalization.sentences,
-                      ),
-                      const SizedBox(height: Space.lg),
-                    ],
-                    // Date and split as rows that say what they are, not
-                    // small chips (redesign v2).
-                    ListGroup(
-                      dividerIndent: _rowIndent,
-                      children: [
-                        _OptionRow(
-                          icon: Symbols.event_rounded,
-                          title: 'Date',
-                          value: dayLabel(_date, today),
-                          onTap: _pickDate,
-                        ),
-                        if (_kind != TxKind.transfer && _lines == null)
-                          _OptionRow(
-                            icon: Symbols.call_split_rounded,
-                            title: 'Split',
-                            subtitle: 'Share this amount between categories',
-                            onTap: _startSplit,
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: Space.lg),
-                    TextField(
-                      controller: _note,
-                      decoration: const InputDecoration(
-                        labelText: 'Note (optional)',
-                      ),
-                      maxLength: noteMaxLength,
-                      buildCounter: nearLimitCounter,
-                      maxLines: 2,
-                      minLines: 1,
-                    ),
-                    const SizedBox(height: Space.sm),
-                    if (widget.existing case final existing?)
-                      AttachmentsSection(transactionId: existing.id)
-                    else
-                      PendingAttachments(
-                        files: _files,
-                        busy: _saving,
-                        onAttach: _pickFile,
-                        onRemove: (i) => setState(() => _files.removeAt(i)),
-                      ),
-                  ],
-                ),
-              ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_isRefund)
+            _RefundHeader(original: _refundOf)
+          else
+            CentsySegmented<TxKind>(
+              segments: const [
+                CentsySegment(value: TxKind.expense, label: Text('Expense')),
+                CentsySegment(value: TxKind.income, label: Text('Income')),
+                CentsySegment(value: TxKind.transfer, label: Text('Transfer')),
+              ],
+              selected: {_kind},
+              onSelectionChanged: (s) => setState(() {
+                _kind = s.first;
+                _categoryId = null;
+                _lines = null;
+                _errors.clear();
+              }),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: 560 + Space.lg * 2,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Space.lg,
-                      0,
-                      Space.lg,
-                      Space.lg,
-                    ),
-                    child: GlassToolbar(
-                      expand: true,
-                      children: [
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: _saving ? null : () => _save(accounts),
-                            child: const Text('Save'),
-                          ),
-                        ),
-                      ],
-                    ),
+          const SizedBox(height: Space.xl),
+          // The figure is the screen's centrepiece (redesign v2):
+          // hero size, no box; money coming in is green.
+          AmountInput(
+            key: ValueKey(currency),
+            plain: true,
+            color: _kind == TxKind.income || _isRefund ? c.success : null,
+            currency: currency,
+            label: exchangeInto == null ? 'Amount' : 'Amount sent',
+            autofocus: !_isEdit,
+            initialValue: _amount,
+            // A split shows what is left to assign, an exchange
+            // its rate: keep them current.
+            onChanged: (m) => _lines == null && exchangeInto == null
+                ? _amount = m
+                : setState(() => _amount = m),
+          ),
+          if (_errors['amount'] != null) _ErrorText(_errors['amount']!),
+          const SizedBox(height: Space.xl),
+          if (_kind == TxKind.transfer) ...[
+            accountMenu(
+              'From',
+              _accountId,
+              (v) => setState(() => _accountId = v ?? _accountId),
+            ),
+            const SizedBox(height: Space.md),
+            accountMenu(
+              'To',
+              _toAccountId,
+              (v) => setState(() => _toAccountId = v),
+              error: _errors['to'],
+            ),
+            if (exchangeInto != null && !_isEdit)
+              ..._exchangeFields(context, currency, exchangeInto, today)
+            else ...[
+              const SizedBox(height: Space.sm),
+              Text(
+                'Transfers move money between your accounts. They are never counted as spending or income.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ] else ...[
+            // What it was for comes before who it was with
+            // (redesign v2): the category is required and drives
+            // budgets; the payee is optional.
+            SectionHeader(title: _lines == null ? 'Category' : 'Split between'),
+            if (_lines case final lines?)
+              _splitEditor(context, lines, currency)
+            else
+              CategoryPicker(
+                categories: categoriesByUse(
+                  ref.watch(categoryUseProvider).value ?? const {},
+                  _withCurrent(
+                    ref.watch(categoryChoicesProvider(_categoryKind)).value ??
+                        const [],
                   ),
                 ),
+                selectedId: _categoryId,
+                onSelected: (id) => setState(() {
+                  _categoryId = id;
+                  _errors.remove('category');
+                }),
               ),
+            if (_errors['category'] != null) _ErrorText(_errors['category']!),
+            const SizedBox(height: Space.lg),
+            accountMenu(
+              switch (_kind) {
+                TxKind.income => 'Into account',
+                TxKind.refund => 'Refunded to',
+                _ => 'Paid from',
+              },
+              _accountId,
+              (v) => setState(() => _accountId = v ?? _accountId),
             ),
           ],
-        ),
+          const SizedBox(height: Space.lg),
+          // An exchange has no payee (FxTransferDraft): its note
+          // says what it was.
+          if (exchangeInto == null) ...[
+            TextField(
+              controller: _payee,
+              decoration: const InputDecoration(
+                labelText: 'Payee or description (optional)',
+              ),
+              maxLength: payeeMaxLength,
+              buildCounter: nearLimitCounter,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            const SizedBox(height: Space.lg),
+          ],
+          // Date and split as rows that say what they are, not
+          // small chips (redesign v2).
+          ListGroup(
+            dividerIndent: _rowIndent,
+            children: [
+              _OptionRow(
+                icon: Symbols.event_rounded,
+                title: 'Date',
+                value: dayLabel(_date, today),
+                onTap: _pickDate,
+              ),
+              if (_kind != TxKind.transfer && _lines == null)
+                _OptionRow(
+                  icon: Symbols.call_split_rounded,
+                  title: 'Split',
+                  subtitle: 'Share this amount between categories',
+                  onTap: _startSplit,
+                ),
+            ],
+          ),
+          const SizedBox(height: Space.lg),
+          TextField(
+            controller: _note,
+            decoration: const InputDecoration(labelText: 'Note (optional)'),
+            maxLength: noteMaxLength,
+            buildCounter: nearLimitCounter,
+            maxLines: 2,
+            minLines: 1,
+          ),
+          const SizedBox(height: Space.sm),
+          if (widget.existing case final existing?)
+            AttachmentsSection(transactionId: existing.id)
+          else
+            PendingAttachments(
+              files: _files,
+              busy: _saving,
+              onAttach: _pickFile,
+              onRemove: (i) => setState(() => _files.removeAt(i)),
+            ),
+        ],
       ),
+      actions: [
+        Expanded(
+          child: FilledButton(
+            onPressed: _saving ? null : () => _save(accounts),
+            child: const Text('Save'),
+          ),
+        ),
+      ],
     );
   }
 }
-
-/// Height the floating save bar takes at the bottom of the form.
-const _saveBarClearance = Heights.button + Space.sm * 2 + Space.lg;
 
 /// The longest payee and note a transaction keeps (characters).
 const payeeMaxLength = 200;
@@ -1355,6 +1284,8 @@ class _LineCategoryButton extends StatelessWidget {
       button: true,
       label: 'Category for line ${index + 1}: ${name ?? 'not chosen'}',
       excludeSemantics: true,
+      // The tap goes here too: excludeSemantics drops the InkWell's.
+      onTap: onTap,
       child: Material(
         color: c.surface,
         shape: RoundedRectangleBorder(

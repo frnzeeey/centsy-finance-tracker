@@ -6,12 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
     show EditableText, MediaQuery, MediaQueryData, RichText, TextScaler;
 
+import '../support/activatable_buttons_guideline.dart';
 import '../support/app_harness.dart';
 import '../support/sample_goals.dart';
 import '../support/sample_recurring.dart';
 
 /// Accessibility sweep over every implemented screen (redesign R6):
-/// labelled, large-enough tap targets, and 200 % text without overflow.
+/// labelled, large-enough tap targets that a screen reader can activate,
+/// and 200 % text without overflow.
 ///
 /// Text contrast is enforced on exact token pairs in contrast_test.dart.
 /// Flutter's pixel-sampling `textContrastGuideline` is not used: with
@@ -100,15 +102,20 @@ void main() {
     ('desktop', const Size(1280, 900)),
   ]) {
     for (final route in routes) {
-      testWidgets('$device $route: tap targets labelled and large enough', (
-        tester,
-      ) async {
-        final semantics = tester.ensureSemantics();
-        await pumpRoute(tester, route, size);
-        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-        semantics.dispose();
-      });
+      testWidgets(
+        '$device $route: tap targets labelled, large enough and activatable',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          await pumpRoute(tester, route, size);
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(
+            tester,
+            meetsGuideline(activatableButtonsGuideline),
+          );
+          semantics.dispose();
+        },
+      );
     }
   }
 
@@ -169,6 +176,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(activatableButtonsGuideline));
       semantics.dispose();
     });
 
@@ -209,6 +217,7 @@ void main() {
         }
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(activatableButtonsGuideline));
         semantics.dispose();
       });
     }

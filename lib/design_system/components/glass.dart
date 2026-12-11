@@ -468,6 +468,10 @@ class GlassToolbar extends StatelessWidget {
   );
 }
 
+/// What screen readers call the dimmed area around a sheet, which closes
+/// it (Flutter's default is "Scrim"; found with TalkBack, M7.5).
+const sheetBarrierLabel = 'Close';
+
 /// Shows a modal bottom sheet in the Centsy style.
 ///
 /// [glass] sheets (navigation, choices) are frosted; content sheets that
@@ -487,6 +491,7 @@ Future<T?> showCentsySheet<T>({
       context: context,
       useRootNavigator: useRootNavigator,
       isScrollControlled: isScrollControlled,
+      barrierLabel: sheetBarrierLabel,
       showDragHandle: true,
       builder: builder,
     );
@@ -495,6 +500,7 @@ Future<T?> showCentsySheet<T>({
     context: context,
     useRootNavigator: useRootNavigator,
     isScrollControlled: isScrollControlled,
+    barrierLabel: sheetBarrierLabel,
     // The sheet's own Material is invisible; the glass draws everything,
     // including the drag handle, so the blur covers the whole sheet.
     backgroundColor: Colors.transparent,

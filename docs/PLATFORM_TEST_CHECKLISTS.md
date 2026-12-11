@@ -38,7 +38,7 @@ Builds:
 
 ## 2. Navigation dock (Android phones) and sidebar (Windows, tablets)
 
-- [ ] Phone (A1, A3): the floating dock shows Home, Activity, the raised **Add** button in the middle, Accounts and More. The Add button sits centred on the dock's top edge, above the system gesture bar.
+- [ ] Phone (A1, A3): the floating dock shows Home, Activity, the raised **Add** button in the middle, Reports and More. The Add button sits centred on the dock's top edge, above the system gesture bar.
 - [ ] Tap each item: the right section opens and its icon turns the brand colour. Add opens the new transaction form full screen; closing it brings the dock back.
 - [ ] Scroll the dashboard and Activity: the dock stays put and nothing important hides under it at the bottom of the list.
 - [ ] Gesture navigation and 3-button navigation (Settings → System → Navigation): the dock clears both.
@@ -61,7 +61,8 @@ Turn TalkBack on (Settings → Accessibility → TalkBack). Use swipe right / le
 - [ ] Onboarding and the first expense can be completed with TalkBack alone.
 - [ ] Every button and field is announced with a name (no "unlabelled", no "button" alone). List any that are not.
 - [ ] Amounts are read as money, e.g. "minus 18,776.00 Philippine Peso", not as digits and symbols.
-- [ ] **The dock's reading order:** Home, Activity, New transaction (the raised Add button), Accounts, More (with another section open: "More, Budgets open"). The raised Add button is reached in that order, not first or last.
+- [ ] **The dock's reading order:** Home, Activity, New transaction (the raised Add button), Reports, More (with another section open: "More, Budgets open"). Checked in the phone's accessibility tree (M7.5); still to be heard. The raised Add button is reached in that order, not first or last.
+- [ ] **Dropdown fields:** double-tap the Currency field in New account and "Paid from" in New transaction. Does the list open? (They offer an expand action rather than a click; the phone's accessibility tree cannot say what TalkBack does with that, M7.5.)
 - [ ] **The account deck:** announced as "Accounts", with the front card as its value ("GCash, 2 of 5"). Swipe up / down (or the TalkBack adjust gesture) moves to the next / previous card and announces it. Double-tap opens it.
 - [ ] Charts in Reports and on the dashboard: each has a spoken summary; the decorative brand mark is skipped.
 - [ ] Toasts (e.g. after deleting) are announced, and their Undo can be reached before they go.
@@ -182,9 +183,24 @@ Earlier device runs (IMPLEMENTATION_STATUS): the dock, deck and glass frame time
 
 The tests count a frame as slow when its build and raster times *together* pass 16.7 ms, which overstates dropped frames (the two run on separate threads), and this phone runs at up to 120 Hz, where the budget is 8.3 ms.
 
-**Found on Android 7, in the test:** on the 683 dp screen with the keyboard up, the category grid sits under the floating Save bar, and the first-transaction test tapped "Food" through the bar. The app is right (the form scrolls and its end clears the bar, so a person scrolls the tile up); the test now scrolls the tile into view before tapping, as a person would. One run of the database test hung for 25 minutes in `adb install` on this emulator; run again, it passed.
+**Found on Android 7, in the test:** on the 683 dp screen with the keyboard up, the category grid sat under the floating Save bar, and the first-transaction test tapped "Food" through the bar. The test now scrolls the tile into view before tapping, as a person would. (Since the phone pass below, a form with the keyboard up stops above its Save bar, so nothing sits under it any more.) One run of the database test hung for 25 minutes in `adb install` on this emulator; run again, it passed.
 
-**Not run here, needs a person or hardware:** Android 8–14 (7.0, 15 and 17 ran on emulators, 16 on the phone), a second physical phone, TalkBack and Narrator by ear, biometrics and Windows Hello, `FLAG_SECURE`, the system file pickers, a delivered reminder and one after a reboot, Play Billing.
+**Hands-on on the same phone** (release build, signed with the debug key; driven over adb, with the person for the fingerprint and the unlock after a restart):
+
+| Item | Result |
+|---|---|
+| TalkBack | TalkBack was turned on, but adb cannot make its gestures (taps and keys go to the app, not to TalkBack), so the **phone's accessibility tree** was checked instead. **Found and fixed:** the account-type and category tiles, the PIN keys, the dashboard's Expense, Income and Transfer, and a split line's category were announced as buttons with no click action, so a double-tap did nothing (onboarding, the first expense and unlocking were impossible with TalkBack). The backdrop of every sheet was called "Scrim"; it is now "Close". A day in Activity with one transaction was one node with its header ("Thu, Nov 19, spent that day …, Meralco …"); each row is now its own. The recurring form's date buttons read "Change starts" and "Set an end ends"; now "Change start date", "Set an end date". Dock order Home, Activity, New transaction, Reports, More; "More, Accounts open"; the deck is a SeekBar named "GCash, 1 of 3, Accounts", which TalkBack adjusts with a swipe up or down; the PIN says "0 digits entered", never the digits. Still to be heard by a person |
+| Fingerprint unlock | Passes: turning it on and opening the locked app show the phone's own prompt ("Confirm to unlock Centsy this way", "Unlock Centsy"); the fingerprint opens the app; cancelled, the PIN screen shows and the PIN opens it where it was |
+| Hide in recent apps | Passes: on, the window is `FLAG_SECURE`, screenshots are black and the recent-apps card is blank; off, all three come back |
+| Back up through the save screen | Passes: the system's save screen opens in Downloads with `centsy-backup-<date>.centsy` filled in, about 4–8 s after Back up (the passphrase work); the file is saved (361 KB). With Lock when away set to Immediately, coming back from the save and open screens does not lock the app. The passphrase sheet hides itself from screenshots (Android 15+ does this for password fields) |
+| Restore through the open screen | The open screen lists the backup; a wrong passphrase says "That passphrase doesn't open this backup."; the right one shows what the backup holds and restores. **Found and fixed:** from Settings the app then stayed on "Opening Centsy" (the data was restored, as a restart showed). Closing the database waited for screens' query streams that Riverpod had paused; it now closes without waiting. The device test restores from Settings too now: 0.8 s on this phone |
+| Typing in forms | **Found and fixed:** with the keyboard up, the field being typed in ("Amount you owe now") sat behind the floating Add account bar. The four forms with a floating bar now stop above it while the keyboard is up |
+| Attach a camera photo | Passes: a photo taken with the camera app (JPEG; this phone does not save HEIC) attaches through the system picker (about 8 s to open) and opens from the transaction |
+| Reminders | The first reminder asks for notification permission (Android 13+). The reminder is scheduled with the system for Dec 12 at 9:00 (and Jan 12). **After a restart the alarms were gone**, and still not back half an hour after unlocking: Android had queued the start-up broadcast (`BOOT_COMPLETED`) for Centsy's receiver behind about a dozen other apps, system apps included, and had not delivered it yet. Still open: whether it arrives and puts the reminders back, and whether the reminder fires at 9:00. If it never does on this phone, look at its auto-start setting for Centsy |
+
+The dashboard once looked washed out (the whole app lighter, until the app was restarted) after an install over the old one; it did not happen again in a second try. Watch for it.
+
+**Not run here, needs a person or hardware:** Android 8–14 (7.0, 15 and 17 ran on emulators, 16 on the phone), a second physical phone, TalkBack and Narrator by ear (the gestures, the dropdowns, the deck's adjust), Windows Hello, Windows 10, a delivered reminder, Play Billing.
 
 ## Findings
 

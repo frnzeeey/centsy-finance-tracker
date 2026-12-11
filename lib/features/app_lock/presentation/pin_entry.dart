@@ -253,6 +253,8 @@ class _PadKey extends StatelessWidget {
         enabled: enabled,
         label: label,
         excludeSemantics: true,
+        // The tap goes here too: excludeSemantics drops the InkWell's.
+        onTap: onPressed,
         child: Material(
           color: background,
           shape: const CircleBorder(),

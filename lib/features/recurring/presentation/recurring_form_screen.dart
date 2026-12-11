@@ -96,9 +96,6 @@ class _RecurringForm extends ConsumerStatefulWidget {
   ConsumerState<_RecurringForm> createState() => _RecurringFormState();
 }
 
-/// Height the floating save bar takes at the bottom of the form.
-const _saveBarClearance = Heights.button + Space.sm * 2 + Space.lg;
-
 class _RecurringFormState extends ConsumerState<_RecurringForm> {
   late final RecurringInput? _old = widget.existing?.input;
   late TransactionType _type = _old?.type ?? TransactionType.expense;
@@ -616,6 +613,7 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
           label: _isEdit ? 'Started' : 'Starts',
           value: longDate(_startsOn),
           action: 'Change',
+          spoken: 'Change start date',
           onPressed: () async {
             final d = await _pickDate(
               _startsOn,
@@ -629,6 +627,7 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
           label: 'Ends',
           value: _endsOn == null ? 'Never' : longDate(_endsOn!),
           action: _endsOn == null ? 'Set an end' : 'Change',
+          spoken: _endsOn == null ? 'Set an end date' : 'Change end date',
           onPressed: () async {
             final d = await _pickDate(
               _endsOn ?? _startsOn.addDays(365),
@@ -711,7 +710,7 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
       ],
     );
 
-    return Scaffold(
+    return SaveBarScaffold(
       appBar: AppBar(
         title: Text(_isEdit ? 'Edit recurring' : 'New recurring'),
         leading: IconButton(
@@ -720,52 +719,15 @@ class _RecurringFormState extends ConsumerState<_RecurringForm> {
           onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),
-      body: SafeArea(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                padding: MediaQuery.paddingOf(
-                  context,
-                ).copyWith(bottom: _saveBarClearance),
-              ),
-              child: PageBody(maxWidth: 560, child: form),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: 560 + Space.lg * 2,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Space.lg,
-                      0,
-                      Space.lg,
-                      Space.lg,
-                    ),
-                    child: GlassToolbar(
-                      expand: true,
-                      children: [
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: _saving ? null : () => _save(accounts),
-                            child: Text(_isEdit ? 'Save' : 'Add recurring'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+      body: form,
+      actions: [
+        Expanded(
+          child: FilledButton(
+            onPressed: _saving ? null : () => _save(accounts),
+            child: Text(_isEdit ? 'Save' : 'Add recurring'),
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -776,6 +738,7 @@ class _DateRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.action,
+    required this.spoken,
     required this.onPressed,
     this.onClear,
   });
@@ -783,6 +746,10 @@ class _DateRow extends StatelessWidget {
   final String label;
   final String value;
   final String action;
+
+  /// The button's name for screen readers ("Change start date"): the row
+  /// and button words joined read badly ("Set an end ends", M7.5).
+  final String spoken;
   final VoidCallback onPressed;
   final VoidCallback? onClear;
 
@@ -801,7 +768,7 @@ class _DateRow extends StatelessWidget {
         Expanded(child: Text(value, style: t.bodyLarge)),
         TextButton(
           onPressed: onPressed,
-          child: Text(action, semanticsLabel: '$action ${label.toLowerCase()}'),
+          child: Text(action, semanticsLabel: spoken),
         ),
         if (onClear != null)
           IconButton(

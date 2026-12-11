@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:centsy_engine/centsy_engine.dart';
@@ -72,6 +73,23 @@ class CentsyDatabase extends _$CentsyDatabase {
 
   @override
   int get schemaVersion => latestSchemaVersion;
+
+  /// Closes the connection without waiting on paused query listeners.
+  ///
+  /// Drift's own close first ends every query stream and waits until each
+  /// listener has taken that end. Riverpod pauses the providers nothing
+  /// watches (the screens are gone while the app reopens after a restore,
+  /// and behind the app lock), and a paused listener takes nothing, so the
+  /// close never finished and the app stayed on "Opening Centsy" (found
+  /// on a phone, M7.5). The streams still end once their listeners resume
+  /// or go; the connection closes now, so its file can be swapped.
+  @override
+  Future<void> close() {
+    // Ends the streams, then closes the connection again (a no-op by
+    // then) and does Drift's own bookkeeping.
+    unawaited(super.close().catchError((Object _) {}));
+    return executor.close();
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

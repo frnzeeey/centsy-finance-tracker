@@ -385,6 +385,10 @@ All notable changes to Centsy are documented here. Format: [Keep a Changelog](ht
 
 ### Fixed
 - 2026-12-11 M7.5: Dragging the account cards on Home is smoother on phones: the cards are no longer redrawn from scratch on every frame of a drag (on a mid-range phone, half as many slow frames).
+- 2026-12-11 M7.5: With TalkBack, the account types, the categories in a new transaction, the PIN keys and Home's Expense, Income and Transfer can now be pressed (a double-tap did nothing before, so setup, a first expense and unlocking could not be done).
+- 2026-12-11 M7.5: In the account, debt, recurring and new transaction forms, the field you are typing in is no longer hidden behind the floating Save button while the keyboard is up.
+- 2026-12-11 M7.5: Restoring a backup from Settings no longer leaves Centsy on "Opening Centsy"; it reopens with the restored data straight away.
+- 2026-12-11 M7.5: Screen readers call the dimmed area behind a sheet "Close" (it said "Scrim"), read a day with one transaction as a heading and a transaction rather than one long button, and name the recurring form's date buttons "Change start date" and "Set an end date".
 - 2026-11-28 M5.8a: On a device whose clock was behind the device that made them, changing a budget limit, a savings goal, a set-aside or the base currency failed. Edits are now never stamped earlier than the record they change.
 - 2026-11-28 M5.8a: A transaction sent again after the server had forgotten its answer (30 days later), or after restoring an older backup, came back as a conflict with two identical sides to review. The device now recognises its own change and settles it without asking.
 - 2026-11-28 M5.8a: Restoring a deleted savings goal brought back a set-aside that had been undone in the same moment the goal was deleted.

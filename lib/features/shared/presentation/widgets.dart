@@ -132,6 +132,84 @@ class PageBody extends StatelessWidget {
   }
 }
 
+/// A form page whose save bar floats over its foot (redesign v2): the
+/// form ([body], in a [PageBody]) scrolls under the glass bar, and its
+/// end clears the bar.
+///
+/// While the keyboard is up, the scroll area stops at the bar's top
+/// instead, so the field being typed in is scrolled into view above the
+/// bar rather than under it (found on a phone, M7.5: "Amount you owe
+/// now" was typed into behind "Add account").
+class SaveBarScaffold extends StatelessWidget {
+  const SaveBarScaffold({
+    required this.appBar,
+    required this.actions,
+    required this.body,
+    this.maxWidth = 560,
+    super.key,
+  });
+
+  final PreferredSizeWidget appBar;
+
+  /// The bar's buttons (usually one Expanded FilledButton).
+  final List<Widget> actions;
+
+  /// The form; scrolls in a [PageBody].
+  final Widget body;
+  final double maxWidth;
+
+  /// The height the floating bar takes at the bottom of the page.
+  static const clearance = Heights.button + Space.sm * 2 + Space.lg;
+
+  @override
+  Widget build(BuildContext context) {
+    // Read here, above the Scaffold: its body no longer sees the keyboard.
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return Scaffold(
+      appBar: appBar,
+      body: SafeArea(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(bottom: keyboardUp ? clearance : 0),
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  padding: MediaQuery.paddingOf(
+                    context,
+                  ).copyWith(bottom: keyboardUp ? 0 : clearance),
+                ),
+                child: PageBody(maxWidth: maxWidth, child: body),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: maxWidth + Space.lg * 2,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.lg,
+                      0,
+                      Space.lg,
+                      Space.lg,
+                    ),
+                    child: GlassToolbar(expand: true, children: actions),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 abstract final class WindowSizeClassX {
   static bool isCompactWidth(BuildContext context) =>
       MediaQuery.sizeOf(context).width < 600;

@@ -17,7 +17,7 @@ import '../../settings/application/preferences.dart';
 import '../../shared/presentation/account_style.dart';
 import '../../shared/presentation/institution_brands.dart';
 import '../../shared/presentation/providers.dart';
-import '../../shared/presentation/widgets.dart' show PageBody;
+import '../../shared/presentation/widgets.dart' show PageBody, SaveBarScaffold;
 import '../data/account_repository.dart';
 import 'account_limit.dart';
 import 'institution_picker.dart';
@@ -88,9 +88,6 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
     AccountKind.receivable,
     AccountKind.otherAsset,
   ];
-
-  /// Height the floating save bar takes at the bottom of the form.
-  static const _saveBarClearance = Heights.button + Space.sm * 2 + Space.lg;
 
   late final _existing = widget.existing;
   late AccountKind _kind = _existing?.kind ?? AccountKind.cash;
@@ -273,7 +270,7 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
       AccountKind.receivable => 'Amount owed to you now',
       _ => 'Balance now',
     };
-    return Scaffold(
+    return SaveBarScaffold(
       appBar: AppBar(
         title: Text(_isEdit ? 'Edit account' : 'New account'),
         leading: IconButton(
@@ -282,258 +279,205 @@ class _AccountFormState extends ConsumerState<_AccountForm> {
           onPressed: () => context.pop(),
         ),
       ),
-      body: SafeArea(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                padding: MediaQuery.paddingOf(
-                  context,
-                ).copyWith(bottom: _saveBarClearance),
-              ),
-              child: PageBody(
-                maxWidth: 560,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!_isEdit) ...[
-                      Text('Type', style: t.labelMedium),
-                      const SizedBox(height: Space.sm),
-                      CategoryGrid(
-                        children: [
-                          for (final k in kinds)
-                            CategoryTile(
-                              icon: accountKindIcon(k),
-                              label: accountKindLabel(k),
-                              tint: accountKindTint(c, k),
-                              selected: k == _kind,
-                              onTap: () => _chooseKind(k),
-                            ),
-                        ],
-                      ),
-                      if (_kind == AccountKind.loan ||
-                          _kind == AccountKind.receivable) ...[
-                        const SizedBox(height: Space.md),
-                        _DebtHint(kind: _kind),
-                      ],
-                      const SizedBox(height: Space.lg),
-                    ] else ...[
-                      Row(
-                        children: [
-                          CategoryIcon(
-                            accountKindIcon(_kind),
-                            tint: accountKindTint(c, _kind),
-                          ),
-                          const SizedBox(width: Space.md),
-                          Expanded(
-                            child: Text(
-                              '${accountKindLabel(_kind)} · ${_currency.code}'
-                              ' (fixed once created)',
-                              style: t.bodyMedium?.copyWith(
-                                color: c.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: Space.lg),
-                    ],
-                    TextField(
-                      controller: _name,
-                      decoration: InputDecoration(
-                        labelText: 'Name',
-                        errorText: _nameError,
-                      ),
-                      maxLength: 100,
-                      onChanged: (_) => _nameEdited = true,
-                    ),
-                    if (_kind != AccountKind.cash) ...[
-                      const SizedBox(height: Space.sm),
-                      InstitutionField(controller: _institution, kind: _kind),
-                    ],
-                    const SizedBox(height: Space.sm),
-                    ListenableBuilder(
-                      // Automatic follows the institution as it is typed.
-                      listenable: _institution,
-                      builder: (context, _) {
-                        final brand = _kind == AccountKind.cash
-                            ? null
-                            : InstitutionBrands.match(_institution.text);
-                        return CardColorPicker(
-                          value: _color,
-                          automatic: accountCardColor(
-                            kind: _kind,
-                            institution: brand?.name,
-                          ),
-                          automaticSource: brand != null
-                              ? "${brand.name}'s colour"
-                              : 'the ${accountKindLabel(_kind)} colour',
-                          onChanged: (v) => setState(() => _color = v),
-                        );
-                      },
-                    ),
-                    if (!_isEdit) ...[
-                      const SizedBox(height: Space.sm),
-                      DropdownMenu<Currency>(
-                        // Rebuilt once the base currency loads (the menu
-                        // reads initialSelection only when created).
-                        key: ValueKey((
-                          'accountCurrency',
-                          ref.watch(baseCurrencyProvider).hasValue,
-                        )),
-                        expandedInsets: EdgeInsets.zero,
-                        label: const Text('Currency'),
-                        initialSelection: _currency,
-                        menuHeight: 360,
-                        onSelected: _chooseCurrency,
-                        dropdownMenuEntries: [
-                          for (final c in Currencies.all)
-                            DropdownMenuEntry(
-                              value: c,
-                              label: '${c.code} · ${c.name}',
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: Space.xs),
-                      Text(
-                        _currency == ref.watch(baseCurrencyProvider).value
-                            ? 'Fixed once the account is created.'
-                            : 'Fixed once the account is created. Totals '
-                                  'count it at the exchange rates you keep '
-                                  'in Settings; without one it is listed '
-                                  'separately.',
-                        style: t.bodySmall,
-                      ),
-                      const SizedBox(height: Space.lg),
-                      AmountInput(
-                        key: ValueKey(('opening', _currency)),
-                        currency: _currency,
-                        label: openingLabel,
-                        onChanged: (m) => _opening = m,
-                      ),
-                      const SizedBox(height: Space.xs),
-                      Text(
-                        'Leave it empty to start from zero. It is never '
-                        'counted as income or spending.',
-                        style: t.bodySmall,
-                      ),
-                    ],
-                    if (isCard) ...[
-                      const SizedBox(height: Space.lg),
-                      AmountInput(
-                        key: ValueKey(('creditLimit', _currency)),
-                        currency: _currency,
-                        label: 'Credit limit (optional)',
-                        initialValue: _creditLimit,
-                        onChanged: (m) => _creditLimit = m,
-                      ),
-                      const SizedBox(height: Space.lg),
-                      _DayMenu(
-                        key: const ValueKey('statementDay'),
-                        label: 'Statement day (optional)',
-                        value: _statementDay,
-                        onSelected: (d) => setState(() => _statementDay = d),
-                      ),
-                      const SizedBox(height: Space.xs),
-                      Text(
-                        'The day your bank closes each statement. Centsy '
-                        'then shows the statement balance and what is left '
-                        'to pay of it.',
-                        style: t.bodySmall,
-                      ),
-                      const SizedBox(height: Space.lg),
-                      _DayMenu(
-                        key: const ValueKey('dueDay'),
-                        label: 'Payment due day (optional)',
-                        value: _dueDay,
-                        onSelected: (d) => setState(() => _dueDay = d),
-                      ),
-                      const SizedBox(height: Space.lg),
-                      DropdownMenu<int>(
-                        key: const ValueKey('cardReminder'),
-                        enabled: _dueDay != null,
-                        expandedInsets: EdgeInsets.zero,
-                        label: const Text('Payment reminder'),
-                        // -1 stands for "Off" (no label is shown for null).
-                        initialSelection: _dueDay == null
-                            ? -1
-                            : _reminder ?? -1,
-                        onSelected: (d) => setState(
-                          () => _reminder = d == null || d < 0 ? null : d,
-                        ),
-                        dropdownMenuEntries: [
-                          for (final d in [
-                            -1,
-                            ...reminderChoices,
-                            // A stored value the menu doesn't offer stays.
-                            if (_existing?.row.dueReminderDays
-                                case final stored?
-                                when !reminderChoices.contains(stored))
-                              stored,
-                          ])
-                            DropdownMenuEntry(
-                              value: d,
-                              label: reminderLabel(d < 0 ? null : d),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: Space.xs),
-                      Text(
-                        _dueDay == null
-                            ? 'Set a due day to get a reminder.'
-                            : _reminder == null
-                            ? 'No reminder.'
-                            : (ref
-                                      .watch(preferencesProvider)
-                                      .value
-                                      ?.remindersOn ??
-                                  true)
-                            ? 'A notification at 9:00 AM that day, while '
-                                  'something is still due.'
-                            : 'Reminders are turned off in Settings, so '
-                                  'none will show until you turn them on.',
-                        style: t.bodySmall?.copyWith(color: c.textSecondary),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!_isEdit) ...[
+            Text('Type', style: t.labelMedium),
+            const SizedBox(height: Space.sm),
+            CategoryGrid(
+              children: [
+                for (final k in kinds)
+                  CategoryTile(
+                    icon: accountKindIcon(k),
+                    label: accountKindLabel(k),
+                    tint: accountKindTint(c, k),
+                    selected: k == _kind,
+                    onTap: () => _chooseKind(k),
+                  ),
+              ],
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: 560 + Space.lg * 2,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Space.lg,
-                      0,
-                      Space.lg,
-                      Space.lg,
-                    ),
-                    child: GlassToolbar(
-                      expand: true,
-                      children: [
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: _saving ? null : _save,
-                            child: Text(_isEdit ? 'Save' : 'Add account'),
-                          ),
-                        ),
-                      ],
-                    ),
+            if (_kind == AccountKind.loan ||
+                _kind == AccountKind.receivable) ...[
+              const SizedBox(height: Space.md),
+              _DebtHint(kind: _kind),
+            ],
+            const SizedBox(height: Space.lg),
+          ] else ...[
+            Row(
+              children: [
+                CategoryIcon(
+                  accountKindIcon(_kind),
+                  tint: accountKindTint(c, _kind),
+                ),
+                const SizedBox(width: Space.md),
+                Expanded(
+                  child: Text(
+                    '${accountKindLabel(_kind)} · ${_currency.code}'
+                    ' (fixed once created)',
+                    style: t.bodyMedium?.copyWith(color: c.textSecondary),
                   ),
                 ),
-              ),
+              ],
+            ),
+            const SizedBox(height: Space.lg),
+          ],
+          TextField(
+            controller: _name,
+            decoration: InputDecoration(
+              labelText: 'Name',
+              errorText: _nameError,
+            ),
+            maxLength: 100,
+            onChanged: (_) => _nameEdited = true,
+          ),
+          if (_kind != AccountKind.cash) ...[
+            const SizedBox(height: Space.sm),
+            InstitutionField(controller: _institution, kind: _kind),
+          ],
+          const SizedBox(height: Space.sm),
+          ListenableBuilder(
+            // Automatic follows the institution as it is typed.
+            listenable: _institution,
+            builder: (context, _) {
+              final brand = _kind == AccountKind.cash
+                  ? null
+                  : InstitutionBrands.match(_institution.text);
+              return CardColorPicker(
+                value: _color,
+                automatic: accountCardColor(
+                  kind: _kind,
+                  institution: brand?.name,
+                ),
+                automaticSource: brand != null
+                    ? "${brand.name}'s colour"
+                    : 'the ${accountKindLabel(_kind)} colour',
+                onChanged: (v) => setState(() => _color = v),
+              );
+            },
+          ),
+          if (!_isEdit) ...[
+            const SizedBox(height: Space.sm),
+            DropdownMenu<Currency>(
+              // Rebuilt once the base currency loads (the menu
+              // reads initialSelection only when created).
+              key: ValueKey((
+                'accountCurrency',
+                ref.watch(baseCurrencyProvider).hasValue,
+              )),
+              expandedInsets: EdgeInsets.zero,
+              label: const Text('Currency'),
+              initialSelection: _currency,
+              menuHeight: 360,
+              onSelected: _chooseCurrency,
+              dropdownMenuEntries: [
+                for (final c in Currencies.all)
+                  DropdownMenuEntry(value: c, label: '${c.code} · ${c.name}'),
+              ],
+            ),
+            const SizedBox(height: Space.xs),
+            Text(
+              _currency == ref.watch(baseCurrencyProvider).value
+                  ? 'Fixed once the account is created.'
+                  : 'Fixed once the account is created. Totals '
+                        'count it at the exchange rates you keep '
+                        'in Settings; without one it is listed '
+                        'separately.',
+              style: t.bodySmall,
+            ),
+            const SizedBox(height: Space.lg),
+            AmountInput(
+              key: ValueKey(('opening', _currency)),
+              currency: _currency,
+              label: openingLabel,
+              onChanged: (m) => _opening = m,
+            ),
+            const SizedBox(height: Space.xs),
+            Text(
+              'Leave it empty to start from zero. It is never '
+              'counted as income or spending.',
+              style: t.bodySmall,
             ),
           ],
-        ),
+          if (isCard) ...[
+            const SizedBox(height: Space.lg),
+            AmountInput(
+              key: ValueKey(('creditLimit', _currency)),
+              currency: _currency,
+              label: 'Credit limit (optional)',
+              initialValue: _creditLimit,
+              onChanged: (m) => _creditLimit = m,
+            ),
+            const SizedBox(height: Space.lg),
+            _DayMenu(
+              key: const ValueKey('statementDay'),
+              label: 'Statement day (optional)',
+              value: _statementDay,
+              onSelected: (d) => setState(() => _statementDay = d),
+            ),
+            const SizedBox(height: Space.xs),
+            Text(
+              'The day your bank closes each statement. Centsy '
+              'then shows the statement balance and what is left '
+              'to pay of it.',
+              style: t.bodySmall,
+            ),
+            const SizedBox(height: Space.lg),
+            _DayMenu(
+              key: const ValueKey('dueDay'),
+              label: 'Payment due day (optional)',
+              value: _dueDay,
+              onSelected: (d) => setState(() => _dueDay = d),
+            ),
+            const SizedBox(height: Space.lg),
+            DropdownMenu<int>(
+              key: const ValueKey('cardReminder'),
+              enabled: _dueDay != null,
+              expandedInsets: EdgeInsets.zero,
+              label: const Text('Payment reminder'),
+              // -1 stands for "Off" (no label is shown for null).
+              initialSelection: _dueDay == null ? -1 : _reminder ?? -1,
+              onSelected: (d) =>
+                  setState(() => _reminder = d == null || d < 0 ? null : d),
+              dropdownMenuEntries: [
+                for (final d in [
+                  -1,
+                  ...reminderChoices,
+                  // A stored value the menu doesn't offer stays.
+                  if (_existing?.row.dueReminderDays case final stored?
+                      when !reminderChoices.contains(stored))
+                    stored,
+                ])
+                  DropdownMenuEntry(
+                    value: d,
+                    label: reminderLabel(d < 0 ? null : d),
+                  ),
+              ],
+            ),
+            const SizedBox(height: Space.xs),
+            Text(
+              _dueDay == null
+                  ? 'Set a due day to get a reminder.'
+                  : _reminder == null
+                  ? 'No reminder.'
+                  : (ref.watch(preferencesProvider).value?.remindersOn ?? true)
+                  ? 'A notification at 9:00 AM that day, while '
+                        'something is still due.'
+                  : 'Reminders are turned off in Settings, so '
+                        'none will show until you turn them on.',
+              style: t.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+          ],
+        ],
       ),
+      actions: [
+        Expanded(
+          child: FilledButton(
+            onPressed: _saving ? null : _save,
+            child: Text(_isEdit ? 'Save' : 'Add account'),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -72,6 +72,9 @@ class CategoryTile extends StatelessWidget {
       selected: selected,
       label: label,
       excludeSemantics: true,
+      // The tap goes here too: excludeSemantics drops the InkWell's, and
+      // without it TalkBack announces a button that does nothing (M7.5).
+      onTap: onTap,
       child: Material(
         color: selected ? c.primaryContainer : Colors.transparent,
         shape: RoundedRectangleBorder(

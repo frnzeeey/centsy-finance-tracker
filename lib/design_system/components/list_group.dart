@@ -61,7 +61,10 @@ class ListGroup extends StatelessWidget {
                     endIndent: Space.sm,
                     color: c.border,
                   ),
-                row,
+                // Each row its own node: a lone row would otherwise take in
+                // the header ("Thu, Nov 19, spent that day …, Meralco …" as
+                // one button; found with TalkBack, M7.5).
+                Semantics(container: true, child: row),
               ],
             ],
           ),

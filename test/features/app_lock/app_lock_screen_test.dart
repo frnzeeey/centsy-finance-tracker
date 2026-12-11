@@ -8,12 +8,14 @@ import 'package:centsy_finance_tracker/features/app_lock/application/app_lock.da
 import 'package:centsy_finance_tracker/features/app_lock/application/pin_hash.dart';
 import 'package:centsy_finance_tracker/features/app_lock/data/app_lock_store.dart';
 import 'package:centsy_finance_tracker/features/app_lock/data/device_auth.dart';
+import 'package:flutter/rendering.dart' show SemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/activatable_buttons_guideline.dart';
 import '../../support/app_harness.dart';
 import '../../support/fake_app_lock.dart';
 
@@ -132,6 +134,27 @@ void main() {
     expect(find.text('Enter your PIN'), findsNothing);
     expect(home(), findsWidgets);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a screen reader can unlock: every key activates by its '
+      'semantics action alone (M7.5, found with TalkBack)', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester);
+    await expectLater(tester, meetsGuideline(activatableButtonsGuideline));
+    // TalkBack's double-tap: a tap action on the focused node, no touch.
+    void activate(String label) {
+      final node = tester.getSemantics(find.bySemanticsLabel(label));
+      node.owner!.performAction(node.id, SemanticsAction.tap);
+    }
+
+    for (final d in ['1', '2', '3', '5', 'Delete', '4', 'Done']) {
+      activate(d);
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Enter your PIN'), findsNothing);
+    expect(home(), findsWidgets);
+    semantics.dispose();
   });
 
   testWidgets('a keyboard works; app shortcuts do not while locked', (

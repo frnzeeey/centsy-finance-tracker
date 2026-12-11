@@ -209,6 +209,11 @@ void main() {
       find.text('Every 2 weeks on Mon, Sat. Next: Nov 21, Nov 30, Dec 5'),
       findsOneWidget,
     );
+    // The date buttons' spoken names (M7.5: they read "Set an end ends").
+    final semantics = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('Change start date'), findsOneWidget);
+    expect(find.bySemanticsLabel('Set an end date'), findsOneWidget);
+    semantics.dispose();
     await tap(tester, find.widgetWithText(FilledButton, 'Add recurring'));
     expect(find.text('Savings added'), findsOneWidget);
     expect(find.text('1 of 3 free recurring items'), findsOneWidget);

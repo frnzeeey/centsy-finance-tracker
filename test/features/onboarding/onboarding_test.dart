@@ -11,10 +11,12 @@ import 'package:centsy_finance_tracker/features/ledger/data/activity_query_repos
 import 'package:centsy_finance_tracker/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:centsy_finance_tracker/features/settings/data/settings_repository.dart';
 import 'package:drift/drift.dart' show BooleanExpressionOperators;
+import 'package:flutter/rendering.dart' show SemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/activatable_buttons_guideline.dart';
 import '../../support/app_harness.dart';
 
 const phone = Size(390, 1100);
@@ -109,6 +111,34 @@ void main() {
       ).read(SettingKeys.onboardingComplete),
       'true',
     );
+  });
+
+  testWidgets('a screen reader can choose the account type: every button '
+      'on each step activates (M7.5, found with TalkBack)', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final db = await pumpFirstRun(tester);
+    await expectLater(tester, meetsGuideline(activatableButtonsGuideline));
+    await tap(tester, find.widgetWithText(FilledButton, 'Continue'));
+    await expectLater(tester, meetsGuideline(activatableButtonsGuideline));
+    // TalkBack's double-tap on the tile: a tap action, no touch.
+    final ewallet = tester.getSemantics(find.bySemanticsLabel('E-wallet'));
+    ewallet.owner!.performAction(ewallet.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<CategoryTile>(find.widgetWithText(CategoryTile, 'E-wallet'))
+          .selected,
+      isTrue,
+    );
+    await tap(tester, find.widgetWithText(FilledButton, 'Continue'));
+    await expectLater(tester, meetsGuideline(activatableButtonsGuideline));
+    await tap(tester, find.widgetWithText(FilledButton, 'Continue'));
+    await tap(
+      tester,
+      find.widgetWithText(OutlinedButton, 'Go to the dashboard'),
+    );
+    expect((await accountsIn(db)).single.kind, AccountKind.ewallet);
+    semantics.dispose();
   });
 
   testWidgets('skip setup: PHP, a Cash wallet, every starter category', (

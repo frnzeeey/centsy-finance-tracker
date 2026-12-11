@@ -14,6 +14,7 @@ import 'package:centsy_finance_tracker/app/centsy_app.dart';
 import 'package:centsy_finance_tracker/app/data_providers.dart';
 import 'package:centsy_finance_tracker/app/router.dart';
 import 'package:centsy_finance_tracker/core/database/centsy_database.dart';
+import 'package:centsy_finance_tracker/features/app_lock/application/app_lock.dart';
 import 'package:centsy_finance_tracker/features/backup/application/backup_service.dart';
 import 'package:centsy_finance_tracker/features/backup/presentation/your_data_screen.dart';
 import 'package:centsy_finance_tracker/features/ledger/application/ledger_service.dart';
@@ -26,6 +27,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../test/support/app_harness.dart';
+import '../test/support/fake_app_lock.dart';
 import '../test/support/fake_file_dialogs.dart';
 import '../test/support/fake_key_store.dart';
 import '../test/support/fake_reminder_scheduler.dart';
@@ -97,6 +99,8 @@ void main() {
         dataFileDialogsProvider.overrideWithValue(dialogs),
         todayProvider.overrideWithValue(sampleToday),
         reminderSchedulerProvider.overrideWithValue(FakeReminderScheduler()),
+        // The device's own app lock (secure storage) stays out of it.
+        appLockStoreProvider.overrideWithValue(MemoryAppLockStore()),
       ],
     );
     addTearDown(container.dispose);
@@ -169,5 +173,22 @@ void main() {
     again.stop();
     debugPrint('BACKUP_FROM_SCREEN_MS=${again.elapsedMilliseconds}');
     expect(dialogs.saved, hasLength(1));
+
+    // Restore again from Settings → Your data, with the database open:
+    // the app closes it, swaps the backup in and opens it again (on a
+    // phone, M7.5, this stayed on "Opening Centsy").
+    await tester.pump(const Duration(seconds: 5)); // the toast goes
+    await tester.tap(find.text('Restore from a backup'));
+    await waitFor(find.text('Enter the passphrase'));
+    await tester.enterText(find.byType(TextField), passphrase);
+    await tester.pump();
+    await tester.tap(find.text('Open'));
+    await waitFor(find.text('Replace your data with this backup?'));
+    final reopened = Stopwatch()..start();
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await waitFor(find.text('Backup restored'));
+    reopened.stop();
+    debugPrint('RESTORE_FROM_SETTINGS_MS=${reopened.elapsedMilliseconds}');
+    expect(container.read(databaseReopeningProvider), isFalse);
   });
 }

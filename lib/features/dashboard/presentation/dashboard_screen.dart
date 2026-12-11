@@ -252,6 +252,9 @@ class _QuickAction extends StatelessWidget {
   final Color tint;
   final TxKind kind;
 
+  void _open(BuildContext context) =>
+      context.push(addTransactionLocation(kind));
+
   @override
   Widget build(BuildContext context) {
     return Expanded(
@@ -259,11 +262,13 @@ class _QuickAction extends StatelessWidget {
         button: true,
         label: semanticLabel,
         excludeSemantics: true,
+        // The tap goes here too: excludeSemantics drops the InkWell's.
+        onTap: () => _open(context),
         // An object like the hero and the lists (redesign v2).
         child: ObjectSurface(
           padding: EdgeInsets.zero,
           child: InkWell(
-            onTap: () => context.push(addTransactionLocation(kind)),
+            onTap: () => _open(context),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: Space.md),
               child: Column(

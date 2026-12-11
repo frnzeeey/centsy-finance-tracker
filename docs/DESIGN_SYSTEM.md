@@ -124,7 +124,7 @@ Following the redesign audit (`docs/REDESIGN_AUDIT.md`) and the 70 / 20 / 10 bal
 | `GlassSurface` | Base of every glass element | Blur σ 18, `glassFill` (86 %), `glassBorder` hairline, floating shadow drawn outside the shape only. Sets `onGlass` as default text/icon colour and `onGlassSecondary` for list icons. Contains a transparent `Material` so ripples and row highlights show |
 | `GlassScope` | Reduce transparency | `reduceTransparency: true` (future Settings switch) or platform high contrast renders glass as opaque `surface` with `border` |
 | `FloatingGlassBar` | Phone navigation | Holds the `GlassDock` (§28; it wrapped the Material `NavigationBar` until N1); about 64 px high, 12 px from the edges, above the gesture inset. Use with `Scaffold(extendBody: true)`; scrolling pages add `MediaQuery.paddingOf(context).bottom` |
-| `showCentsySheet` | Bottom sheets | `glass: true` draws its own drag handle in `onGlassSecondary` |
+| `showCentsySheet` | Bottom sheets | `glass: true` draws its own drag handle in `onGlassSecondary`. The backdrop is "Close" to screen readers (`sheetBarrierLabel`; Flutter says "Scrim") |
 | `GlassDialog` / `showGlassDialog` | Confirmations | Names its route for screen readers; rightmost action is primary |
 | `GlassToolbar` | Floating actions (e.g. Add screen save bar, R4) | Prefer filled and icon buttons on glass |
 | `showToast` / `ToastCard` | Short feedback | Tones info, success, problem (icon + colour, never colour alone); optional action such as Undo; replaces the current toast |
@@ -148,7 +148,7 @@ All pairings are in `contrast_test.dart`: text on glass ≥ 4.5:1 and status ico
 - **Day headers:** superseded by §22 (each day is a list group under a section header).
 - **`FilterPills<T>`:** removed in v2 D5; Activity's filters are a `CentsySegmented` (§22).
 - **`CategoryTile` / `CategoryGrid`:** about 84 px columns (3–6). Selected = `primaryContainer` fill plus a 1.5 px `primary` outline. Names wrap at spaces only; long single words shrink (min 10 px).
-- **Add screen:** two rows of most-used categories with "All categories" last (opens a glass sheet). The save button lives in a full-width `GlassToolbar` floating above the keyboard; the form adds the bar's height to its bottom padding.
+- **Add screen:** two rows of most-used categories with "All categories" last (opens a glass sheet). The save button lives in a full-width `GlassToolbar` floating above the keyboard, laid out by `SaveBarScaffold` (account, debt and recurring forms too): the form scrolls under the bar and its end clears it, and while the keyboard is up the form stops at the bar, so the field being typed in is never behind it (M7.5).
 
 ## 16. Wallets and budgets (redesign R5, 2026-11-21)
 
@@ -207,7 +207,7 @@ Direction A "Petrol & Brass" (palette and type: BRAND_IDENTITY §4, §5; decisio
 |---|---|
 | `HeroStage` | A screen's one dominant figure on an object surface: label (`labelLarge` 600, secondary), the amount at `MoneySize.hero`, a caption saying what it counts, then a hairline and an optional footer of supporting figures. No glass, no gradient, no icon competing with the amount. Screen readers hear the label, then the amount |
 | `SplitSummary` | The split with its figures: the first side's label and amount at the start, the second's at the end, each marked with an 8 px dot in its side's colour, and the `SplitBar` below. Each figure is one spoken unit; the bar is left out of semantics because it would repeat them. When a half is narrower than 140 px × text growth, each label sits above its amount instead (at 200 % text a label beside a long amount wrapped a letter per line). Amounts shrink to fit; they are never cut off |
-| `ListGroup` | One continuous list: an optional `SectionHeader`, one object surface, rows separated by 1 px `border` hairlines. Dividers start under the rows' text (`ListGroup.iconRowIndent` for rows that start with a 40 px icon). Replaces a `SectionCard` around a list |
+| `ListGroup` | One continuous list: an optional `SectionHeader`, one object surface, rows separated by 1 px `border` hairlines. Dividers start under the rows' text (`ListGroup.iconRowIndent` for rows that start with a 40 px icon). Each row is its own semantics node, so a lone row never takes in the header (M7.5). Replaces a `SectionCard` around a list |
 | Dashboard hero | Available to spend, then Owed on cards & loans and Net worth in the order of the equation. **What you have** joins them only when it differs from Available to spend; when every asset is spendable it repeated the hero |
 | This month | A `SplitSummary` of money in (`success`) against spent (neutral `borderStrong`; expenses are not red), then the result: **Cash flow** with "Kept N% of money in" (nearest percent, never 100 while anything was spent nor 0 while anything was kept), or **Spent more than came in** in `error` with a trending-down icon. Then a hairline and Where it went |
 | Accounts (phones) | Since N4, a deck of wallet cards (`CardStack`, §30) in line with the content. Before N4: a strip to the window's edges with the third card peeking |
