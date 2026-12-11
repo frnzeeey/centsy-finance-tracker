@@ -386,6 +386,13 @@ void showToastWith(
         elevation: 0,
         padding: EdgeInsets.zero,
         behavior: SnackBarBehavior.floating,
+        // The action is drawn in the card, not a SnackBarAction, so Flutter
+        // would time it out: with a screen reader on, the toast stays until
+        // it is used, dismissed or replaced, as an action needs (M7.5: with
+        // TalkBack, Undo went before it could be reached).
+        persist:
+            actionLabel != null &&
+            MediaQuery.accessibleNavigationOf(messenger.context),
         // The glass card draws its own shape and shadow.
         shape: RoundedRectangleBorder(borderRadius: Radii.xlAll),
         clipBehavior: Clip.none,

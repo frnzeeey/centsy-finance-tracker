@@ -271,6 +271,62 @@ void main() {
       expect(find.text('Transaction saved'), findsNothing);
     });
 
+    // M7.5: with TalkBack, "Transaction deleted" went before its Undo could
+    // be reached, so deletes meant to be undone stayed.
+    for (final reader in [false, true]) {
+      testWidgets('a toast with an action ${reader ? 'stays while a screen '
+                    'reader is on' : 'goes after a few seconds'}; one without '
+          'goes either way', (tester) async {
+        if (reader) {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures(accessibleNavigation: true);
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+        }
+        await tester.pumpWidget(
+          app(
+            Scaffold(
+              body: Builder(
+                builder: (context) => Column(
+                  children: [
+                    TextButton(
+                      onPressed: () => showToast(
+                        context,
+                        'Transaction deleted',
+                        actionLabel: 'Undo',
+                        onAction: () {},
+                      ),
+                      child: const Text('A'),
+                    ),
+                    TextButton(
+                      onPressed: () => showToast(context, 'Saved'),
+                      child: const Text('B'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('A'));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 30));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Transaction deleted'),
+          reader ? findsOneWidget : findsNothing,
+        );
+
+        await tester.tap(find.text('B'));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 30));
+        await tester.pumpAndSettle();
+        expect(find.text('Transaction deleted'), findsNothing);
+        expect(find.text('Saved'), findsNothing);
+      });
+    }
+
     testWidgets('a new toast replaces the current one', (tester) async {
       await tester.pumpWidget(
         app(
