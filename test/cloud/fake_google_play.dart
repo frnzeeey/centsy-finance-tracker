@@ -10,21 +10,48 @@ import 'dart:io';
 /// It checks the functions sign in like Google wants (a JWT bearer
 /// assertion signed with RS256, the androidpublisher scope) and answer
 /// purchases from [subscriptions] and [products] by token.
+///
+/// It also stands in for Google's OIDC key list (M7.6, ADR-067): it
+/// publishes a throwaway RSA key at /oauth2/v3/certs and signs Pub/Sub push
+/// tokens with it ([pushToken]), or with a key it does not publish, to
+/// stand for a forger. The keys are made with openssl (Git Bash has it).
 final class FakeGooglePlay {
-  FakeGooglePlay._(this._server);
+  FakeGooglePlay._(this._server, this._keys);
 
   static const port = 54390;
   static const package = 'app.centsy';
   static const _access = 'fake-google-access';
 
+  /// The push identity tool/entitlement_dev_key.dart gives the local
+  /// functions.
+  static const pushAccount = 'rtdn-push@centsy-local.iam.gserviceaccount.com';
+  static const pushAudience = 'centsy-local-rtdn';
+
   static Future<FakeGooglePlay> start() async {
+    final keys = await Directory.systemTemp.createTemp('centsy-fake-google');
+    for (final name in ['google', 'forger']) {
+      _openssl([
+        'genpkey',
+        '-algorithm',
+        'RSA',
+        '-pkeyopt',
+        'rsa_keygen_bits:2048',
+        '-out',
+        '${keys.path}/$name.pem',
+      ]);
+    }
     final server = await HttpServer.bind(InternetAddress.anyIPv4, port);
-    final play = FakeGooglePlay._(server);
+    final play = FakeGooglePlay._(server, keys);
     server.listen(play._handle);
     return play;
   }
 
   final HttpServer _server;
+  final Directory _keys;
+
+  /// A new key id each start, as Google never reuses one: the function's
+  /// cached key list from an earlier run must not match.
+  final _kid = 'fake-google-${DateTime.now().microsecondsSinceEpoch}';
 
   /// subscriptionsv2 answers by purchase token.
   final subscriptions = <String, Map<String, Object?>>{};
@@ -38,7 +65,81 @@ final class FakeGooglePlay {
   /// Sign-ins the functions made.
   int signIns = 0;
 
-  Future<void> close() => _server.close(force: true);
+  Future<void> close() async {
+    await _server.close(force: true);
+    await _keys.delete(recursive: true);
+  }
+
+  /// A Pub/Sub push token as Google signs it: RS256 with the published key,
+  /// for [audience] on behalf of [email], valid until [expires]. [forged]
+  /// signs with a key Google does not publish; [kid] names another key.
+  String pushToken({
+    String audience = pushAudience,
+    String email = pushAccount,
+    bool emailVerified = true,
+    String issuer = 'https://accounts.google.com',
+    Duration expires = const Duration(hours: 1),
+    bool forged = false,
+    String? kid,
+  }) {
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+    String part(Object value) =>
+        base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
+    final header = part({'alg': 'RS256', 'kid': kid ?? _kid, 'typ': 'JWT'});
+    final claims = part({
+      'iss': issuer,
+      'aud': audience,
+      'email': email,
+      'email_verified': emailVerified,
+      'sub': '1234567890',
+      'iat': now,
+      'exp': now + expires.inSeconds,
+    });
+    final signed = '$header.$claims';
+    final input = File('${_keys.path}/input')..writeAsStringSync(signed);
+    _openssl([
+      'dgst',
+      '-sha256',
+      '-sign',
+      '${_keys.path}/${forged ? 'forger' : 'google'}.pem',
+      '-out',
+      '${_keys.path}/signature',
+      input.path,
+    ]);
+    final signature = File('${_keys.path}/signature').readAsBytesSync();
+    return '$signed.${base64Url.encode(signature).replaceAll('=', '')}';
+  }
+
+  /// The published key as a JWK.
+  Map<String, Object?> _jwk() {
+    final modulus = _openssl([
+      'rsa',
+      '-in',
+      '${_keys.path}/google.pem',
+      '-noout',
+      '-modulus',
+    ]).trim().split('=').last;
+    final bytes = [
+      for (var i = 0; i < modulus.length; i += 2)
+        int.parse(modulus.substring(i, i + 2), radix: 16),
+    ];
+    return {
+      'kty': 'RSA',
+      'alg': 'RS256',
+      'use': 'sig',
+      'kid': _kid,
+      'n': base64Url.encode(bytes).replaceAll('=', ''),
+      'e': 'AQAB',
+    };
+  }
+
+  static String _openssl(List<String> args) {
+    final result = Process.runSync('openssl', args);
+    if (result.exitCode != 0) {
+      throw StateError('openssl ${args.first} failed: ${result.stderr}');
+    }
+    return result.stdout as String;
+  }
 
   /// A subscription in [state] (`ACTIVE`, `CANCELED`, `IN_GRACE_PERIOD`,
   /// `ON_HOLD`, `EXPIRED`, `PENDING`, …) ending at [expiry]. [linked] is the
@@ -98,6 +199,11 @@ final class FakeGooglePlay {
           'expires_in': 3600,
         });
       }
+      if (path == '/oauth2/v3/certs' && request.method == 'GET') {
+        return _send(request, 200, {
+          'keys': [_jwk()],
+        });
+      }
       if (request.headers.value('authorization') != 'Bearer $_access') {
         return _send(request, 401, {'error': 'unauthenticated'});
       }
@@ -150,10 +256,3 @@ final class FakeGooglePlay {
     await r.response.close();
   }
 }
-
-/// The local notification secret, read from supabase/functions/.env
-/// (never printed).
-String rtdnSecret() => File('supabase/functions/.env')
-    .readAsLinesSync()
-    .firstWhere((l) => l.startsWith('CENTSY_PLAY_RTDN_SECRET='))
-    .substring('CENTSY_PLAY_RTDN_SECRET='.length);

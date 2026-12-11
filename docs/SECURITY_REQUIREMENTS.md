@@ -65,7 +65,7 @@ On screen (M3.8b, ADR-034): Settings → Your data, and "Restore from a backup" 
 |---|---|---|---|
 | F1 | 25 places logged raw errors with `debugPrint`, which also writes in release builds (logcat). The redacting logger in §2 did not exist. | Medium | **Fixed**: `logProblem` (`lib/core/logging/problem_log.dart`), with tests that release lines carry no error text and that nothing else in `lib/` prints |
 | F2 | Release builds were signed with the debug key; R8 was on only as Flutter's default. | High (release) | **Fixed in the build**: signing from the git-ignored `android/key.properties`, R8 stated, README "Releasing (Android)". The keystore is made in M7.6 |
-| F3 | The Play notification secret travels in the URL's query string and may appear in platform access logs. A forged notification can at most cause a re-read from Play. | Low | **Accepted** for now; switch to Pub/Sub signed push (OIDC) in M7.6 |
+| F3 | The Play notification secret travels in the URL's query string and may appear in platform access logs. A forged notification can at most cause a re-read from Play. | Low | **Fixed in M7.6** (ADR-067): `billing-play-rtdn` checks Pub/Sub's Google-signed OIDC token (signature, issuer, audience, push account, expiry) and takes no secret in the URL |
 | F4 | `delete_account()` has not been reviewed by a third party. | Info | Open, for the person |
 | F5 | A store build is only as safe as its build settings (production `https` backend, production entitlement key). | Info | Documented in the README release command; checked at M7.6 |
 

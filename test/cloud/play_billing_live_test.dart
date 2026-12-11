@@ -77,25 +77,29 @@ void main() {
   Matcher fails(BillingProblem p) =>
       throwsA(isA<BillingFailure>().having((f) => f.problem, 'problem', p));
 
-  Future<http.Response> notify(Map<String, Object?> note, {String? secret}) =>
-      http.post(
-        Uri.parse(
-          '${cloud.config!.url}/functions/v1/billing-play-rtdn'
-          '?secret=${Uri.encodeQueryComponent(secret ?? rtdnSecret())}',
-        ),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'message': {
-            'data': base64.encode(
-              utf8.encode(
-                jsonEncode({'packageName': FakeGooglePlay.package, ...note}),
-              ),
+  /// Posts [note] as Pub/Sub signed push does, with [token] (by default a
+  /// valid one from the fake Google) as the bearer; [token] '' sends none.
+  Future<http.Response> notify(Map<String, Object?> note, {String? token}) {
+    final bearer = token ?? play.pushToken();
+    return http.post(
+      Uri.parse('${cloud.config!.url}/functions/v1/billing-play-rtdn'),
+      headers: {
+        'Content-Type': 'application/json',
+        if (bearer.isNotEmpty) 'Authorization': 'Bearer $bearer',
+      },
+      body: jsonEncode({
+        'message': {
+          'data': base64.encode(
+            utf8.encode(
+              jsonEncode({'packageName': FakeGooglePlay.package, ...note}),
             ),
-            'messageId': '1',
-          },
-          'subscription': 'projects/test/subscriptions/rtdn',
-        }),
-      );
+          ),
+          'messageId': '1',
+        },
+        'subscription': 'projects/test/subscriptions/rtdn',
+      }),
+    );
+  }
 
   Map<String, Object?> subNote(String token, int type) => {
     'subscriptionNotification': {
@@ -287,12 +291,32 @@ void main() {
   });
 
   group('notifications', () {
-    test('without the secret: refused, nothing read', () async {
-      final before = play.signIns;
-      final response = await notify(subNote(newToken('x'), 2), secret: 'wrong');
-      expect(response.statusCode, 401);
-      expect(play.signIns, before);
-    }, skip: skip);
+    // Signed push (M7.6, F3): anything but a valid Google token for this
+    // function and push account is refused before Play is asked.
+    for (final (name, token) in <(String, String Function())>[
+      ('no token', () => ''),
+      ('not a token', () => 'not-a-jwt'),
+      (
+        'signed by a key Google does not publish',
+        () => play.pushToken(forged: true),
+      ),
+      ('an unknown key id', () => play.pushToken(kid: 'other')),
+      ('another audience', () => play.pushToken(audience: 'someone-else')),
+      ('another account', () => play.pushToken(email: 'x@evil.example')),
+      ('an unverified email', () => play.pushToken(emailVerified: false)),
+      ('another issuer', () => play.pushToken(issuer: 'https://evil.example')),
+      ('expired', () => play.pushToken(expires: const Duration(minutes: -5))),
+    ]) {
+      test('$name: refused, nothing read', () async {
+        final before = play.signIns;
+        final response = await notify(
+          subNote(newToken('x'), 2),
+          token: token(),
+        );
+        expect(response.statusCode, 401);
+        expect(play.signIns, before);
+      }, skip: skip);
+    }
 
     test('canceled stays Pro until the period ends; expired is Free', () async {
       final u = await user('rtdn-expire');
@@ -497,10 +521,8 @@ void main() {
         200,
       );
       final other = await http.post(
-        Uri.parse(
-          '${cloud.config!.url}/functions/v1/billing-play-rtdn'
-          '?secret=${Uri.encodeQueryComponent(rtdnSecret())}',
-        ),
+        Uri.parse('${cloud.config!.url}/functions/v1/billing-play-rtdn'),
+        headers: {'Authorization': 'Bearer ${play.pushToken()}'},
         body: jsonEncode({
           'message': {
             'data': base64.encode(

@@ -102,7 +102,7 @@ Built so far:
     - `plan_screen_test.dart` (+6): the products and restore, buying Pro, lifetime still offering subscriptions, problems in words, nothing to restore, and the Windows note.
     - The tests use `test/support/fake_billing.dart`.
   - pgTAP `supabase/tests/play_billing_test.sql` (31 checks): only the service role records or looks up, references are SHA-256, operator grants stay unique, one row per purchase, another account refused, grace and hold, refunds final, and account deletion.
-  - Live `test/cloud/play_billing_live_test.dart` (13): the real `billing-play` and `billing-play-rtdn` functions against `test/cloud/fake_google_play.dart`, which checks the RS256 service-account sign-in and serves purchases on port 54390.
+  - Live `test/cloud/play_billing_live_test.dart` (24 since M7.6): the real `billing-play` and `billing-play-rtdn` functions against `test/cloud/fake_google_play.dart`, which checks the RS256 service-account sign-in and serves purchases on port 54390. Since M7.6 it also publishes a throwaway signing key and signs Pub/Sub push tokens: notifications go signed, and nine bad tokens are refused with nothing read from Play.
     - Buying: a subscription recorded, acknowledged once, Pro in the plan token, and only the token's hash kept; lifetime; another account's reference; one purchase for two accounts; pending then paid; unknown products and tokens; signed out.
     - Notifications: a wrong secret; canceled then expired; grace, on hold and recovered; a lifetime refund that is final; a revoked subscription; and unknown purchases, tests and other apps ignored.
   - `PlayBillingStore`'s plugin calls are on the device checklist (a Play licence tester before release).

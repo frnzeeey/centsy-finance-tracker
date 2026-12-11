@@ -9,12 +9,13 @@
 // keeps the key and prints the same line. It never prints the private key.
 //
 // With Play Billing (M6.3, ADR-057) it also writes the local Play
-// settings once: a throwaway service account key and the notification
-// secret for a fake Google Play on the host, kept only in that file.
+// settings once: a throwaway service account key for a fake Google Play on
+// the host, kept only in that file. Since M7.6 (ADR-067) notifications are
+// checked as Pub/Sub signed push: the push account, audience and the fake
+// Google's key list are added once, and the old URL secret is dropped.
 //
-// The production key is made the same way for the hosted project in
-// Phase 7, its private part set with `supabase secrets set` and its public
-// part built into release apps.
+// The production key is made by tool/entitlement_production_key.dart
+// (M7.6), which keeps its private part outside the repo.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -26,6 +27,12 @@ const _jwkName = 'CENTSY_ENTITLEMENT_SIGNING_JWK';
 const _kidName = 'CENTSY_ENTITLEMENT_KEY_ID';
 const _kid = 'dev';
 const _playPackage = 'CENTSY_PLAY_PACKAGE';
+const _pushAccount = 'CENTSY_PLAY_PUSH_ACCOUNT';
+
+/// The push identity the fake Google signs as; test/cloud/fake_google_play.dart
+/// has the same values.
+const localPushAccount = 'rtdn-push@centsy-local.iam.gserviceaccount.com';
+const localPushAudience = 'centsy-local-rtdn';
 
 /// Where the live tests run their fake Google Play.
 const fakePlayPort = 54390;
@@ -86,8 +93,6 @@ Future<void> main() async {
       );
       exit(1);
     }
-    final random = Random.secure();
-    final secret = _b64(List<int>.generate(32, (_) => random.nextInt(256)));
     final account = jsonEncode({
       'type': 'service_account',
       'client_email': 'centsy-dev@local.test',
@@ -99,7 +104,6 @@ Future<void> main() async {
         ...current,
         '$_playPackage=app.centsy',
         'CENTSY_PLAY_SERVICE_ACCOUNT=$account',
-        'CENTSY_PLAY_RTDN_SECRET=$secret',
         'CENTSY_PLAY_API_URL=http://host.docker.internal:$fakePlayPort',
         'CENTSY_GOOGLE_TOKEN_URL=http://host.docker.internal:$fakePlayPort/token',
         '',
@@ -108,6 +112,27 @@ Future<void> main() async {
     stdout.writeln(
       'Wrote local Play settings to $_envPath (a fake Google Play on port '
       '$fakePlayPort). Restart Supabase so the functions use them.',
+    );
+  }
+
+  // Signed push (M7.6): added to a file written before it, too.
+  final current = file.readAsLinesSync();
+  if (!current.any((l) => l.startsWith('$_pushAccount='))) {
+    file.writeAsStringSync(
+      [
+        ...current.where(
+          (l) => l.isNotEmpty && !l.startsWith('CENTSY_PLAY_RTDN_SECRET='),
+        ),
+        '$_pushAccount=$localPushAccount',
+        'CENTSY_PLAY_PUSH_AUDIENCE=$localPushAudience',
+        'CENTSY_GOOGLE_CERTS_URL='
+            'http://host.docker.internal:$fakePlayPort/oauth2/v3/certs',
+        '',
+      ].join('\n'),
+    );
+    stdout.writeln(
+      'Wrote the local signed-push settings to $_envPath. Restart Supabase '
+      'so the functions use them.',
     );
   }
 
