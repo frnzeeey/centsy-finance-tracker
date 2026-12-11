@@ -79,7 +79,8 @@ same release flags as Android (obfuscation, symbols in
   and trusts it on this computer; it has the Store publisher, so the test
   install is the same app the Store updates later. Then
   `powershell -ExecutionPolicy Bypass -File tool/build_msix.ps1 -Test`
-  and double-click the package to install it.
+  and install it with `Add-AppxPackage -Path build\msix\centsy.msix`
+  (double-clicking it opens App Installer where that works).
 - **Store upload:** `msix_config` in pubspec.yaml holds Partner Center's
   Product identity (`FRNZ.Centsy`). Run `tool/build_msix.ps1 -Store`
   with the production `-DartDefine` values listed in the script, and
