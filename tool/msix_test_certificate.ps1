@@ -3,7 +3,7 @@
 # Microsoft Store signs those.
 #
 # Run once, in PowerShell as administrator (trusting the certificate needs
-# it):
+# it). Running it again replaces the certificate (a forgotten password):
 #   powershell -ExecutionPolicy Bypass -File tool/msix_test_certificate.ps1
 #
 # It writes %USERPROFILE%\keys\centsy-msix-test.pfx (outside the repo, with a
@@ -25,11 +25,24 @@ $admin = ([Security.Principal.WindowsPrincipal] `
 if (-not $admin) {
   throw 'Run this in PowerShell as administrator: trusting the certificate needs it.'
 }
-if (Test-Path $pfx) {
-  throw "$pfx already exists. Delete it first to make a new one."
+function ConvertTo-Plain([Security.SecureString]$s) {
+  [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
+    [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
+}
+$password = Read-Host -AsSecureString 'Choose a password for the test certificate'
+$again = Read-Host -AsSecureString 'Type it again'
+if ((ConvertTo-Plain $password) -cne (ConvertTo-Plain $again)) {
+  throw 'The two passwords differ. Nothing was changed; run it again.'
+}
+if ((ConvertTo-Plain $password).Length -lt 6) {
+  throw 'Use at least 6 characters. Nothing was changed; run it again.'
 }
 
-$password = Read-Host -AsSecureString 'Choose a password for the test certificate'
+# Making a new one replaces the old: its file, and its trust on this computer.
+if (Test-Path $pfx) { Remove-Item $pfx }
+Get-ChildItem 'Cert:\LocalMachine\TrustedPeople' |
+  Where-Object { $_.Subject -eq $subject } |
+  Remove-Item
 
 New-Item -ItemType Directory -Force $keys | Out-Null
 # Code signing (EKU 1.3.6.1.5.5.7.3.3), not a CA (basic constraints empty).
