@@ -13,6 +13,7 @@ permalink: /privacy/
 
 - Centsy works fully **without an account and without the internet**. Everything you enter stays on your device, encrypted.
 - We have **no ads, no analytics and no tracking**. We never sell your data or share it for marketing.
+- Receipts you scan are read **on your device**. On Android, Google's ML Kit (which does the reading) sends Google device and app diagnostics, never the receipt (section 1).
 - An account is **optional**. With one, we keep your email address. Your financial records leave your device only if you turn on **sync** or **cloud backup**, and cloud backups are encrypted with a passphrase only you know.
 - You can **delete your account** in the app at any time, and everything we hold for it is deleted at once.
 
@@ -21,6 +22,8 @@ permalink: /privacy/
 Your accounts, transactions, budgets, goals, attached files (such as receipt photos) and settings are stored only on your device, in a database encrypted with a key kept in your device's secure storage. Centsy sends none of it anywhere, and Android's automatic backup to Google Drive is turned off for Centsy.
 
 Backups you make to a file go where you choose to save them. You can protect them with a passphrase; a backup saved without one can be read by anyone who has the file.
+
+Receipts you scan are read on your device: on Windows by Windows' own text recognition, on Android by Google's ML Kit, which runs on the phone. The photo and its text are never sent anywhere. When you scan a receipt on Android, ML Kit sends Google information about the device and the app (such as the phone model, Android version and Centsy's version) for its diagnostics, as described in [Google's ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure); not the receipt.
 
 Reminders are scheduled on your device. An app lock (PIN or biometrics) is optional and checked on your device; we never receive your PIN or biometric data.
 
