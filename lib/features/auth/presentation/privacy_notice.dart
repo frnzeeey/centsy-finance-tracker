@@ -5,8 +5,9 @@ import 'package:material_symbols_icons/symbols.dart';
 /// ACCOUNT_AND_AUTHENTICATION and SECURITY_REQUIREMENTS for the product
 /// owner to review; kept here, apart from the screen, so the wording can
 /// be read and changed in one place. Every sentence must stay true of the
-/// build it ships in: updated for sync (M5.3b), cloud backup (M5.6b) and
-/// account deletion (M5.7).
+/// build it ships in: updated for sync (M5.3b), cloud backup (M5.6b),
+/// account deletion (M5.7), and for codes sent through Gmail and Google
+/// Play's own logging (M7.7, docs/release/PRIVACY_POLICY.md).
 abstract final class PrivacyNotice {
   static const title = 'Before you sign in';
 
@@ -20,8 +21,8 @@ abstract final class PrivacyNotice {
       heading: 'What we keep',
       body:
           'Your email address, to send you sign-in codes and recognise '
-          'your account. Codes are sent through our sign-in provider, '
-          'Supabase.',
+          'your account. It is kept by Supabase, which runs our server, '
+          'and the codes are emailed through Google (Gmail).',
     ),
     (
       icon: Symbols.encrypted_rounded,
@@ -57,7 +58,9 @@ abstract final class PrivacyNotice {
       heading: 'What we never do',
       body:
           'No ads, no analytics and no tracking. Your email and your '
-          'data are never sold or shared for marketing.',
+          'data are never sold or shared for marketing. (If you buy Pro on '
+          'Android, Google Play sends Google its own usage data, as it '
+          'does for every app sold through Play.)',
     ),
     (
       icon: Symbols.gavel_rounded,

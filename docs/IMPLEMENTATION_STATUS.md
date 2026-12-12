@@ -5,6 +5,17 @@
 
 ## Completed
 
+### M7.7 — Store listings, privacy policy, Data safety, release docs 🟡 (drafts ready; the product owner's decisions remain)
+- **Drafts in `docs/release/`**, from the code as of 2026-12-12:
+  - `PRIVACY_POLICY.md`: what stays on the device, what an account keeps, sync (readable on the server), cloud backup (end-to-end with the passphrase), purchases, processors (Supabase in Singapore, Gmail, Google Play), retention, deletion and RA 10173 rights.
+  - `PLAY_DATA_SAFETY.md`: the form's answers (email, purchase history and synced financial info, all optional and not shared; encrypted in transit; deletion), permissions, category, financial-features and content-rating answers.
+  - `ACCOUNT_DELETION_PAGE.md`: the web page Play requires for deletion outside the app.
+  - `STORE_LISTINGS.md`: Play and Microsoft Store text (only 1.0 features), graphics list.
+  - `RELEASE_CHECKLIST.md`: what is left before submitting, the facts each privacy statement rests on, and what to watch after release.
+- **Fixed in the app:** the sign-in privacy notice said codes are sent through Supabase; since M7.6 they go through Gmail. It now says so, and mentions Google Play's own usage data when buying Pro on Android (N5).
+- **Found while checking:** deleting an account also deletes its purchase records (`on delete cascade`), so nothing is kept after deletion; the texts say so.
+- **Waiting for the product owner:** public contact email, publisher name, where the pages are published, minimum age, final prices (D-3), and the three open points in `PLAY_DATA_SAFETY.md` §3.
+
 ### M7.6 (part) — Cloud backup space (D-FI-8) ✅ (local and hosted)
 - **Why:** the free plan's 1 GB of Storage is shared by every account's backups; with 11 kept backups an account, about five Pro users could fill it (FINANCIAL_INTELLIGENCE_GAP_ANALYSIS §6.4 Q-1). ADR-069.
 - **App:** `CloudBackupRetention` keeps 3 (2 daily, 1 weekly) and drops the oldest kept ones while they add up to more than 100 MiB; `toMakeRoom` deletes old backups before an upload when the account would have no room, never the newest. `CloudBackupApi.maxCount` 30 → 5, new `maxAccountBytes` (100 MiB). A refused upload asks `backup_quota` why: the plan, a full account, or the new `CloudBackupProblem.serverFull`, with its message.
@@ -2176,6 +2187,7 @@ Build stays at 0.3–0.5 ms on average (p99 under 2 ms). Glass and opaque overla
 - **Dock and account cards (N1–N5)**, before M6.4. Product-owner decisions (2026-11-29): Manrope stays (the brief asked for Montserrat; ADR-058 stands); institutions are shown with brand-inspired colours and a monogram, no official logos without permission (the registry takes a logo file later); the vertical card stack lives on the dashboard and owns vertical drags inside its own area; no masked account number (no schema change). Plan: N1 dock (built), N2 institution branding registry and form (built), N3 branded cards (built), N4 vertical stack (built), N5 QA and docs (built).
 
 ## Pending (next up)
+- **M7.7 decisions** (`docs/release/RELEASE_CHECKLIST.md` §1): contact email, publisher name, where to publish the privacy policy and deletion page, minimum age, prices (D-3), and `PLAY_DATA_SAFETY.md` §3.
 - **From release on (D-FI-8, ADR-069):** watch Storage use in the Supabase dashboard against the 800 MiB stop.
 - **The device passes in `docs/PLATFORM_TEST_CHECKLISTS.md` (M7.5)**, which gather every device item below with steps and a findings table.
 - Product-owner review of the redesigned screens (goldens in `test/features/prototype/goldens/`, or run the app).
