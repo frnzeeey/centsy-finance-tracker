@@ -6,7 +6,7 @@ permalink: /privacy/
 # Centsy Privacy Policy
 
 
-**Effective:** [publication date]
+**Effective:** December 12, 2026
 **Who we are:** Centsy is made by FRANZE ("we"). Contact: centsy.official@gmail.com.
 
 ## The short version
